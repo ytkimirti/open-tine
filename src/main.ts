@@ -1,0 +1,114 @@
+import { KEYS, LOW, type Ev } from './audio/engine.ts'; import { flat, type Rig } from './audio/fx.ts'; import { Player } from './audio/player.ts'; import { events, parse } from './music/midi.ts'; import raw from './music/pieces.json';
+import { Stage, VIEWS } from './scene/stage.ts'; import { FINISHES, type Finish } from './scene/piano.ts'; import { Harp } from './views/harp.ts'; import { PickupView } from './views/pickup.ts'; import { Roll } from './views/roll.ts'; import { ActionView } from './views/action.ts'; import { setDay } from './views/canvas.ts'; import { noteName } from './palette.ts';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T, body = document.body, q = new URLSearchParams(location.search);
+type Piece = { id: string; title: string; by: string; note: string; rig: Partial<Rig>; length: number; events: Ev[] };
+const pieces: Piece[] = raw.map(p => ({ ...p, rig: p.rig as Partial<Rig>, events: p.ev.map(([t, kind, key, v]) => ({ t: t / 1000, kind: kind as 0 | 1 | 2, key, v: v / 127 })) }));
+const p = new Player(), stage = new Stage($<HTMLCanvasElement>('stage')), harp = new Harp($<HTMLCanvasElement>('harp'), p), mini = new Harp($<HTMLCanvasElement>('mini'), p, true), pickup = new PickupView($<HTMLCanvasElement>('pickup'), p), roll = new Roll($<HTMLCanvasElement>('score'), p);
+const action = new ActionView(p, stage, $<HTMLCanvasElement>('graph'), $('labels'), document.querySelector<SVGSVGElement>('#labels svg')!);
+let view = 'piano', index = 0, toastTimer = 0;
+const toast = (s: string, ms = 3200) => { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = window.setTimeout(() => { $('toast').hidden = true; }, ms); };
+const fill = (r: HTMLInputElement) => r.style.setProperty('--f', `${(+r.value - +r.min) / (+r.max - +r.min) * 100}%`);
+document.querySelectorAll<HTMLInputElement>('input[type=range]').forEach(r => { fill(r); r.addEventListener('input', () => fill(r)); });
+const slide = (id: string, v: number) => { const r = $<HTMLInputElement>(id); r.value = String(v); fill(r); };
+const press = (id: string, on: boolean) => $(id).setAttribute('aria-pressed', String(on));
+
+// Views
+function go(v: string) {
+  if (v === view) { if (v === 'piano') camera('hero'); return; } if (view === 'action') { action.leave(); stage.go(stage.view === 'solo' ? 'hero' : stage.view, 1.3); }
+  view = v; body.dataset.view = v; document.querySelectorAll<HTMLElement>('nav [data-go]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.go === v))); if (v === 'action') { action.enter(); facts(); } stage.reshadow(); stage.wake(1);
+}
+document.querySelectorAll<HTMLElement>('nav [data-go]').forEach(b => { b.onclick = () => go(b.dataset.go!); }); $('brand').onclick = () => go('piano');
+const cam = $<HTMLSelectElement>('camera'), fin = $<HTMLSelectElement>('finish'); for (const [k, v] of Object.entries(VIEWS)) cam.add(new Option(v.name, k)); for (const [k, v] of Object.entries(FINISHES)) fin.add(new Option(v, k)); fin.add(new Option('Cover off', 'off'));
+function camera(name: string) { cam.value = name; stage.go(name); slide('explode', name === 'exploded' ? 100 : 0); }
+cam.onchange = () => camera(cam.value); fin.onchange = () => { const off = fin.value === 'off'; if (!off) stage.piano.finish(fin.value as Finish); if (off !== stage.coverOff) stage.toggleCover(); stage.reshadow(); };
+$<HTMLInputElement>('explode').oninput = e => stage.setShape(0, +(e.target as HTMLInputElement).value / 100);
+$('lights').onclick = () => { const d = body.classList.toggle('day'); setDay(d); stage.setLights(d); press('lights', d); };
+$('dockButton').onclick = () => { press('dockButton', body.classList.toggle('dock')); stage.wake(1); };
+const slow = (on: boolean) => { harp.setSlow(on); mini.setSlow(on); press('live', !on); press('slow', on); $('harpText').textContent = on ? 'A frozen moment at 1/160 speed. Gold tines are above rest, blue ones below.' : 'Each fan is as wide as its tine is swinging right now, enlarged so the short tines show.'; };
+$('live').onclick = () => slow(false); $('slow').onclick = () => slow(true); slow(false);
+
+// Playing by hand
+const pointers = new Map<number, number>(), el = stage.canvas; let glide = false;
+el.addEventListener('pointerdown', e => { if (view !== 'piano' || e.button) return; const k = stage.pick(e); if (!k) return; stage.controls.enabled = false; glide = true; el.setPointerCapture(e.pointerId); pointers.set(e.pointerId, k.key); p.down(k.key + LOW, k.v); stage.wake(1); }, { capture: true });
+el.addEventListener('pointermove', e => { if (!glide) { if (view === 'piano' && !e.buttons) el.style.cursor = stage.pick(e) ? 'pointer' : 'grab'; return; } if (!pointers.has(e.pointerId)) return; const k = stage.pick(e), was = pointers.get(e.pointerId)!; if (k && k.key !== was) { p.up(was + LOW); p.down(k.key + LOW, k.v); pointers.set(e.pointerId, k.key); } });
+const lift = (e: PointerEvent) => { const k = pointers.get(e.pointerId); if (k === undefined) return; p.up(k + LOW); pointers.delete(e.pointerId); if (!pointers.size) { glide = false; stage.controls.enabled = true; } }; el.addEventListener('pointerup', lift); el.addEventListener('pointercancel', lift);
+{ const h = $<HTMLCanvasElement>('harp'); let k = -1; const at = (e: PointerEvent) => harp.keyAt(e.clientX - h.getBoundingClientRect().left); h.addEventListener('pointerdown', e => { k = at(e); if (k >= 0) { h.setPointerCapture(e.pointerId); p.down(k + LOW, 0.7); } }); h.addEventListener('pointermove', e => { harp.hover = at(e); if (k >= 0 && harp.hover >= 0 && harp.hover !== k) { p.up(k + LOW); k = harp.hover; p.down(k + LOW, 0.6); } }); h.addEventListener('pointerup', () => { if (k >= 0) p.up(k + LOW); k = -1; }); h.addEventListener('pointerleave', () => { harp.hover = -1; }); }
+const MAP = 'awsedftgyhujk', held = new Map<string, number>(); let octave = 60;
+window.addEventListener('keydown', e => {
+  const t = e.target as HTMLElement; if (e.metaKey || e.ctrlKey || e.altKey || t.matches('select,input[type=text]') || $<HTMLDialogElement>('info').open) return; const k = e.key.toLowerCase();
+  if (e.code === 'Space') { if (t.matches('button') && t.id !== 'play') return; e.preventDefault(); if (!e.repeat) void toggle(); return; } if (e.repeat) return; if (k === 'shift') p.sustain(1); if (k === 'z') octave = Math.max(36, octave - 12); if (k === 'x') octave = Math.min(84, octave + 12); if (k === 'escape') { $('rig').hidden = $('pieces').hidden = true; expanded(); }
+  const i = MAP.indexOf(k); if (i >= 0 && k.length === 1 && !held.has(k)) { held.set(k, octave + i); p.down(octave + i, 0.68); }
+});
+window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (k === 'shift') p.sustain(0); const n = held.get(k); if (n !== undefined) { held.delete(k); p.up(n); } }); window.addEventListener('blur', () => { for (const n of held.values()) p.up(n); held.clear(); p.sustain(0); });
+$('midi').onclick = async () => {
+  const nav = navigator as Navigator & { requestMIDIAccess?: () => Promise<MIDIAccess> }; if (!nav.requestMIDIAccess) return toast('This browser has no MIDI support. Chrome, Edge and Firefox do.');
+  try { await p.start(); const m = await nav.requestMIDIAccess(); const bind = () => { const names: string[] = []; m.inputs.forEach(i => { names.push(i.name ?? 'keyboard'); i.onmidimessage = e => { const [s, a, b] = e.data!; const c = s >> 4; if (c === 9 && b) p.down(a, b / 127); else if (c === 8 || c === 9) p.up(a); else if (c === 11 && a === 64) p.sustain(b / 127); }; }); $('midi').textContent = names.length ? 'MIDI on' : 'Connect MIDI'; return names; }; m.onstatechange = bind; const n = bind(); toast(n.length ? `Listening to ${n.join(', ')}` : 'No MIDI keyboard found. Plug one in and it will connect.'); } catch { toast('MIDI access was blocked. Allow it in the browser’s site settings.'); }
+};
+
+// Setlist and transport
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function choose(i: number, keepRig = false) { index = (i + pieces.length) % pieces.length; const s = pieces[index]; p.load(s.events, s.length); $('title').textContent = s.title; $('by').textContent = s.by; $('end').textContent = clock(s.length); if (!keepRig) { rig({ ...flat, volume: p.rig.volume, ...s.rig }); mark(''); } list(); }
+function list() { const o = document.querySelector('#pieces ol')!; o.replaceChildren(...pieces.map((s, i) => { const l = document.createElement('li'), b = document.createElement('button'); b.setAttribute('aria-current', String(i === index)); const t = document.createElement('b'), n = document.createElement('span'), d = document.createElement('time'); t.textContent = s.title; n.textContent = `${s.by}. ${s.note}`; d.textContent = clock(s.length); b.append(t, d, n); b.onclick = () => { choose(i); void play(true); $('pieces').hidden = true; expanded(); }; l.append(b); return l; })); }
+async function play(on: boolean) { body.classList.toggle('playing', on); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); await p.play(on); stage.wake(1); } const toggle = () => play(!p.playing);
+$('play').onclick = toggle; $('prev').onclick = () => { const on = p.playing; if (p.position > 3) p.seek(0); else { choose(index - 1); if (on) void play(true); } }; $('next').onclick = () => { const on = p.playing; choose(index + 1); if (on) void play(true); };
+p.onend = () => { if (index < pieces.length - 1) { choose(index + 1); void play(true); } else void play(false); };
+let seeking = false; const seek = $<HTMLInputElement>('seek'); seek.oninput = () => { seeking = true; $('now').textContent = clock(+seek.value / 1000 * p.length); }; seek.onchange = () => { p.seek(+seek.value / 1000 * p.length); seeking = false; stage.wake(); };
+const expanded = () => { $('library').setAttribute('aria-expanded', String(!$('pieces').hidden)); $('rigButton').setAttribute('aria-expanded', String(!$('rig').hidden)); };
+$('library').onclick = () => { $('pieces').hidden = !$('pieces').hidden; expanded(); }; $('rigButton').onclick = () => { $('rig').hidden = !$('rig').hidden; expanded(); };
+window.addEventListener('pointerdown', e => { const t = e.target as HTMLElement; if (!$('pieces').hidden && !t.closest('#pieces,#library')) { $('pieces').hidden = true; expanded(); } });
+$('about').onclick = () => $<HTMLDialogElement>('info').showModal(); document.querySelectorAll<HTMLElement>('[data-close]').forEach(b => { b.onclick = () => { const d = b.closest('dialog'); if (d) d.close(); else { $('rig').hidden = true; expanded(); $('rigButton').focus(); } }; });
+async function open(f: File) { try { const m = parse(await f.arrayBuffer()), ev = events(m.notes, m.pedal), s: Piece = { id: 'file', title: m.title.trim() || f.name.replace(/\.midi?$/i, ''), by: 'Your file', note: `${m.notes.length} notes`, rig: { ...p.rig }, length: Math.max(...ev.map(e => e.t)) + 3, events: ev }; pieces.push(s); choose(pieces.length - 1, true); await play(true); $('pieces').hidden = true; expanded(); } catch (e) { toast((e as Error).message || 'That file could not be read.'); } }
+$('import').onclick = () => $('file').click(); $<HTMLInputElement>('file').onchange = e => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) void open(f); (e.target as HTMLInputElement).value = ''; };
+window.addEventListener('dragover', e => { e.preventDefault(); body.classList.add('drop'); }); window.addEventListener('dragleave', e => { if (!e.relatedTarget) body.classList.remove('drop'); }); window.addEventListener('drop', e => { e.preventDefault(); body.classList.remove('drop'); const f = e.dataTransfer?.files[0]; if (f) void open(f); });
+
+// Sound panel
+type Knob = { get: () => number; set: (v: number) => void; lo: number; hi: number; zero?: number; show: (v: number) => string; draw?: () => void }; const knobs: Knob[] = [], pct = (v: number) => `${Math.round(v * 100)}%`, sign = (v: number, u: string, d = 1) => `${v > 0 ? '+' : ''}${v.toFixed(d)}${u}`;
+const R = (k: keyof Rig, lo = 0, hi = 1, show = pct, zero?: number): Knob => ({ get: () => p.rig[k], set: v => { p.setRig({ [k]: v }); mark(''); if (k === 'volume') slide('volume', v * 100); }, lo, hi, show, zero });
+const groups: [string, [string, Knob][]][] = [
+  ['Preamp', [['Bass', R('bass', -1, 1, v => sign(v * 12, ' dB', 0), 0)], ['Treble', R('treble', -1, 1, v => sign(v * 12, ' dB', 0), 0)], ['Drive', R('drive')], ['Cabinet', R('cabinet')]]],
+  ['Effects', [['Vibrato', R('vibrato')], ['Speed', R('rate', 0.6, 9, v => `${v.toFixed(1)} Hz`)], ['Phaser', R('phaser')], ['Chorus', R('chorus')], ['Echo', R('echo')], ['Room', R('room')]]],
+  ['Voicing', [['Tine height', { get: () => p.voicing.offset, set: v => p.setVoicing({ offset: v }), lo: -2, hi: 2.5, zero: 0, show: v => sign(v, ' mm', 2) }], ['Pickup gap', { get: () => p.voicing.gap, set: v => p.setVoicing({ gap: v }), lo: 0.55, hi: 2.2, show: v => `×${v.toFixed(2)}` }], ['Hammer tips', { get: () => p.voicing.hardness, set: v => { p.setVoicing({ hardness: v }); slide('labHard', v * 100); }, lo: -1, hi: 1, zero: 0, show: v => Math.abs(v) < 0.03 ? 'Factory' : v > 0 ? `${Math.round(v * 100)} harder` : `${Math.round(-v * 100)} softer` }], ['Action noise', { get: () => p.noise, set: v => p.setNoise(v), lo: 0, hi: 1, show: pct }]]],
+  ['Performance', [['Tempo', { get: () => p.rate, set: v => p.setRate(v), lo: 0.4, hi: 1.6, zero: 1, show: pct }]]],
+];
+const arc = (a: number, b: number) => { const P = (t: number) => { const r = (-225 + 270 * t) * Math.PI / 180; return [26 + 21 * Math.cos(r), 26 + 21 * Math.sin(r)]; }, [x, y] = P(Math.min(a, b)), [u, v] = P(Math.max(a, b)); return `M${x} ${y}A21 21 0 ${Math.abs(b - a) > 2 / 3 ? 1 : 0} 1 ${u} ${v}`; };
+for (const [name, ks] of groups) {
+  const h = document.createElement('h3'), g = document.createElement('div'); h.textContent = name; g.className = 'grid'; $('knobs').append(h, g);
+  for (const [n, k] of ks) {
+    const d = document.createElement('div'); d.className = 'knob'; d.tabIndex = 0; d.setAttribute('role', 'slider'); d.setAttribute('aria-label', n); d.innerHTML = `<svg viewBox="0 0 52 52"><path class="ring" d="${arc(0, 1)}"/><path class="arc"/><circle class="cap" cx="26" cy="26" r="14.5"/><path class="dot"/></svg><span></span><output></output>`; d.querySelector('span')!.textContent = n; g.append(d); const f = (v: number) => (v - k.lo) / (k.hi - k.lo), put = (v: number) => { k.set(Math.max(k.lo, Math.min(k.hi, v))); k.draw!(); }, first = k.get();
+    k.draw = () => { const v = k.get(), t = f(v), a = (-225 + 270 * t) * Math.PI / 180; d.querySelector('.arc')!.setAttribute('d', arc(f(k.zero ?? k.lo), t + 1e-4)); d.querySelector('.dot')!.setAttribute('d', `M${26 + 6 * Math.cos(a)} ${26 + 6 * Math.sin(a)}L${26 + 12 * Math.cos(a)} ${26 + 12 * Math.sin(a)}`); d.querySelector('output')!.textContent = k.show(v); d.setAttribute('aria-valuenow', v.toFixed(2)); d.setAttribute('aria-valuetext', k.show(v)); d.setAttribute('aria-valuemin', String(k.lo)); d.setAttribute('aria-valuemax', String(k.hi)); }; k.draw(); knobs.push(k);
+    let y = 0, v0 = 0; d.addEventListener('pointerdown', e => { y = e.clientY - e.clientX; v0 = k.get(); d.setPointerCapture(e.pointerId); }); d.addEventListener('pointermove', e => { if (d.hasPointerCapture(e.pointerId)) put(v0 + (y - (e.clientY - e.clientX)) / 170 * (k.hi - k.lo)); }); d.addEventListener('dblclick', () => put(k.zero ?? first)); d.addEventListener('keydown', e => { const s = (k.hi - k.lo) / 40, m = { ArrowUp: s, ArrowRight: s, ArrowDown: -s, ArrowLeft: -s }[e.key]; if (m) { e.preventDefault(); put(k.get() + m); } });
+  }
+}
+const redraw = () => { for (const k of knobs) k.draw!(); slide('volume', p.rig.volume * 100); slide('labHard', p.voicing.hardness * 100); };
+const rig = (r: Rig) => { p.setRig(r); redraw(); };
+const PRESETS: Record<string, [Partial<Rig>, { offset: number; gap: number; hardness: number }]> = {
+  Suitcase: [{ vibrato: 0.6, rate: 4.8, drive: 0.28, cabinet: 0.75, room: 0.22, bass: 0.1 }, { offset: 0, gap: 1, hardness: 0 }], Stage: [{ drive: 0.1, cabinet: 0.3, room: 0.16, treble: 0.12 }, { offset: 0, gap: 1, hardness: 0 }], Bell: [{ chorus: 0.45, treble: 0.35, room: 0.36, cabinet: 0.2, drive: 0.05, bass: -0.15 }, { offset: -0.55, gap: 0.85, hardness: 0.6 }], Bark: [{ drive: 0.78, cabinet: 0.85, room: 0.12, treble: 0.15 }, { offset: 0.35, gap: 0.72, hardness: 0.25 }],
+  'Slow phase': [{ phaser: 0.85, drive: 0.3, cabinet: 0.7, room: 0.2 }, { offset: 0, gap: 1, hardness: 0 }], Mellow: [{ treble: -0.35, bass: 0.2, cabinet: 0.8, room: 0.3, drive: 0.14 }, { offset: 1.1, gap: 1.5, hardness: -0.6 }], Underwater: [{ chorus: 0.8, phaser: 0.6, echo: 0.5, vibrato: 0.5, rate: 1.6, room: 0.6, treble: -0.2, cabinet: 0.5 }, { offset: 0.2, gap: 1.2, hardness: -0.2 }],
+};
+const mark = (n: string) => $('presets').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === n)));
+for (const [n, [r, v]] of Object.entries(PRESETS)) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { p.setVoicing(v); rig({ ...flat, volume: p.rig.volume, ...r }); mark(n); }; $('presets').append(b); }
+$('reset').onclick = () => { p.setVoicing({ offset: 0, gap: 1, hardness: 0 }); p.setNoise(0.25); p.setRate(1); tap(3); rig({ ...flat, ...pieces[index].rig, volume: 0.8 }); mark(''); };
+$<HTMLInputElement>('volume').oninput = e => p.setRig({ volume: +(e.target as HTMLInputElement).value / 100 });
+const TAPS = [['Tine', 'The bare steel, as if you put your ear to the harp with the amp off.'], ['Pickup', 'Straight from the coils, before any electronics.'], ['Preamp', 'After the preamp’s drive, before the tone controls and effects.'], ['Speaker', 'The full signal, through the cabinet and the room.']] as const;
+function tap(i: number) { p.setTap(i); $('taps').querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', String(k === i))); $('tapText').textContent = TAPS[i][1]; } TAPS.forEach(([n], i) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => tap(i); $('taps').append(b); }); tap(3);
+pickup.onvoice = () => { for (const k of knobs) k.draw!(); }; $('voicingReset').onclick = () => { p.setVoicing({ offset: 0, gap: 1, hardness: 0 }); redraw(); };
+$('export').onclick = () => { const s = pieces[index], b = $<HTMLButtonElement>('export'), w = new Worker(`export-worker.js${document.documentElement.dataset.v}`, { type: 'module' }); b.disabled = true; w.onmessage = ({ data }) => { if (data.file) { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([data.file], { type: 'audio/wav' })); a.href = u; a.download = `${s.title}.wav`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 9000); w.terminate(); b.disabled = false; b.textContent = 'Save as WAV'; } else b.textContent = `Rendering ${Math.round(data.done * 100)}%`; }; w.onerror = () => { b.disabled = false; b.textContent = 'Save as WAV'; toast('The WAV could not be rendered.'); }; w.postMessage({ ev: s.events, length: s.length, rig: p.rig, voicing: p.voicing, noise: p.noise, rate: p.rate }); };
+
+// Action view controls
+function facts() { const f = action.facts(); $('labNote').textContent = f.name; $('labKey').textContent = f.name; $('labNow').textContent = `${f.now}. ${f.slow}`; $('fPeak').textContent = f.peak; $('fContact').textContent = f.contact; $('fSpeed').textContent = f.speed; $('fSwing').textContent = f.swing; }
+action.onchange = facts; $('strike').onclick = () => action.strike(); $('keyDown').onclick = () => action.set({ key: action.key - 1 }); $('keyUp').onclick = () => action.set({ key: action.key + 1 }); $<HTMLInputElement>('labTouch').oninput = e => action.set({ velocity: +(e.target as HTMLInputElement).value / 100 }); $<HTMLInputElement>('labHard').oninput = e => { p.setVoicing({ hardness: +(e.target as HTMLInputElement).value / 100 }); action.set({}); for (const k of knobs) k.draw!(); };
+
+// Frame loop. ?still draws only when asked, for screenshots on machines without a GPU.
+const still = q.has('still');
+new ResizeObserver(() => stage.resize()).observe(stage.canvas); let last = performance.now();
+function frame(now: number) {
+  if (!still) requestAnimationFrame(frame); const dt = still ? 1 / 60 : Math.min(0.1, (now - last) / 1000); last = now; p.update(dt); stage.zones = p.zones; stage.shift = view === 'piano' && innerWidth > 820 && body.classList.contains('dock') ? 0.12 : 0;
+  if (view === 'action') { action.update(dt); if (stage.frame(dt, action.pose)) action.drawLabels(); action.drawGraph(); if (action.playing) facts(); } else if (view === 'piano') { stage.frame(dt, { press: p.press, hammer: p.hammer, amp: p.amp, amp2: p.amp2, glow: p.glow, pedal: p.pedal, time: p.time }); if (body.classList.contains('dock')) mini.draw(dt); } else if (view === 'harp') harp.draw(dt); else if (view === 'pickup') pickup.draw(dt); else roll.draw();
+  if (!seeking) { const t = p.position; slide('seek', p.length ? t / p.length * 1000 : 0); $('now').textContent = clock(t); }
+}
+const start = Math.max(0, pieces.findIndex(s => s.id === q.get('piece'))); choose(start); body.classList.toggle('dock', innerWidth > 820); press('dockButton', innerWidth > 820); stage.resize();
+if (q.has('camera') && VIEWS[q.get('camera')!]) { stage.jump(q.get('camera')!); cam.value = q.get('camera')!; slide('explode', cam.value === 'exploded' ? 100 : 0); } if (q.has('t')) p.seek(+q.get('t')!); if (q.has('day')) $('lights').click(); if (q.has('key')) action.key = Math.max(LOW, Math.min(LOW + KEYS - 1, +q.get('key')!)); action.compute(); if (q.has('view')) go(q.get('view')!);
+/** Pose a chord without audio and draw one frame. */
+const snap = (notes: [number, number][] = [], steps = 1) => { p.modes.fill(0); for (const [k, a] of notes) { const i = k - LOW; p.modes[i * 5] = a * 0.006 * Math.exp(-3.3 * i / 72); p.modes[i * 5 + 1] = p.modes[i * 5] * 0.05; p.focus = i; p.heldLive[i] = 1; } p.freeze = true; for (let n = 0; n < 30; n++) p.update(1 / 60); stage.wake(9); stage.settle(); for (let n = 0; n < steps; n++) frame(last + 16); const g = stage.renderer.getContext(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4)); return 'ok'; };
+Object.assign(window, { tine: { p, stage, harp, action, noteName, play, snap, go, camera } }); requestAnimationFrame(frame);

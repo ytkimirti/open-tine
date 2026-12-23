@@ -1,0 +1,26 @@
+{
+  "name": "open-tine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "A physically modelled 73-key tine electric piano for the browser, with a playable 3D action, live harp and pickup views.",
+  "scripts": {
+    "dev": "bun tools/dev.ts",
+    "build": "bun tools/build.ts",
+    "scale": "bun tools/scale.ts",
+    "music": "bun tools/music.ts",
+    "test": "bun test tests",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource/caprasimo": "^5.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2"
+  }
+}

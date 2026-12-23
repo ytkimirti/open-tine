@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-v="?v=dev">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Open Tine: an electric piano you can take apart while it plays</title>
+<meta name="description" content="A physically modelled 73-key tine electric piano in your browser. Play it, pull it apart, and watch every tine swing past its pickup.">
+<meta property="og:title" content="Open Tine"><meta property="og:description" content="A physically modelled 73-key tine electric piano. Play it, pull it apart, and watch every tine swing past its pickup."><meta property="og:type" content="website"><meta property="og:image" content="https://open-tine.vercel.app/open-tine.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#120c10">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="display.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="text.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=dev">
+</head>
+<body data-view="piano">
+<header>
+  <button id="brand" aria-label="Open Tine, back to the piano"><svg viewBox="0 0 40 30" aria-hidden="true"><path d="M2 5h36" stroke="#d8452f"/><path d="M2 10h31" stroke="#f0842f"/><path d="M2 15h25" stroke="#f2bf4a"/><path d="M2 20h18" stroke="#45b3a2"/><path d="M2 25h11" stroke="#6f9be8"/></svg><span>Open Tine</span></button>
+  <nav aria-label="Views"><button data-go="piano" aria-pressed="true">Piano</button><button data-go="action">Action</button><button data-go="harp">Harp</button><button data-go="pickup">Pickup</button><button data-go="score">Score</button></nav>
+  <div class="tools"><button id="midi">Connect MIDI</button><button id="rigButton" aria-expanded="false" aria-controls="rig">Sound</button><button id="about" aria-haspopup="dialog">About</button></div>
+</header>
+<main>
+  <canvas id="stage" tabindex="0" aria-label="3D electric piano. Drag to orbit, scroll to zoom, click the keys to play."></canvas>
+  <div id="labels" aria-hidden="true"><svg></svg></div>
+  <canvas class="flat" id="harp" aria-label="The harp from above. Each tine fans out as far as it is swinging. Click a tine to play it."></canvas>
+  <canvas class="flat" id="pickup" aria-label="A tine in front of its pickup, with the flux curve and the voltage it makes. Drag the tine to change the tone."></canvas>
+  <canvas class="flat" id="score" aria-label="The performance as falling notes. Drag to move through it."></canvas>
+  <aside id="dock"><canvas id="mini" aria-label="Live harp"></canvas></aside>
+  <section id="lab" aria-label="Strike">
+    <div class="facts"><h2 id="labNote">A3</h2><p id="labNow"></p><dl><div><dt>Peak force</dt><dd id="fPeak"></dd></div><div><dt>Contact</dt><dd id="fContact"></dd></div><div><dt>Hammer speed</dt><dd id="fSpeed"></dd></div><div><dt>Tine swing</dt><dd id="fSwing"></dd></div></dl></div>
+    <canvas id="graph" aria-label="Contact force, tine position and pickup voltage over time. Drag to scrub."></canvas>
+    <div class="drive"><label>Key <span class="step"><button id="keyDown" aria-label="Lower key">−</button><output id="labKey">A3</output><button id="keyUp" aria-label="Higher key">+</button></span></label><label>Touch <input id="labTouch" type="range" min="5" max="100" value="62"></label><label>Tip hardness <input id="labHard" type="range" min="-100" max="100" value="0"></label><button id="strike" class="main">Strike</button></div>
+  </section>
+  <div class="bar" id="pianoBar">
+    <label class="pick"><span>Camera</span><select id="camera"></select></label><label class="pick"><span>Cover</span><select id="finish"></select></label>
+    <label class="slide">Take apart <input id="explode" type="range" min="0" max="100" value="0"></label>
+    <button id="lights" aria-pressed="false">Studio lights</button><button id="dockButton" aria-pressed="true">Live harp</button>
+  </div>
+  <div class="bar" id="harpBar"><div class="seg" role="group" aria-label="Harp display"><button id="live" aria-pressed="true">Live</button><button id="slow" aria-pressed="false">Slow replay</button></div><p id="harpText"></p></div>
+  <div class="bar" id="pickupBar"><span class="cap">Listen at</span><div class="seg" id="taps" role="group" aria-label="Where to listen in the signal path"></div><button id="voicingReset">Reset voicing</button><p id="tapText"></p></div>
+</main>
+<footer>
+  <button id="library" aria-expanded="false" aria-controls="pieces"><b id="title"></b><span id="by"></span></button>
+  <div class="transport"><button id="prev" aria-label="Previous piece"><svg viewBox="0 0 24 24"><path d="M7 5v14M19 5v14l-9-7z"/></svg></button><button id="play" aria-label="Play"><svg viewBox="0 0 24 24"><path class="tri" d="M8 4.5v15l12-7.5z"/><path class="two" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg></button><button id="next" aria-label="Next piece"><svg viewBox="0 0 24 24"><path d="M17 5v14M5 5v14l9-7z"/></svg></button></div>
+  <div class="time"><time id="now">0:00</time><input id="seek" type="range" min="0" max="1000" value="0" step="0.1" aria-label="Position"><time id="end">0:00</time></div>
+  <div class="volume"><label>Volume <input id="volume" type="range" min="0" max="100" value="80"></label></div>
+</footer>
+<section id="pieces" class="pop" aria-label="Setlist" hidden><h2>Setlist</h2><ol></ol><button id="import">Open a MIDI file</button><input id="file" type="file" accept=".mid,.midi,audio/midi" hidden></section>
+<section id="rig" aria-label="Sound" hidden><div class="head"><h2>Sound</h2><button data-close aria-label="Close sound panel"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="presets"></div><div id="knobs"></div><div class="row"><button id="export">Save as WAV</button><button id="reset">Reset sound</button></div></section>
+<dialog id="info"><button data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <h2>Open Tine</h2><p>A 73-key electric piano of the kind that has a small steel tine for every note, struck by a rubber-tipped hammer in front of a magnetic pickup. It makes every sound live from a physical model, with no recorded samples.</p>
+  <h3>Play</h3><table><tr><td><kbd>A</kbd> to <kbd>K</kbd></td><td>White keys, with <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> for the sharps</td></tr><tr><td><kbd>Z</kbd> <kbd>X</kbd></td><td>Octave down, octave up</td></tr><tr><td><kbd>Shift</kbd></td><td>Sustain pedal</td></tr><tr><td><kbd>Space</kbd></td><td>Play or pause</td></tr></table><p>You can also click the 3D keys, connect a MIDI keyboard, or drop a MIDI file on the page.</p>
+  <h3>Look inside</h3><p><b>Action</b> takes one key out and slows the strike down. <b>Harp</b> shows how far each of the 73 tines is swinging. <b>Pickup</b> shows how the magnet turns that swing into the bark and bell of the sound. Drag the tine there to voice the whole piano.</p>
+  <h3>How it was made</h3><p>The action follows the drawings in the 1979 Rhodes service manual, and the tine lengths follow its cutting chart. A beam model solves each tine’s vibration. Decay times and harmonics were compared with Jeff Learman’s <a href="https://github.com/sfzinstruments/jlearman.jRhodes3d" target="_blank" rel="noopener">recordings of a 1977 Mark I</a> (CC BY 4.0). Some dimensions, such as the pickup’s field and the hammer’s weight, are estimates.</p><p>Satie, Debussy and Bach come from public-domain editions at the <a href="https://www.mutopiaproject.org" target="_blank" rel="noopener">Mutopia Project</a>. The other three pieces were written for this instrument. The idea comes from <a href="https://github.com/o-zhu/open_grand" target="_blank" rel="noopener">Open Grand</a> by Oliver Zhu. Rhodes is a trademark of its owner, and this project is not connected with it.</p></dialog>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="main.js?v=dev"></script>
+</body></html>
