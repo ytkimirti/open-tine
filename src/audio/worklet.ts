@@ -1,9 +1,9 @@
-import { BARS, Engine, KEYS, MODES, type Ev, type Voicing } from './engine.ts'; import type { Rig } from './fx.ts';
+import { Engine, KEYS, MODES, type Ev, type Voicing } from './engine.ts'; import type { Rig } from './fx.ts';
 declare const sampleRate: number; declare const registerProcessor: (n: string, c: unknown) => void;
 declare class AudioWorkletProcessor { port: MessagePort }
 export type Msg = { k: 'down'; key: number; v: number } | { k: 'up'; key: number } | { k: 'pedal'; v: number } | { k: 'load'; ev: Ev[] } | { k: 'seek'; t: number } | { k: 'play'; on: boolean } | { k: 'rate'; v: number } | { k: 'rig'; r: Partial<Rig> } | { k: 'voicing'; v: Partial<Voicing> } | { k: 'tap'; v: number } | { k: 'noise'; v: number } | { k: 'knock'; v: number } | { k: 'hush' };
 /** Frame layout: position, vibrato left, vibrato right, level, focus, seek serial, then the engine's modal state. */
-export const HEAD = 6, FRAME = HEAD + KEYS * (MODES * 2 + BARS * 2 + 1);
+export const HEAD = 6, FRAME = HEAD + KEYS * (MODES * 2 + 1);
 class Piano extends AudioWorkletProcessor {
   e = new Engine(sampleRate); n = 0; serial = 0;
   constructor() {

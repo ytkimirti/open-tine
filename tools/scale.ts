@@ -1,45 +1,56 @@
-// Builds src/model/scale.json: the 73 tines, solved so each lands on pitch, and their tone bars.
-import { barModes, modes, type Tine } from '../src/model/beam.ts';
+// Builds src/model/scale.json: 73 tone generators, each solved as one structure and tuned to pitch.
+import { generator, type Mode, type Tine } from '../src/model/beam.ts';
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-// Lengths read off the Rhodes service manual's tine cutting chart (mm), 73-key numbering.
+const table = (t: [number, number][], k: number, f = (x: number) => x, g = f) => { const i = Math.min(t.length - 1, Math.max(1, t.findIndex(c => c[0] >= k) < 0 ? t.length - 1 : t.findIndex(c => c[0] >= k))), [a, x] = t[i - 1], [b, y] = t[i]; return g(lerp(f(x), f(y), (k - a) / (b - a))); };
+// Tine lengths read off the Rhodes service manual's cutting chart (mm), 73-key numbering.
 const chart: [number, number][] = [[1, 156.4], [7, 132], [12, 114], [20, 93], [30, 73], [40, 53], [46, 45], [60, 34.5], [73, 24]];
-const fromChart = (k: number) => { const i = Math.max(1, chart.findIndex(c => c[0] >= k)), [a, x] = chart[i - 1], [b, y] = chart[i]; return lerp(x, y, (k - a) / (b - a)); };
-/** Tone bar beyond the tine's root in mm, stepping down in groups like the factory's stamped blanks. */
-const blank: [number, number][] = [[8, 158.7], [16, 148.1], [24, 133.4], [32, 118.7], [41, 102.1], [50, 85.6], [59, 69.9], [73, 54.3]];
-/** The bar's slow rocking on its grommets comes out too strong in the bass, so it is scaled to the 1977 recordings. */
-const ROCK = 0.5;
-const BARS = 3, BACK = 0.0543; // the bar reaches this far behind the root, with a grommet and spring at each screw
-const keys = [];
-let worst = 0;
-for (let key = 1; key <= 73; key++) {
-  const midi = key + 27, u = (key - 1) / 72, f0 = 440 * 2 ** ((midi - 69) / 12);
-  // Length comes from the chart (smoothed); the spring's mass is solved for pitch.
-  let length = [-3, -2, -1, 0, 1, 2, 3].reduce((q, i) => q + fromChart(Math.min(73, Math.max(1, key + i))), 0) / 7000;
-  let mass = 0;
-  const make = (L: number, m: number): Tine => ({ length: L, springAt: L * lerp(0.9, 0.8, u), springMass: m, d0: lerp(1.7e-3, 1.905e-3, u ** 0.8), root: 2.5e-3, taper: 6e-3 });
-  const floor = lerp(0.5e-3, 0.09e-3, u);
-  let lo = floor, hi = 3e-3;
-  for (let i = 0; i < 34; i++) { mass = (lo + hi) / 2; if (modes(make(length, mass), 1)[0].f > f0) lo = mass; else hi = mass; }
-  // Where a spring lighter than the floor would be needed, trim the wire instead.
-  lo = length * 0.7; hi = length * 1.3;
-  for (let i = 0; i < 34; i++) { length = (lo + hi) / 2; if (modes(make(length, mass), 1)[0].f > f0) lo = length; else hi = length; }
-  const t = make(length, mass), m = modes(t);
-  const L = t.length * 1000, strike = lerp(3.6, 57.15, Math.max(0, (L - 21) / (156.4 - 21)));
-  worst = Math.max(worst, Math.abs(L - fromChart(key)));
-  const at = (s: number[], x: number) => { const p = x / L * (s.length - 1), i = Math.min(s.length - 2, Math.floor(p)); return lerp(s[i], s[i + 1], p - i); };
-  const r = (x: number, d = 5) => +x.toPrecision(d);
-  // The tone bar's own modes, how hard a strike kicks them, and how far each one moves the tine's tip.
-  const i = key - 1, front = blank.find(g => i < g[0])![1] / 1000, len = BACK + front, w1 = 2 * Math.PI * f0;
-  const bm = barModes({ length: len, screws: [0.0064, 0.034], root: BACK, twist: i < 59 ? [BACK + 0.001, BACK + 0.0166] : null, width: 0.0122, thick: 0.0032, block: 0.007, grommet: 1.6e5, rubber: 0.3 });
-  const lever = bm.map(b => b.at(BACK) + b.slope(BACK) * strike / 1000), xs = Array.from({ length: 17 }, (_, q) => len * q / 16);
-  const tipOf = bm.map(b => { const w = 2 * Math.PI * b.f; return m.reduce((s, q) => { const wm = 2 * Math.PI * q.f, D = wm * wm - w * w, soft = 0.45 * w * wm; return s + w * w * (q.push * b.at(BACK) + q.twist * b.slope(BACK)) / q.mass * D / (D * D + soft * soft); }, b.at(BACK) + b.slope(BACK) * L / 1000); });
-  // While the tine rings, its root shakes the bar at the note's own pitch: the other leg of the tuning fork.
-  const lean = xs.map(x => bm.reduce((s, b) => { const w = 2 * Math.PI * b.f, D = w * w - w1 * w1, soft = 0.2 * w * w1; return s + b.at(x) * w1 * w1 * (m[0].push * b.at(BACK) + m[0].twist * b.slope(BACK)) * D / (D * D + soft * soft); }, 0));
-  keys.push({ midi, f0: r(f0, 8), L: r(L), spring: r(t.springAt * 1000), springMass: r(mass * 1000, 3), strike: r(strike), chart: r(fromChart(key), 4),
-    ratio: m.map(q => r(q.f / f0)), mass: m.map(q => r(q.mass)), hit: m.map(q => r(at(q.shape, strike))), shape: m.map(q => q.shape.map(s => r(s, 4))),
-    bar: { f: bm.slice(0, BARS).map(b => r(b.f)), loss: bm.slice(0, BARS).map(b => r(b.loss, 4)), kick: lever.slice(0, BARS).map(x => r(x)), tip: tipOf.slice(0, BARS).map((x, j) => r(j ? x : x * ROCK)), shape: bm.slice(0, BARS).map(b => xs.map(x => r(b.at(x), 4))), lean: lean.map(x => r(x, 4)) } });
+// Lowest resonance of nine tone bars, struck with an impulse hammer on a Mark I (Muenster and Pfeifle, ISMA 2014, table 1).
+// Bars up to 47 are twisted on edge; above that they are taken to be the short flat ones, where the measured pitch drops back.
+const TWISTED = 47, long: [number, number][] = [[12, 51], [19, 69], [26, 79], [33, 105], [40, 138], [47, 183]], flat: [number, number][] = [[54, 140], [61, 145], [68, 222]];
+/** Below the lowest measured bar, keep its distance from the note: 51 Hz under a 79 Hz tine. */
+const barPitch = (k: number) => k < 12 ? 51 * 2 ** ((k - 12) / 12) : k <= TWISTED ? table(long, k, Math.log, Math.exp) : k < 54 ? 140 : table(flat, k, Math.log, Math.exp);
+/** Two springs and grommets per bar. This one stiffness gives those nine pitches with bars about as long as their tines, as the manual draws them. */
+const GROMMET = 1.5e5, BACK = 0.0543, POINTS = 17, BARS = 3;
+/** Longest and shortest bars allowed, metres past the root of the tine. */
+const LONGEST = 0.18, SHORTEST = 0.018, MEASURED = [...long, ...flat].map(c => c[0]);
+const only = process.argv.slice(2).filter(x => x !== '--json').map(Number), json = process.argv.includes('--json');
+if (!only.length) { // solve a quarter of the keys in each of four processes
+  const parts = await Promise.all([0, 1, 2, 3].map(async n => { const p = Bun.spawn(['bun', import.meta.path, '--json', ...Array.from({ length: 73 }, (_, i) => i + 1).filter(k => k % 4 === n).map(String)], { stdout: 'pipe', stderr: 'inherit' }), o = await new Response(p.stdout).text(); if (await p.exited) process.exit(1); return JSON.parse(o); }));
+  const keys = parts.flat().sort((a, b) => a.midi - b.midi); await Bun.write(new URL('../src/model/scale.json', import.meta.url).pathname, JSON.stringify(keys)); report(keys.filter((_, i) => i % 6 === 0));
+  console.log('worst tuning error', Math.max(...keys.map(k => Math.abs(1200 * Math.log2(k.f[0] / k.f0)))).toExponential(1), 'cents. Bars mm / lowest Hz / share of energy in the wire / in the grommets:'); console.log(keys.map(k => `${k.midi - 27}: ${k.front} ${k.grommet} ${k.f[5].toFixed(0)} ${k.inTine[0]} ${k.rubber[0].toFixed(3)}`).join(' | ')); process.exit();
 }
-await Bun.write(new URL('../src/model/scale.json', import.meta.url).pathname, JSON.stringify(keys));
-for (const k of keys.filter((_, i) => i % 12 === 0)) console.log(k.midi, k.f0.toFixed(1), 'L', k.L, 'chart', k.chart, 'ratios', k.ratio.slice(1).join(' '), 'spring g', (k.springMass).toFixed(2), 'mass g', (k.mass[0] * 1000).toFixed(2), 'hit', k.hit[0], k.hit[1]);
-console.log('largest length error against the cutting chart', worst.toFixed(1), 'mm');
-for (const k of keys.filter((_, i) => i % 9 === 0)) console.log(k.midi, 'bar Hz', k.bar.f.join(' '), 'loss', k.bar.loss.join(' '), 'kick', k.bar.kick.join(' '), 'tip', k.bar.tip.join(' '), 'bar end against tine', k.bar.lean[16]);
+type Key = { midi: number; f0: number; L: number; spring: number; springMass: number; strike: number; chart: number; front: number; grommet: number; f: number[]; mass: number[]; hit: number[]; rubber: number[]; push: number[]; inTine: number[]; shape: number[][]; bar: number[][] };
+function report(keys: Key[]) { for (const k of keys) console.log(k.midi, k.f0.toFixed(0), `tine ${k.L.toFixed(0)}/${k.chart} mm, spring ${k.springMass} g, bar ${k.front} mm`, '| f', k.f.map(x => x.toFixed(x < 100 ? 1 : 0)).join(' '), '| in wire', k.inTine[0], 'rubber', k.rubber[0], '| bar end/tip', k.bar[0][16].toFixed(3), '| hit/mass', k.hit.map((h, i) => (h / k.mass[i]).toFixed(0)).join(' ')); }
+const keys: Key[] = [];
+for (const key of only) {
+  const midi = key + 27, u = (key - 1) / 72, f0 = 440 * 2 ** ((midi - 69) / 12), min = lerp(0.5e-3, 0.09e-3, u);
+  const tune = (pitch: number) => {
+    let length = [-3, -2, -1, 0, 1, 2, 3].reduce((q, i) => q + table(chart, Math.min(73, Math.max(1, key + i))), 0) / 7000, mass = lerp(0.7e-3, 0.12e-3, u), front = key < 12 ? lerp(0.155, 0.1244, (key - 1) / 11) : length, grommet = GROMMET; // the bottom bar is the one drawn in figure 2-1
+    const wire = (): Tine => ({ length, springAt: length * lerp(0.9, 0.8, u), springMass: mass, d0: lerp(1.7e-3, 1.905e-3, u ** 0.8), root: 2.5e-3, taper: 6e-3 });
+    const solve = () => generator(wire(), { length: BACK + front, screws: [0.0064, 0.034], root: BACK, twist: key <= TWISTED ? [BACK, BACK + 0.0125] : null, width: 0.0111, thick: 0.0034, block: 0.0077, turn: 4e-6, grommet });
+    // The lowest mode is the whole generator rocking on its grommets. In the bottom octave the note is the one right above it.
+    const low = (m: Mode[]) => m[0], own = (m: Mode[]) => key <= 8 ? m[1] : m.filter(q => q.f > f0 * 0.6 && q.f < f0 * 1.6).sort((a, b) => b.tine(length) ** 2 - a.tine(length) ** 2)[0]; let m = solve();
+    for (let i = 0; i < 60; i++) {
+      const eb = Math.log(low(m).f / pitch), et = Math.log(own(m).f / f0); if (Math.abs(et) < 1e-7) break;
+      if (key < 12) grommet *= Math.exp(-1.6 * eb); else if (i < 10) front = Math.min(LONGEST, Math.max(SHORTEST, front * Math.exp(Math.max(-0.3, Math.min(0.3, eb)))));
+      // The spring sets the pitch. Where that would need a spring lighter than any real one, trim the wire instead.
+      const share = mass * own(m).tine(wire().springAt) ** 2, next = mass * Math.exp(Math.max(-0.12, Math.min(0.12, 2 * et / share))); if (next > min && next < 3e-3) mass = next; else { mass = Math.max(min, Math.min(3e-3, next)); length *= 1 + Math.max(-0.03, Math.min(0.03, et * 0.5)); }
+      m = solve();
+    }
+    return { length, mass, front, grommet, m, springAt: wire().springAt, first: own(m), low: low(m), off: Math.abs(1200 * Math.log2(own(m).f / f0)) };
+  };
+  // Between the measured keys, take the bar that leaves the note alone, as the factory's choice of blanks would: one whose own modes miss the note.
+  const best = (key < 42 || (MEASURED.includes(key) && key < 62) ? [1] : key < 62 ? [1, 0.93, 1.07, 0.87, 1.14, 0.81, 1.22] : [1, 0.93, 0.87, 0.81, 0.75, 0.7, 0.65]).map(g => ({ g, ...tune(barPitch(key) * g) })).filter((t, i) => !i || t.off < 1e-3).sort((a, b) => b.first.inTine - 0.3 * Math.abs(Math.log(b.g)) - a.first.inTine + 0.3 * Math.abs(Math.log(a.g)))[0];
+  const { length, mass, front, m, first } = best;
+  const L = length, strike = lerp(3.6, 57.15, Math.max(0, (L * 1000 - 21) / (156.4 - 21))) / 1000, r = (x: number, d = 5) => +x.toPrecision(d);
+  // The wire's four bending modes, then the three bar modes a strike excites most and the pickup hears best.
+  const wires = [first, ...m.filter(q => q !== first && q.f > first.f * 3 && q.inTine > 0.4)].slice(0, 4), heard = (q: Mode) => Math.abs(q.tine(strike) * q.tine(L)) * (q === best.low ? 1e3 : 1);
+  const bars = m.filter(q => !wires.includes(q) && q.f < 5000).sort((a, b) => heard(b) - heard(a)).slice(0, BARS).sort((a, b) => a.f - b.f);
+  while (wires.length < 4) wires.push({ f: f0 * 40, tine: () => 1e-9, bar: () => 0, rubber: 0, inTine: 1 });
+  // Everything is stored per metre of movement at the tip of the tine. Fifth in line is the wire's sideways swing.
+  const all = [...wires, { ...first, f: first.f * 1.00055 }, ...bars], scale = all.map(q => 1 / q.tine(L)), grid = (n: number) => Array.from({ length: POINTS }, (_, i) => n * i / (POINTS - 1));
+  keys.push({ midi, f0: r(f0, 8), L: r(L * 1000), spring: r(best.springAt * 1000), springMass: r(mass * 1000, 3), strike: r(strike * 1000), chart: r(table(chart, key), 4), front: r(front * 1000, 4), grommet: r(best.grommet / 1000, 3),
+    f: all.map(q => r(q.f, 8)), mass: scale.map(s => r(s * s)), hit: all.map((q, i) => r(q.tine(strike) * scale[i])), rubber: all.map(q => r(q.rubber, 4)), push: all.map((q, i) => r([0.0064, 0.034].reduce((x, y) => x + best.grommet * q.bar(y), 0) * scale[i], 4)), inTine: all.map(q => r(q.inTine, 3)),
+    shape: all.map((q, i) => grid(L).map(x => r(q.tine(x) * scale[i], 4))), bar: all.map((q, i) => grid(BACK + front).map(x => r(q.bar(x) * scale[i], 4))) });
+}
+if (json) console.log(JSON.stringify(keys)); else report(keys);

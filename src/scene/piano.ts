@@ -121,44 +121,45 @@ export function build() {
   const wing = 5.25;
   rails.push(add(harpG, G.sweep(rootAt, -wing, wing, -124, -30, 105, 165), mat.alu), add(harpG, G.sweep(x => tipAt(x) + 78, -wing, wing, 0, 92, 128, 165), mat.alu));
   for (const s of [-1, 1]) rails.push(add(harpG, G.prof([[s < 0 ? 536 : 660, 164], [s < 0 ? 1178 : 1030, 164], [s < 0 ? 1178 : 1030, 172], [s < 0 ? 536 : 660, 172]], 0.34).translate(s * (wing - 0.05), 0, 0), mat.alu));
-  // Shapes from the beam models, one row per key: the tine's four bending modes, then the tone bar's three and its lean against the tine.
+  // Shapes from the beam model, one row per key and one point per column. Four modes live mostly in the wire, three mostly in the bar, and all of them bend both.
   const table = (f: (i: number, k: number) => number[]) => { const d = new Uint16Array(17 * KEYS * 4); for (let i = 0; i < KEYS; i++) for (let k = 0; k < 17; k++) f(i, k).forEach((v, c) => { d[(i * 17 + k) * 4 + c] = THREE.DataUtils.toHalfFloat(v); }); const t = new THREE.DataTexture(d, 17, KEYS, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return { value: t }; };
-  const tineShape = table((i, k) => tines[i].shape.map(s => s[k])), barShape = table((i, k) => [...tines[i].bar.shape.map(s => s[k]), tines[i].bar.lean[k]]);
-  const barGlow = { value: new Float32Array(KEYS) }, barMove = { value: new Float32Array(KEYS * 4) }, barMat = mat.zinc.clone();
+  const wireA = table((i, k) => tines[i].shape.slice(0, 4).map(s => s[k])), wireB = table((i, k) => tines[i].shape.slice(5).map(s => s[k])), barA = table((i, k) => tines[i].bar.slice(0, 4).map(s => s[k])), barB = table((i, k) => tines[i].bar.slice(5).map(s => s[k]));
+  const moveA = { value: new Float32Array(KEYS * 4) }, moveB = { value: new Float32Array(KEYS * 4) }, barMat = new S({ metalness: 1, roughness: 0.3, envMapIntensity: 1.5 });
   barMat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uGlow: barGlow, uMove: barMove, uShape: barShape, uZone: { value: zoneColor } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 aKey; varying vec3 vLit; uniform float uGlow[${KEYS}]; uniform vec4 uMove[${KEYS}]; uniform vec3 uZone[5]; uniform sampler2D uShape;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nint k=int(aKey.x+.5); vLit=uZone[int(aKey.y+.5)]*uGlow[k]; transformed.y+=dot(texture2D(uShape,vec2((aKey.z*16.+.5)/17.,(aKey.x+.5)/${KEYS}.)),uMove[k]);`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLit;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vLit*(.025+.5*pow(1.-abs(dot(normal,normalize(vViewPosition))),1.5));');
+    Object.assign(s.uniforms, { uMoveA: moveA, uMoveB: moveB, uBarA: barA, uBarB: barB, uZone: { value: zoneColor }, uMetal: { value: [0xe8c67c, 0xc3c7cd, 0x141214, 0xe6e8ec].map(c => new THREE.Color(c)) } });
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aKey; varying vec3 vLit; varying float vKind; uniform vec4 uMoveA[${KEYS}]; uniform vec4 uMoveB[${KEYS}]; uniform vec3 uZone[5]; uniform sampler2D uBarA; uniform sampler2D uBarB;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nint k=int(aKey.x+.5); vKind=aKey.w; vLit=uZone[int(aKey.y+.5)]*uMoveB[k].w; vec2 bt=vec2((aKey.z*16.+.5)/17.,(aKey.x+.5)/${KEYS}.); transformed.y+=dot(texture2D(uBarA,bt),uMoveA[k])+dot(texture2D(uBarB,bt).xyz,uMoveB[k].xyz);`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLit; varying float vKind; uniform vec3 uMetal[4];').replace('#include <color_fragment>', '#include <color_fragment>\nint kind=int(vKind+.5); diffuseColor.rgb=uMetal[kind];')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=kind==2?.6:kind==1?.42:kind==3?.2:.44;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=kind==2?0.:1.;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += (kind==2?.2:1.)*vLit*(.025+.5*pow(1.-abs(dot(normal,normalize(vViewPosition))),1.5));');
   };
+  /** Bar, block, bolt and grommets of each key as one mesh. aKey holds the key, its colour zone, the place along the bar whose motion it follows, and the metal. */
   const barFor = (keys: number[]) => {
-    const gs = keys.map(i => G.toneBar(i).translate(slot(i), 0, 0)), all = G.merge(gs), id = new Float32Array(all.attributes.position.count * 3); let o = 0;
-    gs.forEach((g, n) => { const i = keys[n], a = Z(G.barStart(i)), b = Z(G.barEnd(i)), z = g.attributes.position; for (let k = 0; k < z.count; k++) { id[o++] = i; id[o++] = zoneOf(i + LOW); id[o++] = (z.getZ(k) - a) / (b - a); } });
-    all.setAttribute('aKey', new THREE.BufferAttribute(id, 3)); return all;
+    const all: THREE.BufferGeometry[] = [], id: number[] = [];
+    for (const i of keys) { const a = Z(G.barStart(i)), b = Z(G.barEnd(i)), g = G.generator(i), m = G.grommets(i); ([[G.toneBar(i), 0], [g.block, 1], [m.rubber, 2], [g.wire, 3], [g.bolt, 3], [m.screw, 3]] as const).forEach(([geo, kind]) => { const q = geo.index ? geo.toNonIndexed() : geo, z = q.attributes.position; for (let k = 0; k < z.count; k++) id.push(i, zoneOf(i + LOW), (z.getZ(k) - a) / (b - a), kind); all.push(q.translate(slot(i), 0, 0)); }); }
+    const out = G.merge(all); out.setAttribute('aKey', new THREE.Float32BufferAttribute(id, 4)); return out;
   };
   const bars = add(harpG, barFor(Array.from({ length: KEYS }, (_, i) => i)), barMat);
-  const hardware = (i: number) => [G.rod(0.03, 65 * K, 14).translate(slot(i), Y(114), Z(root(i) - 12)), G.rod(0.036, 0.022, 6).translate(slot(i), Y(73), Z(root(i) - 12)), G.rod(0.035, 0.02, 12, 0.03).translate(slot(i), Y(74), Z(root(i) - 104)), G.rod(0.035, 0.02, 12, 0.03).translate(slot(i), Y(74), Z(root(i) - 44))];
-  const screws = add(harpG, G.merge(Array.from({ length: KEYS }, (_, i) => hardware(i)).flat()), mat.steel);
-  const springs = inst(harpG, G.coil(5, 0.034, 0.12, 0.005, 9, 4).rotateX(Math.PI / 2), mat.steel, KEYS * 2, false);
+  const springs = inst(harpG, G.coil(5, 0.037, G.COIL - 0.018, 0.0072, 14, 6).rotateX(Math.PI / 2), mat.steel, KEYS * 2, false);
   const spring = inst(harpG, G.coil(8, 0.017, 0.075, 0.0055, 8, 4), mat.steel, KEYS, false);
   const pu = G.pickup(), pole = inst(harpG, pu.pole, mat.steel), bobbin = inst(harpG, pu.bobbin, mat.plastic), winding = inst(harpG, pu.winding, mat.copper), stem = inst(harpG, pu.arm, mat.steel);
 
   // Tines. Each is a strip turned to the camera that works out, for every pixel, what share of the frame the
   // round wire spent there. A slow swing draws a sharp steel wire, a fast one the blur a camera would record.
   const dyn = (n: number) => new THREE.InstancedBufferAttribute(new Float32Array(KEYS * n), n).setUsage(THREE.DynamicDrawUsage);
-  const swing = dyn(4), over = dyn(4), extra = dyn(4), hue = new THREE.InstancedBufferAttribute(new Float32Array(KEYS * 3), 3), pixel = { value: 0.0006 };
+  const swing = dyn(4), over = dyn(4), extra = dyn(4), rock = dyn(3), hue = new THREE.InstancedBufferAttribute(new Float32Array(KEYS * 3), 3), pixel = { value: 0.0006 };
   for (let i = 0; i < KEYS; i++) { zoneColor[zoneOf(i + LOW)].toArray(hue.array, i * 3); extra.setZ(i, i); }
-  const shape = `attribute vec4 aSwing; attribute vec4 aOver; attribute vec4 aExtra; attribute vec3 aHue; uniform sampler2D uShape; varying vec3 vHue; varying float vGlow; varying float vS;
-    vec4 shapeAt(float s){ return texture2D(uShape, vec2((s*16.+.5)/17., (aExtra.z+.5)/${KEYS}.)); }`;
-  const dress = (g: THREE.BufferGeometry) => { for (const [k, a] of [['aSwing', swing], ['aOver', over], ['aExtra', extra], ['aHue', hue]] as const) g.setAttribute(k, a); return g; };
+  const shape = `attribute vec4 aSwing; attribute vec4 aOver; attribute vec4 aExtra; attribute vec3 aHue; attribute vec3 aRock; uniform sampler2D uShape; uniform sampler2D uRock; varying vec3 vHue; varying float vGlow; varying float vS;
+    vec4 shapeAt(float s){ return texture2D(uShape, vec2((s*16.+.5)/17., (aExtra.z+.5)/${KEYS}.)); } float rockAt(float s){ return dot(aRock, texture2D(uRock, vec2((s*16.+.5)/17., (aExtra.z+.5)/${KEYS}.)).xyz); }`;
+  const dress = (g: THREE.BufferGeometry) => { for (const [k, a] of [['aSwing', swing], ['aOver', over], ['aExtra', extra], ['aHue', hue], ['aRock', rock]] as const) g.setAttribute(k, a); return g; };
   const strip = dress(new THREE.PlaneGeometry(2, 1, 1, 32).rotateX(-Math.PI / 2).translate(0, 0, -0.5));
   const tineMat = new S({ color: 0xf2f3f5, roughness: 0.24, metalness: 1, envMapIntensity: 2.4, emissive: 0x26282e, transparent: true, depthWrite: false, side: D });
   tineMat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uShape: tineShape, uPx: pixel });
+    Object.assign(s.uniforms, { uShape: wireA, uRock: wireB, uPx: pixel });
     const vary = 'varying vec3 vP; varying vec3 vF; varying vec2 vTh; varying float vSw; varying float vR; varying float vV; varying float vThin;';
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uPx;' + vary + shape).replace('#include <begin_vertex>', 'vec3 transformed=vec3(0.,0.,position.z);').replace('#include <project_vertex>', `
       float s=-position.z; vec4 sh=shapeAt(s); vS=s; vHue=aHue; vGlow=aSwing.w; vTh=vec2(aSwing.y,max(aSwing.z,aSwing.y+.02));
-      vec4 mvPosition=instanceMatrix*vec4(transformed,1.); mvPosition.y+=dot(aOver.xyz,sh.yzw)+aExtra.w*s; mvPosition.x+=aOver.w*sh.x; mvPosition=modelViewMatrix*mvPosition;
+      vec4 mvPosition=instanceMatrix*vec4(transformed,1.); mvPosition.y+=dot(aOver.xyz,sh.yzw)+rockAt(s); mvPosition.x+=aOver.w*sh.x; mvPosition=modelViewMatrix*mvPosition;
       vec3 T=normalize((modelViewMatrix*vec4(0.,0.,-1.,0.)).xyz), U=normalize((modelViewMatrix*vec4(0.,1.,0.,0.)).xyz), E=normalize(-mvPosition.xyz); vP=normalize(cross(T,E)); vF=cross(vP,T); if(dot(vF,E)<0.) vF=-vF;
       float k=dot(U,vP), px=-mvPosition.z*uPx, r=max(.0105,px*.6)+aExtra.x*abs(sh.y*k); vThin=.0105/r; vR=r; vSw=aSwing.x*sh.x*k; vV=position.x*(abs(vSw)+r+px); mvPosition.xyz+=vP*vV; gl_Position=projectionMatrix*mvPosition;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + vary + `varying vec3 vHue; varying float vGlow; varying float vS;
@@ -172,7 +173,7 @@ export function build() {
   const tine = inst(harpG, strip, tineMat, KEYS, false); tine.renderOrder = 4;
   // The space each tine is sweeping, as a faint glow.
   const fanMat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: D, uniforms: { uGain: { value: 1 }, uShape: tineShape },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: D, uniforms: { uGain: { value: 1 }, uShape: wireA, uRock: wireB },
     vertexShader: shape + `varying vec3 vN; varying vec3 vE; varying float vA;
       void main(){ float s=-position.z; vec4 sh=shapeAt(s); vS=s; vHue=aHue; vGlow=aSwing.w; float ry=abs(aSwing.x*sh.x)+abs(aExtra.y*sh.y)+.012, rx=.013+abs(aSwing.x*sh.x)*.08; vec4 p=instanceMatrix*vec4(0.,0.,position.z,1.); p.x+=position.x*rx; p.y+=position.y*ry;
       vN=normalize(normalMatrix*vec3(position.x/rx,position.y/ry,0.)); vec4 v=modelViewMatrix*p; vE=normalize(-v.xyz); vA=clamp(aSwing.w,0.,1.)*smoothstep(0.,.25,s)/(1.+ry*9.); gl_Position=projectionMatrix*v; }`,
@@ -180,8 +181,9 @@ export function build() {
       void main(){ float e=1.-abs(dot(normalize(vN),vE)); gl_FragColor=vec4(vHue*(.08+.8*e*e*e)*vA*uGain,1.); }`,
   });
   const fan = inst(harpG, dress(new THREE.CylinderGeometry(1, 1, 1, 20, 24, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5)), fanMat, KEYS, false); fan.receiveShadow = false; fan.renderOrder = 3;
-  // How much of each bending mode reaches the tuning spring.
-  const atSpring = tines.map(t => t.shape.map(q => { const x = t.spring / t.L * 16, k = Math.min(15, Math.floor(x)); return q[k] + (q[k + 1] - q[k]) * (x - k); }));
+  // How far each mode moves the tuning spring and the two mounts, per metre at the tip.
+  const read = (q: number[], u: number) => { const x = u * 16, k = Math.min(15, Math.max(0, Math.floor(x))); return q[k] + (q[k + 1] - q[k]) * (x - k); }, at = new Float32Array(8);
+  const atSpring = tines.map(t => t.shape.map(q => read(q, t.spring / t.L))), atMount = tines.map((t, i) => G.MOUNTS.map(m => t.bar.map(q => read(q, (118 + m) / (G.barEnd(i) - G.barStart(i))))));
 
   // Cover and name rail.
   const outer: [number, number][] = [[500, 236], [506, 140], [548, 40], [622, 20], [1010, 16], [1338, 70], [1338, 91], [1330, 91], [1330, 77], [1008, 24], [624, 28], [556, 46], [514, 142], [508, 236]];
@@ -208,12 +210,12 @@ export function build() {
       const [px, pz] = G.pin(i); put(balance, i, x, 0, 0); put(guide, i, x + px, Y(388), Z(pz)); put(punch, i, x + px, Y(390.9), Z(pz));
       put(flange, i, x, 0, 0);
       put(tine, i, x, Y(G.TINE_Y), Z(root(i)), 0, r, r, L); put(fan, i, x, Y(G.TINE_Y), Z(root(i)), 0, 1, 1, L);
-      put(springs, i, x, Y(92), Z(root(i) - 104)); put(springs, i + KEYS, x, Y(92), Z(root(i) - 44));
+      
       const z = Z(tip(i)) - reach[i], y = Y(G.TINE_Y) - setting(i).offset * 10;
       for (const p of [pole, bobbin, winding, stem]) put(p, i, x, y, z);
       tipM.setColorAt(i, col.copy(zoneColor[zoneOf(i + LOW)]).lerp(new THREE.Color(0x3a3230), 0.25)); winding.setColorAt(i, col.set(0xb8622e));
     }
-    for (const p of [guide, punch, balance, flange, tine, fan, springs, pole, bobbin, winding, stem]) p.instanceMatrix.needsUpdate = true;
+    for (const p of [guide, punch, balance, flange, tine, fan, pole, bobbin, winding, stem]) p.instanceMatrix.needsUpdate = true;
     tipM.instanceColor!.needsUpdate = true;
   };
 
@@ -226,7 +228,7 @@ export function build() {
         was[a] = p.press[i]; was[a + 1] = p.hammer[i]; was[a + 2] = drop; moving = true;
         const x = slot(i), rk = G.REST + G.DIP * p.press[i], rh = -G.SWING * p.hammer[i], u = i / 72, w = 0.112 - 0.05 * u; caps[i].rotation.x = rk; for (const m of [pedestal, pedFelt]) put(m, i, x, Y(PIVOT.key[1]), Z(PIVOT.key[0]), rk);
         o.position.set(x, Y(PIVOT.key[1]), Z(PIVOT.key[0])); o.rotation.set(rk, 0, 0); o.scale.setScalar(1); o.updateMatrix(); stick.setMatrixAt(i, o.matrix); stick.setVisibleAt(i, solo < 0 || solo === i);
-        put(hammer, i, x, Y(PIVOT.hammer[1]), Z(PIVOT.hammer[0]), rh); put(tipM, i, x, Y(PIVOT.hammer[1]), Z(PIVOT.hammer[0]), rh); if (i === solo && p.squash) { const base = (PIVOT.hammer[1] - 237) * K; tipM.setMatrixAt(i, o.matrix.multiply(m4.makeTranslation(0, base, 0)).multiply(m4.makeScale(1, 1 - p.squash / 0.0966, 1)).multiply(m4.makeTranslation(0, -base, 0))); }
+        put(hammer, i, x, Y(PIVOT.hammer[1]), Z(PIVOT.hammer[0]), rh); put(tipM, i, x, Y(PIVOT.hammer[1]), Z(PIVOT.hammer[0]), rh); if (i === solo && p.squash) { const base = (PIVOT.hammer[1] - 237) * K; tipM.setMatrixAt(i, o.matrix.multiply(m4.makeTranslation(0, base, 0)).multiply(m4.makeScale(1, 1 - p.squash / 0.12, 1)).multiply(m4.makeTranslation(0, -base, 0))); }
         put(arm, i, x, Y(PIVOT.damper[1]), Z(PIVOT.damper[0]), drop, w * 0.8); put(felt, i, x, Y(PIVOT.damper[1]), Z(PIVOT.damper[0]), drop, w * 0.8);
         // Bridle strap: from the hammer's heel to a hook on the damper arm.
         const ha = [(PIVOT.hammer[0] - 962) * K, (PIVOT.hammer[1] - 254) * K], da = [(PIVOT.damper[0] - 948) * K, (PIVOT.damper[1] - 188) * K];
@@ -234,17 +236,19 @@ export function build() {
         put(strap, i, x - 0.02, (y1 + y2) / 2, (z1 + z2) / 2, Math.atan2(z2 - z1, y2 - y1), 1, Math.hypot(y2 - y1, z2 - z1));
       }
       // Tine and tone bar: every mode where the slow clock has it, at one enlargement for the whole key.
-      const k = v.scale[i], n = i * 8, y1 = v.mean(i, 1) * k, y2 = v.mean(i, 2) * k, y3 = v.mean(i, 3) * k, side = v.mean(i, 4) * k, rock = v.shake(i) * k, first = v.mean(i, 0) * k;
-      swing.setXYZW(i, v.size[n] * k, v.from[n], v.to[n], p.glow[i]); over.setXYZW(i, y1, y2, y3, side); extra.setXYZW(i, (v.smear(i, 1) + v.smear(i, 2)) * k, v.size[n + 1] * k, i, rock);
-      for (let j = 0; j < 3; j++) barMove.value[i * 4 + j] = v.mean(i, 5 + j) * k; barMove.value[i * 4 + 3] = first;
+      const k = v.scale[i], n = i * 8, y = at; for (let m = 0; m < 8; m++) y[m] = v.mean(i, m) * k;
+      swing.setXYZW(i, v.size[n] * k, v.from[n], v.to[n], p.glow[i]); over.setXYZW(i, y[1], y[2], y[3], y[4]); extra.setXYZW(i, (v.smear(i, 1) + v.smear(i, 2)) * k, v.size[n + 1] * k, i, 0); rock.setXYZ(i, y[5], y[6], y[7]);
+      moveA.value.set(y.subarray(0, 4), i * 4); moveB.value.set(y.subarray(5, 8), i * 4); moveB.value[i * 4 + 3] = p.glow[i];
       if (p.glow[i] > 0.003) moving = true;
-      const q = atSpring[i], reach = tines[i].spring / tines[i].L; put(spring, i, slot(i) + side * q[0], Y(G.TINE_Y) + first * q[0] + y1 * q[1] + y2 * q[2] + y3 * q[3] + rock * reach, Z(root(i)) - tines[i].spring / 100);
-      barGlow.value[i] = p.glow[i]; caps[i].visible = solo < 0 || solo === i;
+      const lean = (c: number[]) => { let u = 0; for (let m = 0; m < 8; m++) if (m !== 4) u += y[m] * c[m]; return u; }; put(spring, i, slot(i) + y[4] * atSpring[i][0], Y(G.TINE_Y) + lean(atSpring[i]), Z(root(i)) - tines[i].spring / 100);
+      // The mounting springs stretch and shorten between the bar and the rail.
+      for (let j = 0; j < 2; j++) { const u = lean(atMount[i][j]); put(springs, i + j * KEYS, slot(i), Y(G.COIL_Y) + u / 2, Z(root(i) + G.MOUNTS[j]), 0, 1, Math.max(0.3, 1 + u / G.COIL), 1); }
+      caps[i].visible = solo < 0 || solo === i;
       const mt = caps[i].material as THREE.MeshStandardMaterial; mt.emissiveIntensity = p.press[i] * (G.isBlack(i) ? 0.5 : solo < 0 ? 0.16 : 0); mt.color.copy(G.isBlack(i) ? mat.ebony.color : mat.ivory.color); if (solo < 0) mt.color.lerp(col.copy(zoneColor[zoneOf(i + LOW)]).multiplyScalar(0.62), p.press[i] * 0.94);
       winding.setColorAt(i, col.set(0xb8622e).lerp(zoneColor[zoneOf(i + LOW)], Math.min(0.8, p.glow[i])).multiplyScalar(1 + p.glow[i] * 1.6));
     }
-    for (const m of [pedestal, pedFelt, hammer, tipM, arm, felt, strap, spring]) m.instanceMatrix.needsUpdate = true;
-    winding.instanceColor!.needsUpdate = true; swing.needsUpdate = over.needsUpdate = extra.needsUpdate = true;
+    for (const m of [pedestal, pedFelt, hammer, tipM, arm, felt, strap, spring, springs]) m.instanceMatrix.needsUpdate = true;
+    winding.instanceColor!.needsUpdate = true; swing.needsUpdate = over.needsUpdate = extra.needsUpdate = rock.needsUpdate = true;
     const lean = p.pedal * 0.045; bar.position.set(0, Y(195), Z(1118)); bar.rotation.x = lean; bar.children[0].position.set(0, -Y(195), -Z(1118)); treadle.rotation.x = 0.1 + p.pedal * 0.1; trap.position.y = (FLOOR + 0.37) / 2 + p.pedal * 0.05;
     dirty = false; return moving;
   }
@@ -261,9 +265,9 @@ export function build() {
     strap.visible = explode < 0.02;
   }
   function setSolo(i: number) {
-    solo = i; dirty = true; slabG.visible = i >= 0; caseG.visible = legsG.visible = nameG.visible = i < 0; for (const r of [...rails, ...beds, ...supports, bars, screws]) r.visible = i < 0;
+    solo = i; dirty = true; slabG.visible = i >= 0; caseG.visible = legsG.visible = nameG.visible = i < 0; for (const r of [...rails, ...beds, ...supports, bars]) r.visible = i < 0;
     if (soloBar) { harpG.remove(soloBar); soloBar = null; }
-    if (i >= 0) { slabG.position.x = slot(i); slab[2].position.z = Z(tip(i)); slab[1].position.z = Z(root(i)); soloBar = new THREE.Group(); soloBar.add(new THREE.Mesh(barFor([i]), barMat), new THREE.Mesh(G.merge(hardware(i)), mat.steel)); harpG.add(soloBar); }
+    if (i >= 0) { slabG.position.x = slot(i); slab[2].position.z = Z(tip(i)); slab[1].position.z = Z(root(i)); soloBar = new THREE.Group(); soloBar.add(new THREE.Mesh(barFor([i]), barMat)); harpG.add(soloBar); }
     fixed(); layout(e.explode, e.flip, e.lift);
   }
   let soloBar: THREE.Group | null = null;

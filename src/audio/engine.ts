@@ -3,7 +3,7 @@
 import scale from '../model/scale.json';
 import { FX, type Rig } from './fx.ts';
 
-export const LOW = 28, KEYS = 73, MODES = 5, BARS = 3; // tine: four vertical bending modes, one horizontal. Tone bar: three on its grommets
+export const LOW = 28, KEYS = 73, MODES = 8, BAR = 5; // Tine and tone bar move as one structure. Four modes live mostly in the wire, one is its sideways swing, and from BAR on three live mostly in the bar
 export type TineSpec = (typeof scale)[number];
 export const tines: TineSpec[] = scale;
 export type Voicing = { offset: number; gap: number; hardness: number };
@@ -13,10 +13,14 @@ export type Ev = { t: number; kind: 0 | 1 | 2; key: number; v: number };
 /** Hammer tip zones from the service manual, in 73-key numbering. */
 export const zoneOf = (midi: number) => { const k = midi - 20; return k <= 30 ? 0 : k <= 40 ? 1 : k <= 50 ? 2 : k <= 64 ? 3 : 4; };
 const STIFF = [9e5, 4e6, 1.5e7, 7e7, 2.6e8];
-const POWER = 1.8, HAMMER = 0.0045;
+/** The soft tips are felt over wood or rubber that packs down, so they harden more as the blow gets heavier. DENT is a middling squeeze in metres. */
+const POWER = [3.2, 2.9, 2.2, 1.9, 1.8], DENT = [7.2e-4, 5.2e-4, 3.3e-4, 2e-4, 1.2e-4], HAMMER = 0.0065;
+/** How much of the bar's rocking the pickup hears. It hangs on the same harp and follows the rest. Set against the 1977 recordings. */
+export const HEARS = 0.4;
 
 const wobble = (k: number, s: number) => { const x = Math.sin(k * 12.9898 + s * 78.233) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
-export const strikeSpeed = (v: number) => 0.13 + 1.45 * Math.pow(v, 1.5);
+/** Speed of the hammer as it lands, m/s. The spread over the keyboard is fitted to how bright each part of the 1977 recordings is. */
+export const strikeSpeed = (i: number, v: number) => (0.14 + 2.5 * Math.pow(v, 1.6)) * (i < 12 ? 0.55 + 0.45 * i / 12 : 1 - 0.55 * Math.min(1, (i - 12) / 46));
 /** Factory setting for each pickup, in metres: tine height above the pole and air gap. */
 export const setting = (i: number) => {
   const u = i / 72;
@@ -32,10 +36,12 @@ export function flux(u: number, w: number, gap: number) {
   return 0.25 * h * h;
 }
 
-/** Decay rates per second for each mode, fitted to a 1977 Stage 73. */
+/** Lost per swing: in the steel, in the rubber grommets while a note rings, and in the grommets when the whole bar rocks on them. */
+const STEEL = 3.3e-4, GROMMET = 6e-3, ROCKING = 1.2;
+/** Decay rates per second for each mode. The note's own decay follows from how much of it reaches the rubber; the wire's upper modes are fitted to a 1977 Stage 73. */
 export function losses(i: number) {
-  const m = i + LOW, a = 1.45 * 2 ** ((m - 29) / 22) * (1 + Math.max(0, m - 88) / 8) * (1 + 0.12 * wobble(i, 3)), b = 14 * 2 ** ((m - 29) / 12.5);
-  return [a, b, b * 2.6, b * 5, a * 1.35].map(x => x / 8.686);
+  const m = i + LOW, t = tines[i], w = (j: number) => Math.PI * t.f[j], a = w(0) * (STEEL + GROMMET * t.rubber[0]) * (1 + 0.12 * wobble(i, 3)), b = 14 * 2 ** ((m - 29) / 12.5) / 8.686;
+  return t.f.map((_, j) => j === 0 ? a : j === 4 ? a * 1.35 : j < 4 ? b * [0, 1, 2.6, 5][j] : w(j) * (0.004 + ROCKING * t.rubber[j]));
 }
 
 /** The frame the harp is bolted to: resonances heard on many different keys in the 1977 recordings
@@ -44,8 +50,10 @@ const FRAME = [
   [68, 14, 0.4, 0.5], [128, 20, 1.2, 0.8], [146, 22, 1.5, 1], [184, 25, 1.9, 1.1], [206, 28, 1.6, 1.1], [247, 34, 1.7, 1.2], [269, 38, 1.6, 1.2], [331, 48, 2.4, 1.1], [480, 60, 8, 1], [560, 75, 8.5, 0.9], [672, 90, 7.5, 0.8], [905, 110, 3.4, 0.7], [1257, 150, 2.2, 0.6], [1460, 170, 1.8, 0.5],
   [760, 420, 0, 2.2], [1750, 800, 0, 2.6], [3100, 1300, 0, 1.7],
 ], AIR = 14, BLOCK = 256;
+/** Moving mass of the harp's rails in kilograms, an estimate. It decides how much one tone generator shakes the others. */
+const RAILS = 6;
 /** Overall level of the knock through the pickups and through the air. */
-const FELT = 1.0, HEARD = 1.0;
+const FELT = 0.8, HEARD = 1.0;
 type Thud = { at: number; n: number; peak: number; key: number };
 
 /** Trim that evens out loudness from key to key, filled in by tools/voice.ts. */
@@ -77,9 +85,9 @@ export class Engine {
   private last = new Float64Array(KEYS); private lift = new Float64Array(KEYS);
   private hx = new Float64Array(KEYS); private hv = new Float64Array(KEYS); private contact = new Int32Array(KEYS);
   private felt = new Float64Array(MODES);
-  /** Tone bars: position and velocity of each mode, in the same form as the tines. */
-  b = new Float64Array(KEYS * BARS); bp = new Float64Array(KEYS * BARS); private shaking = new Uint8Array(KEYS);
-  private bc = new Float64Array(KEYS * BARS); private bs = new Float64Array(KEYS * BARS); private bk = new Float64Array(KEYS * BARS); private bt = new Float64Array(KEYS * BARS);
+  private shaking = new Uint8Array(KEYS);
+  /** Tines nobody struck, undamped by the pedal or a held key: the rails pass them a little of everything else that moves. */
+  private hq = new Float64Array(KEYS); private hp = new Float64Array(KEYS); private hc = new Float64Array(KEYS); private hs = new Float64Array(KEYS); private hk = new Float64Array(KEYS); private hw = new Float64Array(KEYS); private give = new Float64Array(KEYS * MODES); private rail = new Float64Array(BLOCK); private open = false; private stirred = false;
   /** When each key was last struck, on this engine's clock. */
   struck = new Float64Array(KEYS).fill(-1e3); private clock = 0;
   // Height, gap and knock glide to their settings: the value at the start of a block and its change per step.
@@ -99,23 +107,20 @@ export class Engine {
     for (let i = 0; i < KEYS; i++) {
       const t = tines[i], loss = losses(i);
       for (let m = 0; m < MODES; m++) {
-        const o = i * MODES + m, src = m === 4 ? 0 : m;
-        const f = m === 4 ? t.f0 * (1 + 0.00055 + 0.0004 * wobble(i, 4)) : t.f0 * t.ratio[m];
-        const quiet = f > this.sr * 0.45 ? 0 : 1;
+        const o = i * MODES + m, f = t.f[m], quiet = f > this.sr * 0.45 ? 0 : 1;
         for (const [n, c, s] of [[1, this.c, this.s], [4, this.c4, this.s4]] as const) {
           const w = 2 * Math.PI * f / (this.over * n), r = Math.exp(-loss[m] / (this.over * n));
           c[o] = r * Math.cos(w); s[o] = r * Math.sin(w);
         }
-        this.kick[o] = quiet * t.hit[src] / (t.mass[src] * 2 * Math.PI * f) * (m === 4 ? 0.07 + 0.05 * wobble(i, 5) : 1);
+        this.kick[o] = quiet * t.hit[m] / (t.mass[m] * 2 * Math.PI * f) * (m === 4 ? 0.07 + 0.05 * wobble(i, 5) : 1);
+        // The grommets push on the rails, and above a few hertz those move like a free mass.
+        this.give[o] = m === 4 ? 0 : -quiet * t.push[m] / (RAILS * (2 * Math.PI * f) ** 2);
       }
-      for (let j = 0; j < BARS; j++) {
-        const o = i * BARS + j, w = 2 * Math.PI * t.bar.f[j], a = w / this.over, d = Math.exp(-t.bar.loss[j] / this.over);
-        this.bc[o] = d * Math.cos(a); this.bs[o] = d * Math.sin(a); this.bk[o] = t.bar.kick[j] / w; this.bt[o] = t.bar.tip[j];
-      }
-      FRAME.forEach((_, k) => { this.weight[k * KEYS + i] = 0.62 + 0.38 * Math.cos(Math.PI * (k % 7 + 1) * i / 72 + k * 1.3); });
+      const w = 2 * Math.PI * t.f[0], e = Math.exp(-loss[0] / sr); this.hc[i] = e * Math.cos(w / sr); this.hs[i] = e * Math.sin(w / sr); this.hk[i] = t.push[0] / (t.mass[0] * w * sr); this.hw[i] = w;
+      FRAME.forEach((_, k) => { this.weight[k * KEYS + i] = (0.62 + 0.38 * Math.cos(Math.PI * (k % 7 + 1) * i / 72 + k * 1.3)) * (k > 6 && k < 12 ? 1 + 1.6 * Math.min(1, Math.max(0, (46 - i) / 10)) : 1); /* the long bass and middle bars pass on more of the clatter */ });
     }
     FRAME.forEach(([f, d], k) => { const a = 2 * Math.PI * f / sr, e = Math.exp(-d / sr); this.fc[k] = e * Math.cos(a); this.fs[k] = e * Math.sin(a); });
-    for (let m = 0; m < MODES; m++) this.felt[m] = [55, 160, 320, 500, 70][m];
+    for (let m = 0; m < MODES; m++) this.felt[m] = [55, 160, 320, 500, 70, 25, 60, 60][m];
     this.revoice();
   }
 
@@ -158,14 +163,14 @@ export class Engine {
   play(on: boolean) { this.playing = on; if (!on) this.allOff(); }
   allOff() { this.held.fill(0); this.pedal = 0; }
   /** Silence everything at once, for a hard stop. */
-  hush() { this.allOff(); this.q.fill(0); this.p.fill(0); this.b.fill(0); this.bp.fill(0); this.frame.fill(0); this.thuds = []; this.burst = this.rattle = 0; this.live.fill(0); this.shaking.fill(0); this.contact.fill(0); }
+  hush() { this.allOff(); this.q.fill(0); this.p.fill(0); this.hq.fill(0); this.hp.fill(0); this.frame.fill(0); this.thuds = []; this.burst = this.rattle = 0; this.live.fill(0); this.shaking.fill(0); this.contact.fill(0); }
 
   down(key: number, v: number) {
     const i = key - LOW; if (i < 0 || i >= KEYS) return;
-    if (!this.live[i]) this.last[i] = flux(this.off[i] + this.now[0], 0, this.gap[i] * this.now[1]);
+    if (!this.live[i]) { const o = i * MODES; this.q[o] = this.hq[i]; this.p[o] = this.hp[i]; this.hq[i] = this.hp[i] = 0; this.last[i] = flux(this.off[i] + this.now[0] + this.q[o], 0, this.gap[i] * this.now[1]); }
     this.held[i] = 1; this.live[i] = 1; this.strikes[i]++; this.velocity[i] = v; this.force[i] = 0; this.struck[i] = this.time;
-    this.hv[i] = strikeSpeed(v) * Math.min(1, 0.72 + i * 0.014);
-    let y = 0; for (let m = 0; m < 4; m++) y += tines[i].hit[m] * this.q[i * MODES + m];
+    this.hv[i] = strikeSpeed(i, v);
+    let y = 0; for (let m = 0; m < MODES; m++) if (m !== 4) y += tines[i].hit[m] * this.q[i * MODES + m];
     this.hx[i] = Math.min(0, y); this.contact[i] = 1; this.shaking[i] = 1; this.focus = i;
     // The key lands on its felt just after the hammer lands on the tine.
     this.thuds.push({ at: this.clock + Math.round(this.sr * (0.003 + 0.012 * (1 - v))), n: Math.round(this.sr * (0.0035 + 0.0035 * (1 - v))), peak: 5 + 38 * v * v, key: i });
@@ -178,26 +183,26 @@ export class Engine {
 
   /** One struck tine, n oversampled steps, added into the bus. The hammer is integrated in quarter steps. */
   private strike(i: number, bus: Float64Array, n: number) {
-    const { q, p, c4, s4, kick } = this, o = i * MODES, t = tines[i], K = STIFF[zoneOf(i + LOW)] * 2 ** (this.voicing.hardness * 1.6), dt = 1 / (this.over * 4);
-    let x = 0, end = 0; const f1 = this.force1, o3 = i * BARS;
+    const { q, p, c4, s4, kick } = this, o = i * MODES, t = tines[i], zone = zoneOf(i + LOW), P = POWER[zone], K = STIFF[zone] * DENT[zone] ** (1.8 - P) * 2 ** (this.voicing.hardness * 1.6), dt = 1 / (this.over * 4);
+    let x = 0, end = 0; const f1 = this.force1;
     for (; x < n && this.contact[i]; x++) {
       let push = 0;
       for (let k = 0; k < 4; k++) {
         let y = 0;
         for (let m = 0; m < MODES; m++) {
           const a = q[o + m], b = p[o + m], c = c4[o + m], s = s4[o + m];
-          q[o + m] = a * c + b * s; p[o + m] = b * c - a * s; if (m < 4) y += t.hit[m] * q[o + m];
+          q[o + m] = a * c + b * s; p[o + m] = b * c - a * s; if (m !== 4) y += t.hit[m] * q[o + m];
         }
         this.hx[i] += this.hv[i] * dt;
         const d = this.hx[i] - y; this.push = 0;
         if (d > 0) {
-          const F = K * Math.pow(d, POWER); this.push = F; push += F * dt; if (F > this.force[i]) this.force[i] = F;
+          const F = K * Math.pow(d, P); this.push = F; push += F * dt; if (F > this.force[i]) this.force[i] = F;
           this.hv[i] -= F / HAMMER * dt;
           for (let m = 0; m < MODES; m++) p[o + m] += kick[o + m] * F * dt;
         }
       }
-      // The root passes the blow on to the tone bar and, through the grommets, to the frame.
-      if (push) { for (let j = 0; j < BARS; j++) this.bp[o3 + j] += this.bk[o3 + j] * push; f1[x >> 1] += push; end = (x >> 1) + 1; }
+      // The blow also reaches the frame. The tone bar needs no help: every mode it shares with the tine was just struck.
+      if (push) { f1[x >> 1] += push; end = (x >> 1) + 1; }
       if (++this.contact[i] > this.over * 0.014 || (this.hv[i] < 0 && this.hx[i] < -0.004)) this.contact[i] = 0;
       this.ring(i, bus, x, x + 1, false);
     }
@@ -206,41 +211,54 @@ export class Engine {
   }
   /** Free vibration, damper and pickup. */
   private ring(i: number, bus: Float64Array, from: number, to: number, turn: boolean) {
-    const { q, p, c, s } = this, o = i * MODES, t = tines[i];
-    let q0 = q[o], q1 = q[o + 1], q2 = q[o + 2], q3 = q[o + 3], q4 = q[o + 4], p0 = p[o], p1 = p[o + 1], p2 = p[o + 2], p3 = p[o + 3], p4 = p[o + 4];
-    const c0 = c[o], c1 = c[o + 1], c2 = c[o + 2], c3 = c[o + 3], c4 = c[o + 4], s0 = s[o], s1 = s[o + 1], s2 = s[o + 2], s3 = s[o + 3], s4 = s[o + 4];
-    const high = Math.abs(q2) + Math.abs(p2) + Math.abs(q3) + Math.abs(p3) > 1e-9;
-    const target = this.held[i] ? 0 : Math.max(0, 1 - this.pedal * 1.6), k = 1 / this.over, F = this.felt;
-    const glide = this.gliding, shake = this.shaking[i], bo = i * BARS, { b: bq, bp, bc, bs, bt } = this;
-    let off = this.off[i] + this.now[0] + this.by[0] * from, gg = (this.gap[i] * (this.now[1] + this.by[1] * from)) ** 2, kn = this.now[2] * FELT + this.by[2] * FELT * from, yb = 0;
-    if (shake) for (let j = 0; j < BARS; j++) yb += bt[bo + j] * bq[bo + j];
+    const { q, p, c, s, give, rail } = this, o = i * MODES, t = tines[i];
+    let q0 = q[o], q1 = q[o + 1], q2 = q[o + 2], q3 = q[o + 3], q4 = q[o + 4], q5 = q[o + 5], q6 = q[o + 6], q7 = q[o + 7], p0 = p[o], p1 = p[o + 1], p2 = p[o + 2], p3 = p[o + 3], p4 = p[o + 4], p5 = p[o + 5], p6 = p[o + 6], p7 = p[o + 7];
+    const c0 = c[o], c1 = c[o + 1], c2 = c[o + 2], c3 = c[o + 3], c4 = c[o + 4], c5 = c[o + 5], c6 = c[o + 6], c7 = c[o + 7], s0 = s[o], s1 = s[o + 1], s2 = s[o + 2], s3 = s[o + 3], s4 = s[o + 4], s5 = s[o + 5], s6 = s[o + 6], s7 = s[o + 7];
+    const high = Math.abs(q2) + Math.abs(p2) + Math.abs(q3) + Math.abs(p3) > 1e-9, shake = this.shaking[i] === 1, open = this.open, g0 = give[o], g5 = give[o + 5], g6 = give[o + 6], g7 = give[o + 7];
+    const target = this.held[i] ? 0 : Math.max(0, 1 - this.pedal * 1.6), k = 1 / this.over, F = this.felt, glide = this.gliding;
+    let off = this.off[i] + this.now[0] + this.by[0] * from, gg = (this.gap[i] * (this.now[1] + this.by[1] * from)) ** 2, kn = (this.now[2] + this.by[2] * from) * HEARS;
     const gain = this.gain[i], out = gain * this.over * 2.4e-4, bare = this.listen === 0;
-    const v0 = t.f0 * 0.05 * Math.sqrt(gain), v1 = v0 * t.ratio[1], v2 = v0 * t.ratio[2];
+    const v0 = t.f0 * 0.05 * Math.sqrt(gain), v1 = v0 * t.f[1] / t.f0, v2 = v0 * t.f[2] / t.f0;
     let lift = this.lift[i], last = this.last[i], z = 0;
     for (let x = from; x < to; x++) {
       if (glide) { // moving the tine is not vibration, so take the flux it had a moment ago in the new position
-        off += this.by[0]; gg = (this.gap[i] * (this.now[1] + this.by[1] * (x + 1))) ** 2; kn += this.by[2] * FELT;
-        last = flux(q0 + q1 + q2 + q3 + yb * kn + off, q4, Math.sqrt(gg));
+        off += this.by[0]; gg = (this.gap[i] * (this.now[1] + this.by[1] * (x + 1))) ** 2; kn += this.by[2] * HEARS;
+        last = flux(q0 + q1 + q2 + q3 + (q5 + q6 + q7) * kn + off, q4, Math.sqrt(gg));
       }
-      if (shake) { yb = 0; for (let j = bo; j < bo + BARS; j++) { z = bq[j] * bc[j] + bp[j] * bs[j]; bp[j] = bp[j] * bc[j] - bq[j] * bs[j]; bq[j] = z; yb += bt[j] * z; } }
       if (turn) {
         z = q0 * c0 + p0 * s0; p0 = p0 * c0 - q0 * s0; q0 = z;
         z = q1 * c1 + p1 * s1; p1 = p1 * c1 - q1 * s1; q1 = z;
         z = q4 * c4 + p4 * s4; p4 = p4 * c4 - q4 * s4; q4 = z;
         if (high) { z = q2 * c2 + p2 * s2; p2 = p2 * c2 - q2 * s2; q2 = z; z = q3 * c3 + p3 * s3; p3 = p3 * c3 - q3 * s3; q3 = z; }
+        if (shake) { z = q5 * c5 + p5 * s5; p5 = p5 * c5 - q5 * s5; q5 = z; z = q6 * c6 + p6 * s6; p6 = p6 * c6 - q6 * s6; q6 = z; z = q7 * c7 + p7 * s7; p7 = p7 * c7 - q7 * s7; q7 = z; }
       }
       lift += (target - lift) * 0.0016;
       if (lift > 1e-4) {
         const d = lift * k; z = 1 - d * F[0]; q0 *= z; p0 *= z; z = 1 - d * F[1]; q1 *= z; p1 *= z; z = 1 - d * F[4]; q4 *= z; p4 *= z;
         if (high) { z = 1 - d * F[2]; q2 *= z; p2 *= z; z = 1 - d * F[3]; q3 *= z; p3 *= z; }
+        if (shake) { z = 1 - d * F[5]; q5 *= z; p5 *= z; z = 1 - d * F[6]; q6 *= z; p6 *= z; q7 *= z; p7 *= z; }
       }
+      if (open && x & 1) rail[x >> 1] += g0 * q0 + g5 * q5 + g6 * q6 + g7 * q7;
       // flux(), inlined
-      const u = q0 + q1 + q2 + q3 + yb * kn + off, g = gg + 0.35 * q4 * q4, a = u + POLE, b = u - POLE, h = a / Math.sqrt(a * a + g) - b / Math.sqrt(b * b + g), f = 0.25 * h * h;
+      const u = q0 + q1 + q2 + q3 + (q5 + q6 + q7) * kn + off, g = gg + 0.35 * q4 * q4, a = u + POLE, b = u - POLE, h = a / Math.sqrt(a * a + g) - b / Math.sqrt(b * b + g), f = 0.25 * h * h;
       const e = (f - last) * out; last = f;
       bus[x] += bare ? p0 * v0 + p1 * v1 + p2 * v2 : e;
     }
     this.lift[i] = lift; this.last[i] = last;
-    q[o] = q0; q[o + 1] = q1; q[o + 2] = q2; q[o + 3] = q3; q[o + 4] = q4; p[o] = p0; p[o + 1] = p1; p[o + 2] = p2; p[o + 3] = p3; p[o + 4] = p4;
+    q[o] = q0; q[o + 1] = q1; q[o + 2] = q2; q[o + 3] = q3; q[o + 4] = q4; q[o + 5] = q5; q[o + 6] = q6; q[o + 7] = q7; p[o] = p0; p[o + 1] = p1; p[o + 2] = p2; p[o + 3] = p3; p[o + 4] = p4; p[o + 5] = p5; p[o + 6] = p6; p[o + 7] = p7;
+  }
+  private slopeAt(i: number, end: number) { const o = this.off[i] + this.now[0] + this.by[0] * end, g = this.gap[i] * (this.now[1] + this.by[1] * end), d = 2e-5; return (flux(o + d, 0, g) - flux(o - d, 0, g)) / (2 * d); }
+  /** Tines that were never struck, shaken through the rails. Their swing is far too small to leave the straight part of the flux curve. */
+  private sympathy(bus: Float64Array, n: number) {
+    const { hq, hp, rail } = this, bare = this.listen === 0; this.stirred = false;
+    for (let i = 0; i < KEYS; i++) {
+      if (this.live[i]) continue; const free = this.held[i] === 1 || this.pedal > 0.6; let u = hq[i], v = hp[i];
+      if (!(free && this.open) && Math.abs(u) + Math.abs(v) < 1e-10) { hq[i] = hp[i] = 0; continue; }
+      const felt = free ? 1 : 1 - this.felt[0] / this.sr, c = this.hc[i] * felt, s = this.hs[i] * felt, k = this.hk[i], g = Math.sqrt(this.gain[i]), a = bare ? tines[i].f0 * 0.05 * g : this.slopeAt(i, 0) * this.hw[i] * this.gain[i] * 2.4e-4, b = bare || !this.gliding ? 0 : (this.slopeAt(i, n * 2) * this.hw[i] * this.gain[i] * 2.4e-4 - a) / n;
+      for (let x = 0; x < n; x++) { const z = u * c + v * s; v = v * c - u * s + rail[x] * k; u = z; const e = v * (a + b * x); bus[x * 2] += e; bus[x * 2 + 1] += e; }
+      hq[i] = u; hp[i] = v; this.stirred = true;
+    }
+    rail.fill(0, 0, n);
   }
 
   private bus = new Float64Array(BLOCK * 2);
@@ -261,8 +279,9 @@ export class Engine {
   }
   private chunk(L: Float32Array, R: Float32Array, at: number, n: number) {
     const { hist, bus, into, frame, air } = this, stages = this.listen >= 2, sr = this.sr, B = FRAME.length;
-    bus.fill(0, 0, n * 2); this.glide(n * 2);
+    bus.fill(0, 0, n * 2); this.glide(n * 2); this.open = this.pedal > 0.6; for (let i = 0; i < KEYS && !this.open; i++) if (this.held[i] && !this.live[i]) this.open = true;
     for (let i = 0; i < KEYS; i++) if (this.live[i]) { if (this.contact[i]) this.strike(i, bus, n * 2); else this.ring(i, bus, 0, n * 2, true); }
+    if (this.open || this.stirred) this.sympathy(bus, n);
     // Keys landing on felt, as short pushes on the frame.
     if (this.thuds.length) {
       for (const t of this.thuds) for (let x = Math.max(0, t.at - this.clock), e = Math.min(n, t.at + t.n - this.clock); x < e; x++) { const f = t.peak * Math.sin(Math.PI * (this.clock + x - t.at + 0.5) / t.n) / sr; for (let k = 0; k < AIR; k++) into[k * BLOCK + x] += f * this.weight[k * KEYS + t.key] * (k ? 1 : 2.5); this.rattle = 1; }
@@ -297,21 +316,24 @@ export class Engine {
     for (let j = 0; j < 3; j++) { this.now[j] += this.by[j] * n * 2; this.by[j] = 0; } this.slope += this.slopeBy * n * 2; this.slopeBy = 0;
     this.clock += n; this.time = this.clock / sr;
     for (let i = 0; i < KEYS; i++) if (this.live[i] && !this.contact[i]) {
-      if (this.shaking[i]) { let e = 0; for (let j = i * BARS; j < i * BARS + BARS; j++) e += Math.abs(this.b[j]) + Math.abs(this.bp[j]); if (e < 2e-10) { this.shaking[i] = 0; for (let j = i * BARS; j < i * BARS + BARS; j++) this.b[j] = this.bp[j] = 0; } }
+      const o = i * MODES; if (this.shaking[i]) { let e = 0; for (let m = o + BAR; m < o + MODES; m++) e += Math.abs(this.q[m]) + Math.abs(this.p[m]); if (e < 2e-9) { this.shaking[i] = 0; for (let m = o + BAR; m < o + MODES; m++) this.q[m] = this.p[m] = 0; } }
       // Put tines to sleep once they are inaudible.
-      if (this.amp(i) < 2e-8 * (1 + 40 * i / 72) && !this.shaking[i]) { this.live[i] = 0; for (let m = 0; m < MODES; m++) this.q[i * MODES + m] = this.p[i * MODES + m] = 0; }
+      if (this.amp(i) < 2e-8 * (1 + 40 * i / 72) && !this.shaking[i]) { this.live[i] = 0; for (let m = o; m < o + MODES; m++) this.q[m] = this.p[m] = 0; }
     }
   }
   private quietly = 0.35;
-  /** Every mode's position and velocity, tines then tone bars, so the page can draw the motion at any speed. */
+  /** Every mode's position and velocity, so the page can draw the motion at any speed. */
   state(out: Float32Array, at = 0) {
-    out.set(this.q, at); out.set(this.p, at += KEYS * MODES); out.set(this.b, at += KEYS * MODES); out.set(this.bp, at += KEYS * BARS); at += KEYS * BARS;
-    for (let i = 0; i < KEYS; i++) out[at + i] = this.time - this.struck[i]; // seconds since the last strike
+    out.set(this.q, at); out.set(this.p, at + KEYS * MODES);
+    for (let i = 0; i < KEYS; i++) { if (!this.live[i]) { out[at + i * MODES] = this.hq[i]; out[at + (KEYS + i) * MODES] = this.hp[i]; } out[at + KEYS * MODES * 2 + i] = this.time - this.struck[i]; } // seconds since the last strike
   }
   /** Tip amplitude in metres for one mode. */
   mode(i: number, m: number) { const o = i * MODES + m; return Math.hypot(this.q[o], this.p[o]); }
   amp(i: number) { return this.mode(i, 0) + this.mode(i, 1); }
-  tip(i: number) { const o = i * MODES; return this.q[o] + this.q[o + 1] + this.q[o + 2] + this.q[o + 3]; }
+  /** Where the end of the tine is, in metres: every upright mode moves it. */
+  tip(i: number) { let y = 0; for (let m = 0; m < MODES; m++) if (m !== 4) y += this.q[i * MODES + m]; return y; }
+  /** Swing of a tine nobody struck. */
+  halo(i: number) { return Math.hypot(this.hq[i], this.hp[i]); }
 }
 
 export type Trace = { dt: number; force: Float32Array; hammer: Float32Array; tip: Float32Array; second: Float32Array; volt: Float32Array; modes: Float32Array; peak: number; contact: number; speed: number; swing: number };
@@ -319,11 +341,11 @@ export type Trace = { dt: number; force: Float32Array; hammer: Float32Array; tip
 export function trace(key: number, v: number, voicing: Voicing, knock = 1, span = 0.045): Trace {
   const sr = 48000, e = new Engine(sr), i = key - LOW, n = Math.round(span * sr * 2), bus = new Float64Array(1), x = e as unknown as { strike(i: number, b: Float64Array, n: number): void; ring(i: number, b: Float64Array, a: number, z: number, t: boolean): void; contact: Int32Array; hx: Float64Array };
   e.knock = knock; e.setVoicing(voicing); e.tap = 1; e.down(key, v);
-  const o: Trace = { dt: 1 / (sr * 2), force: new Float32Array(n), hammer: new Float32Array(n), tip: new Float32Array(n), second: new Float32Array(n), volt: new Float32Array(n), modes: new Float32Array(n * 8), peak: 0, contact: 0, speed: strikeSpeed(v) * Math.min(1, 0.72 + i * 0.014), swing: 0 };
+  const o: Trace = { dt: 1 / (sr * 2), force: new Float32Array(n), hammer: new Float32Array(n), tip: new Float32Array(n), second: new Float32Array(n), volt: new Float32Array(n), modes: new Float32Array(n * MODES), peak: 0, contact: 0, speed: strikeSpeed(i, v), swing: 0 };
   let last = 0;
   for (let k = 0; k < n; k++) {
     bus[0] = 0; if (x.contact[i]) x.strike(i, bus, 1); else { x.ring(i, bus, 0, 1, true); e.push = 0; }
-    o.force[k] = e.push; if (e.push > 0) last = k; o.hammer[k] = x.hx[i]; o.tip[k] = e.tip(i); o.second[k] = e.q[i * MODES + 1]; o.volt[k] = bus[0]; for (let m = 0; m < MODES; m++) o.modes[k * 8 + m] = e.q[i * MODES + m]; for (let j = 0; j < BARS; j++) o.modes[k * 8 + MODES + j] = e.b[i * BARS + j];
+    o.force[k] = e.push; if (e.push > 0) last = k; o.hammer[k] = x.hx[i]; o.tip[k] = e.tip(i); o.second[k] = e.q[i * MODES + 1]; o.volt[k] = bus[0]; for (let m = 0; m < MODES; m++) o.modes[k * MODES + m] = e.q[i * MODES + m];
     o.peak = Math.max(o.peak, e.push); o.swing = Math.max(o.swing, Math.abs(o.tip[k]));
   }
   o.contact = last * o.dt; return o;

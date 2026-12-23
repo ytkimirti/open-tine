@@ -12,7 +12,7 @@ export const STRIKE = 802, TINE_Y = 135;
 export const PIVOT = { key: [565, 397], hammer: [985, 278], damper: [1180, 266] } as const;
 export const REST = -0.053, DIP = 0.046, SWING = 0.3625, CLEAR = 0.062;
 /** Where each tine leaves its generator and where it ends, along the drawing's axis. */
-export const root = (i: number) => STRIKE - tines[i].strike / 0.46;
+export const root = (i: number) => STRIKE - Math.max(14, tines[i].strike / 0.46); // the hammer tip needs that much room beside the block
 export const tip = (i: number) => root(i) + tines[i].L / 0.46;
 const BLACK = [1, 3, 6, 8, 10];
 export const isBlack = (i: number) => BLACK.includes((i + LOW) % 12);
@@ -47,7 +47,8 @@ export const hammer = () => prof([[749, 236], [775, 236], [783, 298], [806, 304]
     [[755, 243], [770, 243], [772, 262], [755, 262]], [[755, 268], [773, 268], [776, 292], [756, 292]], [[758, 299], [778, 301], [800, 311], [800, 329], [779, 327], [761, 314]],
     [[808, 311], [836, 302], [836, 325], [808, 330]], [[843, 299], [871, 289], [871, 318], [843, 324]], [[878, 287], [906, 277], [906, 309], [878, 316]], [[913, 274], [943, 264], [943, 303], [913, 308]]],
 });
-export const hammerTip = () => prof([[751, 216], [774, 219], [774, 237], [751, 237]], 0.092, { at: PIVOT.hammer, bevel: 0.006 });
+/** Cut on the slant, so its face lies flat against the tine when the hammer is up. */
+export const hammerTip = () => prof([[753, 215.3], [775, 207], [775, 237], [751, 237]], 0.092, { at: PIVOT.hammer, bevel: 0.006 });
 export const flange = () => merge([prof([[965, 254], [1030, 254], [1036, 262], [1036, 288], [1000, 288], [992, 268], [965, 268]], 0.03, { bevel: 0.004 }).translate(0.052, 0, 0), prof([[1005, 256], [1036, 256], [1036, 290], [1005, 290]], PITCH * 0.98)]);
 export const damperArm = () => {
   const top: P[] = [[1186, 262], [1120, 236], [1040, 206], [955, 186], [880, 166], [848, 158], [818, 155]], low = top.map(([x, y]) => [x - 1, y + 3] as P).reverse();
@@ -99,24 +100,45 @@ function bevelBox(g: THREE.BufferGeometry) { // soften the top edges of a sharp 
   c.computeVertexNormals(); return merge([a, c]);
 }
 
-/** Loft a rectangle through stations: position, width, height, twist. */
-function loft(st: { p: [number, number, number]; w: number; h: number; a: number }[]) {
-  const pos: number[] = [], ring = st.map(({ p, w, h, a }) => ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as P[]).map(([u, v]) => { const x = u * w / 2, y = v * h / 2, c = Math.cos(a), s = Math.sin(a); return [p[0] + x * c - y * s, p[1] + x * s + y * c, p[2]]; }));
-  const q = (a: number[], b: number[], c: number[], d: number[]) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
-  for (let i = 0; i + 1 < ring.length; i++) for (let j = 0; j < 4; j++) { const k = (j + 1) % 4; q(ring[i][j], ring[i][k], ring[i + 1][k], ring[i + 1][j]); }
-  const e = ring[ring.length - 1]; q(ring[0][3], ring[0][2], ring[0][1], ring[0][0]); q(e[0], e[1], e[2], e[3]);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals(); return g;
+/** Loft a flat bar with softened edges through stations: height above the case floor, position along the harp, twist. */
+function loft(st: { y: number; z: number; a: number }[], w: number, h: number, r: number) {
+  const edge: P[] = []; for (const [cx, cy, from] of [[1, -1, -90], [1, 1, 0], [-1, 1, 90], [-1, -1, 180]]) for (let k = 0; k <= 3; k++) { const t = (from + k * 30) * Math.PI / 180; edge.push([cx * (w / 2 - r) + r * Math.cos(t), cy * (h / 2 - r) + r * Math.sin(t)]); }
+  const n = edge.length, pos: number[] = [], idx: number[] = [];
+  for (const { y, z, a } of st) for (const [u, v] of edge) pos.push(u * Math.cos(a) - v * Math.sin(a), y + u * Math.sin(a) + v * Math.cos(a), z);
+  for (let i = 0; i + 1 < st.length; i++) for (let j = 0; j < n; j++) { const k = (j + 1) % n, p = i * n; idx.push(p + j, p + k, p + n + k, p + j, p + n + k, p + n + j); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals();
+  const cap = (at: number, flip: boolean) => { const c = new THREE.BufferGeometry(), q: number[] = [], v = (j: number) => pos.slice((at * n + j) * 3, (at * n + j) * 3 + 3); for (let j = 1; j + 1 < n; j++) q.push(...v(0), ...v(flip ? j + 1 : j), ...v(flip ? j : j + 1)); c.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); c.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(q.length / 3 * 2), 2)); c.computeVertexNormals(); return c; };
+  return merge([g, cap(0, true), cap(st.length - 1, false)]);
 }
-/** Tone bar lengths step down in groups, like the factory's stamped blanks. */
-export const barEnd = (i: number) => root(i) + [[8, 345], [16, 322], [24, 290], [32, 258], [41, 222], [50, 186], [59, 152], [73, 118]].find(g => i < g[0])![1];
-export const barStart = (i: number) => root(i) - 118;
+/** Tone bars, as long as tools/scale.ts found them to be. They start behind the root, over the rail. */
+export const barStart = (i: number) => root(i) - 118, barEnd = (i: number) => root(i) + tines[i].front / 0.46;
+/** Up to B above middle C the bar turns to stand on edge. Higher up it stays flat. */
+export const twisted = (i: number) => i < 47;
+const BAR_Y = 79.7, THICK = 3.4 / 0.46, UNDER = BAR_Y + THICK / 2, OVER = BAR_Y - THICK / 2;
+export const MOUNTS = [-104, -44] as const, RAIL_TOP = 105;
+/** Length of a mounting spring at rest, world units. */
+export const COIL = (RAIL_TOP - UNDER) * K, COIL_Y = (RAIL_TOP + UNDER) / 2;
 export function toneBar(i: number) {
-  const r = root(i), e = barEnd(i), y = Y(79), st = [{ p: [0, y, Z(r - 118)], w: 0.1, h: 0.026, a: 0 }, { p: [0, y, Z(r + 2)], w: 0.1, h: 0.026, a: 0 }] as Parameters<typeof loft>[0];
-  const high = i >= 59, end = high ? 0 : Math.PI / 2;
-  for (let k = 1; k <= 7; k++) { const t = k / 7, s = t * t * (3 - 2 * t); st.push({ p: [0, y - s * 0.008, Z(r + 2 + 34 * t)], w: 0.1 + 0.022 * s, h: 0.026, a: end * s }); }
-  for (let k = 1; k <= 6; k++) st.push({ p: [0, y - 0.008, Z(r + 36 + (e - r - 36) * k / 6)], w: 0.122, h: 0.026, a: end });
-  return loft(st);
+  const r = root(i), e = barEnd(i), y = Y(BAR_Y), st: Parameters<typeof loft>[0] = [{ y, z: Z(barStart(i)), a: 0 }]; for (let k = 1; k <= 8; k++) st.push({ y, z: Z(barStart(i) + 118 * k / 8), a: 0 });
+  if (twisted(i)) for (let k = 1; k <= 14; k++) { const t = k / 14; st.push({ y, z: Z(r + 27 * t), a: t * t * (3 - 2 * t) * Math.PI / 2 }); }
+  const from = twisted(i) ? r + 27 : r; for (let k = 1; k <= 10; k++) st.push({ y, z: Z(from + (e - from) * k / 10), a: twisted(i) ? Math.PI / 2 : 0 });
+  return loft(st, 0.111, THICK * K, 0.008);
 }
+/** The block that holds the tine, bolted up against the bar: the joint of the tuning fork. */
+export function generator(i: number) {
+  const r = root(i), foot = 146 - 7 * Math.min(1, Math.max(0, (i - 44) / 20)), w = 0.082; // shorter in the treble, where the hammer lands right beside it
+  return {
+    block: merge([prof([[r - 23, UNDER], [r, UNDER], [r, foot], [r - 23, foot]], w, { bevel: 0.008, round: 5 }), new THREE.CylinderGeometry(0.0165, 0.0165, 0.012, 18).rotateX(Math.PI / 2).translate(0, Y(TINE_Y), Z(r))]),
+    // The wire is thickest where it leaves the block and thins over the first few millimetres.
+    wire: rod(0.0155, 0.075, 16, 0.0107).rotateX(Math.PI / 2).translate(0, Y(TINE_Y), Z(r) - 0.0375),
+    bolt: merge([rod(0.047, 0.008, 24).translate(0, Y(OVER) + 0.004, Z(r - 11.5)), rod(0.037, 0.03, 6).translate(0, Y(OVER) + 0.021, Z(r - 11.5)), rod(0.03, 0.006, 20, 0.036).translate(0, Y(OVER) + 0.038, Z(r - 11.5))]),
+  };
+}
+/** Rubber grommets on top of the bar and the screws that hold them down onto the springs. */
+export const grommets = (i: number) => ({
+  rubber: merge(MOUNTS.map(m => new THREE.SphereGeometry(0.052, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.62, 1).translate(0, Y(OVER), Z(root(i) + m)))),
+  screw: merge(MOUNTS.flatMap(m => [rod(0.024, 0.012, 18, 0.028).translate(0, Y(OVER) + 0.034, Z(root(i) + m)), box(0.04, 0.004, 0.005, 0, Y(OVER) + 0.041, Z(root(i) + m))])),
+});
 /** A rail that follows a curve across the harp. */
 export function sweep(z: (x: number) => number, x0: number, x1: number, front: number, back: number, top: number, low: number, n = 48) {
   const st = Array.from({ length: n + 1 }, (_, k) => { const x = x0 + (x1 - x0) * k / n; return { x, a: Z(z(x) + front), b: Z(z(x) + back) }; });

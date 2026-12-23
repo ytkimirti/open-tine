@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { build, type Pose } from './piano.ts';
-import { slot, Y, Z } from './parts.ts';
+import { K, barEnd, root, slot, tip, Y, Z } from './parts.ts';
 import { ZONES } from '../palette.ts';
 
 type View = { name: string; p: [number, number, number]; t: [number, number, number]; fov?: number; explode?: number; flip?: number; lift?: number };
@@ -94,6 +94,11 @@ export class Stage {
   private glide(p: THREE.Vector3, t: THREE.Vector3, f: number, l: number[], d: number) { this.move = { a: this.camera.position.clone(), b: p, ta: this.controls.target.clone(), tb: t, fa: this.camera.fov, fb: f, la: [...this.shape], lb: l, t: 0, d }; this.wake(d + 1); }
   /** Bring one key's mechanism up close, side on. */
   focusKey(i: number, d = 1.4) { const x = slot(i), narrow = Math.max(1, 1.25 / this.camera.aspect); this.glide(new THREE.Vector3(x + 9.6 * narrow, 1.9, Z(700) + 2.0), new THREE.Vector3(x, 0.5 - 0.5 * (narrow - 1), Z(645)), 22.5, [0, 0, 1], d); }
+  /** Closer still, on the tine, its block and the tone bar, whatever their length. */
+  focusFork(i: number, d = 1.1) {
+    const from = root(i) - 128, to = Math.max(barEnd(i), tip(i) + 40) + 14, wide = (to - from) * K, a = this.camera.aspect, far = Math.max(2.8, wide * 1.32 / (0.398 * a)), t = new THREE.Vector3(slot(i), Y(104) - far * (a > 1 ? 0.082 : 0.05), Z((from + to) / 2));
+    this.glide(new THREE.Vector3(0.95, 0.24, 0.24).normalize().multiplyScalar(far).add(t), t, 22.5, [0, 0, 1], d);
+  }
   reshadow() { this.stale = true; this.wake(); }
   toggleCover() { this.coverOff = !this.coverOff; this.glide(this.camera.position.clone(), this.controls.target.clone(), this.camera.fov, [this.shape[0], this.shape[1], this.coverOff ? 1 : 0], 1); return this.coverOff; }
   setShape(k: number, v: number) { this.move = null; this.shape[k] = v; this.wake(); }

@@ -1,10 +1,10 @@
 // Page side of the instrument: talks to the worklet and keeps a drawable copy of its state.
-import { BARS, KEYS, LOW, MODES, tines, zoneOf, type Ev, type Voicing } from './engine.ts'; import { flat, type Rig } from './fx.ts'; import type { Msg } from './worklet.ts'; import { Motion, STATE } from '../scene/motion.ts';
+import { BAR, HEARS, KEYS, LOW, MODES, tines, zoneOf, type Ev, type Voicing } from './engine.ts'; import { flat, type Rig } from './fx.ts'; import type { Msg } from './worklet.ts'; import { Motion, STATE } from '../scene/motion.ts';
 const HEAD = 6;
 export class Player {
   ctx: AudioContext | null = null; node: AudioWorkletNode | null = null; private queue: Msg[] = []; private starting: Promise<void> | null = null;
   rig: Rig = { ...flat }; voicing: Voicing = { offset: 0, gap: 1, hardness: 0 }; tap = 3; noise = 0.35; knock = 1; rate = 1; playing = false; events: Ev[] = []; length = 0;
-  /** Modal state from the engine: tine positions then velocities in metres, then the tone bars. */
+  /** Modal state from the engine: every mode's position, then velocity, in metres. */
   modes = new Float32Array(STATE); motion = new Motion(); focus = 32; level = 0; pan = [1, 1];
   press = new Float32Array(KEYS); hammer = new Float32Array(KEYS); damp = new Float32Array(KEYS); amp = new Float32Array(KEYS); amp2 = new Float32Array(KEYS); glow = new Float32Array(KEYS); zones = new Float32Array(5); pedal = 0; time = 0;
   private pv = new Float32Array(KEYS); private hv = new Float32Array(KEYS); private dv = new Float32Array(KEYS); private want = new Uint8Array(KEYS); private live = new Uint8Array(KEYS); private pedalLive = 0; private pedalScore = 0; private pos = 0; private stamp = 0; private serial = 0; private seen = 0; private pre = 0; private hit = 0; private quiet = 0;
@@ -70,8 +70,7 @@ export class Player {
   /** Displacement of key i's tip in metres, tone bar included, `t` seconds after the last frame, ignoring decay. */
   tip(i: number, t: number) {
     let y = 0; const M = KEYS * MODES, T = tines[i];
-    for (let m = 0; m < 4; m++) { const o = i * MODES + m, w = 2 * Math.PI * T.f0 * T.ratio[m] * t; y += this.modes[o] * Math.cos(w) + this.modes[M + o] * Math.sin(w); }
-    for (let j = 0; j < BARS; j++) { const o = M * 2 + i * BARS + j, w = 2 * Math.PI * T.bar.f[j] * t; y += this.knock * T.bar.tip[j] * (this.modes[o] * Math.cos(w) + this.modes[o + KEYS * BARS] * Math.sin(w)); }
+    for (let m = 0; m < MODES; m++) if (m !== 4) { const o = i * MODES + m, w = 2 * Math.PI * T.f[m] * t; y += (m < BAR ? 1 : this.knock * HEARS) * (this.modes[o] * Math.cos(w) + this.modes[M + o] * Math.sin(w)); }
     return y;
   }
 }

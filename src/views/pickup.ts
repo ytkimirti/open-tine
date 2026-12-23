@@ -1,5 +1,5 @@
 // One tine in front of its magnet: the field, the flux curve it rides on, and the voltage that comes out.
-import { KEYS, LOW, MODES, flux, setting, tines, zoneOf } from '../audio/engine.ts'; import type { Player } from '../audio/player.ts'; import { ZONES, noteName } from '../palette.ts';
+import { HEARS, KEYS, LOW, MODES, flux, setting, tines, zoneOf } from '../audio/engine.ts'; import type { Player } from '../audio/player.ts'; import { ZONES, noteName } from '../palette.ts';
 import { Surface, ink, FONT, rgba, isDay } from './canvas.ts';
 const SPAN = 5.6; // millimetres shown above and below the pole
 export class PickupView {
@@ -27,7 +27,7 @@ export class PickupView {
     x.fillStyle = day ? '#efe6d2' : '#d9d0bd'; for (const q of [2.4, 6.7]) x.fillRect(l.pole + q * l.mm, l.cy - 4.3 * l.mm, 0.36 * l.mm, 8.6 * l.mm); for (let q = l.pole + 2.85 * l.mm, n = 0; q < l.pole + 6.5 * l.mm; q += Math.max(4, l.mm * 0.42), n++) { x.fillStyle = n % 2 ? '#a9552a' : '#c96f3a'; x.fillRect(q, l.cy - 3.7 * l.mm, Math.max(3, l.mm * 0.34), 7.4 * l.mm); }
     // The tine: envelope, then the wire where the slow clock has it.
     const end = l.pole - gap * 1000 * l.mm, y0 = U(off), A = this.amp * 1000 * l.mm, B = this.second * 1000 * l.mm, slope = (d: number) => 1 - 1.3 * d; const len = Math.max(20, end);
-    const sw = (p.motion.tip(i) + p.motion.shake(i) * p.knock) * 1000 * l.mm; x.save(); x.beginPath(); x.rect(0, ft, l.fr, fb - ft); x.clip();
+    const sw = p.motion.tip(i, p.knock * HEARS) * 1000 * l.mm; x.save(); x.beginPath(); x.rect(0, ft, l.fr, fb - ft); x.clip();
     const px2 = (len / l.mm) / t.L, half = 0.95 * l.mm * 0.95; for (const [a, c] of [[A + B, 0.2], [(A + B) * 0.7, 0.14]] as const) { x.beginPath(); x.moveTo(0, y0 - half - a * slope(px2)); x.lineTo(end, y0 - half - a); x.lineTo(end, y0 + half + a); x.lineTo(0, y0 + half + a * slope(px2)); x.closePath(); x.fillStyle = rgba(z, c + 0.1 * p.glow[i]); x.fill(); }
     const m = x.createLinearGradient(0, y0 - half, 0, y0 + half); m.addColorStop(0, '#fbfbfc'); m.addColorStop(0.45, '#b9bdc6'); m.addColorStop(1, '#5c5f6b'); x.translate(0, 0); x.beginPath(); x.moveTo(0, y0 - half - sw * slope(px2)); x.lineTo(end, y0 - half - sw); x.lineTo(end, y0 + half - sw); x.lineTo(0, y0 + half - sw * slope(px2)); x.closePath(); x.fillStyle = m; x.fill(); x.restore();
     x.setLineDash([3, 5]); x.strokeStyle = ink(0.35); x.lineWidth = 1; x.beginPath(); x.moveTo(0, l.cy); x.lineTo(l.cr, l.cy); x.stroke(); x.setLineDash([]); x.strokeStyle = rgba(z, 0.75); x.beginPath(); x.moveTo(end, y0); x.lineTo(l.cr, y0); x.stroke();

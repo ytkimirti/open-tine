@@ -31,7 +31,7 @@ export class Harp {
         }
         x.restore();
         // The wire itself, bent by every mode the engine is running, on the slow clock.
-        const v = this.p.motion, A = this.p.amp[i]; if (A > 1e-7) { const e = a / A, m = [0, 1, 2, 3].map(q => v.mean(i, q) * e), sh = tines[i].shape; x.beginPath(); for (let k = 0; k <= 16; k++) x.lineTo(X + m[0] * sh[0][k] + m[1] * sh[1][k] + m[2] * sh[2][k] + m[3] * sh[3][k], y0 - L * k / 16); x.strokeStyle = ink(0.35 + 0.6 * Math.min(1, g * 2)); x.lineWidth = Math.max(1.2, lw * 0.13); x.lineCap = x.lineJoin = 'round'; x.stroke(); }
+        const v = this.p.motion, A = this.p.amp[i]; if (A > 1e-7) { const e = a / A, m = Array.from({ length: 8 }, (_, q) => q === 4 ? 0 : v.mean(i, q) * e), sh = tines[i].shape; x.beginPath(); for (let k = 0; k <= 16; k++) x.lineTo(X + m.reduce((s, u, q) => s + u * sh[q][k], 0), y0 - L * k / 16); x.strokeStyle = ink(0.35 + 0.6 * Math.min(1, g * 2)); x.lineWidth = Math.max(1.2, lw * 0.13); x.lineCap = x.lineJoin = 'round'; x.stroke(); }
       }
       // Pickup, lit by the signal it is putting out.
       const py = Yp(tip(i) + 14), pw = lw * 0.62; x.fillStyle = ink(0.22); x.beginPath(); x.moveTo(X, py + 5); x.lineTo(X + pw * 0.42, py - 2); x.lineTo(X - pw * 0.42, py - 2); x.fill();
