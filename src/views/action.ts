@@ -1,8 +1,8 @@
 // One key, taken out of the piano and slowed down until you can watch the hammer meet the tine.
 import { KEYS, LOW, tines, trace, zoneOf, type Trace } from '../audio/engine.ts'; import type { Player } from '../audio/player.ts'; import type { Stage } from '../scene/stage.ts'; import type { Pose } from '../scene/piano.ts';
-import { TIPS, ZONES, noteName } from '../palette.ts'; import { root, tip } from '../scene/parts.ts'; import { Surface, FONT, ink, rgba } from './canvas.ts';
+import { TIPS, ZONES, noteName } from '../palette.ts'; import { barEnd, root, tip } from '../scene/parts.ts'; import { Surface, FONT, ink, rgba } from './canvas.ts';
 const TRAVEL = 0.039, PARTS: [string, (i: number) => [number, number], number, number][] = [
-  ['Tone bar', i => [root(i) + 90, 72], 10, -46], ['Tine', i => [root(i) + (tip(i) - root(i)) * 0.42, 135], -30, -92], ['Tuning spring', i => [root(i) + (tip(i) - root(i)) * 0.82, 131], 34, -78], ['Pickup', i => [tip(i) + 40, 124], 60, -62],
+  ['Tone bar', i => [barEnd(i) - 46, 72], 4, -46], ['Tine', i => [root(i) + (tip(i) - root(i)) * 0.42, 135], -30, -92], ['Tuning spring', i => [root(i) + (tip(i) - root(i)) * 0.82, 131], 34, -78], ['Pickup', i => [tip(i) + 40, 124], 60, -62],
   ['Hammer tip', () => [752, 228], -84, 44], ['Hammer', () => [790, 318], -96, 6], ['Damper felt', () => [846, 150], 22, 44], ['Bridle strap', () => [966, 222], 96, 16], ['Damper arm', () => [1060, 216], 128, -62], ['Action rail', () => [1120, 306], 74, 26], ['Key', () => [330, 345], 0, -52], ['Pedestal', () => [960, 350], 92, 64], ['Balance pin', () => [565, 392], 0, 104],
 ];
 export class ActionView {
