@@ -8,11 +8,13 @@ Inspired by [Open Grand](https://github.com/o-zhu/open_grand), which does this f
 
 | View | What it shows |
 | --- | --- |
-| **Piano** | The whole instrument in 3D, playable with the mouse. Seven cameras, including an exploded view and the harp tilted up to its service position. |
+| **Piano** | The whole instrument in 3D, playable with the mouse. Eight cameras, including one beside the ringing tines, an exploded view and the harp tilted up to its service position. |
 | **Action** | One key taken out and slowed down, with contact force, tine position and pickup voltage. |
-| **Harp** | All 73 tines, each fanned out by how far it is swinging. Slow replay shows a frozen moment at 1/160 speed. |
+| **Harp** | All 73 tines, each fanned out by how far it is swinging, with the wire bending inside. |
 | **Pickup** | The tine in the magnet's field, the flux curve, the voltage and its harmonics. Drag the tine to voice the piano. |
 | **Score** | The performance as falling notes. |
+
+The metal moves the way the sound engine says it is moving. Every mode of every tine, and of its tone bar, keeps its real frequency and size, and the **Vibration** slider runs that motion anywhere from real time down to 1/400. Anything still too fast for the screen is blurred by how long the wire spends at each point, as a camera would see it. Small swings are enlarged up to eight times.
 
 Colours always mean the same thing: the five hardness zones of the hammer tips, from soft rubber in the bass to wrapped wood in the treble.
 
@@ -33,19 +35,23 @@ bun run build    # static site in dist/
 
 1. **Tine.** `src/model/beam.ts` solves each tine as a tapered steel cantilever with the tuning spring as a point mass. Lengths come from the cutting chart in the 1979 Rhodes service manual, to within 4 mm. The spring's mass is solved so the note is in tune.
 2. **Hammer.** The rubber tip is a nonlinear spring, integrated at eight times the sample rate while it touches the tine. A tine that is already ringing changes how the next strike lands.
-3. **Pickup.** The voltage is the rate of change of the flux through the coil. That curve is what turns a nearly pure swing into bell and bark.
-4. **Preamp, effects, cabinet, room.** `src/audio/fx.ts`.
+3. **Tone bar and frame.** The blow also passes through the tine's root into the tone bar, a second beam model floating on its two rubber grommets, and on into the frame that holds the pickups. That is the knock you hear in the attack of a real one even straight off the pickups. The frame's 14 resonances and their levels were measured from the recordings below. Keys landing, felt and the pedal are heard through the air instead. *Hammer knock* and *Key noise* in the Sound panel set the two.
+4. **Pickup.** The voltage is the rate of change of the flux through the coil. That curve is what turns a nearly pure swing into bell and bark.
+5. **Preamp, effects, cabinet, room.** `src/audio/fx.ts`.
 
-`tools/fit.sh` compares the model with recordings of a 1977 Mark I. Decay rates and the first few harmonics track it across most of the keyboard. The lowest octave is brighter than the recordings when played hard. The hammer's weight, the pole's width and the pickup settings are estimates chosen to match.
+Every control glides, so turning one while notes ring does not click.
+
+`tools/fit.sh` compares the model with recordings of a 1977 Mark I. Decay rates and the first few harmonics track it across most of the keyboard. The knock is within a few dB of them on most keys. The lowest octave is brighter than the recordings when played hard. The hammer's weight, the pole's width and the pickup settings are estimates chosen to match.
 
 ## Rebuild the data
 
 | Command | Output |
 | --- | --- |
-| `bun tools/scale.ts` | `src/model/scale.json`, the 73 tines |
+| `bun tools/scale.ts` | `src/model/scale.json`, the 73 tines and their tone bars |
 | `bun tools/voice.ts` | `src/model/trim.json`, even loudness from key to key |
 | `bun tools/music.ts` | `src/music/pieces.json`, the setlist |
 | `bun tools/render.ts out` | Every piece as a WAV |
+| `bun tools/collide.ts` | Nothing, or a list of moving parts that pass through each other |
 
 ## Credits
 

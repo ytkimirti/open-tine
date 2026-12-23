@@ -1,9 +1,9 @@
 // One tine in front of its magnet: the field, the flux curve it rides on, and the voltage that comes out.
-import { LOW, flux, setting, tines, zoneOf } from '../audio/engine.ts'; import type { Player } from '../audio/player.ts'; import { ZONES, noteName } from '../palette.ts';
+import { KEYS, LOW, MODES, flux, setting, tines, zoneOf } from '../audio/engine.ts'; import type { Player } from '../audio/player.ts'; import { ZONES, noteName } from '../palette.ts';
 import { Surface, ink, FONT, rgba, isDay } from './canvas.ts';
 const SPAN = 5.6; // millimetres shown above and below the pole
 export class PickupView {
-  s: Surface; private t = 0; private amp = 0; private second = 0; private hot: 'tine' | null = null; private field: HTMLCanvasElement | null = null; private fieldDay = false; onvoice: (() => void) | null = null;
+  s: Surface; private amp = 0; private second = 0; private hot: 'tine' | null = null; private field: HTMLCanvasElement | null = null; private fieldDay = false; onvoice: (() => void) | null = null;
   constructor(el: HTMLCanvasElement, readonly p: Player) {
     this.s = new Surface(el); let x0 = 0, y0 = 0, o0 = 0, g0 = 1;
     el.addEventListener('pointerdown', e => { const q = this.at(e); if (q.x > this.L().fr) return; this.hot = 'tine'; x0 = q.x; y0 = q.y; o0 = p.voicing.offset; g0 = p.voicing.gap; el.setPointerCapture(e.pointerId); });
@@ -19,15 +19,15 @@ export class PickupView {
   }
   draw(dt: number) {
     const ow = this.s.w, oh = this.s.h; if (!this.s.fit()) return; const { x, w, h } = this.s, p = this.p, i = p.focus, l = this.L(), z = ZONES[zoneOf(i + LOW)], t = tines[i], day = isDay(); if (!this.field || ow !== w || oh !== h || this.fieldDay !== day) this.paint(l);
-    this.t += dt; const set = setting(i), off = set.offset + p.voicing.offset * 1e-3, gap = set.gap * p.voicing.gap, k = Math.min(1, dt * 18); this.amp += (p.amp[i] - this.amp) * k; this.second += (p.amp2[i] - this.second) * k;
+    const set = setting(i), off = set.offset + p.voicing.offset * 1e-3, gap = set.gap * p.voicing.gap, k = Math.min(1, dt * 18); this.amp += (p.amp[i] - this.amp) * k; this.second += (p.amp2[i] - this.second) * k;
     const U = (m: number) => l.cy - m * 1000 * l.mm, label = (s: string, X: number, Y: number, a = 0.6, sz = 13, al: CanvasTextAlign = 'left', wt = 500) => { x.fillStyle = ink(a); x.font = `${wt} ${sz}px ${FONT}`; x.textAlign = al; x.fillText(s, X, Y); };
     // Field and pole.
     const ft = U(SPAN * 1.05e-3), fb = U(-SPAN * 1.05e-3); x.save(); x.beginPath(); x.roundRect(0, ft, l.pole + 1, fb - ft, 14); x.clip(); x.drawImage(this.field!, 0, ft, l.pole, fb - ft); x.restore();
     x.fillStyle = day ? '#6a625e' : '#cfd2d8'; x.beginPath(); x.moveTo(l.pole, l.cy - 1.05 * l.mm * 0.5); x.lineTo(l.pole + 1.9 * l.mm, l.cy - 1.9 * l.mm); x.lineTo(l.fr, l.cy - 1.9 * l.mm); x.lineTo(l.fr, l.cy + 1.9 * l.mm); x.lineTo(l.pole + 1.9 * l.mm, l.cy + 1.9 * l.mm); x.lineTo(l.pole, l.cy + 1.05 * l.mm * 0.5); x.closePath(); x.fill();
     x.fillStyle = day ? '#efe6d2' : '#d9d0bd'; for (const q of [2.4, 6.7]) x.fillRect(l.pole + q * l.mm, l.cy - 4.3 * l.mm, 0.36 * l.mm, 8.6 * l.mm); for (let q = l.pole + 2.85 * l.mm, n = 0; q < l.pole + 6.5 * l.mm; q += Math.max(4, l.mm * 0.42), n++) { x.fillStyle = n % 2 ? '#a9552a' : '#c96f3a'; x.fillRect(q, l.cy - 3.7 * l.mm, Math.max(3, l.mm * 0.34), 7.4 * l.mm); }
-    // The tine: envelope, then the wire at a slowed-down phase.
+    // The tine: envelope, then the wire where the slow clock has it.
     const end = l.pole - gap * 1000 * l.mm, y0 = U(off), A = this.amp * 1000 * l.mm, B = this.second * 1000 * l.mm, slope = (d: number) => 1 - 1.3 * d; const len = Math.max(20, end);
-    const ph = this.t * 5.2, sw = A * Math.sin(ph) + B * Math.sin(ph * 6.1); x.save(); x.beginPath(); x.rect(0, ft, l.fr, fb - ft); x.clip();
+    const sw = (p.motion.tip(i) + p.motion.shake(i) * p.knock) * 1000 * l.mm; x.save(); x.beginPath(); x.rect(0, ft, l.fr, fb - ft); x.clip();
     const px2 = (len / l.mm) / t.L, half = 0.95 * l.mm * 0.95; for (const [a, c] of [[A + B, 0.2], [(A + B) * 0.7, 0.14]] as const) { x.beginPath(); x.moveTo(0, y0 - half - a * slope(px2)); x.lineTo(end, y0 - half - a); x.lineTo(end, y0 + half + a); x.lineTo(0, y0 + half + a * slope(px2)); x.closePath(); x.fillStyle = rgba(z, c + 0.1 * p.glow[i]); x.fill(); }
     const m = x.createLinearGradient(0, y0 - half, 0, y0 + half); m.addColorStop(0, '#fbfbfc'); m.addColorStop(0.45, '#b9bdc6'); m.addColorStop(1, '#5c5f6b'); x.translate(0, 0); x.beginPath(); x.moveTo(0, y0 - half - sw * slope(px2)); x.lineTo(end, y0 - half - sw); x.lineTo(end, y0 + half - sw); x.lineTo(0, y0 + half - sw * slope(px2)); x.closePath(); x.fillStyle = m; x.fill(); x.restore();
     x.setLineDash([3, 5]); x.strokeStyle = ink(0.35); x.lineWidth = 1; x.beginPath(); x.moveTo(0, l.cy); x.lineTo(l.cr, l.cy); x.stroke(); x.setLineDash([]); x.strokeStyle = rgba(z, 0.75); x.beginPath(); x.moveTo(end, y0); x.lineTo(l.cr, y0); x.stroke();
@@ -37,8 +37,8 @@ export class PickupView {
     const lo = off - this.amp - this.second, hi = off + this.amp + this.second; x.beginPath(); for (let q = 0; q <= 60; q++) { const u = Math.max(-SPAN * 1e-3, Math.min(SPAN * 1e-3, lo + (hi - lo) * q / 60)); x.lineTo(FX(flux(u, 0, gap)), U(u)); } x.strokeStyle = z; x.lineWidth = 4; x.lineCap = x.lineJoin = 'round'; x.stroke();
     const now = off + sw / l.mm * 1e-3; if (Math.abs(now) < SPAN * 1e-3) { x.fillStyle = ink(1); x.beginPath(); x.arc(FX(flux(now, 0, gap)), U(now), 5, 0, 7); x.fill(); }
     label('Flux through the coil', l.cl + 14, ft + 24, 0.85, 13.5, 'left', 600);
-    // Voltage over three periods, and its harmonics.
-    const n = 768, v = new Float32Array(n), dtp = 3 / t.f0 / n, wv = (q: number) => off + this.amp * Math.sin(2 * Math.PI * t.f0 * q) + this.second * Math.sin(2 * Math.PI * t.f0 * t.ratio[1] * q + 1); let last = flux(wv(-dtp), 0, gap), pk = 1e-9; for (let q = 0; q < n; q++) { const f = flux(wv(q * dtp), 0, gap); v[q] = (f - last) / dtp; last = f; pk = Math.max(pk, Math.abs(v[q])); }
+    // Voltage over three periods and its harmonics, from every mode the engine is running. It starts where the tine crosses its rest point.
+    const o = i * MODES, turn = Math.atan2(p.modes[KEYS * MODES + o], p.modes[o]) - Math.PI / 2, n = 768, v = new Float32Array(n), dtp = 3 / t.f0 / n, wv = (q: number) => off + p.tip(i, q + turn / (2 * Math.PI * t.f0)); let last = flux(wv(-dtp), 0, gap), pk = 1e-9; for (let q = 0; q < n; q++) { const f = flux(wv(q * dtp), 0, gap); v[q] = (f - last) / dtp; last = f; pk = Math.max(pk, Math.abs(v[q])); }
     const wt = l.tall ? l.top + 34 : ft, wb = l.tall ? h - l.sp - 50 : fb, wc = (wt + wb) / 2, loud = Math.min(1, Math.pow(p.glow[i], 0.6)), ht = (wb - wt) * 0.36 * loud; label('Voltage out', l.wl, wt + (l.tall ? -8 : 24), 0.85, 13.5, 'left', 600);
     x.strokeStyle = ink(0.16); x.lineWidth = 1; x.beginPath(); x.moveTo(l.wl, wc); x.lineTo(l.wr, wc); x.stroke(); x.beginPath(); for (let q = 0; q < n; q++) x.lineTo(l.wl + (l.wr - l.wl) * q / (n - 1), wc - v[q] / pk * ht); x.strokeStyle = z; x.lineWidth = 2.4; x.stroke();
     if (!day) { x.strokeStyle = rgba(z, 0.22); x.lineWidth = 9; x.stroke(); }

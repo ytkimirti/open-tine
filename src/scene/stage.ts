@@ -13,6 +13,7 @@ import { ZONES } from '../palette.ts';
 type View = { name: string; p: [number, number, number]; t: [number, number, number]; fov?: number; explode?: number; flip?: number; lift?: number };
 export const VIEWS: Record<string, View> = {
   hero: { name: 'Three-quarter', p: [-14.2, 9.2, 18.8], t: [0.2, -2.1, 0] },
+  ringing: { name: 'Ringing tines', p: [-5.3, 3.5, 1.1], t: [-1.7, 2.75, -1.5], fov: 27, flip: 1, lift: 1 },
   player: { name: 'Player', p: [0, 9.6, 13.6], t: [0, 0.7, -0.6] },
   harp: { name: 'Over the harp', p: [-3.6, 9.5, 5.2], t: [-0.8, 1.4, -0.5], lift: 1 },
   tines: { name: 'Under the harp', p: [-5.4, 4.6, 7.6], t: [-1.5, 3.0, -1.4], fov: 32, flip: 1, lift: 1 },
@@ -104,10 +105,10 @@ export class Stage {
   settle() { if (this.move) this.move.t = 0.999999; this.lit = this.lights; this.shifted = this.shift; this.frameShift(); }
   resize() {
     const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1, dpr = this.fixedDpr || Math.min(devicePixelRatio, w * h > 1.6e6 ? 1.5 : 2) * this.scale;
-    this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(dpr); this.composer.setSize(w, h); this.camera.aspect = w / h; this.frameShift(); if (this.untouched && !this.move && this.piano.solo < 0) this.jump(this.view); this.wake();
+    this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(dpr); this.composer.setSize(w, h); this.camera.aspect = w / h; this.tall = h * dpr; this.frameShift(); if (this.untouched && !this.move && this.piano.solo < 0) this.jump(this.view); this.wake();
   }
   /** Slide the picture left to make room for a panel, as a fraction of the width. */
-  shift = 0; private shifted = 0;
+  shift = 0; private shifted = 0; private tall = 900;
   private frameShift() { const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1; if (Math.abs(this.shifted) > 1e-4) this.camera.setViewOffset(w, h, this.shifted * w, 0, w, h); else this.camera.clearViewOffset(); this.camera.updateProjectionMatrix(); }
   /** Screen position of a drawing point on key i, for labels. */
   project(i: number, sx: number, sy: number) { const v = new THREE.Vector3(slot(i), Y(sy), Z(sx)).project(this.camera); return [(v.x + 1) / 2 * this.canvas.clientWidth, (1 - v.y) / 2 * this.canvas.clientHeight]; }
@@ -128,6 +129,7 @@ export class Stage {
     const d = this.lit, u = this.cyc.uniforms; u.uDay.value = d; for (let i = 0; i < 5; i++) u.uE.value[i] += (this.zones[i] - u.uE.value[i]) * Math.min(1, dt * 9);
     const solo = this.piano.solo >= 0; this.wall.visible = !solo; this.back.copy(this.paper[solo ? 0 : 2]).lerp(this.paper[1], d); this.scene.background = this.back; this.fill.position.set(12, solo ? 9 : 3, 9);
     this.key.intensity = 2.5 + d * 1.1; this.rim.intensity = 0.8 - d * 0.3; this.fill.intensity = solo ? 1.9 : 0.8; this.fill.color.setHex(solo ? 0xfff0dc : 0xff9a5a); this.scene.environmentIntensity = 0.78 + d * 0.3; this.bloom.strength = 0.3 - d * 0.2; this.piano.fanMat.uniforms.uGain.value = 1 - d * 0.35; this.renderer.toneMappingExposure = 1.14 - d * 0.1;
+    this.piano.pixel.value = 2 * Math.tan(this.camera.fov * Math.PI / 360) / this.tall;
     if (this.stale) { this.renderer.shadowMap.needsUpdate = true; this.stale = false; } this.pace(dt); this.composer.render(dt); return true;
   }
 }

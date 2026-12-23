@@ -3,13 +3,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tines, KEYS, LOW } from '../audio/engine.ts';
+export { tines };
 
 export const K = 0.0046, PITCH = 0.1384, WHITE = PITCH * 73 / 43, HALF = 5.75;
 export const Y = (sy: number) => (475 - sy) * K, Z = (sx: number) => (693.5 - sx) * K;
 export const slot = (i: number) => (i - 36) * PITCH;
 export const STRIKE = 802, TINE_Y = 135;
 export const PIVOT = { key: [565, 397], hammer: [985, 278], damper: [1180, 266] } as const;
-export const REST = -0.053, DIP = 0.046, SWING = 0.386, CLEAR = 0.062;
+export const REST = -0.053, DIP = 0.046, SWING = 0.3625, CLEAR = 0.062;
 /** Where each tine leaves its generator and where it ends, along the drawing's axis. */
 export const root = (i: number) => STRIKE - tines[i].strike / 0.46;
 export const tip = (i: number) => root(i) + tines[i].L / 0.46;
@@ -57,21 +58,34 @@ export const actionRail: P[] = [[998, 291], [1036, 291], [1040, 338], [1074, 338
 export const releaseBar: P[] = [[985, 184], [990, 183], [1105, 206], [1116, 186], [1128, 206], [1204, 208], [1212, 194], [1217, 194], [1217, 232], [1258, 240], [1258, 180], [1264, 180], [1264, 246], [1212, 238], [1204, 214], [1110, 214], [985, 190]];
 export const support: P[] = [[533, 166], [1178, 166], [1178, 446], [1084, 446], [1084, 352], [1036, 300], [1000, 440], [975, 440], [975, 318], [735, 318], [735, 205], [650, 205], [650, 330], [533, 330]];
 
-export function keyStick() {
-  const at = PIVOT.key, body = prof([[112, 344], [420, 344], [535, 344], [540, 338], [645, 338], [650, 344], [988, 344], [988, 391], [112, 391]], 0.1, { at, bevel: 0.004 });
-  return { body, pedestal: prof([[918, 322], [988, 322], [988, 345], [918, 345]], 0.1, { at, bevel: 0.004 }), felt: prof([[916, 317], [990, 319], [990, 323], [916, 322]], 0.104, { at }) };
+export function pedestal() {
+  const at = PIVOT.key;
+  return { block: prof([[918, 322], [988, 322], [988, 345], [918, 345]], 0.1, { at, bevel: 0.004 }), felt: prof([[916, 317], [990, 319], [990, 323], [916, 322]], 0.104, { at }) };
+}
+/** Plan of a white key, relative to its slot: the wide front, then the waist between its black neighbours. */
+export function plan(i: number) {
+  let w = 0; for (let k = 0; k < i; k++) if (!isBlack(k)) w++;
+  const x0 = slot(i), left = -21.5 * WHITE + w * WHITE + 0.005 - x0, right = left + WHITE - 0.01, gap = 0.064;
+  return { left, right, nl: i > 0 && isBlack(i - 1) ? Math.max(left, slot(i - 1) + gap - x0) : left, nr: i < KEYS - 1 && isBlack(i + 1) ? Math.min(right, slot(i + 1) - gap - x0) : right };
+}
+/** Front guide pin: under the middle of a white cap, further back on a black key. */
+export const pin = (i: number): P => { const p = plan(i); return isBlack(i) ? [0, 232] : [(p.left + p.right) / 2, 170]; };
+/** The wooden key under each cap. Whites are as wide as their cap, then crank across to line up with their hammer. */
+export function keyBody(i: number) {
+  const at = PIVOT.key, half = 0.05, black = isBlack(i), e = 0.004, { left, right, nl, nr } = plan(i), top = black ? 338 : 342.6;
+  const p: P[] = black ? [[-half, 214], [half, 214], [half, 988], [-half, 988]] : [[left + e, 109.4], [right - e, 109.4], [right - e, 203], [nr - e, 203], [nr - e, 438], [half, 520], [half, 988], [-half, 988], [-half, 520], [nl + e, 438], [nl + e, 203], [left + e, 203]];
+  const s = new THREE.Shape(); p.forEach(([x, sx], k) => k ? s.lineTo(x, (sx - at[0]) * K) : s.moveTo(x, (sx - at[0]) * K)); s.closePath();
+  return new THREE.ExtrudeGeometry(s, { depth: (391 - top) * K, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, (at[1] - 391) * K, 0);
 }
 /** Key tops, cut to clear their neighbours. */
 export function keyTop(i: number) {
-  const at = PIVOT.key, z = (sx: number) => (at[0] - sx) * K, top = (at[1] - 334) * K, x0 = slot(i);
+  const at = PIVOT.key, z = (sx: number) => (at[0] - sx) * K, top = (at[1] - 334) * K;
   if (isBlack(i)) {
     const w = 0.062, h = 0.118, g = new THREE.BoxGeometry(1, 1, 1, 1, 1, 1), p = g.attributes.position;
     for (let v = 0; v < p.count; v++) { const up = p.getY(v) > 0, front = p.getZ(v) > 0; p.setXYZ(v, Math.sign(p.getX(v)) * (up ? w * 0.78 : w) * 0.88, up ? top + h : top - 0.02, front ? z(up ? 226 : 212) : z(438)); }
     g.computeVertexNormals(); return bevelBox(g);
   }
-  let w = 0; for (let k = 0; k < i; k++) if (!isBlack(k)) w++;
-  const left = -21.5 * WHITE + w * WHITE + 0.005 - x0, right = left + WHITE - 0.01, gap = 0.064;
-  const nl = i > 0 && isBlack(i - 1) ? slot(i - 1) + gap - x0 : left, nr = i < KEYS - 1 && isBlack(i + 1) ? slot(i + 1) - gap - x0 : right;
+  const { left, right, nl, nr } = plan(i);
   const s = new THREE.Shape(), r = 0.014, f = -z(104), b = -z(438), n = -z(206);
   s.moveTo(left, f + r); s.quadraticCurveTo(left, f, left + r, f); s.lineTo(right - r, f); s.quadraticCurveTo(right, f, right, f + r); s.lineTo(right, n); if (nr < right) s.lineTo(nr, n); s.lineTo(nr, b); s.lineTo(nl, b); if (nl > left) s.lineTo(nl, n); s.lineTo(left, n); s.closePath();
   const g = new THREE.ExtrudeGeometry(s, { depth: 0.034, bevelEnabled: true, bevelSize: 0.005, bevelThickness: 0.006, bevelOffset: -0.005, bevelSegments: 2, curveSegments: 3 });
@@ -95,11 +109,12 @@ function loft(st: { p: [number, number, number]; w: number; h: number; a: number
 }
 /** Tone bar lengths step down in groups, like the factory's stamped blanks. */
 export const barEnd = (i: number) => root(i) + [[8, 345], [16, 322], [24, 290], [32, 258], [41, 222], [50, 186], [59, 152], [73, 118]].find(g => i < g[0])![1];
+export const barStart = (i: number) => root(i) - 118;
 export function toneBar(i: number) {
   const r = root(i), e = barEnd(i), y = Y(79), st = [{ p: [0, y, Z(r - 118)], w: 0.1, h: 0.026, a: 0 }, { p: [0, y, Z(r + 2)], w: 0.1, h: 0.026, a: 0 }] as Parameters<typeof loft>[0];
   const high = i >= 59, end = high ? 0 : Math.PI / 2;
   for (let k = 1; k <= 7; k++) { const t = k / 7, s = t * t * (3 - 2 * t); st.push({ p: [0, y - s * 0.008, Z(r + 2 + 34 * t)], w: 0.1 + 0.022 * s, h: 0.026, a: end * s }); }
-  st.push({ p: [0, y - 0.008, Z(e)], w: 0.122, h: 0.026, a: end });
+  for (let k = 1; k <= 6; k++) st.push({ p: [0, y - 0.008, Z(r + 36 + (e - r - 36) * k / 6)], w: 0.122, h: 0.026, a: end });
   return loft(st);
 }
 /** A rail that follows a curve across the harp. */
@@ -133,3 +148,9 @@ export function pickup() {
     arm: merge([box(0.05, 0.012, 0.46, 0, 0.024, -0.5), rod(0.034, 0.022, 12).translate(0, 0.036, -0.62), rod(0.007, 0.05, 6).translate(0.024, 0.05, -0.19), rod(0.007, 0.05, 6).translate(-0.024, 0.05, -0.19)]),
   };
 }
+
+/** Key bed: front rail with its felts, balance rail, back rail. */
+export const bed: P[] = [[108, 393.2], [252, 393.2], [262, 420], [530, 420], [530, 402], [652, 404], [652, 420], [992, 420], [992, 447], [108, 447]];
+export const nameRail: P[] = [[474, 300], [482, 240], [500, 232], [514, 236], [514, 304]], nameFelt: P[] = [[470, 298], [474, 298], [474, 306], [470, 306]], frontRail: P[] = [[57, 352], [66, 340], [98, 340], [98, 447], [57, 475]], cheek: P[] = [[96, 349], [500, 262], [500, 446], [96, 446]];
+/** The parts that keys move past, for tools/collide.ts. */
+export const fixtures = () => ({ 'key bed': prof(bed, 10.12), 'name rail': prof(nameRail, 10.24), 'name rail felt': prof(nameFelt, 10.2), 'front rail': prof(frontRail, 11), 'cheek blocks': merge([-1, 1].map(s => prof(cheek, 0.46).translate(s * (HALF - 0.44), 0, 0))) });

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { Engine, KEYS, LOW, flux, tines, trace, type Ev } from '../src/audio/engine.ts'; import { events, parse } from '../src/music/midi.ts'; import { wav } from '../src/audio/wav.ts'; import pieces from '../src/music/pieces.json';
+import { Motion } from '../src/scene/motion.ts'; import { clashes } from '../tools/collide.ts';
 const play = (e: Engine, s: number, block = 128) => { const n = Math.round(s * e.sr), L = new Float32Array(n), R = new Float32Array(n); for (let i = 0; i < n; i += block) e.render(L.subarray(i, Math.min(n, i + block)), R.subarray(i, Math.min(n, i + block))); return L; };
 const rms = (a: Float32Array) => Math.sqrt(a.reduce((s, x) => s + x * x, 0) / a.length);
 
@@ -24,3 +25,21 @@ test('MIDI import folds notes into range and rejects other files', () => {
   const m = parse(a.buffer), e = events(m.notes); expect(m.notes.length).toBe(2); expect(m.notes[0].d).toBeCloseTo(0.5, 3); expect(e.filter(x => x.kind === 1).map(x => x.key)).toEqual([60, 33]); expect(() => parse(new ArrayBuffer(40))).toThrow('not a standard MIDI');
 });
 test('WAV header matches its data', () => { const d = new DataView(wav(new Float32Array(100), new Float32Array(100), 48000, 24)); expect(d.byteLength).toBe(644); expect(d.getUint32(40, true)).toBe(600); });
+
+test('no key, hammer or damper passes through another part', () => { expect([...clashes()]).toEqual([]); }, 30000);
+test('turning a control while notes ring makes no clicks', () => {
+  // A click is energy above 9 kHz that a held chord does not have on its own.
+  const top = (turn: (e: Engine, u: number) => void) => { const e = new Engine(48000); e.noise = 0; e.setRig({ room: 0 }); for (const k of [41, 53, 60]) e.down(k, 0.5); play(e, 0.8); const L = new Float32Array(48000), R = new Float32Array(48000); for (let i = 0, s = 0; i + 128 <= L.length; i += 128) { if (i % 768 < 128) turn(e, 0.5 - 0.5 * Math.cos(s++ / 10)); e.render(L.subarray(i, i + 128), R.subarray(i, i + 128)); } const y = Float64Array.from(L.subarray(0, 47872)); for (let p = 0; p < 6; p++) for (let i = y.length - 1; i > 0; i--) y[i] = (y[i] - y[i - 1]) / 2; let m = 0; for (let i = 50; i < y.length; i++) m = Math.max(m, Math.abs(y[i])); return m; };
+  const quiet = 6e-5; // -84 dB
+  expect(top((e, u) => e.setVoicing({ offset: 4.5 * u - 2 }))).toBeLessThan(quiet); expect(top((e, u) => e.setVoicing({ gap: 1.6 - 0.7 * u }))).toBeLessThan(quiet); expect(top((e, u) => e.setRig({ volume: u, treble: u, drive: u }))).toBeLessThan(quiet); expect(top((e, u) => { e.tap = Math.round(3 * u); })).toBeLessThan(quiet);
+});
+test('a key pressed after the tines were moved starts from silence', () => { const e = new Engine(48000); e.noise = 0; e.setVoicing({ offset: 2 }); play(e, 0.1); e.down(60, 0.01); expect(Math.max(...play(e, 0.0005).map(Math.abs))).toBeLessThan(0.01); });
+test('the hammer’s knock reaches the pickups, below the note itself', () => { const low = (knock: number) => { const e = new Engine(48000); e.tap = 1; e.noise = 0; e.knock = knock; e.setVoicing({}); e.down(79, 0.5); play(e, 0.008); const x = play(e, 0.06); let s = 0; for (const f of [130, 184, 247]) { let re = 0, im = 0; x.forEach((v, i) => { const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / x.length); re += w * v * Math.cos(2 * Math.PI * f * i / 48000); im += w * v * Math.sin(2 * Math.PI * f * i / 48000); }); s += Math.hypot(re, im); } return s; }; expect(low(1)).toBeGreaterThan(low(0) * 3); });
+test('tone bars lean against their tines, like a tuning fork', () => { const against = tines.filter(t => t.bar.lean[16] < 0).length; expect(against).toBeGreaterThan(60); for (const t of tines) expect(Math.abs(t.bar.lean[16])).toBeLessThan(0.25); });
+test('the picture follows the engine, slowed down', () => {
+  const i = 45 - LOW, e = new Engine(48000); e.down(45, 0.7); play(e, 0.05); const s = new Float32Array(KEYS * 17), m = new Motion(); e.state(s); m.speed = 1 / 200; m.read(s);
+  // One 60th of a second at 1/200 is 83 microseconds of real time: the tine should be where the engine has it that much later.
+  m.from.set(m.to); let y = 0; for (let k = 0; k < 4; k++) { const q = e.q[i * 5 + k], p = e.p[i * 5 + k]; m.to[i * 8 + k] = -Math.atan2(p, q); y += q; } m.update(1e-9); expect(m.tip(i)).toBeCloseTo(y, 6);
+  for (let k = 0; k < 60; k++) m.update(1 / 60); const before = e.tip(i); play(e, 1 / 200); expect(Math.abs(m.tip(i) - e.tip(i))).toBeLessThan(0.12 * m.size[i * 8]); expect(Math.abs(before)).toBeLessThan(0.02);
+  m.speed = 1; m.update(1 / 60); expect(Math.abs(m.tip(i))).toBeLessThan(0.25 * m.size[i * 8]); expect(m.smear(i, 0)).toBeGreaterThan(0.6 * m.size[i * 8]);
+});

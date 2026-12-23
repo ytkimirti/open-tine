@@ -7,6 +7,8 @@ export const flat: Rig = { volume: 0.8, bass: 0, treble: 0, drive: 0.12, vibrato
 
 const NAMES = Object.keys(flat) as (keyof Rig)[];
 
+const soft = (x: number) => { const a = Math.abs(x); return a < 0.72 ? x : Math.sign(x) * (0.72 + 0.26 * Math.tanh((a - 0.72) / 0.26)); };
+
 class Biquad {
   a = [0, 0, 0, 0, 0]; x1 = 0; x2 = 0; y1 = 0; y2 = 0;
   constructor(readonly sr: number) { this.a[0] = 1; }
@@ -37,7 +39,7 @@ class Line {
 
 export class FX {
   rig: Rig = { ...flat }; private now: Rig = { ...flat };
-  private tick = 0; lfo = 0; panL = 1; panR = 1; level = 0; squash = 1;
+  private tick = 0; lfo = 0; panL = 1; panR = 1; level = 0; squash = 1; private ride = 1;
   private lo; private hi; private cab; private dc = 0;
   private ph = [new Float64Array(6), new Float64Array(6)]; private phase = 0; private fb = [0, 0];
   private chorus: Line; private cp = 0; private echoL: Line; private echoR: Line; private tone = [0, 0]; private wow = 0;
@@ -48,9 +50,19 @@ export class FX {
     this.chorus = new Line(Math.ceil(sr * 0.05)); this.echoL = new Line(Math.ceil(sr * 0.8)); this.echoR = new Line(Math.ceil(sr * 0.8)); this.pre = new Line(Math.ceil(sr * 0.1));
     this.len = [1423, 1777, 2039, 2411, 2749, 3067, 3499, 3907].map(n => Math.round(n * sr / 48000)); this.fdn = this.len.map(n => new Line(n + 64));
   }
-  set(r: Partial<Rig>) {
-    Object.assign(this.rig, r);
-    this.lo.shelf(180, this.rig.bass * 12, false); this.hi.shelf(2100, this.rig.treble * 12, true);
+  set(r: Partial<Rig>) { Object.assign(this.rig, r); this.moving = true; }
+  private moving = true; private by = new Float64Array(NAMES.length);
+  get volume() { return this.now.volume; }
+  /** Put every control on its setting at once, before anything sounds. */
+  jump() { Object.assign(this.now, this.rig); this.moving = false; this.lo.shelf(180, this.rig.bass * 12, false); this.hi.shelf(2100, this.rig.treble * 12, true); }
+  /** Glide every control toward its setting, a little each sample, so nothing clicks when a knob is turned. */
+  step() {
+    if (!this.moving) return; const n = this.now, t = this.rig;
+    if ((this.tick = this.tick + 1 & 15) === 0) {
+      let on = false; for (let i = 0; i < NAMES.length; i++) { const k = NAMES[i], d = t[k] - n[k]; if (Math.abs(d) < 1e-6) { n[k] = t[k]; this.by[i] = 0; } else { this.by[i] = d * 0.0007; on = true; } }
+      this.lo.shelf(180, n.bass * 12, false); this.hi.shelf(2100, n.treble * 12, true); if (!on) { this.moving = false; return; }
+    }
+    for (let i = 0; i < NAMES.length; i++) n[NAMES[i]] += this.by[i];
   }
   /** Germanium preamp and power stage, run at twice the sample rate. */
   drive(x: number) {
@@ -58,8 +70,7 @@ export class FX {
     return (Math.tanh(x * g * 0.8 + b) - Math.tanh(b)) / (0.8 * Math.pow(g, 0.72));
   }
   run(x: number, knock: number, L: Float32Array, R: Float32Array, o: number) {
-    const n = this.now, t = this.rig, sr = this.sr;
-    if ((this.tick = this.tick + 1 & 15) === 0) for (let i = 0; i < NAMES.length; i++) { const k = NAMES[i]; n[k] += (t[k] - n[k]) * 0.011; }
+    this.step(); const n = this.now, sr = this.sr;
     this.dc += (x - this.dc) * 0.0008; x -= this.dc;
     x = this.hi.run(this.lo.run(x));
     const c = x * 0.94; let y = c; for (const f of this.cab) y = f.run(y);
@@ -67,14 +78,14 @@ export class FX {
     // Phaser: six all-pass stages swept by a slow triangle.
     this.phase += 0.42 / sr; if (this.phase >= 1) this.phase--;
     let l = x, r = x;
-    if (n.phaser > 0.002) for (let ch = 0; ch < 2; ch++) {
+    if (n.phaser > 0) for (let ch = 0; ch < 2; ch++) {
       const p = (this.phase + ch * 0.17) % 1, tri = Math.abs(p * 2 - 1), f = 260 * Math.pow(9, tri), a = (Math.tan(Math.PI * f / sr) - 1) / (Math.tan(Math.PI * f / sr) + 1);
       let s = x + this.fb[ch] * 0.45 * n.phaser; const z = this.ph[ch];
       for (let k = 0; k < 6; k++) { const y = a * s + z[k]; z[k] = s - a * y; s = y; }
       this.fb[ch] = s; const m = x + (x * 0.6 + s * 0.75 - x) * n.phaser; if (ch) r = m; else l = m;
     }
     this.chorus.push((l + r) * 0.5); this.cp += 0.62 / sr; if (this.cp >= 1) this.cp--;
-    if (n.chorus > 0.002) {
+    if (n.chorus > 0) {
       const a = Math.sin(2 * Math.PI * this.cp), d = sr * 0.0078, w = sr * 0.0021;
       const u = this.chorus.at(d + w * a), v = this.chorus.at(d * 1.13 - w * a);
       l = l * (1 - 0.3 * n.chorus) + (u - 0.35 * v) * 0.7 * n.chorus; r = r * (1 - 0.3 * n.chorus) + (v - 0.35 * u) * 0.7 * n.chorus;
@@ -83,7 +94,7 @@ export class FX {
     this.lfo += n.rate / sr; if (this.lfo >= 1) this.lfo--;
     const s = Math.tanh(2.2 * Math.sin(2 * Math.PI * this.lfo)) / 0.976, gl = 1 - n.vibrato * (0.5 + 0.5 * s) * 0.86, gr = 1 - n.vibrato * (0.5 - 0.5 * s) * 0.86;
     this.panL = gl; this.panR = gr; l *= gl; r *= gr;
-    if (n.echo > 0.002) {
+    { // always listening, so turning it up never plays back something old
       this.wow += 0.7 / sr; if (this.wow >= 1) this.wow--;
       const d = sr * 0.375 + Math.sin(2 * Math.PI * this.wow) * sr * 0.0005, a = this.echoL.at(d), b = this.echoR.at(d);
       this.tone[0] += (a - this.tone[0]) * 0.28; this.tone[1] += (b - this.tone[1]) * 0.28;
@@ -97,8 +108,9 @@ export class FX {
     for (let k = 0; k < 8; k++) { const v = e[k] * 0.35355; e[k] = v; this.fdn[k].push(v * 0.885 + (k & 1 ? -w : w)); if (k & 1) rl += v; else rr += v; sum += v; }
     l += rl * n.room * 0.9 + knock; r += rr * n.room * 0.9 + knock;
     const g = n.volume * n.volume * 3.1; l *= g; r *= g;
-    const m = Math.max(Math.abs(l), Math.abs(r)); this.env = m > this.env ? m : this.env + (m - this.env) * 0.0002; const q = this.env > 0.89 ? 0.89 / this.env : 1; this.squash = Math.min(this.squash, q); // limiter
-    L[o] = l * q; R[o] = r * q;
+    // Limiter: a quick, smooth gain ride, with a soft ceiling for whatever slips past it.
+    const m = Math.max(Math.abs(l), Math.abs(r)); this.env += (m - this.env) * (m > this.env ? 0.012 : 0.00012); const want = this.env > 0.7 ? 0.7 / this.env : 1; this.ride += (want - this.ride) * 0.02; this.squash = Math.min(this.squash, this.ride);
+    L[o] = soft(l * this.ride); R[o] = soft(r * this.ride);
     this.level += ((l * l + r * r) * 0.5 - this.level) * 0.002;
   }
 }

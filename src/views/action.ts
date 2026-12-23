@@ -1,26 +1,26 @@
 // One key, taken out of the piano and slowed down until you can watch the hammer meet the tine.
-import { KEYS, LOW, tines, trace, zoneOf, type Trace } from '../audio/engine.ts'; import type { Player } from '../audio/player.ts'; import type { Stage } from '../scene/stage.ts'; import type { Pose } from '../scene/piano.ts';
-import { TIPS, ZONES, noteName } from '../palette.ts'; import { barEnd, root, tip } from '../scene/parts.ts'; import { Surface, FONT, ink, rgba } from './canvas.ts';
-const TRAVEL = 0.039, PARTS: [string, (i: number) => [number, number], number, number][] = [
+import { KEYS, LOW, tines, trace, zoneOf, type Trace } from '../audio/engine.ts'; import type { Player } from '../audio/player.ts'; import type { Stage } from '../scene/stage.ts'; import type { Pose } from '../scene/piano.ts'; import { Motion } from '../scene/motion.ts';
+import { TIPS, ZONES, noteName } from '../palette.ts'; import { SWING, barEnd, root, tip } from '../scene/parts.ts'; import { Surface, FONT, ink, rgba } from './canvas.ts';
+const TRAVEL = 0.037, RISE = 0.373, PARTS: [string, (i: number) => [number, number], number, number][] = [
   ['Tone bar', i => [barEnd(i) - 46, 72], 4, -46], ['Tine', i => [root(i) + (tip(i) - root(i)) * 0.42, 135], -30, -92], ['Tuning spring', i => [root(i) + (tip(i) - root(i)) * 0.82, 131], 34, -78], ['Pickup', i => [tip(i) + 40, 124], 60, -62],
-  ['Hammer tip', () => [752, 228], -84, 44], ['Hammer', () => [790, 318], -96, 6], ['Damper felt', () => [846, 150], 22, 44], ['Bridle strap', () => [966, 222], 96, 16], ['Damper arm', () => [1060, 216], 128, -62], ['Action rail', () => [1120, 306], 74, 26], ['Key', () => [330, 345], 0, -52], ['Pedestal', () => [960, 350], 92, 64], ['Balance pin', () => [565, 392], 0, 104],
+  ['Hammer tip', () => [752, 228], -84, 44], ['Hammer', () => [790, 318], -96, 6], ['Damper felt', () => [846, 150], 22, 44], ['Bridle strap', () => [966, 222], 96, 16], ['Damper arm', () => [1060, 216], 128, -62], ['Action rail', () => [1120, 306], 74, 26], ['Key', () => [330, 345], 0, -52], ['Pedestal', () => [960, 350], 92, 64], ['Balance pin', () => [565, 392], 0, 80],
 ];
 export class ActionView {
   key = 57; velocity = 0.62; tr!: Trace; private t0 = 0.1; private clock = 0; playing = false; labels = true; private graph: Surface; private lab: HTMLElement[] = []; private lines: SVGLineElement[] = []; pose: Pose; onchange: (() => void) | null = null;
   constructor(readonly p: Player, readonly stage: Stage, el: HTMLCanvasElement, readonly overlay: HTMLElement, svg: SVGSVGElement) {
-    this.graph = new Surface(el); const z = () => new Float32Array(KEYS); this.pose = { press: z(), hammer: z(), amp: z(), amp2: z(), glow: z(), pedal: 0, time: 0, solo: { y: 0, y2: 0 } };
+    this.graph = new Surface(el); const z = () => new Float32Array(KEYS); this.pose = { press: z(), hammer: z(), damp: z(), glow: z(), pedal: 0, motion: new Motion() };
     for (const [n] of PARTS) { const d = document.createElement('span'); d.textContent = n; overlay.append(d); this.lab.push(d); const l = document.createElementNS('http://www.w3.org/2000/svg', 'line'); svg.append(l); this.lines.push(l); }
     let on = false; const scrub = (e: PointerEvent) => { const b = el.getBoundingClientRect(), g = this.area(); this.playing = false; this.clock = this.toClock(((e.clientX - b.left - g.l) / (g.r - g.l)) * (this.end + this.lead) - this.lead); stage.wake(); this.onchange?.(); };
     el.addEventListener('pointerdown', e => { on = true; el.setPointerCapture(e.pointerId); scrub(e); }); el.addEventListener('pointermove', e => { if (on) scrub(e); }); el.addEventListener('pointerup', () => { on = false; }); this.compute();
   }
   private lead = 0.004; private get end() { return Math.max(0.012, this.tr.contact * 2.2 + 0.008); }
-  compute() { this.tr = trace(this.key, this.velocity, this.p.voicing); this.t0 = Math.min(0.16, 2 * TRAVEL / this.tr.speed); }
+  compute() { this.tr = trace(this.key, this.velocity, this.p.voicing, this.p.knock); this.t0 = Math.min(0.16, 2 * TRAVEL / this.tr.speed); }
   /** Playback runs in three gears: the key stroke at 1/8, contact stretched over 2.4 s, then the ring. */
   private gears() { const c = this.tr.contact + 0.0006; return [[-this.t0, -0.0012, 1 / 8], [-0.0012, c, (c + 0.0012) / 2.4], [c, 0.042, (0.042 - c) / 3]] as const; }
   private toTime(k: number) { for (const [a, b, r] of this.gears()) { const d = (b - a) / r; if (k <= d) return { t: a + k * r, r }; k -= d; } return { t: 0.042, r: 0 }; }
   private toClock(t: number) { let k = 0; for (const [a, b, r] of this.gears()) { if (t <= b) return k + Math.max(0, t - a) / r; k += (b - a) / r; } return k; }
   get total() { return this.gears().reduce((s, [a, b, r]) => s + (b - a) / r, 0); }
-  set(o: { key?: number; velocity?: number }) { if (o.key) this.key = Math.max(LOW, Math.min(LOW + KEYS - 1, o.key)); if (o.velocity) this.velocity = o.velocity; this.compute(); if (o.key) { this.stage.piano.setSolo(this.key - LOW); this.stage.focusKey(this.key - LOW, 0.6); this.pose.press.fill(0); this.pose.hammer.fill(0); this.pose.glow.fill(0); } this.clock = this.playing ? this.clock : this.toClock(this.tr.contact * 0.45); this.stage.wake(); this.onchange?.(); }
+  set(o: { key?: number; velocity?: number }) { if (o.key) this.key = Math.max(LOW, Math.min(LOW + KEYS - 1, o.key)); if (o.velocity) this.velocity = o.velocity; this.compute(); if (o.key) { this.stage.piano.setSolo(this.key - LOW); this.stage.focusKey(this.key - LOW, 0.6); this.pose.press.fill(0); this.pose.hammer.fill(0); this.pose.damp.fill(0); this.pose.motion.still(); this.pose.glow.fill(0); } this.clock = this.playing ? this.clock : this.toClock(this.tr.contact * 0.45); this.stage.wake(); this.onchange?.(); }
   strike() { this.compute(); this.clock = 0; this.playing = true; const k = this.key, v = this.velocity; this.p.down(k, v); setTimeout(() => this.p.up(k), 1500); this.stage.wake(1); this.onchange?.(); }
   enter() { this.stage.piano.setSolo(this.key - LOW); this.stage.focusKey(this.key - LOW); if (!this.clock) this.clock = this.toClock(this.tr.contact * 0.45); }
   leave() { this.stage.piano.setSolo(-1); this.playing = false; }
@@ -28,11 +28,13 @@ export class ActionView {
   update(dt: number) {
     if (this.playing) { this.clock += dt; this.stage.wake(); if (this.clock >= this.total) { this.clock = this.total; this.playing = false; this.onchange?.(); } }
     const i = this.key - LOW, { t } = this.toTime(this.clock), tr = this.tr, k = Math.max(0, Math.min(tr.tip.length - 1, Math.round(t / tr.dt))), at = (a: Float32Array) => t < 0 ? 0 : a[k];
-    let h = t < 0 ? Math.pow(Math.max(0, 1 + t / this.t0), 2) : 1 + at(tr.hammer) / TRAVEL; h = t > tr.contact ? Math.max(0.9, h) : Math.min(1.03, h);
-    const p = this.pose; p.press[i] = Math.min(1, Math.pow(Math.max(0, 1 + (t + 0.004) / this.t0), 2) * 1.06); p.hammer[i] = h; p.solo = { y: at(tr.tip) * 20, y2: at(tr.second) * 20 }; p.glow[i] = t > 0 ? Math.min(1, 0.25 + Math.abs(at(tr.tip)) / tr.swing * 0.5) : 0; p.amp[i] = t > 0 ? tr.swing * 0.8 * Math.min(1, t / 0.004) : 0;
+    // Everything past the touch point uses one enlargement: the tine, the tone bar and the hammer that is pushing them.
+    const p = this.pose, size = 80 / (1 + 8 * tr.swing / 0.012), y = Array.from({ length: 8 }, (_, m) => t < 0 ? 0 : tr.modes[k * 8 + m]), met = tines[i].hit.reduce((s, q, m) => s + q * y[m], 0), dent = Math.max(0, at(tr.hammer) - met), touch = t >= 0 && t <= tr.contact && dent > 0;
+    p.squash = touch ? 0.052 * (1 - Math.exp(-dent * size / 0.052)) : 0; let h = t < 0 ? Math.pow(Math.max(0, 1 + t / this.t0), 2) : touch ? 1 + (met * size + p.squash) / RISE : 1 + (at(tr.hammer) * size) / RISE; if (t > tr.contact) h = Math.max(0.88, h);
+    p.press[i] = Math.min(1, Math.pow(Math.max(0, 1 + (t + 0.004) / this.t0), 2) * 1.06); p.hammer[i] = h; p.damp[i] = Math.min(1, h / 0.35); p.motion.hold(i, y, size); p.glow[i] = t > 0 ? Math.min(1, 0.25 + Math.abs(at(tr.tip)) / tr.swing * 0.5) : 0;
   }
   drawLabels() {
-    const i = this.key - LOW; PARTS.forEach(([, f, dx, dy], n) => { let [sx, sy] = f(i); const h = this.pose.hammer[i], turn = n === 4 || n === 5 ? [985, 278, 0.386 * h] : n === 6 || n === 8 ? [1180, 266, -0.062 * h] : null;
+    const i = this.key - LOW; PARTS.forEach(([, f, dx, dy], n) => { let [sx, sy] = f(i); const h = this.pose.hammer[i], turn = n === 4 || n === 5 ? [985, 278, SWING * h] : n === 6 || n === 8 ? [1180, 266, -0.062 * this.pose.damp[i]] : null;
       if (turn) { const [cx, cy, a] = turn, u = sx - cx, v = sy - cy; sx = cx + u * Math.cos(a) - v * Math.sin(a); sy = cy + u * Math.sin(a) + v * Math.cos(a); }
       const [x, y] = this.stage.project(i, sx, sy), l = this.lab[n], s = this.lines[n]; const sc = Math.min(1, this.overlay.clientWidth / 1100), X = x + dx * sc, Y = y + dy * sc; l.style.transform = `translate(${X}px,${Y}px) translate(-50%,-50%)`; const hy = dy < 0 ? 10 : -10; s.setAttribute('x1', String(x)); s.setAttribute('y1', String(y)); s.setAttribute('x2', String(X)); s.setAttribute('y2', String(Math.abs(dy) < 30 ? Y : Y + hy)); });
   }

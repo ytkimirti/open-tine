@@ -6,7 +6,7 @@ const sr = 48000, n = sr * 0.5, L = new Float32Array(n), R = new Float32Array(n)
 for (let i = 0; i < KEYS; i++) {
   let e = 0;
   for (const v of [0.4, 0.7]) {
-    const en = new Engine(sr); en.tap = 1; en.noise = 0; en.fx.rig.volume = 0.02; // stay in the linear part of the output stage
+    const en = new Engine(sr); en.tap = 1; en.noise = en.knock = 0; en.setVoicing({}); en.setRig({ volume: 0.02 }); en.fx.jump(); // stay in the linear part of the output stage
     (en as any).gain.fill(1); en.down(LOW + i, v); en.render(L, R);
     let s = 0; for (const x of L) s += x * x; e += Math.log(Math.sqrt(s / n) / 0.0224);
   }

@@ -1,9 +1,9 @@
-import { Engine, KEYS, MODES, type Ev, type Voicing } from './engine.ts'; import type { Rig } from './fx.ts';
+import { BARS, Engine, KEYS, MODES, type Ev, type Voicing } from './engine.ts'; import type { Rig } from './fx.ts';
 declare const sampleRate: number; declare const registerProcessor: (n: string, c: unknown) => void;
 declare class AudioWorkletProcessor { port: MessagePort }
-export type Msg = { k: 'down'; key: number; v: number } | { k: 'up'; key: number } | { k: 'pedal'; v: number } | { k: 'load'; ev: Ev[] } | { k: 'seek'; t: number } | { k: 'play'; on: boolean } | { k: 'rate'; v: number } | { k: 'rig'; r: Partial<Rig> } | { k: 'voicing'; v: Partial<Voicing> } | { k: 'tap'; v: number } | { k: 'noise'; v: number } | { k: 'hush' };
-/** Frame layout: position, vibrato left, vibrato right, level, focus, seek serial, then every mode's position and velocity. */
-export const HEAD = 6, FRAME = HEAD + KEYS * MODES * 2;
+export type Msg = { k: 'down'; key: number; v: number } | { k: 'up'; key: number } | { k: 'pedal'; v: number } | { k: 'load'; ev: Ev[] } | { k: 'seek'; t: number } | { k: 'play'; on: boolean } | { k: 'rate'; v: number } | { k: 'rig'; r: Partial<Rig> } | { k: 'voicing'; v: Partial<Voicing> } | { k: 'tap'; v: number } | { k: 'noise'; v: number } | { k: 'knock'; v: number } | { k: 'hush' };
+/** Frame layout: position, vibrato left, vibrato right, level, focus, seek serial, then the engine's modal state. */
+export const HEAD = 6, FRAME = HEAD + KEYS * (MODES * 2 + BARS * 2 + 1);
 class Piano extends AudioWorkletProcessor {
   e = new Engine(sampleRate); n = 0; serial = 0;
   constructor() {
@@ -11,7 +11,7 @@ class Piano extends AudioWorkletProcessor {
     this.port.onmessage = ({ data: m }: MessageEvent<Msg>) => {
       const e = this.e;
       if (m.k === 'down') e.down(m.key, m.v); else if (m.k === 'up') e.up(m.key); else if (m.k === 'pedal') e.pedal = m.v; else if (m.k === 'load') { e.load(m.ev); this.serial++; } else if (m.k === 'seek') { e.seek(m.t); this.serial++; }
-      else if (m.k === 'play') e.play(m.on); else if (m.k === 'rate') e.setRate(m.v); else if (m.k === 'rig') e.setRig(m.r); else if (m.k === 'voicing') e.setVoicing(m.v); else if (m.k === 'tap') e.tap = m.v; else if (m.k === 'noise') e.noise = m.v; else e.hush();
+      else if (m.k === 'play') e.play(m.on); else if (m.k === 'rate') e.setRate(m.v); else if (m.k === 'rig') e.setRig(m.r); else if (m.k === 'voicing') e.setVoicing(m.v); else if (m.k === 'tap') e.tap = m.v; else if (m.k === 'noise') e.noise = m.v; else if (m.k === 'knock') e.knock = m.v; else e.hush();
     };
   }
   process(_: Float32Array[][], out: Float32Array[][]) {
