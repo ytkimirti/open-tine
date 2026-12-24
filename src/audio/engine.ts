@@ -23,7 +23,7 @@ export const zoneOf = (midi: number) => { if (REED) return reedScale[midi - LOW]
 /** The tips pack down, so they harden more as the blow gets heavier. DENT is a middling squeeze in metres. Reeds are struck by maple covered in felt. */
 const STIFF = REED ? [3e5, 1.4e6, 5e6, 4e7, 2e8] : [9e5, 4e6, 1.5e7, 7e7, 2.6e8], POWER = REED ? [2.9, 2.9, 2.8, 2.7, 2.6] : [3.2, 2.9, 2.2, 1.9, 1.8], DENT = REED ? [7e-4, 6e-4, 4.5e-4, 3e-4, 2e-4] : [7.2e-4, 5.2e-4, 3.3e-4, 2e-4, 1.2e-4], HAMMER = REED ? 0.003 : 0.0065;
 /** Felt and rubber give back less than they take: the share of the push that depends on speed, seconds per metre. */
-const SOFT = REED ? 0.35 : 0.12;
+const SOFT = REED ? 0.35 : 0.5;
 /** How much of the bar's rocking the pickup hears. It hangs on the same harp and follows the rest. Set against the 1977 recordings. */
 export const HEARS = REED ? 0.4 : 0.04;
 
@@ -33,21 +33,21 @@ const ramp = (t: readonly (readonly [number, number])[], x: number) => { let k =
  *  these by ear and the parts wear unevenly, so they are uneven on purpose. */
 export const READ = REED ? [] : [
   // note, force of the blow, hardness of the tip, height mm, gap mm, drag per metre of swing, loss, how fast the second and third modes fade dB/s, knock
-  [29, 1.29, 0.3, 1.77, 0.82, 0, 1.41, 101, 13.2, 0.213],
-  [35, 1.19, 0.543, 1.9, 0.81, 0.067, 1.05, 555, 13.1, 0.672],
-  [40, 0.72, 1.47, 0.71, 0.85, 0.095, 1.3, 200, 11.8, 2.39],
-  [45, 0.63, 5.51, 0.733, 0.86, 0.197, 0.703, 220, 10.4, 1.4],
-  [50, 0.82, 7.07, 0.35, 0.82, 0.229, 1.05, 68.1, 16.3, 1.4],
-  [55, 0.94, 1.68, 0.929, 0.714, 0.086, 0.95, 142, 21.1, 1.15],
-  [59, 1.02, 1.2, 0.6, 0.752, 0.359, 0.675, 45.6, 242, 1.4],
-  [62, 1.3, 0.333, 0.41, 0.76, 0.405, 0.367, 74.2, 260, 0.714],
-  [65, 1.1, 0.238, 0.45, 0.75, 0.435, 0.52, 38.2, 283, 0.364],
-  [71, 2.23, 0.414, 0.27, 0.61, 0.704, 0.35, 98, 601, 0.714],
-  [76, 0.58, 1.16, 0.45, 0.82, 0.245, 1.02, 197, 384, 0.364],
-  [81, 0.647, 3.05, 0.73, 0.73, 0.186, 0.31, 700, 438, 2.74],
-  [86, 0.23, 8, 0.826, 1.6, 0.139, 0.76, 289, 492, 0.51],
-  [91, 0.299, 4.52, 0.65, 1.06, 0.0165, 0.896, 274, 546, 1.22],
-  [96, 0.694, 1.03, 0.32, 0.753, 0.042, 2.24, 700, 600, 1.15],
+  [29, 1.29, 0.3, 1.571, 0.852, 0.006, 1.609, 101, 13.2, 0.213],
+  [35, 1.19, 0.543, 1.797, 0.85, 0.068, 1.017, 555, 13.1, 0.672],
+  [40, 0.72, 1.47, 0.655, 0.841, 0.075, 1.306, 200, 11.8, 2.39],
+  [45, 0.63, 5.51, 0.544, 0.956, 0.221, 0.908, 220, 10.4, 1.4],
+  [50, 0.82, 7.07, 0.31, 0.855, 0.309, 0.971, 68.1, 16.3, 1.4],
+  [55, 0.94, 1.68, 0.961, 0.769, 0.049, 0.896, 142, 21.1, 1.15],
+  [59, 1.02, 1.2, 0.638, 0.861, 0.279, 0.736, 45.6, 242, 1.4],
+  [62, 1.3, 0.333, 0.362, 0.752, 0.316, 0.442, 74.2, 260, 0.714],
+  [65, 1.1, 0.238, 0.328, 0.595, 0.597, 0.501, 38.2, 283, 0.364],
+  [71, 2.23, 0.414, 0.172, 0.45, 0.952, 0.421, 98, 601, 0.714],
+  [76, 0.58, 1.16, 0.368, 0.749, 0.245, 1.02, 197, 384, 0.364],
+  [81, 0.647, 3.05, 0.61, 0.617, 0.186, 0.31, 700, 438, 2.74],
+  [86, 0.23, 8, 0.378, 0.45, 0.139, 0.76, 289, 492, 0.51],
+  [91, 0.299, 4.52, 0.594, 0.816, 0.0165, 0.896, 274, 546, 1.22],
+  [96, 0.694, 1.03, 0.448, 0.45, 0.042, 2.24, 700, 600, 1.15],
 ];
 const BLOW = 1, HARD = 2, HEIGHT = 3, GAP = 4, DRAG = 5, LOSS = 6, BELL = 7, BELL3 = 8, KNOCK = 9;
 const read = (i: number, what: number) => { const m = i + LOW; let k = 1; while (k < READ.length - 1 && READ[k][0] < m) k++; const a = READ[k - 1], b = READ[k]; return a[what] + (b[what] - a[what]) * Math.min(1, Math.max(0, (m - a[0]) / (b[0] - a[0]))); };
@@ -65,16 +65,19 @@ export const setting = (i: number, age = FACTORY.age) => {
 /** How far each note has drifted out of tune, in cents. */
 export const drift = (i: number, age: number) => 5 * age * wobble(i, 8);
 
-/** The tine rides past the pole at a slight angle: how much of the up and down field it picks up along with the straight one. */
-const TILT = 0.2, EDGE = 5e-4;
+/** The field in front of the pole's long sharp edge falls off as one over the distance. ALL is how much of its strength the tine passes on whichever way the field
+ *  points, for soft steel is magnetised along any field it meets; STRAIGHT and NEAR are the parts that depend on facing the pole. Fitted to every harmonic, at every loudness and
+ *  moment, of a 1977 Stage 73, and closer than blunter poles on a second piano too. EDGE only sets the scale. */
+const ALL = 1.15, STRAIGHT = -0.31, NEAR = 0.16, EDGE = 5e-4;
 /** Pickup plate and reed tip, metres: half their sum and half their difference. */
 const PLATE = 1.55e-3, TIP = 0.508e-3, OUTER = (PLATE + TIP) / 2, INNER = (PLATE - TIP) / 2;
 /** What the pickup reads for a tip at height u and sideways offset w (metres).
- *  Tine: flux. The field of the pole's long sharp edge, a magnetic line charge, read along the tine. No blunter shape explains the recordings as well.
+ *  Tine: flux. The voltage only hears how this changes.
  *  Reed: capacitance. The edge of the reed passes the edge of its slot; `gap` is how far the field spills past them. */
 export function flux(u: number, w: number, gap: number) {
   if (REED) { const g = gap * gap, s = (x: number) => Math.sqrt(x * x + g); return (s(u + OUTER) - s(u + INNER) - s(u - INNER) + s(u - OUTER)) * 0.5 / gap * (1 + 1.5 * w * w / g); }
-  return EDGE * (gap + TILT * u) / (gap * gap + u * u + 0.35 * w * w);
+  const d = 1 / (gap * gap + u * u + 0.35 * w * w);
+  return EDGE * (gap * d * (STRAIGHT + NEAR * gap * gap * d) + ALL * Math.sqrt(d));
 }
 
 /** Lost per swing: in the steel, in the rubber grommets while a note rings, and in the grommets when the whole bar rocks on them. */
@@ -280,7 +283,7 @@ export class Engine {
     const target = this.held[i] ? 0 : Math.max(0, 1 - this.pedal * 1.6), k = 1 / this.over, F = this.felt, glide = this.gliding;
     let off = this.off[i] + this.now[0] + this.by[0] * from, g1 = this.gap[i] * (this.now[1] + this.by[1] * from), gg = g1 * g1, kn = (this.now[2] + this.by[2] * from) * HEARS;
     const gain = this.gain[i], out = gain * this.over * 2.4e-4, bare = this.listen === 0;
-    const steep = this.steep, level = REED || glide ? 0 : this.slopeAt(i, from) / EDGE, drag = this.drag[i], grip = REED ? 0 : this.grip[i];
+    const steep = this.steep, level = REED || glide ? 0 : this.slopeAt(i, from), drag = this.drag[i], grip = REED ? 0 : this.grip[i];
     const v0 = t.f0 * 0.05 * Math.sqrt(gain), v1 = v0 * t.f[1] / t.f0, v2 = v0 * t.f[2] / t.f0;
     let lift = this.lift[i], last = this.last[i], z = 0;
     for (let x = from; x < to; x++) {
@@ -305,7 +308,7 @@ export class Engine {
       // flux(), inlined
       const u = q0 + q1 + q2 + q3 + (q5 + q6 + q7) * kn + off; let f: number;
       if (REED) { const a = u + OUTER, b = u + INNER, d = u - INNER, e = u - OUTER; f = (Math.sqrt(a * a + gg) - Math.sqrt(b * b + gg) - Math.sqrt(d * d + gg) + Math.sqrt(e * e + gg)) * 0.5 / Math.sqrt(gg) * (1 + 1.5 * q4 * q4 / gg); }
-      else { const d = 1 / (gg + u * u + 0.35 * q4 * q4); f = (g1 + TILT * u) * d; steep[x] += gain * EDGE * ((TILT - 2 * u * f) * d - (glide ? this.slopeAt(i, x + 1) / EDGE : level)); f *= EDGE; }
+      else { const d = 1 / (gg + u * u + 0.35 * q4 * q4), r = ALL * Math.sqrt(d), n = NEAR * gg * d; f = EDGE * (g1 * d * (STRAIGHT + n) + r); steep[x] -= gain * (EDGE * u * d * (2 * g1 * d * (STRAIGHT + 2 * n) + r) + (glide ? this.slopeAt(i, x + 1) : level)); }
       const e = (f - last) * out; last = f;
       bus[x] += bare ? p0 * v0 + p1 * v1 + p2 * v2 : e;
     }
