@@ -1,4 +1,4 @@
-import type { Ev } from '../audio/engine.ts';
+import { KEYS, LOW, type Ev } from '../audio/engine.ts';
 export type Note = { t: number; d: number; key: number; v: number; tick: number; track: number };
 /** Standard MIDI file to notes and pedal, in seconds. */
 export function parse(buf: ArrayBuffer) {
@@ -38,7 +38,7 @@ export function events(notes: { t: number; d: number; key: number; v: number }[]
   const ev: Ev[] = pedal.map(p => ({ t: p.t, kind: 2 as const, key: 0, v: p.v }));
   const sorted = [...notes].sort((a, b) => a.t - b.t), next = new Map<number, number>();
   for (let i = sorted.length - 1; i >= 0; i--) {
-    const n = sorted[i]; let k = n.key; while (k < 28) k += 12; while (k > 100) k -= 12;
+    const n = sorted[i]; let k = n.key; while (k < LOW) k += 12; while (k >= LOW + KEYS) k -= 12;
     const end = Math.min(n.t + n.d, (next.get(k) ?? Infinity) - 0.03); if (end <= n.t) continue; next.set(k, n.t);
     ev.push({ t: n.t, kind: 1, key: k, v: n.v }, { t: end, kind: 0, key: k, v: 0 });
   }

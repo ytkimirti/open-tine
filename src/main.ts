@@ -3,7 +3,9 @@ import { Stage, VIEWS } from './scene/stage.ts'; import { FINISHES, type Finish 
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T, body = document.body, q = new URLSearchParams(location.search);
 type Piece = { id: string; title: string; by: string; note: string; rig: Partial<Rig>; length: number; events: Ev[] };
-const pieces: Piece[] = raw.map(p => ({ ...p, rig: p.rig as Partial<Rig>, events: p.ev.map(([t, kind, key, v]) => ({ t: t / 1000, kind: kind as 0 | 1 | 2, key, v: v / 127 })) }));
+/** Notes past either end of the keyboard move in by an octave. */
+const fold = (k: number) => { while (k < LOW) k += 12; while (k >= LOW + KEYS) k -= 12; return k; };
+const pieces: Piece[] = raw.map(p => ({ ...p, rig: p.rig as Partial<Rig>, events: p.ev.map(([t, kind, key, v]) => ({ t: t / 1000, kind: kind as 0 | 1 | 2, key: kind === 2 ? key : fold(key), v: v / 127 })) }));
 const p = new Player(), stage = new Stage($<HTMLCanvasElement>('stage')), harp = new Harp($<HTMLCanvasElement>('harp'), p), mini = new Harp($<HTMLCanvasElement>('mini'), p, true), pickup = new PickupView($<HTMLCanvasElement>('pickup'), p), roll = new Roll($<HTMLCanvasElement>('score'), p);
 const action = new ActionView(p, stage, $<HTMLCanvasElement>('graph'), $('labels'), document.querySelector<SVGSVGElement>('#labels svg')!);
 let view = 'piano', index = 0, toastTimer = 0;

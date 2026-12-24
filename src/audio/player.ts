@@ -1,9 +1,9 @@
 // Page side of the instrument: talks to the worklet and keeps a drawable copy of its state.
-import { BAR, HEARS, KEYS, LOW, MODES, tines, zoneOf, type Ev, type Voicing } from './engine.ts'; import { flat, type Rig } from './fx.ts'; import type { Msg } from './worklet.ts'; import { Motion, STATE } from '../scene/motion.ts';
+import { BAR, FACTORY, HEARS, KEYS, LOW, MODES, tines, zoneOf, type Ev, type Voicing } from './engine.ts'; import { flat, type Rig } from './fx.ts'; import type { Msg } from './worklet.ts'; import { Motion, STATE } from '../scene/motion.ts';
 const HEAD = 6;
 export class Player {
   ctx: AudioContext | null = null; node: AudioWorkletNode | null = null; private queue: Msg[] = []; private starting: Promise<void> | null = null;
-  rig: Rig = { ...flat }; voicing: Voicing = { offset: 0, gap: 1, hardness: 0 }; tap = 3; noise = 0.35; knock = 1; rate = 1; playing = false; events: Ev[] = []; length = 0;
+  rig: Rig = { ...flat }; voicing: Voicing = { ...FACTORY }; tap = 3; noise = 0.35; knock = 1; rate = 1; playing = false; events: Ev[] = []; length = 0;
   /** Modal state from the engine: every mode's position, then velocity, in metres. */
   modes = new Float32Array(STATE); motion = new Motion(); focus = 32; level = 0; pan = [1, 1];
   press = new Float32Array(KEYS); hammer = new Float32Array(KEYS); damp = new Float32Array(KEYS); amp = new Float32Array(KEYS); amp2 = new Float32Array(KEYS); glow = new Float32Array(KEYS); zones = new Float32Array(5); pedal = 0; time = 0;
@@ -63,7 +63,7 @@ export class Player {
       }
       if (!on && this.press[i] < 1e-3 && this.hammer[i] < 2e-3 && Math.abs(this.hv[i]) < 0.05) this.press[i] = this.hammer[i] = this.pv[i] = this.hv[i] = 0; if (this.pedal < 1e-3 && !this.hammer[i] && this.damp[i] < 2e-3 && Math.abs(this.dv[i]) < 0.1) this.damp[i] = this.dv[i] = 0;
       const o = i * MODES, a = Math.hypot(this.modes[o], this.modes[M + o]), b = Math.hypot(this.modes[o + 1], this.modes[M + o + 1]); this.amp[i] = a; this.amp2[i] = b;
-      const g = Math.min(1, 1.2 * Math.pow(a / (0.0055 * Math.exp(-3.3 * i / 72)), 0.55)), s = g > this.glow[i] ? 1 : k(0.05); this.glow[i] += (g - this.glow[i]) * s; if (this.glow[i] < 2e-3) this.glow[i] = 0;
+      const g = Math.min(1, 1.2 * Math.pow(a / (0.0055 * Math.exp(-3.3 * i / (KEYS - 1))), 0.55)), s = g > this.glow[i] ? 1 : k(0.05); this.glow[i] += (g - this.glow[i]) * s; if (this.glow[i] < 2e-3) this.glow[i] = 0;
       const z = zoneOf(i + LOW); this.zones[z] = Math.min(1, this.zones[z] + this.glow[i] * 0.42);
     }
   }

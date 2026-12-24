@@ -49,6 +49,17 @@ export function generator(t: Tine, b: Bar): Mode[] {
   });
 }
 
+/** A steel reed held at one end, thinner toward the tip, with a pyramid of solder on it. */
+export type Reed = { length: number; width: number; base: number; tip: number; /** How far the thick part reaches, as a share of the length. */ reach: number; solder: number; pyramid: number };
+/** Its upright modes, each with unit modal mass: frequency, shape, and the pull on the clamp per metre at unit modal swing. */
+export function reed(r: Reed, modes: number) {
+  const h = r.length / TN, { K, M } = beam(TN, h, x => { const d = r.tip + (r.base - r.tip) * Math.exp(-((x / r.length / r.reach) ** 2)); return { I: r.width * d ** 3 / 12, A: r.width * d }; });
+  // The solder sits over the last few millimetres, heaviest in the middle of its foot.
+  for (const [at, share] of [[0.2, 0.25], [0.5, 0.5], [0.8, 0.25]]) point(M, reader(TN, h, r.length - r.pyramid * at), r.solder * share);
+  const cut = (A: Mat) => A.slice(2).map(a => a.slice(2));
+  return eig(cut(K), cut(M)).slice(0, modes).map(({ w2, v }) => { const u = new Float64Array(2 * TN + 2); u.set(v, 2); let pull = 0; for (let j = 0; j < u.length; j++) pull += K[0][j] * u[j]; return { f: Math.sqrt(w2) / (2 * Math.PI), at: (x: number) => dot(reader(TN, h, x), u), pull }; });
+}
+
 /** Every mode of K v = w2 M v, lowest first, each with unit modal mass. */
 function eig(K: Mat, M: Mat) {
   const N = K.length, L = M.map(r => r.slice());

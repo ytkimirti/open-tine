@@ -4,13 +4,13 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "A physically modelled 73-key tine electric piano for the browser, with a playable 3D action, live harp and pickup views.",
+  "description": "Two physically modelled electric pianos, tine and reed, for the browser and as a plugin.",
   "scripts": {
     "dev": "bun tools/dev.ts",
     "build": "bun tools/build.ts",
-    "scale": "bun tools/scale.ts",
+    "scale": "bun tools/scale.ts && bun tools/reeds.ts",
     "music": "bun tools/music.ts",
-    "test": "bun test tests --timeout 60000",
+    "test": "bun test tests --timeout 60000 && INSTRUMENT=reed bun test tests/reed.test.ts --timeout 60000",
     "check": "tsc --noEmit"
   },
   "dependencies": {
