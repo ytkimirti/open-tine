@@ -6,8 +6,8 @@ const read = async (kind: string) => { const p = Bun.spawn(['bun', import.meta.p
 let out = '// Made by tools/plugin-data.ts from the web version. Do not edit.\n#pragma once\n#include "Spec.h"\nnamespace tine {\n';
 for (const kind of ['tine', 'reed']) {
   const s = await read(kind);
-  out += `inline constexpr Key ${kind}Keys[] = {\n${s.key.map(k => '  {' + [k.f0, k.f, k.mass, k.hit, k.push, k.loss, k.zone, k.reach, k.offset, k.gap, k.least, k.drift, k.level, k.sway, k.trim].map(list).join(', ') + '}').join(',\n')}\n};\n`;
+  out += `inline constexpr Key ${kind}Keys[] = {\n${s.key.map(k => '  {' + [k.f0, k.f, k.mass, k.hit, k.push, k.loss, k.zone, k.reach, k.hard, k.drag, k.offset, k.gap, k.least, k.drift, k.level, k.sway, k.trim].map(list).join(', ') + '}').join(',\n')}\n};\n`;
   out += `inline constexpr double ${kind}Weight[] = {${s.weight.join(',')}};\ninline constexpr Speaker ${kind}Speakers[] = {${s.fx.cab.map(c => list(c)).join(', ')}};\n`;
-  out += `inline constexpr Spec ${kind}Spec = {${[s.reed, s.low, s.keys].map(n).join(', ')}, ${kind}Keys, ${kind}Weight, ${[s.stiff, s.power, s.hammer, s.soft, s.longest, s.corner, s.rails, s.felt, s.heard, s.speed, s.frame, s.damp].map(list).join(', ')}, {${kind}Speakers, ${s.fx.cab.length}, ${n(s.fx.lean)}, ${n(s.fx.blink)}, ${list(s.fx.flat)}}};\n`;
+  out += `inline constexpr Spec ${kind}Spec = {${[s.reed, s.low, s.keys].map(n).join(', ')}, ${kind}Keys, ${kind}Weight, ${[s.stiff, s.power, s.hammer, s.soft, s.longest, s.corner, s.rails, s.felt, s.heard, s.speed, s.hears, s.grips, s.slips, s.pickup, s.frame, s.damp].map(list).join(', ')}, {${kind}Speakers, ${s.fx.cab.length}, ${n(s.fx.lean)}, ${n(s.fx.blink)}, ${list(s.fx.flat)}}};\n`;
 }
 await Bun.write(new URL('../plugin/src/Data.h', import.meta.url).pathname, out + '}\n'); console.log('wrote plugin/src/Data.h');

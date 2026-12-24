@@ -33,21 +33,21 @@ const ramp = (t: readonly (readonly [number, number])[], x: number) => { let k =
  *  these by ear and the parts wear unevenly, so they are uneven on purpose. */
 export const READ = REED ? [] : [
   // note, force of the blow, hardness of the tip, height mm, gap mm, drag per metre of swing, loss, how fast the second and third modes fade dB/s, knock
-  [29, 1.29, 0.3, 1.571, 0.852, 0.006, 1.609, 101, 13.2, 0.213],
-  [35, 1.19, 0.543, 1.797, 0.85, 0.068, 1.017, 555, 13.1, 0.672],
-  [40, 0.72, 1.47, 0.655, 0.841, 0.075, 1.306, 200, 11.8, 2.39],
-  [45, 0.63, 5.51, 0.544, 0.956, 0.221, 0.908, 220, 10.4, 1.4],
-  [50, 0.82, 7.07, 0.31, 0.855, 0.309, 0.971, 68.1, 16.3, 1.4],
-  [55, 0.94, 1.68, 0.961, 0.769, 0.049, 0.896, 142, 21.1, 1.15],
-  [59, 1.02, 1.2, 0.638, 0.861, 0.279, 0.736, 45.6, 242, 1.4],
-  [62, 1.3, 0.333, 0.362, 0.752, 0.316, 0.442, 74.2, 260, 0.714],
-  [65, 1.1, 0.238, 0.328, 0.595, 0.597, 0.501, 38.2, 283, 0.364],
-  [71, 2.23, 0.414, 0.172, 0.45, 0.952, 0.421, 98, 601, 0.714],
-  [76, 0.58, 1.16, 0.368, 0.749, 0.245, 1.02, 197, 384, 0.364],
-  [81, 0.647, 3.05, 0.61, 0.617, 0.186, 0.31, 700, 438, 2.74],
-  [86, 0.23, 8, 0.378, 0.45, 0.139, 0.76, 289, 492, 0.51],
-  [91, 0.299, 4.52, 0.594, 0.816, 0.0165, 0.896, 274, 546, 1.22],
-  [96, 0.694, 1.03, 0.448, 0.45, 0.042, 2.24, 700, 600, 1.15],
+  [29, 1.62, 0.217, 1.57, 0.852, 0, 1.61, 335, 21.3, 0.15],
+  [35, 1.19, 1.09, 1.8, 0.85, 0.0515, 1.02, 700, 17.7, 0.15],
+  [40, 0.72, 1.07, 0.655, 0.841, 0.121, 1.18, 284, 11.8, 0.281],
+  [45, 0.695, 7.6, 0.481, 0.956, 0.264, 0.908, 115, 10.4, 0.201],
+  [50, 0.918, 3.54, 0.31, 0.855, 0.309, 0.971, 68.1, 16.3, 0.714],
+  [55, 0.94, 1.16, 0.869, 0.769, 0.0955, 0.896, 88.2, 8.58, 0.587],
+  [59, 0.957, 1.66, 0.431, 0.861, 0.474, 0.736, 38.2, 242, 0.418],
+  [62, 1.3, 0.333, 0.323, 0.671, 0.427, 0.409, 183, 260, 0.418],
+  [65, 1.23, 0.345, 0.328, 0.595, 0.597, 0.501, 28.3, 283, 0.418],
+  [71, 1.59, 0.516, 0.172, 0.45, 0.436, 0.505, 117, 601, 0.585],
+  [76, 0.462, 1.6, 0.368, 0.749, 0.112, 1.02, 108, 384, 0.364],
+  [81, 0.647, 8.41, 0.572, 0.579, 0.251, 0.31, 700, 438, 1.96],
+  [86, 0.178, 25.7, 0.479, 0.581, 0.193, 0.617, 411, 492, 3],
+  [91, 0.299, 5.1, 0.841, 1.09, 0.0165, 0.896, 214, 546, 1.22],
+  [96, 0.694, 0.515, 0.664, 0.45, 0.042, 2.24, 700, 600, 1.32],
 ];
 const BLOW = 1, HARD = 2, HEIGHT = 3, GAP = 4, DRAG = 5, LOSS = 6, BELL = 7, BELL3 = 8, KNOCK = 9;
 const read = (i: number, what: number) => { const m = i + LOW; let k = 1; while (k < READ.length - 1 && READ[k][0] < m) k++; const a = READ[k - 1], b = READ[k]; return a[what] + (b[what] - a[what]) * Math.min(1, Math.max(0, (m - a[0]) / (b[0] - a[0]))); };
@@ -426,6 +426,6 @@ export function trace(key: number, v: number, voicing: Partial<Voicing>, knock =
 /** Every constant and per-key number above, for tools/plugin-data.ts to hand to the C++ copy of this engine. */
 export const spec = () => ({
   reed: REED, low: LOW, keys: KEYS, stiff: STIFF.map((k, z) => k * DENT[z] ** (1.8 - POWER[z])), power: POWER, hammer: HAMMER, soft: SOFT, longest: LONGEST, corner: CORNER, rails: RAILS, felt: FELT, heard: HEARD, speed: REED ? [0.08, 2.4, 1.15] : [0.14, 2.5, 1.6],
-  frame: FRAME, weight: Array.from(new Engine(48000)['weight']), damp: Array.from(new Engine(48000)['felt']),
-  key: tines.map((t, i) => { const a = setting(i, 0), b = setting(i, 1); return { f0: t.f0, f: t.f, mass: t.mass, hit: t.hit, push: t.push, loss: losses(i), zone: zoneOf(i + LOW), reach: ramp(REACH, i), offset: [a.offset, b.offset - a.offset], gap: [a.gap, REED ? b.gap - a.gap : 0.375e-3 * wobble(i, 2)], least: REED ? 0 : 0.8e-3, drift: drift(i, 1), level: 2.5 * wobble(i, 7), sway: 0.07 + 0.05 * wobble(i, 5), trim: trim[i] ?? 1 }; }),
+  hears: HEARS, grips: GRIPS, slips: REED ? 0 : SLIPS, pickup: [ALL, STRAIGHT, NEAR, EDGE], frame: FRAME, weight: Array.from(new Engine(48000)['weight']), damp: Array.from(new Engine(48000)['felt']),
+  key: tines.map((t, i) => { const a = setting(i, 0), b = setting(i, 1); return { f0: t.f0, f: t.f, mass: t.mass, hit: t.hit, push: t.push, loss: losses(i), zone: zoneOf(i + LOW), reach: REED ? ramp(REACH, i) : read(i, BLOW), hard: REED ? 1 : read(i, HARD), drag: REED ? 0 : drag(i), offset: [a.offset, b.offset - a.offset], gap: [a.gap, REED ? b.gap - a.gap : 0.18e-3 * wobble(i, 2)], least: REED ? 0 : 0.45e-3, drift: drift(i, 1), level: 2.5 * wobble(i, 7), sway: 0.07 + 0.05 * wobble(i, 5), trim: trim[i] ?? 1 }; }),
 });
