@@ -85,7 +85,7 @@ The tine piano was tuned against [65 notes of a 1977 Mark I](https://github.com/
 | First ten harmonics, usual difference | 3.1 dB | 1.9 dB |
 | How far a note falls in a second | 0.9 dB off | 0.4 dB off |
 
-The whole-sound figure allows for one smooth tone curve shared by every note and takes the model's closest strength for each recording. For scale, it puts two real electric pianos of this kind 7.2 dB apart, and two neighbouring strengths of the same key on the same piano 5.2 dB apart. 26 of the 65 recordings were kept out of the tuning. It came within 3.2 dB of those and 3.1 dB of the others.
+The whole-sound figure allows for one smooth tone curve shared by every note and takes the model's closest strength for each recording. For scale, it puts two real electric pianos of this kind 7.2 dB apart, and two neighbouring strengths of the same key on the same piano 5.2 dB apart. The pickup's shape was fitted on all 65 recordings, but 26 of them were kept out of the key-by-key tuning. It came within 3.2 dB of those and 3.1 dB of the others.
 
 What is still missing is a faint bright tick in the first hundredth of a second, most of all in the top two octaves.
 
