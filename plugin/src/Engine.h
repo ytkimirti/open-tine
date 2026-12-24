@@ -7,7 +7,7 @@
 #include <cstring>
 namespace tine {
 struct Event { double t; int kind, key; double v; };
-struct Voicing { double offset = 0, gap = 1, hardness = 0, age = 0.3; bool operator== (const Voicing& o) const { return offset == o.offset && gap == o.gap && hardness == o.hardness && age == o.age; } };
+struct Voicing { double offset = 0, gap = 1, hardness = 0, age = 0.3; };
 constexpr int STATE = MOST_KEYS * (MODES * 2 + 1);
 
 class Engine {

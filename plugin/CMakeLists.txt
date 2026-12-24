@@ -29,8 +29,8 @@ juce_add_plugin(OpenTine
   PRODUCT_NAME "Open Tine" COMPANY_NAME "Open Tine" COMPANY_WEBSITE "https://open-tine.vercel.app" BUNDLE_ID "app.opentine.plugin"
   PLUGIN_MANUFACTURER_CODE Otin PLUGIN_CODE Tine DESCRIPTION "Tine and reed electric pianos, modelled part by part"
   FORMATS ${FORMATS} IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE NEEDS_MIDI_OUTPUT FALSE EDITOR_WANTS_KEYBOARD_FOCUS TRUE
-  VST3_CATEGORIES Instrument Piano AU_MAIN_TYPE kAudioUnitType_MusicDevice NEEDS_WEBVIEW2 TRUE COPY_PLUGIN_AFTER_BUILD FALSE)
+  VST3_CATEGORIES Instrument Piano AU_MAIN_TYPE kAudioUnitType_MusicDevice NEEDS_WEB_BROWSER TRUE NEEDS_WEBVIEW2 TRUE COPY_PLUGIN_AFTER_BUILD FALSE)
 juce_add_binary_data(Page SOURCES ${CMAKE_CURRENT_BINARY_DIR}/page.zip)
 target_sources(OpenTine PRIVATE src/Processor.cpp src/Editor.cpp)
-target_compile_definitions(OpenTine PUBLIC JUCE_WEB_BROWSER=1 JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
-target_link_libraries(OpenTine PRIVATE Page juce::juce_audio_utils juce::juce_gui_extra PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+target_compile_definitions(OpenTine PUBLIC JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+target_link_libraries(OpenTine PRIVATE Page juce::juce_audio_utils juce::juce_gui_extra PUBLIC juce::juce_recommended_config_flags $<$<NOT:$<PLATFORM_ID:Linux>>:juce::juce_recommended_lto_flags>)
