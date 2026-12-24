@@ -3,12 +3,12 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { tines, reeds, KEYS, LOW, zoneOf } from '../../audio/engine.ts'; import { ZONES } from '../../palette.ts';
 import { tolex, type Pose } from '../piano.ts'; import { extruded, felt as woollen, ply, wood } from '../materials.ts';
-import * as G from './parts.ts'; import * as C from './case.ts'; import { K, Y, Z, slot, PIVOT, HALF, root, tip, across } from './parts.ts'; import { DIP, TILT, turns } from './linkage.ts'; import { LETOFF, floor, frames, lift, solids, type Part, type Rides } from './solo.ts';
+import * as G from './parts.ts'; import * as C from './case.ts'; import { K, Y, Z, slot, PIVOT, HALF, root, across } from './parts.ts'; import { turns } from './linkage.ts'; import { floor, frames, lift, solids, type Part, type Rides } from './solo.ts';
 
 /** Lids of the 1970s, and white, a popular repaint. */
 export const FINISHES = { black: 'Black', beige: 'Beige', red: 'Red', green: 'Forest green', white: 'White' } as const;
 export type Finish = keyof typeof FINISHES;
-const PAINT: Record<Finish, number> = { black: 0x17171a, beige: 0xc9b48c, red: 0xa3161a, green: 0x1d3a2b, white: 0xe6e2d6 }, zoneColor = ZONES.map(c => new THREE.Color(c));
+const PAINT: Record<Finish, number> = { black: 0x17171a, beige: 0xc9b48c, red: 0xa3161a, green: 0x1d3a2b, white: 0xb9b6ad }, zoneColor = ZONES.map(c => new THREE.Color(c));
 
 export function build() {
   const all = new THREE.Group(), grp = () => { const g = new THREE.Group(); all.add(g); return g; };
@@ -17,7 +17,7 @@ export function build() {
   const mat = {
     shell: new S({ color: PAINT.black, roughness: 0.46, bumpMap: bump, bumpScale: 0.45 }), pan: new S({ color: 0x141416, roughness: 0.55 }), black: new S({ color: 0x121113, roughness: 0.45, metalness: 0.1 }),
     chrome: new S({ color: 0xe9ecf0, roughness: 0.09, metalness: 1 }), steel: new S({ color: 0xe6e8ec, roughness: 0.22, metalness: 1 }), zinc: new S({ color: 0xd8cfae, roughness: 0.3, metalness: 1 }), reed: new S({ color: 0xc4c7cc, roughness: 0.27, metalness: 1, envMapIntensity: 1.3 }),
-    alu: extruded(0xd3d5d8, 0.34), cast: new S({ color: 0xb9bcc0, roughness: 0.5, metalness: 0.55 }), sheet: new S({ color: 0xc3c6ca, roughness: 0.4, metalness: 0.62 }),
+    alu: extruded(0xd3d5d8, 0.34), cast: new S({ color: 0xb2bccb, roughness: 0.52, metalness: 0.5, bumpMap: bump, bumpScale: 0.09 }), sheet: new S({ color: 0xc3c6ca, roughness: 0.4, metalness: 0.62 }),
     keyWood: wood('spruce', 0xeed9b0, 0xb98a55, 0.0175), pine: wood('pine', 0xdfc294, 0xa87a48, 0.034, 'x', 0.6), beech: wood('beech', 0xd9b083, 0xae7a4b, 0.021, 'x', 0.55), rail: wood('maple-rail', 0xe3c290, 0xbd9058, 0.026, 'x', 0.42), maple: wood('maple', 0xe9cfa2, 0xc39a66, 0.024, 'z', 0.46), upright: wood('maple-up', 0xe9cfa2, 0xc39a66, 0.024, 'y', 0.46), ply: ply(),
     ivory: new S({ color: 0xc9bfaa, roughness: 0.4, envMapIntensity: 0.55 }), ebony: new S({ color: 0x141315, roughness: 0.3 }), nylon: new S({ color: 0xe9e4d6, roughness: 0.5 }), rubber: new S({ color: 0x8f959c, roughness: 0.7 }), dark: new S({ color: 0x241f20, roughness: 0.85 }), paper: new S({ color: 0x2b2a2c, roughness: 0.95 }), board: new S({ color: 0x6b3f22, roughness: 0.6 }), tin: new S({ color: 0x2a2c33, roughness: 0.4, metalness: 0.3 }), tan: new S({ color: 0xb98a4c, roughness: 0.5 }),
     felt: woollen(0xa8232b), greenFelt: woollen(0x2a6b4f), cream: woollen(0xe9dfc8),
@@ -46,7 +46,7 @@ export function build() {
   // Legs and sustain pedal.
   const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), FLOOR = C.FLOOR; for (const s of [-1, 1]) for (const f of [-1, 1]) { add(legsG, C.leg(V(s * 4.42, -0.02, f * 1.72), V(s * 5.02, FLOOR, f * 2.25)), mat.chrome); add(legsG, G.rod(0.125, 0.05, 24, 0.14).translate(s * 5.02, FLOOR + 0.025, f * 2.25), mat.black); add(legsG, G.box(0.7, 0.05, 0.7, s * 4.42, -0.04, f * 1.72), mat.black); }
   const pedal = new THREE.Group(), treadle = new THREE.Group(); pedal.position.set(-0.5, FLOOR, 0.5); legsG.add(pedal); add(pedal, new RoundedBoxGeometry(1.06, 0.03, 3.6, 2, 0.012).translate(0, 0.015, 0.95), mat.pan); add(pedal, C.housing(), mat.black); treadle.position.set(0, 0.36, 0.42); pedal.add(treadle); add(treadle, C.treadle(), mat.chrome);
-  const cable = add(legsG, G.capped(new THREE.CatmullRomCurve3([V(-0.5, FLOOR + 0.82, 0.35), V(-0.5, FLOOR + 1.7, 0.1), V(-0.72, -3.4, -0.75), V(-0.62, -1.2, -1.45), V(-0.6, -0.02, -1.6)]), 60, 0.036), mat.black); add(legsG, G.rod(0.075, 0.24, 18).translate(-0.6, -0.12, -1.6), mat.chrome); add(legsG, G.rod(0.07, 0.12, 18).translate(-0.5, FLOOR + 0.87, 0.35), mat.chrome); void cable;
+  add(legsG, G.capped(new THREE.CatmullRomCurve3([V(-0.5, FLOOR + 0.82, 0.35), V(-0.5, FLOOR + 1.7, 0.1), V(-0.72, -3.4, -0.75), V(-0.62, -1.2, -1.45), V(-0.6, -0.02, -1.6)]), 60, 0.036), mat.black); add(legsG, G.rod(0.075, 0.24, 18).translate(-0.6, -0.12, -1.6), mat.chrome); add(legsG, G.rod(0.07, 0.12, 18).translate(-0.5, FLOOR + 0.87, 0.35), mat.chrome); 
 
   // Keys.
   const caps = Array.from({ length: KEYS }, (_, i) => { const m = (G.isBlack(i) ? mat.ebony : mat.ivory).clone(); m.emissive = zoneColor[zoneOf(i + LOW)].clone(); m.emissiveIntensity = 0; const o = add(keysG, G.keyTop(i), m), p = G.pivotOf(i); o.position.set(slot(i), Y(p[1]), Z(p[0])); o.userData.key = i; return o; });
@@ -67,7 +67,7 @@ export function build() {
   part(dampersG, G.lever(), mat.maple, 'damper'); part(dampersG, G.leverFelt(), mat.felt, 'damper', false); part(dampersG, G.grommet(), mat.rubber, 'damper', false); part(dampersG, G.clip(), mat.steel, 'damper', false); part(dampersG, df.wood, mat.maple, 'rail'); part(dampersG, df.steel, mat.dark, 'rail', false);
   const damp = batch(dampersG, G.damperFelt, mat.cream), rail = new THREE.Group(), RAIL = { at: PIVOT.rail }; dampersG.add(rail); add(rail, G.prof(G.damperRail, 8.92, { ...RAIL, bevel: 0.006 }), mat.rail); add(rail, G.prof(G.damperRailFelt, 8.9, RAIL), mat.greenFelt);
   // Arm at the bass end of the rail, its spring, and the rod the pedal's cable pulls down.
-  const ARM = -4.72; add(rail, across([[1128, 556], [1256, 556], [1262, 562], [1262, 592], [1256, 597], [1128, 597]], ARM - 0.02, ARM + 0.02, { ...RAIL, bevel: 0.004, round: 3 }), mat.sheet); add(rail, G.rod(0.016, 0.3, 16).rotateZ(Math.PI / 2).translate(ARM + 0.13, 0, 0), mat.steel); add(rail, G.rod(0.03, 0.09, 6).rotateZ(Math.PI / 2).translate(ARM - 0.05, (577 - 577) * K, (1146.5 - 1240) * K), mat.steel);
+  const ARM = -4.72; add(rail, across([[1128, 556], [1256, 556], [1262, 562], [1262, 592], [1256, 597], [1128, 597]], ARM - 0.02, ARM + 0.02, { ...RAIL, bevel: 0.004, round: 3 }), mat.sheet); add(rail, G.rod(0.016, 0.3, 16).rotateZ(Math.PI / 2).translate(ARM + 0.13, 0, 0), mat.steel); add(rail, G.rod(0.03, 0.09, 6).rotateZ(Math.PI / 2).translate(ARM - 0.05, 0, (1146.5 - 1240) * K), mat.steel);
   const pull = new THREE.Group(); hammersG.add(pull); add(pull, G.rod(0.018, 1.2, 14).translate(ARM - 0.07, Y(577) - 0.58, Z(1240)), mat.steel); add(pull, G.rod(0.085, 0.02, 24).translate(ARM - 0.07, Y(672), Z(1240)), mat.steel); const sustain = add(hammersG, G.coil(11, 0.066, 1, 0.011, 16, 6).rotateX(Math.PI / 2), mat.steel); add(hammersG, G.rod(0.09, 0.05, 6).translate(ARM - 0.07, Y(806), Z(1240)), mat.steel);
 
   // Reed bars: two castings, the reeds' fixed ends under their screws, and the two pickup plates.
@@ -84,7 +84,7 @@ export function build() {
     vec4 shapeAt(float s){ return texture2D(uShape, vec2((s*16.+.5)/17., (aExtra.z+.5)/${KEYS}.)); }`;
   const dress = (g: THREE.BufferGeometry) => { for (const [k, a] of [['aSwing', swing], ['aOver', over], ['aExtra', extra], ['aSize', size], ['aSolder', solder], ['aHue', hue]] as const) g.setAttribute(k, a); return g; };
   // Rows sit close together along the solder, whose ends are steep.
-  const strip = new THREE.PlaneGeometry(2, 1, 1, 40).rotateX(-Math.PI / 2).translate(0, 0, -0.5), reedMat = new S({ color: 0xcfd1d6, roughness: 0.26, metalness: 1, envMapIntensity: 1.9, emissive: 0x1c1d22, transparent: true, depthWrite: false, side: D });
+  const strip = new THREE.PlaneGeometry(2, 1, 1, 40).rotateX(-Math.PI / 2).translate(0, 0, -0.5), reedMat = new S({ color: 0xe2e4e8, roughness: 0.32, metalness: 0.72, envMapIntensity: 1.7, emissive: 0x24262b, transparent: true, depthWrite: false, side: D });
   reedMat.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uShape: shapes, uPx: pixel });
     const vary = 'varying vec3 vA; varying vec3 vX; varying vec3 vU; varying vec3 vP; varying vec2 vTh; varying float vSw; varying float vV; varying float vSoft; varying vec4 vSize; varying vec2 vSol; varying vec2 vPz;';
@@ -138,7 +138,7 @@ export function build() {
 
   /** Pose everything. Returns true while anything is still moving. */
   function pose(p: Pose, dt: number) {
-    let busy = false; const v = p.motion; void dt;
+    let busy = false; const v = p.motion;
     for (let i = 0; i < KEYS; i++) {
       // The player's hammer flies to 1 at the reed. Here it is carried up by the fly, let go, and caught lower down until the key comes up.
       const P = p.press[i], H = p.hammer[i]; if (H > 0.95) flown[i] = 1; else if (P < 0.25) flown[i] = 0; const rest = Math.min(0.88, P * 0.88), low = flown[i] ? Math.min(floor(P, true), lift(P)) : lift(P), h = p.exact ? H : low + Math.max(0, H - rest) / (1 - rest) * (1 - low), a = i * 3;
@@ -157,7 +157,7 @@ export function build() {
     dirty = false; return busy;
   }
 
-  const groups = { cover: coverG, amp: ampG, dampers: dampersG, harp: harpG, hammers: hammersG, keys: keysG, case: caseG, legs: legsG }, spread: Record<string, [number, number]> = { cover: [6.2, -0.3], amp: [3.2, 2.6], dampers: [4.55, -0.9], harp: [3.25, -0.1], hammers: [1.75, -0.2], keys: [0.75, 1.2], case: [0, 0], legs: [0, 0] }, e = { explode: 0, flip: 0, lift: 0 };
+  const groups = { cover: coverG, amp: ampG, dampers: dampersG, harp: harpG, hammers: hammersG, keys: keysG, case: caseG, legs: legsG }, spread: Record<string, [number, number]> = { cover: [7.4, -0.3], amp: [5.3, 0.5], dampers: [4.35, -0.9], harp: [3.25, -0.1], hammers: [1.75, -0.2], keys: [0.75, 1.2], case: [0, 0], legs: [0, 0] }, e = { explode: 0, flip: 0, lift: 0 };
   /** explode 0..1 separates the layers; flip 0..1 takes the amplifier out and swings the dampers up and back off the reeds; lift 0..1 removes the lid. */
   function layout(explode: number, flip: number, off: number) {
     Object.assign(e, { explode, flip, lift: off }); for (const [k, g] of Object.entries(groups)) { const [a, b] = spread[k]; g.position.set(0, a * explode, b * explode); }
@@ -169,6 +169,6 @@ export function build() {
     if (i >= 0) slab(i); still(); layout(e.explode, e.flip, e.lift);
   }
   function finish(f: Finish) { mat.shell.color.setHex(PAINT[f]); mat.shell.roughness = f === 'black' ? 0.42 : 0.36; }
-  still(); layout(0, 0, 0); void [DIP, TILT, LETOFF, tip];
+  still(); layout(0, 0, 0);
   return { all, caps, cloth, pose, layout, setSolo, finish, groups, knobs, fanMat, pixel, floor: FLOOR, height: (i: number) => was[i * 3 + 1], get solo() { return solo; } };
 }
