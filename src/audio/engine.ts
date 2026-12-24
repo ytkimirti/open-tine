@@ -25,51 +25,69 @@ const STIFF = REED ? [3e5, 1.4e6, 5e6, 4e7, 2e8] : [9e5, 4e6, 1.5e7, 7e7, 2.6e8]
 /** Felt and rubber give back less than they take: the share of the push that depends on speed, seconds per metre. */
 const SOFT = REED ? 0.35 : 0.12;
 /** How much of the bar's rocking the pickup hears. It hangs on the same harp and follows the rest. Set against the 1977 recordings. */
-export const HEARS = 0.4;
+export const HEARS = REED ? 0.4 : 0.04;
 
 const wobble = (k: number, s: number) => { const x = Math.sin(k * 12.9898 + s * 78.233) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
 const ramp = (t: readonly (readonly [number, number])[], x: number) => { let k = 1; while (k < t.length - 1 && t[k][0] < x) k++; const [a, y] = t[k - 1], [b, z] = t[k]; return y + (z - y) * Math.min(1, Math.max(0, (x - a) / (b - a))); };
+/** What the recordings of a 1977 Stage 73 say about each of the fifteen notes on them; the keys between take the values between. A technician sets
+ *  these by ear and the parts wear unevenly, so they are uneven on purpose. */
+export const READ = REED ? [] : [
+  // note, force of the blow, hardness of the tip, height mm, gap mm, drag per metre of swing, loss, how fast the second and third modes fade dB/s, knock
+  [29, 1.15, 0.3, 1.52, 0.82, 0.005, 1.57, 85, 15, 1],
+  [35, 1.06, 0.3, 1.71, 0.81, 0.034, 1.26, 98.6, 22.6, 1],
+  [40, 0.72, 0.7, 0.71, 0.85, 0.065, 1.3, 110, 29, 1],
+  [45, 0.63, 1, 0.63, 0.86, 0.197, 0.76, 101, 34.5, 1],
+  [50, 0.82, 1.6, 0.35, 0.82, 0.284, 0.95, 92, 40, 1],
+  [55, 0.94, 0.8, 1.04, 0.8, 0.056, 0.95, 100, 70, 1],
+  [59, 0.91, 1.5, 0.63, 0.79, 0.266, 0.81, 25, 179, 1],
+  [62, 1.46, 0.333, 0.41, 0.76, 0.405, 0.367, 74.2, 260, 0.714],
+  [65, 1.1, 0.5, 0.45, 0.75, 0.435, 0.52, 25, 283, 1],
+  [71, 2.23, 0.6, 0.27, 0.61, 0.704, 0.42, 98, 330, 1],
+  [76, 0.58, 1, 0.45, 0.82, 0.144, 0.92, 165, 384, 1],
+  [81, 0.68, 1, 0.73, 0.73, 0.046, 0.31, 230, 438, 1],
+  [86, 0.34, 8, 0.56, 1.2, 0.019, 0.633, 370, 492, 0.714],
+  [91, 0.42, 2.5, 0.6, 0.83, 0.024, 1.29, 410, 546, 1],
+  [96, 0.62, 1.5, 0.27, 0.6, 0.042, 1.68, 450, 600, 1],
+];
+const BLOW = 1, HARD = 2, HEIGHT = 3, GAP = 4, DRAG = 5, LOSS = 6, BELL = 7, BELL3 = 8, KNOCK = 9;
+const read = (i: number, what: number) => { const m = i + LOW; let k = 1; while (k < READ.length - 1 && READ[k][0] < m) k++; const a = READ[k - 1], b = READ[k]; return a[what] + (b[what] - a[what]) * Math.min(1, Math.max(0, (m - a[0]) / (b[0] - a[0]))); };
 /** Speed of the hammer as it lands, m/s. The spread over the keyboard is fitted to how far recorded notes swing. */
-const REACH = REED ? [[0, 1.04], [8, 0.67], [14, 0.41], [19, 0.35], [23, 0.59], [28, 0.49], [31, 0.44], [34, 0.34], [40, 0.33], [46, 0.29], [52, 0.45], [59, 0.26], [63, 0.37]] as const : [[0, 0.55], [12, 1], [58, 0.45], [72, 0.45]] as const;
-export const strikeSpeed = (i: number, v: number) => (REED ? 0.08 + 2.4 * Math.pow(v, 1.15) : 0.14 + 2.5 * Math.pow(v, 1.6)) * ramp(REACH, i);
-/** Pickup settings read off the recordings, key by key, as [MIDI note, mm]: the ones that bring each recorded note's first ten harmonics closest.
- *  A technician sets these by ear, so they are uneven on purpose. */
-const HEIGHT = REED ? [[33, 0.7], [36, 0.85], [41, 0.55], [47, 0.65], [52, 0.5], [56, 0.7], [61, 0.65], [64, 0.6], [67, 0.95], [73, 1.05], [79, 0.85], [85, 0.95], [92, 0.85]] as const
-  : [[29, 1.15], [35, 1.6], [40, 0.95], [45, 1], [50, 0.65], [55, 1.55], [59, 1], [62, 0.6], [65, 1.1], [71, 1.6], [76, 1.3], [81, 1.55], [86, 1.5], [91, 1.2], [96, 1.2]] as const;
-const GAP = [[29, 1.45], [35, 1.3], [40, 1.3], [45, 2.2], [50, 1.15], [55, 2.35], [59, 1.45], [62, 1.15], [65, 1.3], [71, 1], [76, 2.2], [81, 1.45], [86, 2.3], [91, 2.2], [96, 1.3]] as const;
+const REACH = REED ? [[0, 1.04], [8, 0.67], [14, 0.41], [19, 0.35], [23, 0.59], [28, 0.49], [31, 0.44], [34, 0.34], [40, 0.33], [46, 0.29], [52, 0.45], [59, 0.26], [63, 0.37]] as const : [];
+export const strikeSpeed = (i: number, v: number) => (REED ? 0.08 + 2.4 * Math.pow(v, 1.15) : 0.14 + 2.5 * Math.pow(v, 1.6)) * (REED ? ramp(REACH, i) : read(i, BLOW));
+/** Height of each reed over its slot, read off recordings of an EP200 as [MIDI note, mm]. */
+const OVER = [[33, 0.7], [36, 0.85], [41, 0.55], [47, 0.65], [52, 0.5], [56, 0.7], [61, 0.65], [64, 0.6], [67, 0.95], [73, 1.05], [79, 0.85], [85, 0.95], [92, 0.85]] as const;
 /** How each pickup is set, in metres: height above the middle of the pole or slot, and the gap. Both wander further as the piano ages. */
 export const setting = (i: number, age = FACTORY.age) => {
   const m = i + LOW, a = age * 1.5;
-  if (REED) return { offset: (ramp(HEIGHT, m) + 0.12 * wobble(i, 1) * a) * 1e-3, gap: reedScale[i].side * 1.4e-3 * (1 + 0.07 * wobble(i, 2) * a) };
-  return { offset: (ramp(HEIGHT, m) + 0.25 * wobble(i, 1) * a) * 1e-3, gap: Math.max(0.8, ramp(GAP, m) + 0.25 * wobble(i, 2) * a) * 1e-3 };
+  if (REED) return { offset: (ramp(OVER, m) + 0.12 * wobble(i, 1) * a) * 1e-3, gap: reedScale[i].side * 1.4e-3 * (1 + 0.07 * wobble(i, 2) * a) };
+  return { offset: (read(i, HEIGHT) + 0.12 * wobble(i, 1) * a) * 1e-3, gap: Math.max(0.45, read(i, GAP) + 0.12 * wobble(i, 2) * a) * 1e-3 };
 };
 /** How far each note has drifted out of tune, in cents. */
 export const drift = (i: number, age: number) => 5 * age * wobble(i, 8);
 
-const POLE = 1.05e-3;
+/** The tine rides past the pole at a slight angle: how much of the up and down field it picks up along with the straight one. */
+const TILT = 0.2, EDGE = 5e-4;
 /** Pickup plate and reed tip, metres: half their sum and half their difference. */
 const PLATE = 1.55e-3, TIP = 0.508e-3, OUTER = (PLATE + TIP) / 2, INNER = (PLATE - TIP) / 2;
 /** What the pickup reads for a tip at height u and sideways offset w (metres).
- *  Tine: flux. The chisel pole is a charged strip; the field magnetises the tine, so flux goes as field squared.
+ *  Tine: flux. The field of the pole's long sharp edge, a magnetic line charge, read along the tine. No blunter shape explains the recordings as well.
  *  Reed: capacitance. The edge of the reed passes the edge of its slot; `gap` is how far the field spills past them. */
 export function flux(u: number, w: number, gap: number) {
   if (REED) { const g = gap * gap, s = (x: number) => Math.sqrt(x * x + g); return (s(u + OUTER) - s(u + INNER) - s(u - INNER) + s(u - OUTER)) * 0.5 / gap * (1 + 1.5 * w * w / g); }
-  const g = gap * gap + 0.35 * w * w, a = u + POLE, b = u - POLE;
-  const h = a / Math.sqrt(a * a + g) - b / Math.sqrt(b * b + g);
-  return 0.25 * h * h;
+  return EDGE * (gap + TILT * u) / (gap * gap + u * u + 0.35 * w * w);
 }
 
 /** Lost per swing: in the steel, in the rubber grommets while a note rings, and in the grommets when the whole bar rocks on them. */
-const STEEL = 3.3e-4, GROMMET = 6e-3, ROCKING = 1.2;
-/** What the two losses above leave out, most of it in the middle: the tine drags on the pickup's magnet. Fitted to the recordings. */
-const TIRED = [[45, 1], [50, 1.7], [59, 1.5], [65, 1.25], [71, 1.25], [76, 1.6], [84, 1.05], [100, 1]] as const;
+const STEEL = 3.3e-4, GROMMET = 6e-3, ROCKING = 0.03;
+/** Drag that grows with the swing, per metre: a wide swing dies two or three times as fast as a small one. Read off the recordings, where it follows the square of the speed, as air does. */
+const drag = (i: number) => read(i, DRAG) * 2 * Math.PI * tines[i].f0 * 2.356; // three quarters of pi, as the square is averaged over a swing
 /** How fast a reed's swing dies away, dB per second at each MIDI note, from recordings of an EP200. */
 const FADE = [[33, 2], [41, 4], [47, 6], [56, 8.5], [64, 10.5], [67, 13], [73, 22], [79, 27], [96, 25]] as const;
 /** Decay rates per second for each mode. The note's own decay follows from how much of it reaches the rubber; the wire's upper modes are fitted to a 1977 Stage 73. */
 export function losses(i: number) {
   if (REED) { const m = i + LOW, a = ramp(FADE, m) / 8.686 * (1 + 0.12 * wobble(i, 3)); return tines[i].f.map((f, j) => j > 4 ? 1 : a * [1, 1, 1, 1, 1.6][j] + [0, 2.5e-3, 5e-3, 8e-3, 0][j] * Math.PI * f); }
-  const m = i + LOW, t = tines[i], w = (j: number) => Math.PI * t.f[j], a = w(0) * (STEEL + GROMMET * t.rubber[0]) * ramp(TIRED, m) * (1 + 0.12 * wobble(i, 3)), b = 14 * 2 ** ((m - 29) / 12.5) / 8.686;
-  return t.f.map((_, j) => j === 0 ? a : j === 4 ? a * 1.35 : j < 4 ? b * [0, 1, 2.6, 5][j] : w(j) * (0.004 + ROCKING * t.rubber[j]));
+  const t = tines[i], w = (j: number) => Math.PI * t.f[j], a = w(0) * (STEEL + GROMMET * t.rubber[0]) * read(i, LOSS) * (1 + 0.12 * wobble(i, 3)), b = read(i, BELL) / 8.686, d = read(i, BELL3) / 8.686;
+  return t.f.map((_, j) => j === 0 ? a : j === 4 ? a * 1.35 : j < 4 ? [0, b, d, d * 2][j] : w(j) * (0.004 + ROCKING * t.rubber[j]));
 }
 
 /** The frame the harp is bolted to: resonances heard on many different keys in the 1977 recordings
@@ -78,7 +96,7 @@ const FRAME = REED ? [
   [50, 16, 0.5, 0.5], [88, 20, 1, 0.8], [128, 24, 1.4, 1], [145, 26, 1.3, 1], [168, 28, 1.2, 1.1], [191, 30, 1.6, 1.2], [215, 34, 1.7, 1.2], [242, 36, 1.8, 1.2], [290, 44, 1.6, 1.1], [338, 50, 1.6, 1.1], [388, 58, 1.9, 1], [440, 64, 2, 0.9], [547, 80, 1.6, 0.8], [680, 100, 1.4, 0.6],
   [620, 380, 0, 2.2], [1500, 750, 0, 2.4], [2700, 1200, 0, 1.5],
 ] : [
-  [68, 14, 0.4, 0.5], [128, 20, 1.2, 0.8], [146, 22, 1.5, 1], [184, 25, 1.9, 1.1], [206, 28, 1.6, 1.1], [247, 34, 1.7, 1.2], [269, 38, 1.6, 1.2], [331, 48, 2.4, 1.1], [480, 60, 8, 1], [560, 75, 8.5, 0.9], [672, 90, 7.5, 0.8], [905, 110, 3.4, 0.7], [1257, 150, 2.2, 0.6], [1460, 170, 1.8, 0.5],
+  [68, 16, 0.2, 0.5], [128, 22, 0.65, 0.8], [146, 22, 1.05, 1], [184, 25, 1.2, 1.1], [206, 38, 1, 1.1], [247, 24, 1.9, 1.2], [269, 34, 1.7, 1.2], [331, 48, 2.1, 1.1], [480, 45, 7, 1], [560, 48, 5, 0.9], [672, 62, 4.4, 0.8], [905, 75, 2.2, 0.7], [1257, 85, 0.8, 0.6], [102, 7, 0.12, 0.5],
   [760, 420, 0, 2.2], [1750, 800, 0, 2.6], [3100, 1300, 0, 1.7],
 ], AIR = 14, BLOCK = 256;
 /** Moving mass of the harp's rails, or of the cast reed bar, in kilograms, an estimate. It decides how much one tone generator shakes the others. */
@@ -90,7 +108,7 @@ type Thud = { at: number; n: number; peak: number; key: number };
 /** Trim that evens out loudness from key to key, filled in by tools/voice.ts. */
 const trim: number[] = REED ? reedTrim : tineTrim;
 /** Corner of the coil and cable, twice, or of the reed bar's own capacitance against the preamp's input and then the preamp. */
-const CORNER = REED ? [1744, 12900] : [7600, 7600];
+const CORNER = REED ? [1744, 12900] : [15000, 15000];
 /** A blow is over when the hammer has left, or after this long. */
 const LONGEST = REED ? 0.03 : 0.014;
 
@@ -119,7 +137,9 @@ export class Engine {
   private kick = new Float64Array(KEYS * MODES); private side = new Float64Array(KEYS); private turn = new Float64Array(KEYS * MODES); private worn = 0; private due = new Uint8Array(KEYS);
   private last = new Float64Array(KEYS); private lift = new Float64Array(KEYS);
   private hx = new Float64Array(KEYS); private hv = new Float64Array(KEYS); private contact = new Int32Array(KEYS);
-  private felt = new Float64Array(MODES);
+  private felt = new Float64Array(MODES); private drag = new Float64Array(KEYS);
+  /** How strongly the ringing pickups feel the frame at each step, over what they feel at rest: a swinging tine passes through steeper and flatter field. */
+  private steep = new Float64Array(BLOCK * 2); private steepWas = 0;
   private shaking = new Uint8Array(KEYS);
   /** Tines nobody struck, undamped by the pedal or a held key: the rails pass them a little of everything else that moves. */
   private hq = new Float64Array(KEYS); private hp = new Float64Array(KEYS); private hc = new Float64Array(KEYS); private hs = new Float64Array(KEYS); private hk = new Float64Array(KEYS); private hw = new Float64Array(KEYS); private give = new Float64Array(KEYS * MODES); private rail = new Float64Array(BLOCK); private open = false; private stirred = false;
@@ -128,7 +148,7 @@ export class Engine {
   // Height, gap and knock glide to their settings: the value at the start of a block and its change per step.
   private now = [0, 1, 1]; private by = [0, 0, 0]; private gliding = false; private slope = 0; private slopeBy = 0;
   private off = new Float64Array(KEYS); private gap = new Float64Array(KEYS); private gain = new Float64Array(KEYS);
-  private frame = new Float64Array(FRAME.length * 2); private fc = new Float64Array(FRAME.length); private fs = new Float64Array(FRAME.length); private into = new Float64Array(FRAME.length * BLOCK); private weight = new Float64Array(FRAME.length * KEYS); private force1 = new Float64Array(BLOCK + 1); private thuds: Thud[] = []; private rattle = 0; private air = new Float64Array(BLOCK);
+  private frame = new Float64Array(FRAME.length * 2); private fc = new Float64Array(FRAME.length); private fs = new Float64Array(FRAME.length); private into = new Float64Array(FRAME.length * BLOCK); private weight = new Float64Array(FRAME.length * KEYS); private force1 = new Float64Array(BLOCK + 1); private thuds: Thud[] = []; private rattle = 0; private air = new Float64Array(BLOCK); private shove = new Float64Array(BLOCK); private place = new Float64Array(BLOCK);
   private listen = 3; private wantTap = 3; private duck = 1; private pedalAt = 0;
   private events: Ev[] = []; private next = 0; private base = 0; private ran = 0; private rate = 1; playing = false;
   private hist = new Float64Array(47 * 2); private hi = 0;
@@ -139,7 +159,7 @@ export class Engine {
     this.over = sr * 2;
     this.fx = new FX(sr);
     [this.k1, this.k2] = CORNER.map(f => 1 - Math.exp(-2 * Math.PI * f / this.over));
-    for (let i = 0; i < KEYS; i++) FRAME.forEach((_, k) => { this.weight[k * KEYS + i] = (0.62 + 0.38 * Math.cos(Math.PI * (k % 7 + 1) * i / 72 + k * 1.3)) * (!REED && k > 6 && k < 12 ? 1 + 1.6 * Math.min(1, Math.max(0, (46 - i) / 10)) : 1); /* the long bass and middle bars pass on more of the clatter */ });
+    for (let i = 0; i < KEYS; i++) FRAME.forEach((_, k) => { this.weight[k * KEYS + i] = (REED ? 1 : read(i, KNOCK)) * (0.62 + 0.38 * Math.cos(Math.PI * (k % 7 + 1) * i / 72 + k * 1.3)) * (!REED && k > 6 && k < 12 ? 1 + 1.6 * Math.min(1, Math.max(0, (46 - i) / 10)) : 1); /* the long bass and middle bars pass on more of the clatter */ });
     FRAME.forEach(([f, d], k) => { const a = 2 * Math.PI * f / sr, e = Math.exp(-d / sr); this.fc[k] = e * Math.cos(a); this.fs[k] = e * Math.sin(a); });
     for (let m = 0; m < MODES; m++) this.felt[m] = [55, 160, 320, 500, 70, 25, 60, 60][m];
     this.revoice();
@@ -157,7 +177,7 @@ export class Engine {
       this.give[o] = m === 4 ? 0 : -quiet * t.push[m] / (RAILS * w ** 2);
     }
     const w = this.turn[i * MODES], e = Math.exp(-loss[0] / sr); this.hc[i] = e * Math.cos(w / sr); this.hs[i] = e * Math.sin(w / sr); this.hk[i] = t.push[0] / (t.mass[0] * w * sr); this.hw[i] = w; this.side[i] = this.kick[i * MODES + 4];
-    this.off[i] = s.offset; this.gap[i] = s.gap; this.gain[i] = (trim[i] ?? 1) * 10 ** (age * 2.5 * wobble(i, 7) / 20); this.due[i] = 0;
+    this.drag[i] = REED ? 0 : drag(i) / this.over; this.off[i] = s.offset; this.gap[i] = s.gap; this.gain[i] = (trim[i] ?? 1) * 10 ** (age * 2.5 * wobble(i, 7) / 20); this.due[i] = 0;
   }
   revoice() { for (let i = 0; i < KEYS; i++) this.fit(i); this.worn = this.voicing.age; this.settle(); }
   private quiet() { for (let i = 0; i < KEYS; i++) if (this.live[i]) return false; return true; }
@@ -220,7 +240,7 @@ export class Engine {
 
   /** One struck tine, n oversampled steps, added into the bus. The hammer is integrated in quarter steps. */
   private strike(i: number, bus: Float64Array, n: number) {
-    const { q, p, c4, s4, kick, turn } = this, o = i * MODES, t = tines[i], zone = zoneOf(i + LOW), P = POWER[zone], K = STIFF[zone] * DENT[zone] ** (1.8 - P) * 2 ** (this.voicing.hardness * 1.6), dt = 1 / (this.over * 4);
+    const { q, p, c4, s4, kick, turn } = this, o = i * MODES, t = tines[i], zone = zoneOf(i + LOW), P = POWER[zone], K = STIFF[zone] * (REED ? 1 : read(i, HARD)) * DENT[zone] ** (1.8 - P) * 2 ** (this.voicing.hardness * 1.6), dt = 1 / (this.over * 4);
     let x = 0, end = 0; const f1 = this.force1;
     for (; x < n && this.contact[i]; x++) {
       let push = 0;
@@ -253,17 +273,18 @@ export class Engine {
     const c0 = c[o], c1 = c[o + 1], c2 = c[o + 2], c3 = c[o + 3], c4 = c[o + 4], c5 = c[o + 5], c6 = c[o + 6], c7 = c[o + 7], s0 = s[o], s1 = s[o + 1], s2 = s[o + 2], s3 = s[o + 3], s4 = s[o + 4], s5 = s[o + 5], s6 = s[o + 6], s7 = s[o + 7];
     const high = Math.abs(q2) + Math.abs(p2) + Math.abs(q3) + Math.abs(p3) > 1e-9, shake = this.shaking[i] === 1, open = this.open, g0 = give[o], g5 = give[o + 5], g6 = give[o + 6], g7 = give[o + 7];
     const target = this.held[i] ? 0 : Math.max(0, 1 - this.pedal * 1.6), k = 1 / this.over, F = this.felt, glide = this.gliding;
-    let off = this.off[i] + this.now[0] + this.by[0] * from, gg = (this.gap[i] * (this.now[1] + this.by[1] * from)) ** 2, kn = (this.now[2] + this.by[2] * from) * HEARS;
+    let off = this.off[i] + this.now[0] + this.by[0] * from, g1 = this.gap[i] * (this.now[1] + this.by[1] * from), gg = g1 * g1, kn = (this.now[2] + this.by[2] * from) * HEARS;
     const gain = this.gain[i], out = gain * this.over * 2.4e-4, bare = this.listen === 0;
+    const steep = this.steep, level = REED || glide ? 0 : this.slopeAt(i, from) / EDGE, drag = this.drag[i];
     const v0 = t.f0 * 0.05 * Math.sqrt(gain), v1 = v0 * t.f[1] / t.f0, v2 = v0 * t.f[2] / t.f0;
     let lift = this.lift[i], last = this.last[i], z = 0;
     for (let x = from; x < to; x++) {
       if (glide) { // moving the tine is not vibration, so take the flux it had a moment ago in the new position
-        off += this.by[0]; gg = (this.gap[i] * (this.now[1] + this.by[1] * (x + 1))) ** 2; kn += this.by[2] * HEARS;
+        off += this.by[0]; g1 = this.gap[i] * (this.now[1] + this.by[1] * (x + 1)); gg = g1 * g1; kn += this.by[2] * HEARS;
         last = flux(q0 + q1 + q2 + q3 + (q5 + q6 + q7) * kn + off, q4, Math.sqrt(gg));
       }
       if (turn) {
-        z = q0 * c0 + p0 * s0; p0 = p0 * c0 - q0 * s0; q0 = z;
+        z = q0 * c0 + p0 * s0; p0 = p0 * c0 - q0 * s0; q0 = z; p0 -= drag * Math.abs(p0) * p0;
         z = q1 * c1 + p1 * s1; p1 = p1 * c1 - q1 * s1; q1 = z;
         z = q4 * c4 + p4 * s4; p4 = p4 * c4 - q4 * s4; q4 = z;
         if (high) { z = q2 * c2 + p2 * s2; p2 = p2 * c2 - q2 * s2; q2 = z; z = q3 * c3 + p3 * s3; p3 = p3 * c3 - q3 * s3; q3 = z; }
@@ -279,7 +300,7 @@ export class Engine {
       // flux(), inlined
       const u = q0 + q1 + q2 + q3 + (q5 + q6 + q7) * kn + off; let f: number;
       if (REED) { const a = u + OUTER, b = u + INNER, d = u - INNER, e = u - OUTER; f = (Math.sqrt(a * a + gg) - Math.sqrt(b * b + gg) - Math.sqrt(d * d + gg) + Math.sqrt(e * e + gg)) * 0.5 / Math.sqrt(gg) * (1 + 1.5 * q4 * q4 / gg); }
-      else { const g = gg + 0.35 * q4 * q4, a = u + POLE, b = u - POLE, h = a / Math.sqrt(a * a + g) - b / Math.sqrt(b * b + g); f = 0.25 * h * h; }
+      else { const d = 1 / (gg + u * u + 0.35 * q4 * q4); f = (g1 + TILT * u) * d; steep[x] += gain * EDGE * ((TILT - 2 * u * f) * d - (glide ? this.slopeAt(i, x + 1) / EDGE : level)); f *= EDGE; }
       const e = (f - last) * out; last = f;
       bus[x] += bare ? p0 * v0 + p1 * v1 + p2 * v2 : e;
     }
@@ -317,8 +338,8 @@ export class Engine {
     }
   }
   private chunk(L: Float32Array, R: Float32Array, at: number, n: number) {
-    const { hist, bus, into, frame, air } = this, stages = this.listen >= 2, sr = this.sr, B = FRAME.length;
-    bus.fill(0, 0, n * 2); this.glide(n * 2); this.open = this.pedal > 0.6; for (let i = 0; i < KEYS && !this.open; i++) if (this.held[i] && !this.live[i]) this.open = true;
+    const { hist, bus, into, frame, air, steep, shove, place } = this, stages = this.listen >= 2, sr = this.sr, B = FRAME.length;
+    bus.fill(0, 0, n * 2); steep.fill(0, 0, n * 2); this.glide(n * 2); this.open = this.pedal > 0.6; for (let i = 0; i < KEYS && !this.open; i++) if (this.held[i] && !this.live[i]) this.open = true;
     for (let i = 0; i < KEYS; i++) if (this.live[i]) { if (this.contact[i]) this.strike(i, bus, n * 2); else this.ring(i, bus, 0, n * 2, true); }
     if (this.open || this.stirred) this.sympathy(bus, n);
     // Keys landing on felt, as short pushes on the frame.
@@ -328,16 +349,20 @@ export class Engine {
     }
     // The frame: every pickup feels it a little, and the room hears it.
     let loud = 0; for (let k = 0; k < B * 2; k++) loud += Math.abs(frame[k]);
-    air.fill(0, 0, n);
+    air.fill(0, 0, n); shove.fill(0, 0, n); place.fill(0, 0, n);
     if (loud > 1e-9 || this.rattle || this.burst > 1e-5) {
       for (let x = 0; x < n && this.burst > 1e-5; x++) { this.seed = (this.seed * 1664525 + 1013904223) >>> 0; const w = (this.seed / 2147483648 - 1) * this.burst * 6e-4; this.burst *= 1 - 45 / sr; for (let k = AIR; k < B; k++) into[k * BLOCK + x] += w; }
       for (let k = 0; k < B; k++) {
-        const c = this.fc[k], s = this.fs[k], a = k * BLOCK, pick = FRAME[k][2] * 0.02 * 2.4e-4, room = FRAME[k][3] * 0.9 * HEARD; let u = frame[k * 2], v = frame[k * 2 + 1];
-        for (let x = 0; x < n; x++) { const z = u * c + v * s; v = v * c - u * s + into[a + x]; u = z; air[x] += v * room; if (pick) { const e = v * pick * (this.slope + this.slopeBy * x * 2) * (this.now[2] + this.by[2] * x * 2) * FELT; bus[x * 2] += e; bus[x * 2 + 1] += e; } }
+        const c = this.fc[k], s = this.fs[k], a = k * BLOCK, pick = FRAME[k][2] * 0.02 * 2.4e-4, room = FRAME[k][3] * 0.9 * HEARD, still = pick * sr / (Math.PI * FRAME[k][0]); let u = frame[k * 2], v = frame[k * 2 + 1];
+        for (let x = 0; x < n; x++) { const z = u * c + v * s; v = v * c - u * s + into[a + x]; u = z; air[x] += v * room; if (pick) { shove[x] += v * pick; place[x] += u * still; } }
         frame[k * 2] = u; frame[k * 2 + 1] = v; into.fill(0, a, a + n);
       }
+      for (let x = 0; x < n; x++) {
+        const kn = (this.now[2] + this.by[2] * x * 2) * FELT, rest = this.slope + this.slopeBy * x * 2;
+        for (let j = x * 2; j < x * 2 + 2; j++) { bus[j] += kn * (shove[x] * (rest + steep[j]) + place[x] * (steep[j] - this.steepWas)); this.steepWas = steep[j]; }
+      }
       this.rattle = 0;
-    }
+    } else this.steepWas = steep[n * 2 - 1];
     const swap = this.wantTap !== this.listen, fade = 1 / (sr * 0.008);
     for (let x = 0; x < n; x++) {
       for (let k = 0; k < 2; k++) {

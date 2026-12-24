@@ -4,13 +4,16 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const table = (t: [number, number][], k: number, f = (x: number) => x, g = f) => { const i = Math.min(t.length - 1, Math.max(1, t.findIndex(c => c[0] >= k) < 0 ? t.length - 1 : t.findIndex(c => c[0] >= k))), [a, x] = t[i - 1], [b, y] = t[i]; return g(lerp(f(x), f(y), (k - a) / (b - a))); };
 // Tine lengths read off the Rhodes service manual's cutting chart (mm), 73-key numbering.
 const chart: [number, number][] = [[1, 156.4], [7, 132], [12, 114], [20, 93], [30, 73], [40, 53], [46, 45], [60, 34.5], [73, 24]];
-// Lowest resonance of nine tone bars, struck with an impulse hammer on a Mark I (Muenster and Pfeifle, ISMA 2014, table 1).
+// Lowest resonance of the tone bars. In the middle of the keyboard they are read off the 1977 recordings, where the bar can be heard ringing under
+// soft notes. The rest are bars struck with an impulse hammer on another Mark I (Muenster and Pfeifle, ISMA 2014, table 1), whose middle ones lie a fifth lower.
 // Bars up to 47 are twisted on edge; above that they are taken to be the short flat ones, where the measured pitch drops back.
-const TWISTED = 47, long: [number, number][] = [[12, 51], [19, 69], [26, 79], [33, 105], [40, 138], [47, 183]], flat: [number, number][] = [[54, 140], [61, 145], [68, 222]];
+const TWISTED = 47, long: [number, number][] = [[12, 51], [18, 64], [23, 85], [28, 109], [32, 128], [35, 152], [38, 164], [44, 206], [47, 215]], flat: [number, number][] = [[54, 183], [61, 145], [68, 222]];
+/** Pitch of the wire's second bending mode over its first, from the same recordings. The tuning spring sits where it gives this. */
+const SECOND: [number, number][] = [[2, 7.75], [8, 7.67], [13, 7.6], [18, 7.26], [23, 7.26], [28, 7.24], [32, 7.35], [35, 7.35], [38, 7.42], [44, 7.16], [49, 7.38], [54, 7.02], [59, 6.52], [64, 6.31], [73, 6.3]];
 /** Below the lowest measured bar, keep its distance from the note: 51 Hz under a 79 Hz tine. */
-const barPitch = (k: number) => k < 12 ? 51 * 2 ** ((k - 12) / 12) : k <= TWISTED ? table(long, k, Math.log, Math.exp) : k < 54 ? 140 : table(flat, k, Math.log, Math.exp);
+const barPitch = (k: number) => k < 12 ? 51 * 2 ** ((k - 12) / 12) : k <= TWISTED ? table(long, k, Math.log, Math.exp) : k < 54 ? 183 : table(flat, k, Math.log, Math.exp);
 /** Two springs and grommets per bar. This one stiffness gives those nine pitches with bars about as long as their tines, as the manual draws them. */
-const GROMMET = 1.5e5, BACK = 0.0543, POINTS = 17, BARS = 3;
+const GROMMET = 2.2e5, BACK = 0.0543, POINTS = 17, BARS = 3;
 /** Longest and shortest bars allowed, metres past the root of the tine. */
 const LONGEST = 0.18, SHORTEST = 0.018, MEASURED = [...long, ...flat].map(c => c[0]);
 const only = process.argv.slice(2).filter(x => x !== '--json').map(Number), json = process.argv.includes('--json');
@@ -25,8 +28,8 @@ const keys: Key[] = [];
 for (const key of only) {
   const midi = key + 27, u = (key - 1) / 72, f0 = 440 * 2 ** ((midi - 69) / 12), min = lerp(0.5e-3, 0.09e-3, u);
   const tune = (pitch: number) => {
-    let length = [-3, -2, -1, 0, 1, 2, 3].reduce((q, i) => q + table(chart, Math.min(73, Math.max(1, key + i))), 0) / 7000, mass = lerp(0.7e-3, 0.12e-3, u), front = key < 12 ? lerp(0.155, 0.1244, (key - 1) / 11) : length, grommet = GROMMET; // the bottom bar is the one drawn in figure 2-1
-    const wire = (): Tine => ({ length, springAt: length * lerp(0.9, 0.8, u), springMass: mass, d0: lerp(1.7e-3, 1.905e-3, u ** 0.8), root: 2.5e-3, taper: 6e-3 });
+    let length = [-3, -2, -1, 0, 1, 2, 3].reduce((q, i) => q + table(chart, Math.min(73, Math.max(1, key + i))), 0) / 7000, mass = lerp(0.7e-3, 0.12e-3, u), front = key < 12 ? lerp(0.155, 0.1244, (key - 1) / 11) : length, grommet = GROMMET, place = lerp(0.9, 0.8, u); // the bottom bar is the one drawn in figure 2-1
+    const wire = (): Tine => ({ length, springAt: length * place, springMass: mass, d0: lerp(1.7e-3, 1.905e-3, u ** 0.8), root: 2.5e-3, taper: 6e-3 });
     const solve = () => generator(wire(), { length: BACK + front, screws: [0.0064, 0.034], root: BACK, twist: key <= TWISTED ? [BACK, BACK + 0.0125] : null, width: 0.0111, thick: 0.0034, block: 0.0077, turn: 4e-6, grommet });
     // The lowest mode is the whole generator rocking on its grommets. In the bottom octave the note is the one right above it.
     const low = (m: Mode[]) => m[0], own = (m: Mode[]) => key <= 8 ? m[1] : m.filter(q => q.f > f0 * 0.6 && q.f < f0 * 1.6).sort((a, b) => b.tine(length) ** 2 - a.tine(length) ** 2)[0]; let m = solve();
@@ -35,6 +38,7 @@ for (const key of only) {
       if (key < 12) grommet *= Math.exp(-1.6 * eb); else if (i < 10) front = Math.min(LONGEST, Math.max(SHORTEST, front * Math.exp(Math.max(-0.3, Math.min(0.3, eb)))));
       // The spring sets the pitch. Where that would need a spring lighter than any real one, trim the wire instead.
       const share = mass * own(m).tine(wire().springAt) ** 2, next = mass * Math.exp(Math.max(-0.12, Math.min(0.12, 2 * et / share))); if (next > min && next < 3e-3) mass = next; else { mass = Math.max(min, Math.min(3e-3, next)); length *= 1 + Math.max(-0.03, Math.min(0.03, et * 0.5)); }
+      if (i > 3 && i < 40) { const o = own(m), two = m.find(q => q.f > o.f * 4 && q.inTine > 0.4); if (two) place = Math.min(0.985, Math.max(0.7, place - 0.12 * (table(SECOND, key) - two.f / o.f))); }
       m = solve();
     }
     return { length, mass, front, grommet, m, springAt: wire().springAt, first: own(m), low: low(m), off: Math.abs(1200 * Math.log2(own(m).f / f0)) };
