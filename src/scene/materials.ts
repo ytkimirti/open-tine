@@ -21,8 +21,9 @@ const GRAIN = `vec3 board(vec3 p, vec3 n, float seed, float gap, vec3 pale, vec3
     ring=mix(smoothstep(.25,.9,f)*(1.-smoothstep(.93,1.,f)),.32,clamp(w*1.7-.25,0.,1.)); float end=smoothstep(.55,.9,abs(n.z)); vec3 a=vec3(q.xy*88.,q.z*4.5), b=vec3(q.xy*150.,q.z*20.);
     float fibre=(vn(a)-.5)*far(a), pore=(vn(b)-.5)*far(b), tone=vn(vec3(q.xy*1.7,q.z*.35))-.5;
     vec3 c=mix(pale,late,clamp(ring*.62+fibre*.42*(1.-end)+pore*.5*end+tone*.22+end*.1,0.,1.)); return c*(1.-.16*end); }`;
-export const wood = (id: string, pale: number, late: number, gap: number, along: 'x' | 'z' = 'z', roughness = 0.5) => solid(new THREE.MeshStandardMaterial({ roughness }), `wood-${id}`,
-  `float g; vec3 p=vObj${along === 'x' ? '.zyx' : ''}, n=vObjN${along === 'x' ? '.zyx' : ''}; diffuseColor.rgb=board(p,n,vSeed,${gap.toFixed(4)},${v3(pale)},${v3(late)},g); rough=1.+.25*smoothstep(.55,.9,abs(n.z))-.12*g;`, '', GRAIN);
+const TURN = { x: '.zyx', y: '.xzy', z: '' };
+export const wood = (id: string, pale: number, late: number, gap: number, along: 'x' | 'y' | 'z' = 'z', roughness = 0.5) => solid(new THREE.MeshStandardMaterial({ roughness }), `wood-${id}`,
+  `float g; vec3 p=vObj${TURN[along]}, n=vObjN${TURN[along]}; diffuseColor.rgb=board(p,n,vSeed,${gap.toFixed(4)},${v3(pale)},${v3(late)},g); rough=1.+.25*smoothstep(.55,.9,abs(n.z))-.12*g;`, '', GRAIN);
 /** Birch plywood: thin sheets with the grain turned by a right angle each time, and a dark glue line between them. */
 export const ply = (tint = 0xffffff) => solid(new THREE.MeshStandardMaterial({ color: tint, roughness: 0.62 }), 'ply',
   `float g, y=vObj.y/.0192+.5, i=floor(y), f=fract(y), odd=mod(i,2.), w=fwidth(y); vec3 c=board(odd>.5?vObj.zyx+i:vObj.xyz+i,odd>.5?vObjN.zyx:vObjN,i*.37,.03,${v3(0xe2c79c)},${v3(0xb98f5c)},g); float side=1.-smoothstep(.5,.9,abs(vObjN.y)); c*=1.-side*(.22*odd+.5*(1.-smoothstep(0.,.1+w,min(f,1.-f)))*clamp(1.4-w*2.,0.,1.)); diffuseColor.rgb*=c;`, '', GRAIN);

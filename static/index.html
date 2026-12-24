@@ -12,8 +12,8 @@
 </head>
 <body data-view="piano">
 <header>
-  <button id="brand" aria-label="Open Tine, back to the piano"><svg viewBox="0 0 40 30" aria-hidden="true"><path d="M2 5h36" stroke="#d8452f"/><path d="M2 10h31" stroke="#f0842f"/><path d="M2 15h25" stroke="#f2bf4a"/><path d="M2 20h18" stroke="#45b3a2"/><path d="M2 25h11" stroke="#6f9be8"/></svg><span>Open Tine</span></button>
-  <nav aria-label="Views"><button data-go="piano" aria-pressed="true">Piano</button><button data-go="action">Action</button><button data-go="harp">Harp</button><button data-go="pickup">Pickup</button><button data-go="score">Score</button></nav>
+  <div class="name"><button id="brand" aria-label="Open Tine, back to the piano"><svg viewBox="0 0 40 30" aria-hidden="true"><path d="M2 5h36" stroke="#d8452f"/><path d="M2 10h31" stroke="#f0842f"/><path d="M2 15h25" stroke="#f2bf4a"/><path d="M2 20h18" stroke="#45b3a2"/><path d="M2 25h11" stroke="#6f9be8"/></svg><span>Open Tine</span></button><nav class="kind" aria-label="Instrument"><a aria-current="page">Tine</a><a href="reed/">Reed</a></nav></div>
+  <nav id="views" aria-label="Views"><button data-go="piano" aria-pressed="true">Piano</button><button data-go="action">Action</button><button data-go="harp">Harp</button><button data-go="pickup">Pickup</button><button data-go="score">Score</button></nav>
   <div class="tools"><button id="midi">Connect MIDI</button><button id="rigButton" aria-expanded="false" aria-controls="rig">Sound</button><button id="about" aria-haspopup="dialog">About</button></div>
 </header>
 <main>
