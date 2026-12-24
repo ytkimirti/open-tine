@@ -18,7 +18,7 @@ export const BUTT: P[] = [[998, 676.5], [1002, 675], [1143, 622.4], ...arc(1156,
 export const STOP: P[] = [[1136.2, 651], [1147, 651], [1149, 663], [1142, 664]];
 const FOOT: P[] = [[1034.5, 770.4], [1037, 771.2], [1039.5, 771.5], [1042, 771.2], [1044.5, 770.4]], PAD: [P, P] = [[1023, 771.5], [1061, 771.5]];
 /** The let-off screw's domed foot, over the fly's toe. */
-export const SCREW: P[] = [[1091.5, 717], [1103.5, 717], [1103.5, 729.4], [1101, 732.9], [1097.5, 733.7], [1094, 732.9], [1091.5, 729.4]];
+export const SCREW: P[] = [[1091.5, 717], [1103.5, 717], [1103.5, 729.4], [1101, 732.8], [1097.5, 733.6], [1094, 732.8], [1091.5, 729.4]];
 
 const cross = (a: P, b: P, c: P, d: P) => { const o = (p: P, q: P, r: P) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; };
 const inside = ([x, y]: P, q: readonly P[]) => { let on = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const [a, b] = q[i], [c, d] = q[j]; if (b > y !== d > y && x < (c - a) * (y - b) / (d - b) + a) on = !on; } return on; };

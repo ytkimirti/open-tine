@@ -45,6 +45,6 @@ test.if(!REED)('the key rocks on the felt of the balance pin and its pedestal ca
 });
 test.if(REED)('the fly carries the hammer up, lets go 1/8 inch from the reed, and the check catches it on the way down', () => {
   const mm = (h: number) => (1 - h) * SWING * Math.hypot(STRIKE - PIVOT.butt[0], PIVOT.butt[1] - 566.5) * 0.495; // millimetres of the hammer's path left before the reed
-  for (let k = 1; k <= 20; k++) expect(pushed(LETOFF * k / 20)).toBeGreaterThan(pushed(LETOFF * (k - 1) / 20) - 0.01); expect(mm(pushed(LETOFF))).toBeGreaterThan(2.5); expect(mm(pushed(LETOFF))).toBeLessThan(4); expect(LETOFF).toBeGreaterThan(0.85); expect(mm(0)).toBeGreaterThan(25); expect(mm(0)).toBeLessThan(30);
+  for (let k = 1; k <= 20; k++) expect(pushed(LETOFF * k / 20)).toBeGreaterThan(pushed(LETOFF * (k - 1) / 20) - 0.01); expect(mm(pushed(LETOFF))).toBeGreaterThan(2.9); expect(mm(pushed(LETOFF))).toBeLessThan(3.5); expect(LETOFF).toBeGreaterThan(0.85); expect(mm(0)).toBeGreaterThan(25); expect(mm(0)).toBeLessThan(30);
   expect(mm(floor(1, true))).toBeGreaterThan(8); expect(mm(floor(1, true))).toBeLessThan(18); expect(floor(0, false)).toBeCloseTo(0, 3); expect(whiteTurn(1) * (PIVOT.white[0] - 355) * 0.495).toBeCloseTo(10.5, -1);
 });
