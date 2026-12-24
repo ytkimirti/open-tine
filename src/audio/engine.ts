@@ -95,15 +95,20 @@ export function losses(i: number) {
 
 /** The frame the harp is bolted to: resonances heard on many different keys in the 1977 recordings
  *  (Hz, decay per second, how much the pickups feel, how much the room hears), then three for the slap in the air. The reed piano's come from the EP200's. */
-const FRAME = REED ? [
+export const FRAME = REED ? [
   [50, 16, 0.5, 0.5], [88, 20, 1, 0.8], [128, 24, 1.4, 1], [145, 26, 1.3, 1], [168, 28, 1.2, 1.1], [191, 30, 1.6, 1.2], [215, 34, 1.7, 1.2], [242, 36, 1.8, 1.2], [290, 44, 1.6, 1.1], [338, 50, 1.6, 1.1], [388, 58, 1.9, 1], [440, 64, 2, 0.9], [547, 80, 1.6, 0.8], [680, 100, 1.4, 0.6],
   [620, 380, 0, 2.2], [1500, 750, 0, 2.4], [2700, 1200, 0, 1.5],
 ] : [
-  [68, 16, 0.2, 0.5], [128, 22, 0.65, 0.8], [146, 22, 1.05, 1], [184, 25, 1.2, 1.1], [206, 38, 1, 1.1], [247, 24, 1.9, 1.2], [269, 34, 1.7, 1.2], [331, 48, 2.1, 1.1], [480, 45, 7, 1], [560, 48, 5, 0.9], [672, 62, 4.4, 0.8], [905, 75, 2.2, 0.7], [1257, 85, 0.8, 0.6], [102, 7, 0.12, 0.5],
+  [71.3, 8, 0.265, 0.5], [122, 15.2, 0.374, 0.8], [153, 17.3, 1.3, 1], [181, 31.8, 0.691, 1.1], [206, 55.1, 0.576, 1.1], [236, 24, 1.9, 1.2], [264, 49.3, 0.976, 1.2], [341, 33.1, 1.21, 1.1], [466, 35.4, 7, 1], [550, 48, 3.57, 0.9], [660, 62, 5.46, 0.8], [932, 51.7, 3.08, 0.7], [1230, 46.1, 1.39, 0.6], [95.4, 4, 0.179, 0.5],
   [760, 420, 0, 2.2], [1750, 800, 0, 2.6], [3100, 1300, 0, 1.7],
-], AIR = 14, BLOCK = 256;
+];
+const AIR = 14, BLOCK = 256;
 /** Moving mass of the harp's rails, or of the cast reed bar, in kilograms, an estimate. It decides how much one tone generator shakes the others. */
-const RAILS = REED ? 3 : 6;
+const RAILS = REED ? 3 : 3.5;
+/** Above this many hertz the tine piano's rails and rubber pass on less and less, each way. Set by a second piano recorded with the pedal down and up: its low neighbours
+ *  ring 25 to 45 dB under the note, its high ones 50 to 90. */
+const SHY = 220;
+const through = (f: number) => REED ? 1 : 1 / (1 + (f / SHY) ** 2);
 /** Overall level of the knock through the pickups and through the air. */
 const FELT = REED ? 0.5 : 0.8, HEARD = 1.0;
 type Thud = { at: number; n: number; peak: number; key: number };
@@ -182,9 +187,9 @@ export class Engine {
       this.c[o] = r * Math.cos(a); this.s[o] = r * Math.sin(a); this.c4[o] = r4 * Math.cos(a4); this.s4[o] = r4 * Math.sin(a4); this.turn[o] = w;
       this.kick[o] = quiet * t.hit[m] / (t.mass[m] * w);
       // The grommets push on the rails, and above a few hertz those move like a free mass.
-      this.give[o] = m === 4 ? 0 : -quiet * t.push[m] / (RAILS * w ** 2);
+      this.give[o] = m === 4 ? 0 : -quiet * t.push[m] / (RAILS * w ** 2) * through(t.f[m]);
     }
-    const w = this.turn[i * MODES], e = Math.exp(-loss[0] / sr); this.hc[i] = e * Math.cos(w / sr); this.hs[i] = e * Math.sin(w / sr); this.hk[i] = t.push[0] / (t.mass[0] * w * sr); this.hw[i] = w; this.side[i] = this.kick[i * MODES + 4];
+    const w = this.turn[i * MODES], e = Math.exp(-loss[0] / sr); this.hc[i] = e * Math.cos(w / sr); this.hs[i] = e * Math.sin(w / sr); this.hk[i] = t.push[0] / (t.mass[0] * w * sr) * through(t.f[0]); this.hw[i] = w; this.side[i] = this.kick[i * MODES + 4];
     this.drag[i] = REED ? 0 : drag(i) / this.over; this.off[i] = s.offset; this.gap[i] = s.gap; this.gain[i] = (trim[i] ?? 1) * 10 ** (age * 2.5 * wobble(i, 7) / 20); this.due[i] = 0;
   }
   revoice() { for (let i = 0; i < KEYS; i++) this.fit(i); this.worn = this.voicing.age; this.settle(); }
@@ -425,7 +430,7 @@ export function trace(key: number, v: number, voicing: Partial<Voicing>, knock =
 
 /** Every constant and per-key number above, for tools/plugin-data.ts to hand to the C++ copy of this engine. */
 export const spec = () => ({
-  reed: REED, low: LOW, keys: KEYS, stiff: STIFF.map((k, z) => k * DENT[z] ** (1.8 - POWER[z])), power: POWER, hammer: HAMMER, soft: SOFT, longest: LONGEST, corner: CORNER, rails: RAILS, felt: FELT, heard: HEARD, speed: REED ? [0.08, 2.4, 1.15] : [0.14, 2.5, 1.6],
+  reed: REED, low: LOW, keys: KEYS, stiff: STIFF.map((k, z) => k * DENT[z] ** (1.8 - POWER[z])), power: POWER, hammer: HAMMER, soft: SOFT, longest: LONGEST, corner: CORNER, rails: RAILS, shy: REED ? 0 : 1 / SHY, felt: FELT, heard: HEARD, speed: REED ? [0.08, 2.4, 1.15] : [0.14, 2.5, 1.6],
   hears: HEARS, grips: GRIPS, slips: REED ? 0 : SLIPS, pickup: [ALL, STRAIGHT, NEAR, EDGE], frame: FRAME, weight: Array.from(new Engine(48000)['weight']), damp: Array.from(new Engine(48000)['felt']),
   key: tines.map((t, i) => { const a = setting(i, 0), b = setting(i, 1); return { f0: t.f0, f: t.f, mass: t.mass, hit: t.hit, push: t.push, loss: losses(i), zone: zoneOf(i + LOW), reach: REED ? ramp(REACH, i) : read(i, BLOW), hard: REED ? 1 : read(i, HARD), drag: REED ? 0 : drag(i), offset: [a.offset, b.offset - a.offset], gap: [a.gap, REED ? b.gap - a.gap : 0.18e-3 * wobble(i, 2)], least: REED ? 0 : 0.45e-3, drift: drift(i, 1), level: 2.5 * wobble(i, 7), sway: 0.07 + 0.05 * wobble(i, 5), trim: trim[i] ?? 1 }; }),
 });

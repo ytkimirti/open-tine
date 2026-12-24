@@ -90,14 +90,15 @@ private:
     double swing(int i) const { return std::hypot(q[i * MODES], p[i * MODES]); }
     void thud(int64_t at, double n, double peak, int key) { if (thuds.size() < thuds.capacity()) thuds.push_back({at, (int) n, peak, key}); }
 
+    double through(double f) const { return 1 / (1 + f * spec.shy * f * spec.shy); }
     void fit(int i) {
         const Key& t = spec.key[i]; const double age = voicing.age, cents = std::pow(2.0, t.drift * age / 1200);
         for (int m = 0; m < MODES; m++) {
             const int o = i * MODES + m; const double f = t.f[m] * cents, on = f > sr * 0.45 ? 0 : 1, w = 2 * PI * f, a = w / over, r = std::exp(-t.loss[m] / over), a4 = a / 4, r4 = std::exp(-t.loss[m] / (over * 4));
             c[o] = r * std::cos(a); s[o] = r * std::sin(a); c4[o] = r4 * std::cos(a4); s4[o] = r4 * std::sin(a4); turn[o] = w;
-            kick[o] = on * t.hit[m] / (t.mass[m] * w); give[o] = m == 4 ? 0 : -on * t.push[m] / (spec.rails * w * w);
+            kick[o] = on * t.hit[m] / (t.mass[m] * w); give[o] = m == 4 ? 0 : -on * t.push[m] / (spec.rails * w * w) * through(t.f[m]);
         }
-        const double w = turn[i * MODES], e = std::exp(-t.loss[0] / sr); hc[i] = e * std::cos(w / sr); hs[i] = e * std::sin(w / sr); hk[i] = t.push[0] / (t.mass[0] * w * sr); hw[i] = w; side[i] = kick[i * MODES + 4];
+        const double w = turn[i * MODES], e = std::exp(-t.loss[0] / sr); hc[i] = e * std::cos(w / sr); hs[i] = e * std::sin(w / sr); hk[i] = t.push[0] / (t.mass[0] * w * sr) * through(t.f[0]); hw[i] = w; side[i] = kick[i * MODES + 4];
         drag[i] = t.drag / over; off[i] = t.offset[0] + t.offset[1] * age; gap[i] = std::max(t.least, t.gap[0] + t.gap[1] * age); gain[i] = t.trim * std::pow(10.0, age * t.level / 20); due[i] = 0;
     }
     bool quiet() const { for (int i = 0; i < N; i++) if (live[i]) return false; return true; }

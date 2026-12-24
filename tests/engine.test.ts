@@ -38,8 +38,8 @@ test('the hammer’s knock reaches the pickups, below the note itself', () => { 
 test('tine and tone bar are one tuning fork', () => {
   // Muenster and Pfeifle (ISMA 2014) saw the bar move against the tine on low notes and by far less than the tip.
   for (const t of tines) { expect(Math.abs(t.bar[0][16])).toBeLessThan(0.35); expect(t.inTine[0]).toBeGreaterThan(0.6); } expect(tines.filter(t => t.bar[0][16] < 0).length).toBeGreaterThan(60);
-  // Lowest resonance of nine bars, as they measured it. The shortest came out lower here to keep its other modes off the note.
-  for (const [key, hz] of [[12, 51], [19, 69], [26, 79], [33, 105], [40, 138], [47, 183], [54, 140], [61, 145]]) expect(Math.abs(tines[key - 1].f[5] / hz - 1)).toBeLessThan(0.03);
+  // Lowest resonance of the bars: the ends as they measured it, the middle as it rings on the 1977 recordings.
+  for (const [key, hz] of [[12, 51], [18, 64], [28, 109], [32, 128], [35, 152], [38, 164], [44, 206], [61, 145]]) expect(Math.abs(tines[key - 1].f[5] / hz - 1)).toBeLessThan(0.03);
   // The tine starts where the block is.
   tines.forEach(t => { const u = 54.3 / (54.3 + t.front) * 16, k = Math.floor(u); t.shape.forEach((s, m) => { if (m === 0 || m === 5) expect(Math.abs(s[0] - (t.bar[m][k] + (t.bar[m][k + 1] - t.bar[m][k]) * (u - k)))).toBeLessThan(0.02); }); });
 });
@@ -53,4 +53,9 @@ test('the picture follows the engine, slowed down', () => {
   m.from.set(m.to); let y = 0; for (const k of [0, 1, 2, 3, 5, 6, 7]) { const q = e.q[i * 8 + k], p = e.p[i * 8 + k]; m.to[i * 8 + k] = -Math.atan2(p, q); y += q; } m.update(1e-9); expect(m.tip(i)).toBeCloseTo(y, 6);
   for (let k = 0; k < 60; k++) m.update(1 / 60); const before = e.tip(i); play(e, 1 / 200); expect(Math.abs(m.tip(i) - e.tip(i))).toBeLessThan(0.12 * m.size[i * 8]); expect(Math.abs(before)).toBeLessThan(0.02);
   m.speed = 1; m.update(1 / 60); expect(Math.abs(m.tip(i))).toBeLessThan(0.25 * m.size[i * 8]); expect(m.smear(i, 0)).toBeGreaterThan(0.6 * m.size[i * 8]);
+});
+test('a wide swing dies faster than a small one', () => { const rate = (v: number) => { const e = new Engine(48000), i = 62 - LOW; e.down(62, v); play(e, 0.1); const a = e.mode(i, 0); play(e, 0.4); return Math.log(a / e.mode(i, 0)); }; expect(rate(0.95)).toBeGreaterThan(rate(0.2) * 1.6); });
+test('a released note drops at once, then lingers', () => {
+  // Another real piano, 73 keys: 27 dB down a tenth of a second after the key comes up, and only 45 after three tenths.
+  for (const k of [45, 53, 61]) { const e = new Engine(48000), i = k - LOW, db = (a: number) => 20 * Math.log10(e.mode(i, 0) / a); e.down(k, 0.7); play(e, 1); const a = e.mode(i, 0); e.up(k); play(e, 0.1); expect(Math.abs(db(a) + 27)).toBeLessThan(6); play(e, 0.2); expect(db(a)).toBeGreaterThan(-62); expect(db(a)).toBeLessThan(-40); }
 });
