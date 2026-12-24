@@ -1,4 +1,4 @@
-import { KEYS, LOW, type Ev } from './audio/engine.ts'; import { flat, type Rig } from './audio/fx.ts'; import { Player } from './audio/player.ts'; import { events, parse } from './music/midi.ts'; import raw from './music/pieces.json';
+import { KEYS, LOW, type Ev } from './audio/engine.ts'; import { flat, type Rig } from './audio/fx.ts'; import { hosted } from './audio/host.ts'; import { Player } from './audio/player.ts'; import { events, parse } from './music/midi.ts'; import raw from './music/pieces.json';
 import { Stage, VIEWS } from './scene/stage.ts'; import { FINISHES, type Finish } from './scene/piano.ts'; import { Harp } from './views/harp.ts'; import { PickupView } from './views/pickup.ts'; import { Roll } from './views/roll.ts'; import { ActionView } from './views/action.ts'; import { setDay } from './views/canvas.ts'; import { noteName } from './palette.ts'; import { speedName } from './scene/motion.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T, body = document.body, q = new URLSearchParams(location.search);
@@ -50,7 +50,7 @@ $('midi').onclick = async () => {
 
 // Setlist and transport
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-function choose(i: number, keepRig = false) { index = (i + pieces.length) % pieces.length; const s = pieces[index]; p.load(s.events, s.length); $('title').textContent = s.title; $('by').textContent = s.by; $('end').textContent = clock(s.length); if (!keepRig) { rig({ ...flat, volume: p.rig.volume, ...s.rig }); mark(''); } list(); }
+function choose(i: number, keepRig = hosted) { /* in a plugin the sound settings belong to the project */ index = (i + pieces.length) % pieces.length; const s = pieces[index]; p.load(s.events, s.length); $('title').textContent = s.title; $('by').textContent = s.by; $('end').textContent = clock(s.length); if (!keepRig) { rig({ ...flat, volume: p.rig.volume, ...s.rig }); mark(''); } list(); }
 function list() { const o = document.querySelector('#pieces ol')!; o.replaceChildren(...pieces.map((s, i) => { const l = document.createElement('li'), b = document.createElement('button'); b.setAttribute('aria-current', String(i === index)); const t = document.createElement('b'), n = document.createElement('span'), d = document.createElement('time'); t.textContent = s.title; n.textContent = `${s.by}. ${s.note}`; d.textContent = clock(s.length); b.append(t, d, n); b.onclick = () => { choose(i); void play(true); $('pieces').hidden = true; expanded(); }; l.append(b); return l; })); }
 async function play(on: boolean) { body.classList.toggle('playing', on); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); await p.play(on); stage.wake(1); } const toggle = () => play(!p.playing);
 $('play').onclick = toggle; $('prev').onclick = () => { const on = p.playing; if (p.position > 3) p.seek(0); else { choose(index - 1); if (on) void play(true); } }; $('next').onclick = () => { const on = p.playing; choose(index + 1); if (on) void play(true); };
@@ -114,3 +114,5 @@ if (q.has('camera') && VIEWS[q.get('camera')!]) { stage.jump(q.get('camera')!); 
 /** Pose a chord without audio and draw one frame. */
 const snap = (notes: [number, number][] = [], steps = 1) => { p.modes.fill(0); for (const [k, a] of notes) { const i = k - LOW; p.modes[i * 8] = a * 0.006 * Math.exp(-3.3 * i / 72); p.modes[i * 8 + 1] = p.modes[i * 8] * 0.05; p.focus = i; p.heldLive[i] = 1; } p.modes.fill(1e3, KEYS * 16); p.motion.read(p.modes); p.freeze = true; for (let n = 0; n < 30; n++) p.update(1 / 60); stage.wake(9); stage.settle(); for (let n = 0; n < steps; n++) frame(last + 16); const g = stage.renderer.getContext(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4)); return 'ok'; };
 Object.assign(window, { tine: { p, stage, harp, action, noteName, play, snap, go, camera } }); requestAnimationFrame(frame);
+// In the plugin, the host brings the MIDI and keeps the settings.
+if (hosted) { body.classList.add('hosted'); $('midi').hidden = $('export').hidden = true; p.onsettings = redraw; p.attach(); }
