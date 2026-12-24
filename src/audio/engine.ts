@@ -188,9 +188,9 @@ export class Engine {
   load(events: Ev[]) { this.events = events; this.seek(0); }
   seek(t: number) {
     this.base = t; this.ran = 0; this.allOff();
-    let i = 0; this.pedal = 0;
-    while (i < this.events.length && this.events[i].t < t) { if (this.events[i].kind === 2) this.pedal = this.events[i].v; i++; }
-    if (!this.playing) this.pedal = 0;
+    let i = 0, down = 0;
+    while (i < this.events.length && this.events[i].t < t) { if (this.events[i].kind === 2) down = this.events[i].v; i++; }
+    this.pedal = this.playing ? down : 0;
     this.next = i;
   }
   /** Counted in whole samples, so events land identically whatever the block size. */
@@ -389,3 +389,10 @@ export function trace(key: number, v: number, voicing: Partial<Voicing>, knock =
   }
   o.contact = last * o.dt; return o;
 }
+
+/** Every constant and per-key number above, for tools/plugin-data.ts to hand to the C++ copy of this engine. */
+export const spec = () => ({
+  reed: REED, low: LOW, keys: KEYS, stiff: STIFF.map((k, z) => k * DENT[z] ** (1.8 - POWER[z])), power: POWER, hammer: HAMMER, soft: SOFT, longest: LONGEST, corner: CORNER, rails: RAILS, felt: FELT, heard: HEARD, speed: REED ? [0.08, 2.4, 1.15] : [0.14, 2.5, 1.6],
+  frame: FRAME, weight: Array.from(new Engine(48000)['weight']), damp: Array.from(new Engine(48000)['felt']),
+  key: tines.map((t, i) => { const a = setting(i, 0), b = setting(i, 1); return { f0: t.f0, f: t.f, mass: t.mass, hit: t.hit, push: t.push, loss: losses(i), zone: zoneOf(i + LOW), reach: ramp(REACH, i), offset: [a.offset, b.offset - a.offset], gap: [a.gap, REED ? b.gap - a.gap : 0.375e-3 * wobble(i, 2)], least: REED ? 0 : 0.8e-3, drift: drift(i, 1), level: 2.5 * wobble(i, 7), sway: 0.07 + 0.05 * wobble(i, 5), trim: trim[i] ?? 1 }; }),
+});

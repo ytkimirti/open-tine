@@ -201,7 +201,9 @@ export function build() {
   const cloth = new S({ color: 0x3a2a2c, roughness: 0.95, alphaMap: new THREE.CanvasTexture(pool), transparent: true, depthWrite: false, envMapIntensity: 0.35 }), ground = add(slabG, new THREE.PlaneGeometry(17, 13).rotateX(-Math.PI / 2).translate(0, Y(475) - 0.002, Z(690)), cloth, false); ground.renderOrder = -1;
 
   const o = new THREE.Object3D(), m4 = new THREE.Matrix4(), q = new THREE.Vector3(), zero = new THREE.Matrix4().makeScale(0, 0, 0), col = new THREE.Color();
-  const put = (mesh: THREE.InstancedMesh, i: number, x: number, y: number, z: number, rx = 0, sx = 1, sy = 1, sz = 1) => { if (solo >= 0 && i % KEYS !== solo) { mesh.setMatrixAt(i, zero); return; } o.position.set(x, y, z); o.rotation.set(rx, 0, 0); o.scale.set(sx, sy, sz); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); };
+  const put = (mesh: THREE.InstancedMesh, i: number, x: number, y: number, z: number, rx = 0, sx = 1, sy = 1, sz = 1) => { if (solo >= 0 && i % KEYS !== solo) { if (!lone.has(mesh)) mesh.setMatrixAt(i, zero); return; } o.position.set(x, y, z); o.rotation.set(rx, 0, 0); o.scale.set(sx, sy, sz); o.updateMatrix(); mesh.setMatrixAt(spot(mesh, i), o.matrix); };
+  // With one key out, these draw only that key, from the front of the list.
+  const lone = new Map<THREE.InstancedMesh, number>(), spot = (m: THREE.InstancedMesh, i: number) => solo >= 0 && lone.has(m) ? Math.floor(i / KEYS) : i; for (const m of [hammer, tipM, flange, arm, felt, strap, springs, pole, bobbin, winding, stem]) lone.set(m, m.count);
   let solo = -1, dirty = true; const was = new Float32Array(KEYS * 3).fill(-9);
   const fixed = () => {
     for (let i = 0; i < KEYS; i++) {
@@ -212,7 +214,7 @@ export function build() {
       
       const z = Z(tip(i)) - reach[i], y = Y(G.TINE_Y) - setting(i).offset * 10;
       for (const p of [pole, bobbin, winding, stem]) put(p, i, x, y, z);
-      tipM.setColorAt(i, col.copy(zoneColor[zoneOf(i + LOW)]).lerp(new THREE.Color(0x3a3230), 0.25)); winding.setColorAt(i, col.set(0xb8622e));
+      if (solo < 0 || solo === i) tipM.setColorAt(spot(tipM, i), col.copy(zoneColor[zoneOf(i + LOW)]).lerp(new THREE.Color(0x3a3230), 0.25));
     }
     for (const p of [guide, punch, balance, flange, tine, fan, pole, bobbin, winding, stem]) p.instanceMatrix.needsUpdate = true;
     tipM.instanceColor!.needsUpdate = true;
@@ -227,7 +229,7 @@ export function build() {
         was[a] = p.press[i]; was[a + 1] = p.hammer[i]; was[a + 2] = drop; moving = true;
         const x = slot(i), rk = G.REST + G.DIP * p.press[i], rh = -G.SWING * Math.max(p.hammer[i], G.lift(p.press[i])), w = armWidth(i); if (solo === i) for (const g of [soloKey, own.get(i)!.key]) g.rotation.x = rk; caps[i].rotation.x = rk; for (const m of [pedestal, pedFelt]) put(m, i, x, Y(PIVOT.key[1]), Z(PIVOT.key[0]), rk);
         o.position.set(x, Y(PIVOT.key[1]), Z(PIVOT.key[0])); o.rotation.set(rk, 0, 0); o.scale.setScalar(1); o.updateMatrix(); stick.setMatrixAt(i, o.matrix); stick.setVisibleAt(i, solo < 0 || solo === i);
-        put(hammer, i, x, Y(PIVOT.hammer[1]), Z(PIVOT.hammer[0]), rh); put(tipM, i, x, Y(PIVOT.hammer[1]), Z(PIVOT.hammer[0]), rh); if (i === solo && p.squash) { const by = (PIVOT.hammer[1] - 239) * K, bz = (PIVOT.hammer[0] - 762) * K; o.matrix.multiply(m4.makeTranslation(0, by, bz)).multiply(m4.makeRotationX(G.SWING)).multiply(m4.makeScale(1, 1 - p.squash / 0.1, 1)).multiply(m4.makeRotationX(-G.SWING)).multiply(m4.makeTranslation(0, -by, -bz)); tipM.setMatrixAt(i, o.matrix); }
+        put(hammer, i, x, Y(PIVOT.hammer[1]), Z(PIVOT.hammer[0]), rh); put(tipM, i, x, Y(PIVOT.hammer[1]), Z(PIVOT.hammer[0]), rh); if (i === solo && p.squash) { const by = (PIVOT.hammer[1] - 239) * K, bz = (PIVOT.hammer[0] - 762) * K; o.matrix.multiply(m4.makeTranslation(0, by, bz)).multiply(m4.makeRotationX(G.SWING)).multiply(m4.makeScale(1, 1 - p.squash / 0.1, 1)).multiply(m4.makeRotationX(-G.SWING)).multiply(m4.makeTranslation(0, -by, -bz)); tipM.setMatrixAt(spot(tipM, i), o.matrix); }
         put(arm, i, x, Y(PIVOT.damper[1]), Z(PIVOT.damper[0]), drop, w); put(felt, i, x, Y(PIVOT.damper[1]), Z(PIVOT.damper[0]), drop, w);
         // Bridle strap: from the hammer's heel to a hook on the damper arm.
         const [y, z, tilt, len] = strapAt(rh, drop); put(strap, i, x, y, z, tilt, 1, len);
@@ -242,8 +244,8 @@ export function build() {
       // The mounting springs stretch and shorten between the bar and the rail.
       for (let j = 0; j < 2; j++) { const u = lean(atMount[i][j]); put(springs, i + j * KEYS, slot(i), Y(G.COIL_Y) + u / 2, Z(root(i) + G.MOUNTS[j]), 0, 1, Math.max(0.3, 1 + u / G.COIL), 1); }
       caps[i].visible = solo < 0 || solo === i;
-      const mt = caps[i].material as THREE.MeshStandardMaterial; mt.emissiveIntensity = p.press[i] * (G.isBlack(i) ? 0.5 : solo < 0 ? 0.16 : 0); mt.color.copy(G.isBlack(i) ? mat.ebony.color : mat.ivory.color); if (solo < 0) mt.color.lerp(col.copy(zoneColor[zoneOf(i + LOW)]).multiplyScalar(0.62), p.press[i] * 0.94);
-      winding.setColorAt(i, col.set(0xb8622e).lerp(zoneColor[zoneOf(i + LOW)], Math.min(0.8, p.glow[i])).multiplyScalar(1 + p.glow[i] * 1.6));
+      const mt = caps[i].material as THREE.MeshStandardMaterial; mt.emissiveIntensity = p.press[i] * (solo >= 0 ? 0 : G.isBlack(i) ? 0.5 : 0.16); mt.color.copy(G.isBlack(i) ? mat.ebony.color : mat.ivory.color); if (solo < 0) mt.color.lerp(col.copy(zoneColor[zoneOf(i + LOW)]).multiplyScalar(0.62), p.press[i] * 0.94);
+      if (solo < 0 || solo === i) winding.setColorAt(spot(winding, i), col.set(0xb8622e).lerp(zoneColor[zoneOf(i + LOW)], Math.min(0.8, p.glow[i])).multiplyScalar(1 + p.glow[i] * 1.6));
     }
     for (const m of [pedestal, pedFelt, hammer, tipM, arm, felt, strap, spring, springs]) m.instanceMatrix.needsUpdate = true;
     winding.instanceColor!.needsUpdate = true; swing.needsUpdate = over.needsUpdate = extra.needsUpdate = rock.needsUpdate = true;
@@ -263,7 +265,7 @@ export function build() {
     strap.visible = explode < 0.02;
   }
   function setSolo(i: number) {
-    solo = i; dirty = true; slabG.visible = i >= 0; caseG.visible = legsG.visible = nameG.visible = i < 0; for (const r of [...rails, ...beds, ...supports, bars, guide, punch, balance, pedestal, pedFelt, stick]) r.visible = i < 0;
+    solo = i; dirty = true; for (const [m, n] of lone) m.count = i < 0 ? n : n / KEYS; slabG.visible = i >= 0; caseG.visible = legsG.visible = nameG.visible = i < 0; for (const r of [...rails, ...beds, ...supports, bars, guide, punch, balance, pedestal, pedFelt, stick]) r.visible = i < 0;
     if (soloBar) { harpG.remove(soloBar); (soloBar.children[0] as THREE.Mesh).geometry.dispose(); soloBar = null; }
     if (i >= 0) { slab(i); soloBar = new THREE.Group(); const g = barFor([i]); soloBar.add(new THREE.Mesh(g, barMat), ...ghosts.map(q => new THREE.Mesh(g, q.m))); for (const o of soloBar.children) o.castShadow = o === soloBar.children[0]; harpG.add(soloBar); }
     fixed(); layout(e.explode, e.flip, e.lift);

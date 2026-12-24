@@ -1,8 +1,8 @@
 // Page side of the instrument: talks to the worklet and keeps a drawable copy of its state.
-import { BAR, FACTORY, HEARS, KEYS, LOW, MODES, tines, zoneOf, type Ev, type Voicing } from './engine.ts'; import { flat, type Rig } from './fx.ts'; import type { Msg } from './worklet.ts'; import { Motion, STATE } from '../scene/motion.ts';
+import { BAR, FACTORY, HEARS, KEYS, LOW, MODES, tines, zoneOf, type Ev, type Voicing } from './engine.ts'; import { flat, type Rig } from './fx.ts'; import type { Msg } from './worklet.ts'; import { Host, hosted, type Settings } from './host.ts'; import { Motion, STATE } from '../scene/motion.ts';
 const HEAD = 6;
 export class Player {
-  ctx: AudioContext | null = null; node: AudioWorkletNode | null = null; private queue: Msg[] = []; private starting: Promise<void> | null = null;
+  ctx: AudioContext | null = null; node: { port: { postMessage: (m: Msg) => void } } | null = null; private host: Host | null = null; onsettings: ((s: Settings) => void) | null = null; private ages = new Float32Array(KEYS).fill(1e3); private queue: Msg[] = []; private starting: Promise<void> | null = null;
   rig: Rig = { ...flat }; voicing: Voicing = { ...FACTORY }; tap = 3; noise = 0.35; knock = 1; rate = 1; playing = false; events: Ev[] = []; length = 0;
   /** Modal state from the engine: every mode's position, then velocity, in metres. */
   modes = new Float32Array(STATE); motion = new Motion(); focus = 32; level = 0; pan = [1, 1];
@@ -11,14 +11,22 @@ export class Player {
   freeze = false; onend: (() => void) | null = null; onstrike: ((i: number) => void) | null = null;
 
   async start() {
+    if (hosted) { this.attach(); return; }
     if (this.starting) { await this.starting; if (this.ctx!.state === 'suspended') await this.ctx!.resume(); return; }
     return this.starting = (async () => {
       const c = this.ctx = new AudioContext({ latencyHint: 'interactive' }); void c.resume();
       await c.audioWorklet.addModule('worklet.js' + (document.documentElement.dataset.v ?? ''));
-      const n = this.node = new AudioWorkletNode(c, 'open-tine', { numberOfInputs: 0, outputChannelCount: [2] }); n.connect(c.destination);
-      n.port.onmessage = ({ data: f }: MessageEvent<Float32Array>) => { if (f[5] >= this.serial) { this.pos = f[0]; this.stamp = performance.now(); this.seen = f[5]; } this.pan = [f[1], f[2]]; this.level = f[3]; this.focus = f[4]; this.modes.set(f.subarray(HEAD)); this.motion.read(this.modes); this.quiet = 0; };
+      const n = new AudioWorkletNode(c, 'open-tine', { numberOfInputs: 0, outputChannelCount: [2] }); n.connect(c.destination); this.node = n;
+      n.port.onmessage = ({ data }: MessageEvent<Float32Array>) => this.take(data);
       const init: Msg[] = [{ k: 'rig', r: this.rig }, { k: 'voicing', v: this.voicing }, { k: 'tap', v: this.tap }, { k: 'noise', v: this.noise }, { k: 'knock', v: this.knock }, { k: 'rate', v: this.rate }]; for (const m of [...init, ...this.queue]) n.port.postMessage(m); this.queue = [];
     })();
+  }
+  private take(f: Float32Array) { if (f[5] >= this.serial) { this.pos = f[0]; this.stamp = performance.now(); this.seen = f[5]; } this.pan = [f[1], f[2]]; this.level = f[3]; this.focus = f[4]; this.modes.set(f.subarray(HEAD)); this.motion.read(this.modes); this.quiet = 0; }
+  /** Inside the plugin: the host plays too, so keys follow what the plugin says is held. */
+  attach() {
+    if (this.host) return; const o = KEYS * MODES * 2;
+    this.host = this.node = new Host(f => { this.take(f); for (let i = 0; i < KEYS; i++) { const age = this.modes[o + i]; if (age < this.ages[i] - 1e-4 && age < 0.2 && !this.playing) this.blow(i); this.ages[i] = age; if (!this.playing) this.live[i] = this.host!.held[i]; } if (!this.playing) this.pedalLive = this.host!.pedal; }, s => { Object.assign(this.rig, s.rig); Object.assign(this.voicing, s.voicing); this.noise = s.noise; this.knock = s.knock; this.onsettings?.(s); });
+    for (const m of this.queue) this.node!.port.postMessage(m); this.queue = [];
   }
   private send(m: Msg) { if (this.node) this.node.port.postMessage(m); else if (m.k === 'load' || m.k === 'seek' || m.k === 'play') { if (m.k === 'load') this.queue = []; this.queue.push(m); } }
   down(key: number, v: number) { const i = key - LOW; if (i < 0 || i >= KEYS) return; void this.start(); this.send({ k: 'down', key, v }); this.live[i] = 1; this.blow(i); this.press[i] = Math.max(this.press[i], 0.6); }
@@ -41,7 +49,7 @@ export class Player {
 
   /** Advance the drawable state. Keys in a score start moving just before the hammer lands. */
   update(dt: number) {
-    this.time += dt;
+    this.time += dt; this.host?.poll();
     if (this.playing) {
       const p = this.position;
       while (this.pre < this.events.length && this.events[this.pre].t <= p + 0.04 * this.rate) { const e = this.events[this.pre++]; if (e.kind === 1) this.want[e.key - LOW] = 1; else if (e.kind === 2) this.pedalScore = e.v; else if (e.t <= p + 0.01) this.want[e.key - LOW] = 0; else this.want[e.key - LOW] = 0; }

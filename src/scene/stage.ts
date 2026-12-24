@@ -98,8 +98,8 @@ export class Stage {
   private close = false;
   /** The single key is lit from over the viewer's shoulder, with the shadow map drawn in tight around it. */
   private relight(solo: boolean) {
-    const x = solo ? slot(this.piano.solo) : 0, s = this.key.shadow, c = s.camera; this.close = solo; this.scene.environment = this.envs[solo ? 1 : 0]; this.key.target.position.set(x, solo ? 0.8 : 0, solo ? 0 : 0); this.key.position.set(...(solo ? [x + 7.5, 11, 5.5] : [-9, 17, 11]) as [number, number, number]); this.rim.position.set(...(solo ? [x - 7, 8, -8] : [10, 8, -12]) as [number, number, number]); this.fill.position.set(solo ? x + 9 : 12, solo ? 2 : 3, solo ? -6 : 9); this.rim.color.setHex(solo ? 0xe4eaff : 0x8fb6ff); this.fill.color.setHex(solo ? 0xffe2c4 : 0xff9a5a);
-    Object.assign(c, solo ? { left: -3.3, right: 3.3, top: 2.4, bottom: -2.4, near: 4, far: 26 } : { left: -11, right: 11, top: 11, bottom: -11, near: 4, far: 46 }); c.updateProjectionMatrix(); s.bias = solo ? -0.0004 : -0.0006; s.normalBias = solo ? 0.008 : 0.03; s.radius = solo ? 4 : 5; this.stale = true; this.key.target.updateMatrixWorld();
+    const x = solo ? slot(this.piano.solo) : 0, s = this.key.shadow, c = s.camera; this.close = solo; this.scene.environment = this.envs[solo ? 1 : 0]; for (const l of [this.key, this.rim, this.fill]) { l.target.position.set(x, solo ? 0.8 : 0, 0); l.target.updateMatrixWorld(); } this.key.position.set(...(solo ? [x + 7.5, 11, 5.5] : [-9, 17, 11]) as [number, number, number]); this.rim.position.set(...(solo ? [x - 7, 8, -8] : [10, 8, -12]) as [number, number, number]); this.fill.position.set(solo ? x + 9 : 12, solo ? 2 : 3, solo ? -6 : 9); this.rim.color.setHex(solo ? 0xe4eaff : 0x8fb6ff); this.fill.color.setHex(solo ? 0xffe2c4 : 0xff9a5a);
+    Object.assign(c, solo ? { left: -3.3, right: 3.3, top: 2.4, bottom: -2.4, near: 4, far: 26 } : { left: -11, right: 11, top: 11, bottom: -11, near: 4, far: 46 }); c.updateProjectionMatrix(); s.bias = solo ? -0.0004 : -0.0006; s.normalBias = solo ? 0.008 : 0.03; s.radius = solo ? 4 : 5; this.stale = true;
   }
   setLights(day: boolean) { this.lights = day ? 1 : 0; this.wake(1.5); }
 
@@ -155,7 +155,7 @@ export class Stage {
     if (this.awake <= 0) return false; this.awake -= dt;
     const d = this.lit, u = this.cyc.uniforms; u.uDay.value = d; for (let i = 0; i < 5; i++) u.uE.value[i] += (this.zones[i] - u.uE.value[i]) * Math.min(1, dt * 9);
     const solo = this.piano.solo >= 0; if (solo !== this.close || solo && this.key.target.position.x !== slot(this.piano.solo)) this.relight(solo); this.wall.visible = !solo; this.back.copy(this.paper[solo ? 0 : 2]).lerp(this.paper[1], d); this.scene.background = this.back; this.piano.cloth.color.setHex(0x34262a).lerp(this.paper[1], d);
-    this.key.intensity = (solo ? 2.9 : 2.5) + d * (solo ? -0.5 : 1.1); this.rim.intensity = solo ? 1.1 - d * 0.5 : 0.8 - d * 0.3; this.fill.intensity = solo ? 0.5 : 0.8; this.scene.environmentIntensity = solo ? 0.8 + d * 0.12 : 0.78 + d * 0.3; this.bloom.strength = 0.3 - d * 0.2; this.piano.fanMat.uniforms.uGain.value = 1 - d * 0.35; this.renderer.toneMappingExposure = 1.14 - d * 0.1;
+    this.key.intensity = (solo ? 2.9 : 2.5) + d * (solo ? -0.8 : 1.1); this.rim.intensity = solo ? 1.1 - d * 0.5 : 0.8 - d * 0.3; this.fill.intensity = solo ? 0.5 : 0.8; this.scene.environmentIntensity = solo ? 0.8 + d * 0.12 : 0.78 + d * 0.3; this.bloom.strength = 0.3 - d * 0.2; this.piano.fanMat.uniforms.uGain.value = 1 - d * 0.35; this.renderer.toneMappingExposure = 1.14 - d * 0.1;
     this.piano.pixel.value = 2 * Math.tan(this.camera.fov * Math.PI / 360) / this.tall;
     if (this.stale) { this.renderer.shadowMap.needsUpdate = true; this.stale = false; } this.pace(dt); this.composer.render(dt); return true;
   }

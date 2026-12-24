@@ -1,0 +1,7 @@
+Open Tine's own source code is under the MIT licence (see LICENSE).
+
+The built plugin also contains JUCE (https://juce.com), used under the GNU Affero General Public License v3.
+The plugin as a whole is therefore distributed under the AGPLv3: https://www.gnu.org/licenses/agpl-3.0.html
+Complete source: https://github.com/ytkimirti/open-tine
+
+VST is a trademark of Steinberg Media Technologies GmbH.

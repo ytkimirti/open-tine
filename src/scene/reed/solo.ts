@@ -22,8 +22,8 @@ export function frames(t: Turns, black: boolean, m = blank()) {
 export const frameOf = (on: Rides, press = 0, h = 0, _damp = 0, pedal = 0, i = 24) => frames(turns(press, h, pedal), G.isBlack(i))[on];
 /** What the action view names: the reed's own parts first, then the action's, as the service manual calls them. */
 export const LABELS = { near: ['Reed', 'Solder', 'Reed screw', 'Pickup plate', 'Insulator', 'Reed bar', 'Hammer', 'Damper'], core: ['Butt', 'Fly', 'Whip', 'Let-off screw', 'Damper lever', 'Connecting rod', 'Main rail', 'Capstan screw', 'Key', 'Balance pin'], rest: ['Hammer rail', 'Butt flange', 'Whip flange', 'Damper rail', 'Damper flange', 'Grommet', 'Jack spring', 'Front pin', 'Balance rail'], behind: ['Action frame', 'Keybed', 'Front rail'] };
-/** Corners of the picture, in the drawing: the whole action, or the reed and its slot. */
-export const view = (i: number, near: boolean) => near ? { x0: 926, x1: Math.max(1062, G.tip(i) + 16), y0: 541, y1: 622, from: [0.9, 0.42, 0.3] } as const : { x0: 344, x1: 1304, y0: 522, y1: 848, from: [0.95, 0.2, 0.27] } as const;
+/** What has to fit in the picture: the whole action, or the reed and its slot. */
+export const view = (i: number, near: boolean, box: (xs: number[], zs: number[], ys: number[]) => THREE.Vector3[]) => near ? box([WALL, NEAR], [926, Math.max(1062, G.tip(i) + 16)], [541, 622]) : [...box([BACK, NEAR], [344, 1304], [815, 848]), ...box([WALL, NEAR], [900, 1290], [522, 560])];
 /** How high the fly holds the hammer for a key pressed this far. */
 export const lift = pushed;
 /** Metres along the hammer tip's arc, and how fast it rises at the reed per unit of swing, world units. */

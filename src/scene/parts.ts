@@ -59,7 +59,7 @@ export const flange = () => merge([...[-1, 1].map(s => prof(side, 0.015, { bevel
 const lay: P[] = [[1174, 259.4], [1165, 254.6], [1112, 229], [1030, 203], [950, 185], [880, 166], [848, 157], [818, 154]];
 export const damperArm = () => prof([...lay, ...lay.map(([x, y]) => [x - 0.6, y + 3] as P).reverse()], 1, { at: PIVOT.damper });
 export const damperFelt = () => prof([[818, 137.5], [848, 137.5], [848, 157], [818, 154]], 1, { at: PIVOT.damper, bevel: 0.006 });
-export const damperBand: P[] = [[1166, 255.1], [1193, 269.5], [1191.6, 272.1], [1164.6, 257.7]];
+export const damperBand: P[] = [[1166.2, 254.6], [1193.2, 269], [1191.4, 272.5], [1164.4, 258.1]];
 const round = (cx: number, cy: number, r: number, n = 14): P[] => Array.from({ length: n }, (_, k) => [cx + r * Math.cos(k / n * Math.PI * 2), cy + r * Math.sin(k / n * Math.PI * 2)]);
 /** The action rail's section: ledge and lip for the hammer flange, a boxed foot that straddles the key frame, an arm up to the damper seat with a boss for the harp support's screw. */
 export const actionRail: P[] = [[1002.5, 287.5], [1033.7, 287.5], [1034, 275], [1038, 275], [1037, 290], [1031.5, 338.5], [1072.5, 338.5], [1105, 314.5], [1109, 297], [1114, 289], [1123, 286], [1138.5, 292.5], [1163.5, 275], [1160, 264], [1164.5, 257.9], [1191.4, 272.2], [1197.5, 269], [1203.7, 272.5], [1192.5, 286], [1175, 277.5], [1077, 343], [1077, 440], [1100, 441], [1104.5, 446], [1070.5, 446], [1070.5, 420], [997.5, 420], [997.5, 416], [1007.5, 413.5], [1028.5, 297], [1024, 294], [1002.5, 293]];
@@ -69,7 +69,7 @@ export const ROD = [1122, 203, 8] as const;
 export const releaseBar: P[] = [[987.5, 185], [1100, 206], [1105, 203], [1111, 187], [1132, 187], [1138, 209], [1203.7, 208.7], [1208.7, 196], [1214.5, 196], [1215.5, 228.7], [1232.5, 235.5], [1258, 235.5], [1258.7, 190.5], [1245.5, 190], [1245.5, 183.5], [1264, 182.8], [1265, 243.7], [1240, 243.7], [1210, 235], [1203.7, 217.5], [1117.5, 218], [986.5, 191]];
 export const releaseHole = [round(ROD[0], ROD[1], ROD[2] + 0.3, 20)], releaseFelt: P[] = [[987, 191.2], [1030, 200], [1030, 202.8], [987, 193.1]];
 /** Harp support: a heavy extrusion that runs front to back. Section across the keyboard, x in world units. `[533, 1178]` long. */
-export const support = (inner: number, out: number) => { const w = inner + out * 0.035, e = inner + out * 0.32; return run([[inner, 165], [inner, 446], [e, 446], [e, 440], [w, 440], [w, 245], [inner + out * 0.12, 245], [inner + out * 0.12, 238], [w, 238], [w, 172], [e, 172], [e, 165]], 533, 1178); };
+export const support = (inner: number, out: number) => { const w = inner + out * 0.035, e = inner + out * 0.32; return run([[inner, 165], [inner, 446], [e, 446], [e, 440], [w, 440], [w, 246], [inner + out * 0.06, 246], [inner + out * 0.06, 237], [w, 237], [w, 172], [e, 172], [e, 165]], 533, 1178); };
 export function run(pts: P[], from: number, to: number) { const s = new THREE.Shape(); pts.forEach(([x, y], k) => k ? s.lineTo(x, Y(y)) : s.moveTo(x, Y(y))); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: (to - from) * K, bevelEnabled: false }).translate(0, 0, Z(to)); }
 
 const PAD: P[] = [[917, 295.9], [924, 295.7], [935, 295.7], [945, 299.5], [989, 300.9]];
@@ -113,7 +113,7 @@ export function cutKey(i: number) {
   const r = PIN + 0.001, arc = Array.from({ length: 13 }, (_, k) => { const a = -Math.PI / 2 - k / 12 * Math.PI; return [r * Math.cos(a), PIVOT.key[0] + r * Math.sin(a) / K] as P; }), lined = (x: number, z: number, wide: number, a: number, b: number) => box(0.006, (b - a) * K, wide * K, x - d + 0.003, (PIVOT.key[1] - (a + b) / 2) * K, (PIVOT.key[0] - z) * K);
   return {
     wood: merge([board([...front, ...mid, [half, 735], [-half, 735], ...back], top, 391), prof([[735, top], [742, top], [752, top + 14], [832, top + 14], [842, top], [988, top], [988, 391], [735, 391]], 2 * half, { at: PIVOT.key }), board([[-d, B], [0, B], ...arc, [0, T], [-d, T]], 380, 391)]),
-    button: board([[-half, 531], [half, 531], ...mid, [half, 645], [-half, 645]], 329, top), cloth: merge([lined(0, 565, T - B, 329.5, 357), lined(px, pz, 12, top + 1, top + 26)]),
+    button: board([[-half, 531], [half, 531], ...mid, [half, 645], [-half, 645]], 329, top), cloth: merge([lined(0, 565, T - B, 329.5, 357), lined(px, pz, 12, 361, 390)]),
   };
 }
 export const PIN = 0.0175;

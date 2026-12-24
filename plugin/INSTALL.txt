@@ -1,0 +1,19 @@
+Open Tine: tine and reed electric pianos
+
+macOS
+  VST3   copy "Open Tine.vst3" to       ~/Library/Audio/Plug-Ins/VST3
+  AU     copy "Open Tine.component" to  ~/Library/Audio/Plug-Ins/Components
+  The plugin is not notarised by Apple, so macOS blocks it until you run this once in Terminal:
+    xattr -cr ~/Library/Audio/Plug-Ins/VST3/"Open Tine.vst3" ~/Library/Audio/Plug-Ins/Components/"Open Tine.component"
+
+Windows
+  VST3   copy "Open Tine.vst3" to       C:\Program Files\Common Files\VST3
+  The picture needs Microsoft's WebView2 runtime, which Windows 10 and 11 normally have already.
+
+Linux
+  VST3   copy "Open Tine.vst3" to       ~/.vst3
+  The picture needs WebKitGTK 4.1 (package libwebkit2gtk-4.1-0 on Debian and Ubuntu).
+
+Then rescan plugins in your music program. "Open Tine" is also included as an app that runs on its own.
+
+Source code: https://github.com/ytkimirti/open-tine

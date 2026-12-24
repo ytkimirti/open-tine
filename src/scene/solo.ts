@@ -6,7 +6,7 @@ import { K, Y, Z, PIVOT, PIN, ROD, root, tip } from './parts.ts';
 
 type P = [number, number]; type Finish = 'ply' | 'frame' | 'beech' | 'button' | 'maple' | 'keyWood' | 'alu' | 'aluLong' | 'sheet' | 'steel' | 'dark' | 'felt' | 'greenFelt' | 'card' | 'ivory' | 'ebony' | 'nylon';
 /** What a part moves with. `bar` is the damper release bar, which only the pedal moves. */
-export type Rides = 'still' | 'key' | 'hammer' | 'damper' | 'bar';
+export type Rides = 'still' | 'key' | 'hammer' | 'damper' | 'strap' | 'bar';
 export type Part = { name: string; geo: THREE.BufferGeometry; on: Rides; finish?: Finish; /** Different from key to key. */ own?: boolean };
 /** The cut faces nearest the viewer, the inner face of the harp support behind the mechanism, and the keybed's far edge, from the middle of the key. */
 export const NEAR = 0.21, WALL = -0.32, BACK = -0.68;
@@ -26,9 +26,9 @@ export const shelf = (i: number) => G.TINE_Y + (setting(i).offset * 10 - 0.018) 
 
 /** Everything the piano does not already draw for this key. Coordinates are relative to the key's slot; moving parts are relative to their pivot. */
 export function solids(i: number): Part[] {
-  fixed ??= common(); return [...fixed, ...own(i)];
+  fixed ??= common(); let q = cut.get(i); if (!q) cut.set(i, q = own(i)); return [...fixed, ...q];
 }
-let fixed: Part[] | null = null;
+let fixed: Part[] | null = null; const cut = new Map<number, Part[]>();
 const list = (own?: boolean) => { const out: Part[] = []; return { out, add: (name: string, finish: Finish, geo: THREE.BufferGeometry, on: Rides = 'still') => { out.push({ name, geo, on, finish, own }); } }; };
 function common() {
   const { out, add } = list(), ped = G.pedestal();
@@ -75,7 +75,7 @@ export function shared(i: number): Part[] {
   for (const c of G.MOUNTS) add('Mounting spring', once('mount', G.mountCoil).translate(0, Y(G.COIL_Y), Z(root(i) + c))); add('Tuning spring', once('tune', G.tuneCoil).translate(0, Y(G.TINE_Y), Z(root(i)) - G.tines[i].spring / 100));
   for (const p of [pu.pole, pu.bobbin, pu.winding, pu.arm]) add('Pickup', at(p));
   add('Hammer flange', once('flange', G.flange)); add('Hammer', once('hammer', G.hammer), 'hammer'); add('Hammer tip', once('tip', G.hammerTip), 'hammer'); add('Damper arm', once('arm', G.damperArm).scale(wide, 1, 1), 'damper'); add('Damper felt', once('felt', G.damperFelt).scale(wide, 1, 1), 'damper');
-  const [y, z, a, len] = strap(0, 0); add('Bridle strap', G.box(0.05, len, 0.006).rotateX(a).translate(0, y, z)); return out;
+  add('Bridle strap', G.box(0.05, 1, 0.006), 'strap'); return out;
 }
 export const armWidth = (i: number) => (0.112 - 0.05 * i / 72) * 0.8;
 /** The strap runs from the hammer's heel to the damper arm: its middle, slope and length for given turns of the two. */
@@ -87,5 +87,6 @@ export function strap(rh: number, drop: number) {
 export function frameOf(on: Rides, press = 0, h = 0, damp = 0, pedal = 0) {
   const m = new THREE.Matrix4(), turn = (p: readonly number[], a: number) => m.makeRotationX(a).setPosition(0, Y(p[1]), Z(p[0]));
   if (on === 'key') return turn(PIVOT.key, G.REST + G.DIP * press); if (on === 'hammer') return turn(PIVOT.hammer, -G.SWING * h); if (on === 'damper') return turn(PIVOT.damper, G.CLEAR * damp);
+  if (on === 'strap') { const [y, z, a, len] = strap(-G.SWING * h, G.CLEAR * damp); return m.makeRotationX(a).setPosition(0, y, z).multiply(new THREE.Matrix4().makeScale(1, len, 1)); }
   if (on === 'bar') return turn(ROD, pedal * G.TILT).multiply(new THREE.Matrix4().makeTranslation(0, -Y(ROD[1]), -Z(ROD[0]))); return m;
 }

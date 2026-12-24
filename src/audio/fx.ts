@@ -18,14 +18,16 @@ const TAIL = [23.3, 29.7, 34.1, 40.3, 46.9, 54.7, 63.1, 73.9], BLUR = [1.9, 3.1,
 
 /** How unevenly the first stage bends, and how abruptly the vibrato switches: lamps for the tine piano, a smooth oscillator for the reeds. */
 const LEAN = REED ? 0.6 : 0.72, BLINK = REED ? 0.7 : 2.2;
+/** For tools/plugin-data.ts. */
+export const fxSpec = { cab: CAB, lean: LEAN, blink: BLINK, flat: Object.values(flat) };
 const NAMES = Object.keys(flat) as (keyof Rig)[];
 
 const soft = (x: number) => { const a = Math.abs(x); return a < 0.72 ? x : Math.sign(x) * (0.72 + 0.26 * Math.tanh((a - 0.72) / 0.26)); };
 
 class Biquad {
-  a = [0, 0, 0, 0, 0]; x1 = 0; x2 = 0; y1 = 0; y2 = 0;
-  constructor(readonly sr: number) { this.a[0] = 1; }
-  put(b0: number, b1: number, b2: number, a0: number, a1: number, a2: number) { this.a = [b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0]; return this; }
+  b0 = 1; b1 = 0; b2 = 0; a1 = 0; a2 = 0; x1 = 0; x2 = 0; y1 = 0; y2 = 0;
+  constructor(readonly sr: number) {}
+  put(b0: number, b1: number, b2: number, a0: number, a1: number, a2: number) { this.b0 = b0 / a0; this.b1 = b1 / a0; this.b2 = b2 / a0; this.a1 = a1 / a0; this.a2 = a2 / a0; return this; }
   shelf(f: number, db: number, high: boolean) {
     const A = 10 ** (db / 40), w = 2 * Math.PI * f / this.sr, c = Math.cos(w) * (high ? -1 : 1), s = Math.sin(w) / Math.SQRT2 * 2 * Math.sqrt(A), k = high ? -1 : 1;
     return this.put(A * (A + 1 - (A - 1) * c + s), 2 * k * A * (A - 1 - (A + 1) * c), A * (A + 1 - (A - 1) * c - s), A + 1 + (A - 1) * c + s, -2 * k * (A - 1 + (A + 1) * c), A + 1 + (A - 1) * c - s);
@@ -39,15 +41,18 @@ class Biquad {
     return this.put(1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A);
   }
   run(x: number) {
-    const a = this.a, y = a[0] * x + a[1] * this.x1 + a[2] * this.x2 - a[3] * this.y1 - a[4] * this.y2;
+    const y = this.b0 * x + this.b1 * this.x1 + this.b2 * this.x2 - this.a1 * this.y1 - this.a2 * this.y2;
     this.x2 = this.x1; this.x1 = x; this.y2 = this.y1; this.y1 = y + 1e-24; return y;
   }
 }
+/** A delay line, a power of two long so that wrapping round is cheap. */
 class Line {
-  b: Float32Array; i = 0;
-  constructor(n: number) { this.b = new Float32Array(n); }
-  push(x: number) { this.b[this.i] = x; this.i = (this.i + 1) % this.b.length; }
-  at(d: number) { const n = this.b.length; let p = this.i - 1 - d; if (p < 0) p += n; const k = Math.floor(p), f = p - k; return this.b[k % n] * (1 - f) + this.b[(k + 1) % n] * f; }
+  b: Float32Array; i = 0; m: number;
+  constructor(n: number) { this.m = 2 ** Math.ceil(Math.log2(n + 2)) - 1; this.b = new Float32Array(this.m + 1); }
+  push(x: number) { this.b[this.i] = x; this.i = (this.i + 1) & this.m; }
+  /** `d` samples before the newest one. */
+  at(d: number) { const p = this.i + this.m - d, k = Math.floor(p), f = p - k; return this.b[k & this.m] * (1 - f) + this.b[(k + 1) & this.m] * f; }
+  whole(d: number) { return this.b[(this.i + this.m - d) & this.m]; }
 }
 
 export class FX {
@@ -56,13 +61,13 @@ export class FX {
   private lo; private hi; private cab: Biquad[][]; private dc = 0; private cap = 0; private capK: number;
   private ph = [new Float64Array(6), new Float64Array(6)]; private phase = 0; private fb = [0, 0];
   private chorus: Line; private cp = 0; private echoL: Line; private echoR: Line; private tone = [0, 0]; private wow = 0;
-  private fdn: Line[]; private len: number[]; private fade = new Float64Array(8); private drift = new Float64Array(8); private damp = new Float64Array(8); private pre: Line; private walls: number[][][]; private wall = [0, 0]; private blur: Line[]; private blurAt: number[]; private low = 0; private env = 0;
+  private fdn: Line[]; private len: number[]; private fade = new Float64Array(8); private drift = new Float64Array(8); private damp = new Float64Array(8); private pre: Line; private walls: number[][][]; private wall = [0, 0]; private blur: Line[]; private blurAt: number[]; private low = 0; private wait: number; private env = 0;
   constructor(readonly sr: number) {
     this.lo = new Biquad(sr).shelf(180, 0, false); this.hi = new Biquad(sr).shelf(2100, 0, true); this.capK = 1 - Math.exp(-2 * Math.PI * 22 / (sr * 2));
     // Two microphones never sit in quite the same place in front of a cone.
     this.cab = [0, 1].map(ear => CAB.map(([kind, f, q, db], k) => { const at = f * (ear && f > 300 ? k & 1 ? 1.045 : 0.965 : 1); return kind === 2 ? new Biquad(sr).peak(at, q, db) : new Biquad(sr).pass(at, q, kind === 0); }));
-    this.chorus = new Line(Math.ceil(sr * 0.05)); this.echoL = new Line(Math.ceil(sr * 0.8)); this.echoR = new Line(Math.ceil(sr * 0.8)); this.pre = new Line(Math.ceil(sr * 0.1));
-    this.walls = WALLS.map(e => e.map(([ms, g]) => [ms * sr / 1000, g])); this.blurAt = BLUR.map(ms => Math.round(ms * sr / 1000)); this.blur = this.blurAt.map(n => new Line(n + 2));
+    this.chorus = new Line(Math.ceil(sr * 0.05)); this.echoL = new Line(Math.ceil(sr * 0.8)); this.echoR = new Line(Math.ceil(sr * 0.8)); this.pre = new Line(Math.ceil(sr * 0.1)); this.wait = Math.round(sr * 0.012);
+    this.walls = WALLS.map(e => e.map(([ms, g]) => [Math.round(ms * sr / 1000), g])); this.blurAt = BLUR.map(ms => Math.round(ms * sr / 1000)); this.blur = this.blurAt.map(n => new Line(n + 2));
     this.len = TAIL.map(ms => Math.round(ms * sr / 1000)); this.fdn = this.len.map(n => new Line(n + 64)); this.size();
   }
   /** The more of the room you ask for, the bigger it gets: from a small studio to a hall. */
@@ -121,12 +126,12 @@ export class FX {
     }
     // The room: a few separate echoes off the walls, then a tail of eight delay lines through a Hadamard mix. The lines breathe a little so the tail never rings on one note.
     this.pre.push((l + r) * 0.5 + knock); const d = this.damp, near = [0, 0];
-    for (let ch = 0; ch < 2; ch++) { let e = 0; for (const [at, g] of this.walls[ch]) e += this.pre.at(at) * g; this.wall[ch] += (e - this.wall[ch]) * 0.5; near[ch] = this.wall[ch]; }
-    let w = this.pre.at(sr * 0.012); this.low += (w - this.low) * 0.012; w = (w - this.low) * 0.34; // no rumble in the tail
-    for (let k = 0; k < 4; k++) { const b = this.blur[k], a = b.b[(b.i + b.b.length - this.blurAt[k]) % b.b.length], v = w - a * 0.62; b.push(v); w = a + v * 0.62; }
+    for (let ch = 0; ch < 2; ch++) { let e = 0; for (const [at, g] of this.walls[ch]) e += this.pre.whole(at) * g; this.wall[ch] += (e - this.wall[ch]) * 0.5; near[ch] = this.wall[ch]; }
+    let w = this.pre.whole(this.wait); this.low += (w - this.low) * 0.012; w = (w - this.low) * 0.34; // no rumble in the tail
+    for (let k = 0; k < 4; k++) { const b = this.blur[k], a = b.whole(this.blurAt[k] - 1), v = w - a * 0.62; b.push(v); w = a + v * 0.62; }
     for (let k = 0; k < 8; k++) {
-      let at = this.len[k] - 1; if (k & 1) { this.drift[k] += (0.31 + 0.11 * k) / sr; if (this.drift[k] >= 1) this.drift[k]--; at += 9 * Math.sin(2 * Math.PI * this.drift[k]); }
-      d[k] += (this.fdn[k].at(at) * this.fade[k] - d[k]) * 0.5;
+      let y: number; if (k & 1) { this.drift[k] += (0.31 + 0.11 * k) / sr; if (this.drift[k] >= 1) this.drift[k]--; y = this.fdn[k].at(this.len[k] - 1 + 9 * Math.sin(2 * Math.PI * this.drift[k])); } else y = this.fdn[k].whole(this.len[k] - 1);
+      d[k] += (y * this.fade[k] - d[k]) * 0.5;
     }
     for (let h = 1; h < 8; h *= 2) for (let i = 0; i < 8; i += h * 2) for (let j = i; j < i + h; j++) { const a = d[j], b = d[j + h]; d[j] = a + b; d[j + h] = a - b; }
     let rl = 0, rr = 0;
