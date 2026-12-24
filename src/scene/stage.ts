@@ -6,12 +6,22 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { build, type Pose } from './piano.ts';
-import { slot } from './parts.ts';
+import { build as tine, type Pose } from './piano.ts'; import { build as reed } from './reed/piano.ts';
+import { slot as tineSlot } from './parts.ts'; import { slot as reedSlot } from './reed/parts.ts'; import { REED } from '../audio/engine.ts';
 import { ZONES } from '../palette.ts';
 
+const slot = REED ? reedSlot : tineSlot, build = (REED ? reed : tine) as unknown as typeof tine;
 type View = { name: string; p: [number, number, number]; t: [number, number, number]; fov?: number; explode?: number; flip?: number; lift?: number };
-export const VIEWS: Record<string, View> = {
+export const VIEWS: Record<string, View> = REED ? {
+  hero: { name: 'Three-quarter', p: [-13.6, 8.2, 18.8], t: [0.2, -2.95, 0] },
+  ringing: { name: 'Ringing reeds', p: [-5.2, 2.75, 1.5], t: [-2.35, 1.25, -1.05], fov: 27, flip: 1, lift: 1 },
+  player: { name: 'Player', p: [0, 10.4, 15], t: [0, 0.5, -0.4] },
+  reeds: { name: 'Over the reeds', p: [-2.9, 6.2, 3.2], t: [-1.2, 1.2, -0.85], fov: 30, flip: 1, lift: 1 },
+  dampers: { name: 'Behind the action', p: [-6.6, 4.5, -7.4], t: [-1.7, 1.0, -1.1], fov: 28, lift: 1 },
+  speakers: { name: 'Amplifier and speakers', p: [-6.4, 6.4, 9.2], t: [-0.6, 0.7, 0], fov: 30, lift: 1 },
+  service: { name: 'Lid off', p: [-10.8, 8.4, 12.8], t: [0, 0.4, -0.3], lift: 1 },
+  exploded: { name: 'Exploded', p: [-22, 11.6, 27], t: [0, 2, 0], explode: 1 },
+} : {
   hero: { name: 'Three-quarter', p: [-14.2, 9.2, 18.8], t: [0.2, -2.1, 0] },
   ringing: { name: 'Ringing tines', p: [-5.3, 3.5, 1.1], t: [-1.7, 2.75, -1.5], fov: 27, flip: 1, lift: 1 },
   player: { name: 'Player', p: [0, 9.6, 13.6], t: [0, 0.7, -0.6] },

@@ -9,6 +9,8 @@ Play them in the browser, or **[download the plugin](https://github.com/ytkimirt
 
 ![Open Tine](static/open-tine.jpg)
 
+![Open Reed](static/open-reed.jpg)
+
 Inspired by [Open Grand](https://github.com/o-zhu/open_grand), which does this for a concert grand.
 
 ## Views
@@ -66,6 +68,8 @@ The sound runs in C++ (`plugin/src/Engine.h` and `Fx.h`), a copy of the web engi
 ### The reed piano
 
 The same engine with different parts. Each reed is solved as a tapered steel strip with a pyramid of solder on its tip, and the solder is what tunes it. The reed is one side of a capacitor and the plate around it is the other, so the voltage follows how much of the reed is still inside its slot. That is what growls when you play hard. The five zones are the five sizes of steel blank.
+
+Its action is drawn from figure 2 of the Series 200 service manual and really works: `src/scene/reed/linkage.ts` finds, for every key position, where the fly pushes the hammer, where it lets go (about 1/8 inch from the reed) and where it catches it again.
 
 Every control glides, so turning one while notes ring does not click.
 

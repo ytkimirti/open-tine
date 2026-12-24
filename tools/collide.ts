@@ -1,8 +1,8 @@
 // Poses the action and reports any two moving parts that pass through each other: bun tools/collide.ts
 import * as THREE from 'three';
 import * as G from '../src/scene/parts.ts';
-import { KEYS } from '../src/audio/engine.ts';
-import { Y, Z, slot, PIVOT } from '../src/scene/parts.ts';
+import { KEYS, REED } from '../src/audio/engine.ts';
+import { Y, Z, slot, PIVOT } from '../src/scene/parts.ts'; import * as R from '../src/scene/reed/parts.ts'; import { frames, shared, solids, floor, lift, LETOFF } from '../src/scene/reed/solo.ts'; import { turns } from '../src/scene/reed/linkage.ts';
 type T = Float64Array[]; // triangles, nine numbers each
 const tri = (g: THREE.BufferGeometry, m: THREE.Matrix4): T => { const q = (g.index ? g.toNonIndexed() : g).attributes.position, v = new THREE.Vector3(), o: T = []; for (let i = 0; i < q.count; i += 3) { const t = new Float64Array(9); for (let k = 0; k < 3; k++) { v.fromBufferAttribute(q as THREE.BufferAttribute, i + k).applyMatrix4(m); t.set([v.x, v.y, v.z], k * 3); } o.push(t); } return o; };
 const seg = (a: Float64Array, i: number, j: number, t: Float64Array) => { // segment against triangle, returns how far along
@@ -41,4 +41,23 @@ export function clashes() {
   for (const i of [0, 12, 24, 36, 48, 60, 66, 72]) { const t = { tine: tri(G.rod(0.0105, G.tines[i].L / 100, 8).rotateX(Math.PI / 2).translate(slot(i), Y(G.TINE_Y), Z(G.root(i)) - G.tines[i].L / 200), box), ...fork(i) }; for (const h of [0, 0.2, 0.4, 0.6, 0.8, 0.9, 0.995]) { const s = strike(i, h, h), k = key(i, Math.min(1, h * 1.1)); pair({ hammer: s.hammer, tip: s.tip }, { arm: s.arm, felt: s.felt }, 'its '); pair(s, t, 'its '); pair({ hammer: s.hammer, tip: s.tip }, { 'action rail': still['action rail'], 'release bar': still['release bar'] }, 'the '); pair({ arm: s.arm, felt: s.felt }, { 'release bar': still['release bar'] }, 'the '); pair({ pedestal: k.pedestal }, { hammer: s.hammer }, 'its '); } }
   return seen;
 }
-if (import.meta.main) { const seen = clashes(); for (const [k, n] of seen) console.log(k, n); if (seen.size) process.exit(1); console.log('no part passes through another'); }
+/** Hinge pins and screws sit inside the part that turns on them, pins inside the keys they guide. */
+const JOINED = [['Butt', 'Butt flange screw'], ['Whip', 'Whip flange screw'], ['Fly', 'Capstan screw'], ['Damper lever', 'Damper flange screw'], ['Whip', 'Damper screw'], ['Key', 'Balance pin'], ['Key', 'Front pin'], ['Key cap', 'Front pin'], ['Damper rail', 'Damper rail pin']].map(p => p.join());
+/** The reed piano's action through a soft key stroke, a blow, the check, the release and the pedal. */
+export function reedClashes(keys = [0, 1, 4, 13, 27, 31, 32, 46, 63]) {
+  const seen = new Map<string, number>(), note = (k: string) => seen.set(k, (seen.get(k) ?? 0) + 1), still = new THREE.Matrix4();
+  // Every state is a key position, a hammer height and the pedal.
+  const states: [number, number, number][] = []; for (let k = 0; k <= 16; k++) { const p = k / 16; states.push([p, lift(p), 0], [p, 1, 0], [p, Math.max(floor(p, true), 0), 0]); } for (const h of [0.6, 0.7, 0.8, 0.9]) states.push([1, h, 0], [LETOFF, Math.max(h, lift(1)), 0]); states.push([0, 0, 0.5], [0, 0, 1], [1, 0.9, 1], [0.5, lift(0.5), 1]);
+  for (const i of keys) {
+    const parts = [...solids(i), ...shared(i)].filter(p => p.finish !== 'reed' || p.own || p.name === 'Reed'), rest = parts.map(p => p.on === 'still' ? tri(p.geo, still) : null), black = R.isBlack(i);
+    for (const [press, h, pedal] of states) {
+      const m = frames(turns(press, h, pedal), black), at = parts.map((p, k) => rest[k] ?? tri(p.geo, m[p.on]));
+      for (let a = 0; a < parts.length; a++) for (let b = a + 1; b < parts.length; b++) { const A = parts[a], B = parts[b]; if (A.on === B.on || JOINED.includes([A.name, B.name].join()) || JOINED.includes([B.name, A.name].join())) continue; if (clash(at[a], at[b])) note(`${A.name} into ${B.name} (${A.on}, ${B.on})`); }
+    }
+  }
+  // Neighbouring keys in every combination of up and down, and against everything fixed around them.
+  const cap = Array.from({ length: KEYS }, (_, i) => R.keyTop(i)), body = Array.from({ length: KEYS }, (_, i) => R.keyBody(i)), at = (i: number, press: number) => { const m = frames(turns(press, 0, 0), R.isBlack(i)).key; m.elements[12] = R.slot(i); return { cap: tri(cap[i], m), key: tri(body[i], m) }; }, around = Object.entries(R.fixtures()).map(([k, g]) => [k, tri(g, still)] as const);
+  for (let i = 0; i < KEYS; i++) for (const p of [0, 0.5, 1]) { const a = at(i, p); for (const [k, g] of around) for (const [n, t] of Object.entries(a)) if (clash(t, g)) note(`${n} into the ${k}`); for (const j of [i + 1, i + 2]) if (j < KEYS) for (const r of [0, 1]) { const b = at(j, r); for (const [n, t] of Object.entries(a)) for (const [o, u] of Object.entries(b)) if (clash(t, u)) note(`${n} into a neighbour's ${o}`); } }
+  return seen;
+}
+if (import.meta.main) { const seen = REED ? reedClashes() : clashes(); for (const [k, n] of seen) console.log(k, n); if (seen.size) process.exit(1); console.log('no part passes through another'); }

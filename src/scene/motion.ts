@@ -1,8 +1,10 @@
 // Turns the engine's modal state into motion you can see. Every mode keeps its real frequency, starting
 // point and size; the picture just runs the clock slower. Each frame covers a window of time, so whatever
 // is still too fast for the screen is blurred as it would be on film, never faked with a slower wobble.
-import { BAR, KEYS, LOW, MODES, tines } from '../audio/engine.ts';
-const TAU = Math.PI * 2, M = KEYS * MODES, N = MODES, ROOM = 0.012;
+import { BAR, KEYS, LOW, MODES, REED, tines } from '../audio/engine.ts';
+const TAU = Math.PI * 2, M = KEYS * MODES, N = MODES;
+/** How far a swing may be shown, in metres, and how much small ones are enlarged. A reed has less room under its damper. */
+export const ROOM = REED ? 0.005 : 0.012, ZOOM = REED ? 5 : 8;
 /** Frame layout, after the header: every mode's position, then velocity, then seconds since each strike. */
 export const STATE = M * 2 + KEYS;
 const omega = new Float64Array(KEYS * N); tines.forEach((t, i) => t.f.forEach((f, m) => { omega[i * N + m] = TAU * f; }));
@@ -11,7 +13,7 @@ export class Motion {
   /** Share of real time, 1 is live speed. */
   speed = 1 / 30;
   /** Enlargement of small swings. Wide ones are held back so no part leaves its space. */
-  zoom = 8;
+  zoom = ZOOM;
   /** Size of each mode in metres, and its angle at the start and end of the frame. */
   size = new Float32Array(KEYS * N); from = new Float64Array(KEYS * N); to = new Float64Array(KEYS * N);
   /** World units per metre for each key. */

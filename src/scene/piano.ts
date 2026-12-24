@@ -7,14 +7,14 @@ import * as G from './parts.ts';
 import { K, Y, Z, slot, PIVOT, HALF, root, tip } from './parts.ts';
 import type { Motion } from './motion.ts'; import { extruded, felt as woollen, ply, wood } from './materials.ts'; import { armWidth, shelf, solids, strap as strapAt, type Part } from './solo.ts';
 
-export type Pose = { press: Float32Array; hammer: Float32Array; damp: Float32Array; glow: Float32Array; pedal: number; motion: Motion; /** How far the solo key's hammer tip is squeezed, world units. */ squash?: number };
+export type Pose = { press: Float32Array; hammer: Float32Array; damp: Float32Array; glow: Float32Array; pedal: number; motion: Motion; /** How far the solo key's hammer tip is squeezed, world units. */ squash?: number; /** The hammer's height is already the real one, not the player's 0 to 1. */ exact?: boolean };
 export const FINISHES = { smoke: 'Smoked acrylic', black: 'Black vinyl', champagne: 'Champagne sparkle', red: 'Red sparkle', blue: 'Blue sparkle', green: 'Green sparkle' } as const;
 export type Finish = keyof typeof FINISHES;
 const SPARK: Record<string, [number, number]> = { champagne: [0xb8955a, 0xffe6a8], red: [0x8e1220, 0xff8a7a], blue: [0x123a78, 0x9cc8ff], green: [0x0f5a48, 0xa6ffd8] };
 const zoneColor = ZONES.map(c => new THREE.Color(c));
 
 /** Pebbled vinyl, as a tiling bump map. */
-function tolex() {
+export function tolex() {
   const n = 256, d = new Uint8Array(n * n * 4), pts: number[][] = []; let s = 3; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
   for (let i = 0; i < 900; i++) pts.push([r() * n, r() * n]);
   const cell = 16, grid = Array.from({ length: cell * cell }, () => [] as number[][]); for (const p of pts) grid[Math.floor(p[1] / 16) * cell + Math.floor(p[0] / 16)].push(p);
@@ -273,6 +273,6 @@ export function build() {
   let soloBar: THREE.Group | null = null;
   function finish(f: Finish) { const old = lid.material as THREE.Material; if (f === 'smoke') lid.material = mat.smoke; else if (f === 'black') lid.material = mat.tolex; else lid.material = sparkle(...SPARK[f]); lid.castShadow = f !== 'smoke'; if (old !== mat.smoke && old !== mat.tolex) old.dispose(); }
   fixed(); layout(0, 0, 0);
-  return { all, caps, cloth, pose, layout, setSolo, finish, groups, knobs, fanMat, pixel, floor: FLOOR, get solo() { return solo; } };
+  return { all, caps, cloth, pose, layout, setSolo, finish, groups, knobs, fanMat, pixel, floor: FLOOR, height: undefined as ((i: number) => number) | undefined, get solo() { return solo; } };
 }
 export type Piano = ReturnType<typeof build>;
