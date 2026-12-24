@@ -10,7 +10,7 @@
     "build": "bun tools/build.ts",
     "scale": "bun tools/scale.ts && bun tools/reeds.ts",
     "music": "bun tools/music.ts",
-    "test": "bun test tests --timeout 90000 && INSTRUMENT=reed bun test tests/reed.test.ts tests/plugin.test.ts --timeout 90000",
+    "test": "bun test tests --timeout 90000 && INSTRUMENT=reed bun test tests/reed.test.ts tests/solids.test.ts tests/plugin.test.ts --timeout 90000",
     "check": "tsc --noEmit"
   },
   "dependencies": {
