@@ -33,21 +33,21 @@ const ramp = (t: readonly (readonly [number, number])[], x: number) => { let k =
  *  these by ear and the parts wear unevenly, so they are uneven on purpose. */
 export const READ = REED ? [] : [
   // note, force of the blow, hardness of the tip, height mm, gap mm, drag per metre of swing, loss, how fast the second and third modes fade dB/s, knock
-  [29, 1.15, 0.3, 1.52, 0.82, 0.005, 1.57, 85, 15, 1],
-  [35, 1.06, 0.3, 1.71, 0.81, 0.034, 1.26, 98.6, 22.6, 1],
-  [40, 0.72, 0.7, 0.71, 0.85, 0.065, 1.3, 110, 29, 1],
-  [45, 0.63, 1, 0.63, 0.86, 0.197, 0.76, 101, 34.5, 1],
-  [50, 0.82, 1.6, 0.35, 0.82, 0.284, 0.95, 92, 40, 1],
-  [55, 0.94, 0.8, 1.04, 0.8, 0.056, 0.95, 100, 70, 1],
-  [59, 0.91, 1.5, 0.63, 0.79, 0.266, 0.81, 25, 179, 1],
-  [62, 1.46, 0.333, 0.41, 0.76, 0.405, 0.367, 74.2, 260, 0.714],
-  [65, 1.1, 0.5, 0.45, 0.75, 0.435, 0.52, 25, 283, 1],
-  [71, 2.23, 0.6, 0.27, 0.61, 0.704, 0.42, 98, 330, 1],
-  [76, 0.58, 1, 0.45, 0.82, 0.144, 0.92, 165, 384, 1],
-  [81, 0.68, 1, 0.73, 0.73, 0.046, 0.31, 230, 438, 1],
-  [86, 0.34, 8, 0.56, 1.2, 0.019, 0.633, 370, 492, 0.714],
-  [91, 0.42, 2.5, 0.6, 0.83, 0.024, 1.29, 410, 546, 1],
-  [96, 0.62, 1.5, 0.27, 0.6, 0.042, 1.68, 450, 600, 1],
+  [29, 1.29, 0.3, 1.77, 0.82, 0, 1.41, 101, 13.2, 0.213],
+  [35, 1.19, 0.543, 1.9, 0.81, 0.067, 1.05, 555, 13.1, 0.672],
+  [40, 0.72, 1.47, 0.71, 0.85, 0.095, 1.3, 200, 11.8, 2.39],
+  [45, 0.63, 5.51, 0.733, 0.86, 0.197, 0.703, 220, 10.4, 1.4],
+  [50, 0.82, 7.07, 0.35, 0.82, 0.229, 1.05, 68.1, 16.3, 1.4],
+  [55, 0.94, 1.68, 0.929, 0.714, 0.086, 0.95, 142, 21.1, 1.15],
+  [59, 1.02, 1.2, 0.6, 0.752, 0.359, 0.675, 45.6, 242, 1.4],
+  [62, 1.3, 0.333, 0.41, 0.76, 0.405, 0.367, 74.2, 260, 0.714],
+  [65, 1.1, 0.238, 0.45, 0.75, 0.435, 0.52, 38.2, 283, 0.364],
+  [71, 2.23, 0.414, 0.27, 0.61, 0.704, 0.35, 98, 601, 0.714],
+  [76, 0.58, 1.16, 0.45, 0.82, 0.245, 1.02, 197, 384, 0.364],
+  [81, 0.647, 3.05, 0.73, 0.73, 0.186, 0.31, 700, 438, 2.74],
+  [86, 0.23, 8, 0.826, 1.6, 0.139, 0.76, 289, 492, 0.51],
+  [91, 0.299, 4.52, 0.65, 1.06, 0.0165, 0.896, 274, 546, 1.22],
+  [96, 0.694, 1.03, 0.32, 0.753, 0.042, 2.24, 700, 600, 1.15],
 ];
 const BLOW = 1, HARD = 2, HEIGHT = 3, GAP = 4, DRAG = 5, LOSS = 6, BELL = 7, BELL3 = 8, KNOCK = 9;
 const read = (i: number, what: number) => { const m = i + LOW; let k = 1; while (k < READ.length - 1 && READ[k][0] < m) k++; const a = READ[k - 1], b = READ[k]; return a[what] + (b[what] - a[what]) * Math.min(1, Math.max(0, (m - a[0]) / (b[0] - a[0]))); };
@@ -112,6 +112,9 @@ const CORNER = REED ? [1744, 12900] : [15000, 15000];
 /** A blow is over when the hammer has left, or after this long. */
 const LONGEST = REED ? 0.03 : 0.014;
 
+/** What is left of the damper's hold on the smallest swings, and the share of the swing it lands on at which it has lost half. */
+const GRIPS = 0.12, SLIPS = 0.012;
+
 const DEC = (() => { // half-band decimator
   const n = 47, h = new Float64Array(n); let s = 0;
   for (let i = 0; i < n; i++) { const x = i - 23, w = 0.42 + 0.5 * Math.cos(Math.PI * x / 24) + 0.08 * Math.cos(2 * Math.PI * x / 24); h[i] = (x ? Math.sin(Math.PI * x * 0.46) / (Math.PI * x) : 0.46) * w; s += h[i]; }
@@ -137,7 +140,9 @@ export class Engine {
   private kick = new Float64Array(KEYS * MODES); private side = new Float64Array(KEYS); private turn = new Float64Array(KEYS * MODES); private worn = 0; private due = new Uint8Array(KEYS);
   private last = new Float64Array(KEYS); private lift = new Float64Array(KEYS);
   private hx = new Float64Array(KEYS); private hv = new Float64Array(KEYS); private contact = new Int32Array(KEYS);
-  private felt = new Float64Array(MODES); private drag = new Float64Array(KEYS);
+  private felt = new Float64Array(MODES);
+  /** Swing of each tine as the damper lands. Felt grips a wide swing well and a tiny one hardly at all, so a real note drops 40 dB at once and then lingers. */
+  private grip = new Float64Array(KEYS); private drag = new Float64Array(KEYS);
   /** How strongly the ringing pickups feel the frame at each step, over what they feel at rest: a swinging tine passes through steeper and flatter field. */
   private steep = new Float64Array(BLOCK * 2); private steepWas = 0;
   private shaking = new Uint8Array(KEYS);
@@ -161,7 +166,7 @@ export class Engine {
     [this.k1, this.k2] = CORNER.map(f => 1 - Math.exp(-2 * Math.PI * f / this.over));
     for (let i = 0; i < KEYS; i++) FRAME.forEach((_, k) => { this.weight[k * KEYS + i] = (REED ? 1 : read(i, KNOCK)) * (0.62 + 0.38 * Math.cos(Math.PI * (k % 7 + 1) * i / 72 + k * 1.3)) * (!REED && k > 6 && k < 12 ? 1 + 1.6 * Math.min(1, Math.max(0, (46 - i) / 10)) : 1); /* the long bass and middle bars pass on more of the clatter */ });
     FRAME.forEach(([f, d], k) => { const a = 2 * Math.PI * f / sr, e = Math.exp(-d / sr); this.fc[k] = e * Math.cos(a); this.fs[k] = e * Math.sin(a); });
-    for (let m = 0; m < MODES; m++) this.felt[m] = [55, 160, 320, 500, 70, 25, 60, 60][m];
+    for (let m = 0; m < MODES; m++) this.felt[m] = (REED ? [55, 160, 320, 500, 70, 25, 60, 60] : [38, 110, 220, 340, 48, 25, 60, 60])[m];
     this.revoice();
   }
 
@@ -201,7 +206,7 @@ export class Engine {
   get tap() { return this.wantTap; }
   set tap(v: number) { this.wantTap = v; if (this.quiet()) this.listen = v; }
   get pedal() { return this.pedalAt; }
-  set pedal(v: number) { const d = v - this.pedalAt; this.pedalAt = v; if (Math.abs(d) > 0.5) this.thuds.push({ at: this.clock, n: Math.round(this.sr * 0.009), peak: d > 0 ? 5 : 8, key: 34 }); }
+  set pedal(v: number) { const d = v - this.pedalAt; this.pedalAt = v; if (d < 0) for (let i = 0; i < KEYS; i++) if (this.live[i] && !this.held[i]) this.grip[i] = this.mode(i, 0); if (Math.abs(d) > 0.5) this.thuds.push({ at: this.clock, n: Math.round(this.sr * 0.009), peak: d > 0 ? 5 : 8, key: 34 }); }
   setRig(r: Partial<Rig>) { this.fx.set(r); if (!this.clock) this.fx.jump(); }
 
   /** Load a performance. Playback time is separate from the audio clock. */
@@ -224,7 +229,7 @@ export class Engine {
   down(key: number, v: number) {
     const i = key - LOW; if (i < 0 || i >= KEYS) return;
     if (!this.live[i]) { const o = i * MODES; this.q[o] = this.hq[i]; this.p[o] = this.hp[i]; this.hq[i] = this.hp[i] = 0; this.last[i] = flux(this.off[i] + this.now[0] + this.q[o], 0, this.gap[i] * this.now[1]); }
-    this.held[i] = 1; this.live[i] = 1; this.strikes[i]++; this.velocity[i] = v; this.force[i] = 0; this.struck[i] = this.time;
+    this.held[i] = 1; this.live[i] = 1; this.grip[i] = 0; this.strikes[i]++; this.velocity[i] = v; this.force[i] = 0; this.struck[i] = this.time;
     // No two blows of a real hammer are quite the same.
     const again = i * 131 + this.strikes[i]; this.hv[i] = strikeSpeed(i, v) * (1 + 0.025 * wobble(again, 9)); this.kick[i * MODES + 4] = this.side[i] * (0.07 + 0.05 * wobble(i, 5) + 0.04 * wobble(again, 10));
     let y = 0; for (let m = 0; m < MODES; m++) if (m !== 4) y += tines[i].hit[m] * this.q[i * MODES + m];
@@ -234,7 +239,7 @@ export class Engine {
   }
   up(key: number) {
     const i = key - LOW; if (i < 0 || i >= KEYS || !this.held[i]) return;
-    this.held[i] = 0; this.thuds.push({ at: this.clock + Math.round(this.sr * 0.038), n: Math.round(this.sr * 0.007), peak: 5, key: i });
+    this.held[i] = 0; if (this.pedal < 0.5) this.grip[i] = this.mode(i, 0); this.thuds.push({ at: this.clock + Math.round(this.sr * 0.038), n: Math.round(this.sr * 0.007), peak: 5, key: i });
     if (this.pedal < 0.5) this.burst = Math.max(this.burst, 0.1 + Math.min(0.5, this.amp(i) * 400)); // felt meeting a moving tine
   }
 
@@ -275,7 +280,7 @@ export class Engine {
     const target = this.held[i] ? 0 : Math.max(0, 1 - this.pedal * 1.6), k = 1 / this.over, F = this.felt, glide = this.gliding;
     let off = this.off[i] + this.now[0] + this.by[0] * from, g1 = this.gap[i] * (this.now[1] + this.by[1] * from), gg = g1 * g1, kn = (this.now[2] + this.by[2] * from) * HEARS;
     const gain = this.gain[i], out = gain * this.over * 2.4e-4, bare = this.listen === 0;
-    const steep = this.steep, level = REED || glide ? 0 : this.slopeAt(i, from) / EDGE, drag = this.drag[i];
+    const steep = this.steep, level = REED || glide ? 0 : this.slopeAt(i, from) / EDGE, drag = this.drag[i], grip = REED ? 0 : this.grip[i];
     const v0 = t.f0 * 0.05 * Math.sqrt(gain), v1 = v0 * t.f[1] / t.f0, v2 = v0 * t.f[2] / t.f0;
     let lift = this.lift[i], last = this.last[i], z = 0;
     for (let x = from; x < to; x++) {
@@ -292,7 +297,7 @@ export class Engine {
       }
       lift += (target - lift) * 0.0016;
       if (lift > 1e-4) {
-        const d = lift * k; z = 1 - d * F[0]; q0 *= z; p0 *= z; z = 1 - d * F[1]; q1 *= z; p1 *= z; z = 1 - d * F[4]; q4 *= z; p4 *= z;
+        const a = Math.abs(q0) + Math.abs(p0), d = lift * k * (grip ? GRIPS + (1 - GRIPS) * a / (a + SLIPS * grip) : 1); z = 1 - d * F[0]; q0 *= z; p0 *= z; z = 1 - d * F[1]; q1 *= z; p1 *= z; z = 1 - d * F[4]; q4 *= z; p4 *= z;
         if (high) { z = 1 - d * F[2]; q2 *= z; p2 *= z; z = 1 - d * F[3]; q3 *= z; p3 *= z; }
         if (shake) { z = 1 - d * F[5]; q5 *= z; p5 *= z; z = 1 - d * F[6]; q6 *= z; p6 *= z; q7 *= z; p7 *= z; }
       }
@@ -382,7 +387,7 @@ export class Engine {
     for (let i = 0; i < KEYS; i++) if (this.live[i] && !this.contact[i]) {
       const o = i * MODES; if (this.shaking[i]) { let e = 0; for (let m = o + BAR; m < o + MODES; m++) e += Math.abs(this.q[m]) + Math.abs(this.p[m]); if (e < 2e-9) { this.shaking[i] = 0; for (let m = o + BAR; m < o + MODES; m++) this.q[m] = this.p[m] = 0; } }
       // Put tines to sleep once they are inaudible.
-      if (this.amp(i) < 2e-8 * (1 + 40 * i / (KEYS - 1)) && !this.shaking[i]) { this.live[i] = 0; for (let m = o; m < o + MODES; m++) this.q[m] = this.p[m] = 0; if (this.due[i]) this.fit(i); }
+      if (this.amp(i) < Math.max(2e-8 * (1 + 40 * i / (KEYS - 1)), this.held[i] || this.pedal > 0.6 ? 0 : 2e-4 * this.grip[i]) && !this.shaking[i]) { this.live[i] = 0; for (let m = o; m < o + MODES; m++) this.q[m] = this.p[m] = 0; if (this.due[i]) this.fit(i); }
     }
   }
   private quietly = 0.35;
