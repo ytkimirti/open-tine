@@ -1,10 +1,11 @@
 Open Tine: tine and reed electric pianos
 
 macOS
+  The plugin is not notarised by Apple, so macOS blocks it until you run this once in Terminal, before copying
+  (change the path if you unpacked it somewhere else):
+    xattr -cr ~/Downloads/"Open Tine"
   VST3   copy "Open Tine.vst3" to       ~/Library/Audio/Plug-Ins/VST3
   AU     copy "Open Tine.component" to  ~/Library/Audio/Plug-Ins/Components
-  The plugin is not notarised by Apple, so macOS blocks it until you run this once in Terminal:
-    xattr -cr ~/Library/Audio/Plug-Ins/VST3/"Open Tine.vst3" ~/Library/Audio/Plug-Ins/Components/"Open Tine.component"
 
 Windows
   VST3   copy "Open Tine.vst3" to       C:\Program Files\Common Files\VST3
