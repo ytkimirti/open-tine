@@ -30,7 +30,7 @@ export class PickupView {
     else {
       // Field and pole.
       x.save(); x.beginPath(); x.roundRect(0, ft, l.pole + 1, fb - ft, 14); x.clip(); x.drawImage(this.field!, 0, ft, l.pole, fb - ft); x.restore();
-      x.fillStyle = day ? '#6a625e' : '#cfd2d8'; x.beginPath(); x.moveTo(l.pole, l.cy - 1.05 * l.mm * 0.5); x.lineTo(l.pole + 1.9 * l.mm, l.cy - 1.9 * l.mm); x.lineTo(l.fr, l.cy - 1.9 * l.mm); x.lineTo(l.fr, l.cy + 1.9 * l.mm); x.lineTo(l.pole + 1.9 * l.mm, l.cy + 1.9 * l.mm); x.lineTo(l.pole, l.cy + 1.05 * l.mm * 0.5); x.closePath(); x.fill();
+      x.fillStyle = day ? '#6a625e' : '#cfd2d8'; x.beginPath(); x.moveTo(l.pole, l.cy - 0.12 * l.mm); x.lineTo(l.pole + 1.9 * l.mm, l.cy - 1.9 * l.mm); x.lineTo(l.fr, l.cy - 1.9 * l.mm); x.lineTo(l.fr, l.cy + 1.9 * l.mm); x.lineTo(l.pole + 1.9 * l.mm, l.cy + 1.9 * l.mm); x.lineTo(l.pole, l.cy + 0.12 * l.mm); x.closePath(); x.fill();
       x.fillStyle = day ? '#efe6d2' : '#d9d0bd'; for (const q of [2.4, 6.7]) x.fillRect(l.pole + q * l.mm, l.cy - 4.3 * l.mm, 0.36 * l.mm, 8.6 * l.mm); for (let q = l.pole + 2.85 * l.mm, n = 0; q < l.pole + 6.5 * l.mm; q += Math.max(4, l.mm * 0.42), n++) { x.fillStyle = n % 2 ? '#a9552a' : '#c96f3a'; x.fillRect(q, l.cy - 3.7 * l.mm, Math.max(3, l.mm * 0.34), 7.4 * l.mm); }
       // The tine: envelope, then the wire where the slow clock has it.
       const A = this.amp * 1000 * l.mm, B = this.second * 1000 * l.mm, slope = (d: number) => 1 - 1.3 * d; const len = Math.max(20, end);
@@ -42,7 +42,7 @@ export class PickupView {
     label(REED ? l.tall ? 'Drag the reed' : 'Drag the reed or the edges of its slot' : l.tall ? 'Drag the tine' : 'Drag the tine to voice the harp', 14, REED ? fb - 14 : ft + 24, 0.85, 13.5, 'left', 600);
     if (REED) label(l.tall ? 'Plate, 170 V' : 'Pickup plate, 170 V', l.fr - 12, l.cy + SLAB / 2 * l.mm + 20, 0.75, 12.5, 'right'); else label('Magnet and coil', l.fr, l.cy + 4.3 * l.mm + 20, 0.6, 12.5, 'right');
     // Flux or capacitance, sharing the vertical axis with the metal.
-    const cw = l.cr - l.cl, FX = (f: number) => l.cl + f / flux(0, 0, Math.min(gap, set.gap)) * cw * 0.92; x.beginPath(); for (let q = -SPAN; q <= SPAN; q += 0.1) x.lineTo(FX(flux(q * 1e-3, 0, gap)), U(q * 1e-3)); x.strokeStyle = ink(0.5); x.lineWidth = 1.5; x.stroke();
+    const cw = l.cr - l.cl, FX = (f: number) => l.cl + f / flux(0, 0, Math.min(gap, set.gap)) * cw * 0.92, reach = Math.min(SPAN, (l.cy - ft - 38) / l.mm); x.beginPath(); for (let q = -reach; q <= reach; q += 0.1) x.lineTo(FX(flux(q * 1e-3, 0, gap)), U(q * 1e-3)); x.strokeStyle = ink(0.5); x.lineWidth = 1.5; x.stroke();
     const lo = off - this.amp - this.second, hi = off + this.amp + this.second; x.beginPath(); for (let q = 0; q <= 60; q++) { const u = Math.max(-SPAN * 1e-3, Math.min(SPAN * 1e-3, lo + (hi - lo) * q / 60)); x.lineTo(FX(flux(u, 0, gap)), U(u)); } x.strokeStyle = z; x.lineWidth = 4; x.lineCap = x.lineJoin = 'round'; x.stroke();
     const now = off + sw / l.mm * 1e-3; if (Math.abs(now) < SPAN * 1e-3) { x.fillStyle = ink(1); x.beginPath(); x.arc(FX(flux(now, 0, gap)), U(now), 5, 0, 7); x.fill(); }
     label(REED ? 'Capacitance' : 'Flux through the coil', l.cl + 14, ft + 24, 0.85, 13.5, 'left', 600);

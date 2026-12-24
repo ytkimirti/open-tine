@@ -8,7 +8,7 @@ struct Speaker { int kind; double hz, q, db; };
 struct FxSpec { const Speaker* cab; int cabs; double lean, blink, flat[KNOBS]; };
 struct Spec {
     bool reed; int low, keys; const Key* key; const double* weight;
-    double stiff[5], power[5], hammer, soft, longest, corner[2], rails, shy, felt, heard, speed[3], hears, grips, slips, pickup[4], frame[FRAMES][4], damp[MODES];
+    double stiff[5], power[5], hammer, soft, longest, corner[2], rails, shy, past, felt, heard, speed[3], hears, grips, slips, pickup[4], frame[FRAMES][4], damp[MODES];
     FxSpec fx;
 };
 }

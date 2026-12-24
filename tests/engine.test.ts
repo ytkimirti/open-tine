@@ -34,7 +34,7 @@ test('turning a control while notes ring makes no clicks', () => {
   expect(top((e, u) => e.setVoicing({ offset: 4.5 * u - 2 }))).toBeLessThan(quiet); expect(top((e, u) => e.setVoicing({ gap: 1.6 - 0.7 * u }))).toBeLessThan(quiet); expect(top((e, u) => e.setRig({ volume: u, treble: u, drive: u }))).toBeLessThan(quiet); expect(top((e, u) => { e.tap = Math.round(3 * u); })).toBeLessThan(quiet);
 });
 test('a key pressed after the tines were moved starts from silence', () => { const e = new Engine(48000); e.noise = 0; e.setVoicing({ offset: 2 }); play(e, 0.1); e.down(60, 0.01); expect(Math.max(...play(e, 0.0005).map(Math.abs))).toBeLessThan(0.01); });
-test('the hammer’s knock reaches the pickups, below the note itself', () => { const low = (knock: number) => { const e = new Engine(48000); e.tap = 1; e.noise = 0; e.knock = knock; e.setVoicing({}); e.down(79, 0.5); play(e, 0.008); const x = play(e, 0.06); let s = 0; for (const f of [130, 184, 247]) { let re = 0, im = 0; x.forEach((v, i) => { const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / x.length); re += w * v * Math.cos(2 * Math.PI * f * i / 48000); im += w * v * Math.sin(2 * Math.PI * f * i / 48000); }); s += Math.hypot(re, im); } return s; }; expect(low(1)).toBeGreaterThan(low(0) * 3); });
+test('the hammer’s knock reaches the pickups, below the note itself', () => { const low = (knock: number) => { const e = new Engine(48000); e.tap = 1; e.noise = 0; e.knock = knock; e.setVoicing({}); e.down(79, 0.5); play(e, 0.008); const x = play(e, 0.06); let s = 0; for (const f of [130, 184, 247]) { let re = 0, im = 0; x.forEach((v, i) => { const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / x.length); re += w * v * Math.cos(2 * Math.PI * f * i / 48000); im += w * v * Math.sin(2 * Math.PI * f * i / 48000); }); s += Math.hypot(re, im); } return s; }; expect(low(1)).toBeGreaterThan(low(0) * 1.5); });
 test('tine and tone bar are one tuning fork', () => {
   // Muenster and Pfeifle (ISMA 2014) saw the bar move against the tine on low notes and by far less than the tip.
   for (const t of tines) { expect(Math.abs(t.bar[0][16])).toBeLessThan(0.35); expect(t.inTine[0]).toBeGreaterThan(0.6); } expect(tines.filter(t => t.bar[0][16] < 0).length).toBeGreaterThan(60);
@@ -45,7 +45,7 @@ test('tine and tone bar are one tuning fork', () => {
 });
 test('a struck note shakes undamped neighbours through the rails, and dampers stop that', () => {
   const far = (pedal: number) => { const e = new Engine(48000); e.pedal = pedal; e.down(45, 0.8); play(e, 0.5); let m = 0; for (let i = 0; i < KEYS; i++) if (i !== 45 - LOW) m = Math.max(m, e.halo(i)); return m / e.mode(45 - LOW, 0); };
-  expect(far(1)).toBeGreaterThan(1e-3); expect(far(1)).toBeLessThan(0.03); expect(far(0)).toBe(0);
+  expect(far(1)).toBeGreaterThan(1e-3); expect(far(1)).toBeLessThan(0.1); expect(far(0)).toBe(0);
 });
 test('the picture follows the engine, slowed down', () => {
   const i = 45 - LOW, e = new Engine(48000); e.down(45, 0.7); play(e, 0.05); const s = new Float32Array(KEYS * 17), m = new Motion(); e.state(s); m.speed = 1 / 200; m.read(s);

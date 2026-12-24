@@ -60,11 +60,11 @@ The sound runs in C++ (`plugin/src/Engine.h` and `Fx.h`), a copy of the web engi
 
 ## How the sound works
 
-1. **Tine and tone bar.** A Rhodes note is a lopsided tuning fork: a thin wire pressed into a metal block, which is bolted under a heavy bar floating on two sprung rubber grommets. `src/model/beam.ts` solves all of that as one structure, so every vibration belongs to both legs and energy passes both ways. Tine lengths come from the cutting chart in the 1979 Rhodes service manual, to within 4 mm. The bars are sized so their lowest resonance matches eight of the nine that [Münster and Pfeifle](https://www.conforg.fr/isma2014/cdrom/data/articles/000062.pdf) measured on a Mark I. The tuning spring's mass is then solved so the pair is in tune.
+1. **Tine and tone bar.** A Rhodes note is a lopsided tuning fork: a thin wire pressed into a metal block, which is bolted under a heavy bar floating on two sprung rubber grommets. `src/model/beam.ts` solves all of that as one structure, so every vibration belongs to both legs and energy passes both ways. Tine lengths come from the cutting chart in the 1979 Rhodes service manual, to within 4 mm. The bars are sized so their lowest resonance is where recordings of a 1977 Mark I put it, and at the ends of the keyboard where [Münster and Pfeifle](https://www.conforg.fr/isma2014/cdrom/data/articles/000062.pdf) measured it on another one. The tuning spring's mass is then solved so the pair is in tune, and its place on the wire so the second bending mode, the bell in the attack, has its recorded pitch.
 2. **Hammer.** The tip is a nonlinear spring that stiffens under a hard blow, integrated at eight times the sample rate while it touches. It pushes on tine and bar together, and a tine that is already ringing changes how the next strike lands.
-3. **Decay.** How long a note rings follows from how much of its motion reaches the rubber, plus the loss in the steel itself. That is why some notes sing longer than their neighbours.
-4. **Rails and frame.** Every tone generator pushes on the rails it is mounted to, so with the pedal down a struck note faintly stirs all the others. In the model that is 35 to 50 dB below the note. The blow also reaches the frame that holds the pickups, which is the knock you hear in the attack of a real one even straight off the pickups. The frame's 14 resonances were measured from the recordings below. Keys landing, felt and the pedal are heard through the air instead. *Hammer knock* and *Key noise* in the Sound panel set the two.
-5. **Pickup.** The voltage is the rate of change of the flux through the coil. That curve is what turns a nearly pure swing into bell and bark. How high each tine sits, how far it is from its pole and how worn its hammer tip is were read off the recordings, key by key. *Age* in the Sound panel runs from factory fresh to well used.
+3. **Decay.** How long a note rings follows from how much of its motion reaches the rubber, plus the loss in the steel itself. That is why some notes sing longer than their neighbours. A wide swing also drags, with the square of its speed, so a hard note first falls two or three times as fast as a soft one. When the key comes up, the felt grips the wide swing well and the last of it hardly at all: the note drops 40 dB at once and then lingers.
+4. **Rails and frame.** Every tone generator pushes on the rails it is mounted to, so with the pedal down a struck note faintly stirs all the others. That is 30 to 50 dB below the note in the bass and fades out towards the treble, as on a piano recorded with its pedal down and up. The blow also reaches the frame that holds the pickups, which is the knock you hear in the attack of a real one even straight off the pickups. The frame's 17 resonances were measured from the recordings below. Keys landing, felt and the pedal are heard through the air instead. *Hammer knock* and *Key noise* in the Sound panel set the two.
+5. **Pickup.** The voltage is the rate of change of the flux through the coil. That curve is what turns a nearly pure swing into bell and bark. Its shape was found by working backwards from 65 recorded notes: at every moment, one swing has to explain every harmonic. A long, sharp edge does, and a blunt pole does not. The frame's shaking moves the tines too, so it colours the note instead of only adding to it. How high each tine sits, how far it is from its pole and how worn its hammer tip is were read off the same recordings, key by key. *Age* in the Sound panel runs from factory fresh to well used.
 6. **Preamp, effects, speakers, room.** `src/audio/fx.ts`. The preamp has two uneven stages, so soft notes stay clean and loud ones lean over. The cabinet is heard by two microphones, and the room has separate first reflections before its tail.
 
 ### The reed piano
@@ -77,9 +77,21 @@ Every control glides, so turning one while notes ring does not click.
 
 ### How close it is
 
-Both pianos were compared with recordings of real ones: a 1977 Mark I and an EP200. Over the first ten harmonics, at every recorded loudness, the usual difference is 2.7 dB for the tine piano and 3.4 dB for the reed piano, with outliers that bring the RMS to 6.7 and 7.5 dB. Notes usually die away within 1 dB per second of the right rate.
+The tine piano was tuned against [65 notes of a 1977 Mark I](https://github.com/sfzinstruments/jlearman.jRhodes3d), recorded straight from the pickups at up to five strengths. No recording is used to make a sound.
 
-The hammers' speed and weight, the grommets' stiffness, the rails' mass, the pole's width, the pickup settings and the speakers are estimates chosen to match.
+| Against the recordings | Version 1.0 | Now |
+| --- | --- | --- |
+| Whole sound, 35 Hz to 14 kHz, first 2.6 seconds | 4.6 dB | 3.1 dB |
+| First ten harmonics, usual difference | 3.1 dB | 1.9 dB |
+| How far a note falls in a second | 0.9 dB off | 0.4 dB off |
+
+The whole-sound figure allows for one smooth tone curve shared by every note and takes the model's closest strength for each recording. For scale, it puts two real electric pianos of this kind 7.2 dB apart, and two neighbouring strengths of the same key on the same piano 5.2 dB apart. 26 of the 65 recordings were kept out of the tuning. It came within 3.2 dB of those and 3.1 dB of the others.
+
+What is still missing is a faint bright tick in the first hundredth of a second, most of all in the top two octaves.
+
+The reed piano was compared with an EP200 in the same spirit but less closely: usually 3.4 dB over the first ten harmonics.
+
+The hammers' speed and weight, the grommets' stiffness, the rails' mass and the speakers are estimates chosen to match.
 
 ## Rebuild the data
 
@@ -97,7 +109,7 @@ The hammers' speed and weight, the grommets' stiffness, the rails' mass, the pol
 - Mechanism drawings, tine lengths and hammer tip zones: Rhodes service manual (1979), via [fenderrhodes.com](https://www.fenderrhodes.com).
 - Tone bar resonances and high-speed camera observations: M. Münster and F. Pfeifle, *Non-Linear Behaviour in Sound Production of the Rhodes Piano*, ISMA 2014.
 - Reed piano mechanism and circuit: Wurlitzer Series 200 service manual. Reed and pickup measurements gathered by [OpenWurli](https://github.com/hal0zer0/openwurli).
-- Reference recordings, used for comparison only and not included: [jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d) by Jeff Learman, CC BY 4.0, and [E-Pianos](https://github.com/sfzinstruments/GregSullivan.E-Pianos) by Greg Sullivan, CC BY 3.0.
+- Reference recordings, used for comparison only and not included: the electric piano of the [RWC Music Database](https://zenodo.org/records/17170844), CC BY-NC 4.0, [jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d) by Jeff Learman, CC BY 4.0, and [E-Pianos](https://github.com/sfzinstruments/GregSullivan.E-Pianos) by Greg Sullivan, CC BY 3.0.
 - Satie, *Gymnopédie No. 1* (typeset by Evin Robertson), Debussy, *Clair de lune* (Keith OHara) and Bach, *Prelude BWV 847*: public domain editions from the [Mutopia Project](https://www.mutopiaproject.org). Timing, dynamics and pedal were added here.
 - *Suitcase Weather*, *Rubber Grommet* and *After the Last Set* were written for this project.
 - [three.js](https://threejs.org) (MIT). [JUCE](https://juce.com) (AGPLv3) in the plugin. Caprasimo and Figtree (SIL Open Font License).
