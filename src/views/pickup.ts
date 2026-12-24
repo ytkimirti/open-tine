@@ -39,7 +39,7 @@ export class PickupView {
       const m = x.createLinearGradient(0, y0 - half, 0, y0 + half); m.addColorStop(0, '#fbfbfc'); m.addColorStop(0.45, '#b9bdc6'); m.addColorStop(1, '#5c5f6b'); x.translate(0, 0); x.beginPath(); x.moveTo(0, y0 - half - sw * slope(px2)); x.lineTo(end, y0 - half - sw); x.lineTo(end, y0 + half - sw); x.lineTo(0, y0 + half - sw * slope(px2)); x.closePath(); x.fillStyle = m; x.fill(); x.restore();
     }
     x.setLineDash([3, 5]); x.strokeStyle = ink(0.35); x.lineWidth = 1; x.beginPath(); x.moveTo(0, l.cy); x.lineTo(l.cr, l.cy); x.stroke(); x.setLineDash([]); x.strokeStyle = rgba(z, 0.75); x.beginPath(); x.moveTo(end, y0); x.lineTo(l.cr, y0); x.stroke();
-    label(REED ? l.tall ? 'Drag the reed' : 'Drag the reed or the edges of its slot' : l.tall ? 'Drag the tine' : 'Drag the tine to voice the harp', 14, ft + 24, 0.85, 13.5, 'left', 600);
+    label(REED ? l.tall ? 'Drag the reed' : 'Drag the reed or the edges of its slot' : l.tall ? 'Drag the tine' : 'Drag the tine to voice the harp', 14, REED ? fb - 14 : ft + 24, 0.85, 13.5, 'left', 600);
     if (REED) label(l.tall ? 'Plate, 170 V' : 'Pickup plate, 170 V', l.fr - 12, l.cy + SLAB / 2 * l.mm + 20, 0.75, 12.5, 'right'); else label('Magnet and coil', l.fr, l.cy + 4.3 * l.mm + 20, 0.6, 12.5, 'right');
     // Flux or capacitance, sharing the vertical axis with the metal.
     const cw = l.cr - l.cl, FX = (f: number) => l.cl + f / flux(0, 0, Math.min(gap, set.gap)) * cw * 0.92; x.beginPath(); for (let q = -SPAN; q <= SPAN; q += 0.1) x.lineTo(FX(flux(q * 1e-3, 0, gap)), U(q * 1e-3)); x.strokeStyle = ink(0.5); x.lineWidth = 1.5; x.stroke();
