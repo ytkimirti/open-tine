@@ -7,7 +7,9 @@ Two electric pianos you can play, pull apart while they play, and watch from the
 
 Play them in the browser, or **[download the plugin](https://github.com/ytkimirti/open-tine/releases/latest)** (VST3, Audio Unit and a standalone app, for macOS, Windows and Linux). It holds both pianos and shows the same live 3D view.
 
-![Open Tine](static/open-tine.jpg)
+| Open Tine | Open Reed |
+| --- | --- |
+| ![The tine piano](static/open-tine.jpg) | ![The reed piano](static/open-reed.jpg) |
 
 ![Open Reed](static/open-reed.jpg)
 
@@ -88,7 +90,7 @@ The hammers' speed and weight, the grommets' stiffness, the rails' mass, the pol
 | `bun tools/plugin-data.ts` | `plugin/src/Data.h`, everything the C++ engine needs |
 | `bun tools/music.ts` | `src/music/pieces.json`, the setlist |
 | `bun tools/render.ts out` | Every piece as a WAV |
-| `bun tools/collide.ts` | Nothing, or a list of moving parts that pass through each other |
+| `bun tools/collide.ts` | A list of moving parts that pass through each other, if any do |
 
 ## Credits
 
