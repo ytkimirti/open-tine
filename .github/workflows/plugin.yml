@@ -44,7 +44,7 @@ jobs:
         run: |
           to="$(cygpath "$USERPROFILE")/AppData/Local/PackageManagement/NuGet/Packages/Microsoft.Web.WebView2" && mkdir -p "$to"
           curl -fsSL -o webview2.zip https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3485.44/microsoft.web.webview2.1.0.3485.44.nupkg
-          unzip -q webview2.zip -d "$to"
+          7z x -y -o"$(cygpath -w "$to")" webview2.zip > /dev/null && ls "$to/build/native/include/WebView2.h"
       - name: Build
         shell: bash
         run: |
@@ -57,7 +57,7 @@ jobs:
         shell: bash
         run: |
           curl -sL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_${{ matrix.name }}.zip
-          unzip -q pluginval.zip || 7z x pluginval.zip
+          if [ "$RUNNER_OS" = Windows ]; then 7z x -y pluginval.zip > /dev/null; else unzip -q pluginval.zip; fi
           run() { if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a "$@"; else "$@"; fi; }
           run ./${{ matrix.validator }} --strictness-level 8 --timeout-ms 300000 --validate-in-process --validate "build/OpenTine_artefacts/Release/VST3/Open Tine.vst3"
       - name: Pack
