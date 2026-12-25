@@ -36,13 +36,13 @@ export class GrandEngine {
   // board: knock resonances
   private bq = new Float64Array(room.modes.length); private bp = new Float64Array(room.modes.length); private bc: Float64Array; private bs: Float64Array; private brush = new Float64Array(BLOCK); private boards = false; private inner = new Float64Array(BLOCK * room.modes.length); private weight: Float64Array; private blow = new Float64Array(BLOCK); private jolt = new Float64Array(BLOCK);
   // strings that only ring along
-  private sq = new Float64Array(KEYS * room.along); private sp = new Float64Array(KEYS * room.along); private sc = new Float64Array(KEYS * room.along); private ss = new Float64Array(KEYS * room.along); private bridge = new Float64Array(BLOCK); private along = false; private soft = 0; private soft2 = 0; private soft3 = 0;
+  private sq = new Float64Array(KEYS * room.along); private sp = new Float64Array(KEYS * room.along); private sc = new Float64Array(KEYS * room.along); private ss = new Float64Array(KEYS * room.along); private bridge = new Float64Array(BLOCK); private along = false; private low = new Float64Array(4); private soft = 0; private soft2 = 0; private soft3 = 0;
   // lengthwise ringing of the long strings, which hears the square of the sideways motion
   private lq = new Float64Array(KEYS); private lp = new Float64Array(KEYS); private lc = new Float64Array(KEYS); private ls = new Float64Array(KEYS); private lg = new Float64Array(KEYS); private lm = new Float64Array(KEYS);
   /** How hard each string can push the bridge against middle C, and how easily the bridge moves it. */
   private stiff = Float64Array.from(strings, k => k.n * Math.sqrt(k.T * k.mu) / (strings[39].n * Math.sqrt(strings[39].T * strings[39].mu))); private light = Float64Array.from(strings, k => strings[39].mu * strings[39].L / (k.mu * k.L));
   private L = new Float64Array(BLOCK); private R = new Float64Array(BLOCK); private mono = new Float64Array(BLOCK);
-  private thuds: { at: number; n: number; peak: number; key: number }[] = [];
+  private thuds: { at: number; n: number; peak: number; jolt: number }[] = []; private nudge = new Float64Array(BLOCK);
   private pedalAt = 0; private events: Ev[] = []; private next = 0; private base = 0; private ran = 0; private rate = 1; playing = false; private tapAt = 3; private due = new Uint8Array(KEYS);
 
   constructor(readonly sr: number) {
@@ -81,7 +81,7 @@ export class GrandEngine {
   set pedal(v: number) {
     const was = this.pedalAt > 0.5, on = v > 0.5; this.pedalAt = v; if (was === on) return;
     if (!on) for (let i = 0; i < KEYS; i++) if (this.live[i] && !this.held[i]) this.landed[i] = this.clock;
-    const [n, peak] = on ? room.pedal.down : room.pedal.up; this.thuds.push({ at: this.clock + Math.round(this.sr * 0.01), n: Math.round(this.sr * n), peak, key: -1 });
+    const [n, peak, jolt] = on ? room.pedal.down : room.pedal.up; this.thuds.push({ at: this.clock + Math.round(this.sr * 0.01), n: Math.round(this.sr * n), peak, jolt });
   }
   load(events: Ev[]) { this.events = events; this.seek(0); }
   seek(t: number) { this.base = t; this.ran = 0; this.allOff(); let i = 0, down = 0; while (i < this.events.length && this.events[i].t < t) { if (this.events[i].kind === 2) down = this.events[i].v; i++; } this.pedal = this.playing ? down : 0; this.next = i; }
@@ -97,11 +97,11 @@ export class GrandEngine {
     if (this.live[i] && this.strikes[i]) { const e = room.again; for (let j = 0; j < this.q[i].length; j++) { this.q[i][j] *= e; this.p[i][j] *= e; } } // a hammer landing on ringing strings stops some of what they were doing
     this.held[i] = 1; this.live[i] = 1; this.landed[i] = -1; this.strikes[i]++; this.velocity[i] = v; this.force[i] = 0; this.struck[i] = this.time; this.top[i] = this.notes[i].P;
     this.hq[i].fill(0); this.hp[i].fill(0); this.hx[i] = 0; this.hv[i] = hammerSpeed(v) * (1 + 0.02 * wobble(i * 131 + this.strikes[i], 9)); this.contact[i] = 1; this.apart[i] = 0; this.focus = i;
-    const [at, n, peak] = room.press; this.thuds.push({ at: this.clock + Math.round(this.sr * at * (1.4 - v)), n: Math.round(this.sr * n), peak: peak * v ** 1.6, key: i });
+    const [at, n, peak] = room.press; this.thuds.push({ at: this.clock + Math.round(this.sr * at * (1.4 - v)), n: Math.round(this.sr * n), peak: peak * v ** 1.6, jolt: 0 });
   }
   up(key: number) {
     const i = key - LOW; if (i < 0 || i >= KEYS || !this.held[i]) return; this.held[i] = 0; if (this.pedalAt <= 0.5) this.landed[i] = this.clock;
-    const [n, peak] = room.lift; this.thuds.push({ at: this.clock + Math.round(this.sr * 0.012), n: Math.round(this.sr * n), peak: peak * (0.5 + 0.5 * this.velocity[i]), key: i });
+    const [n, peak] = room.lift; this.thuds.push({ at: this.clock + Math.round(this.sr * 0.012), n: Math.round(this.sr * n), peak: peak * (0.5 + 0.5 * this.velocity[i]), jolt: 0 });
   }
   /** The hammer has left: the blow becomes free swings of the unison strings. */
   private release(i: number) {
@@ -166,15 +166,18 @@ export class GrandEngine {
       const z = this.stiff[i]; for (let x = 0; x < n; x++) bridge[x] += mono[x] * z;
     }
     // Keys, pedal and dampers: short pushes on the board.
-    if (this.thuds.length) { for (const t of this.thuds) for (let x = Math.max(0, t.at - this.clock), e = Math.min(n, t.at + t.n - this.clock); x < e; x++) { this.seed = (this.seed * 1664525 + 1013904223) >>> 0; brush[x] += t.peak * Math.sin(Math.PI * (this.clock + x - t.at + 0.5) / t.n) * (0.4 + 0.6 * (this.seed / 2147483648 - 1)) / sr; this.boards = true; } this.thuds = this.thuds.filter(t => t.at + t.n > this.clock + n); }
+    if (this.thuds.length) { for (const t of this.thuds) for (let x = Math.max(0, t.at - this.clock), e = Math.min(n, t.at + t.n - this.clock); x < e; x++) { this.seed = (this.seed * 1664525 + 1013904223) >>> 0; const y = Math.sin(Math.PI * (this.clock + x - t.at + 0.5) / t.n); brush[x] += t.peak * y * (1 + 0.5 * (this.seed / 2147483648 - 1)) / sr; this.nudge[x] += t.jolt * y * y / sr; this.boards = true; } this.thuds = this.thuds.filter(t => t.at + t.n > this.clock + n); }
     if (this.boards) {
       let loud = 0; const amount = this.knock, mech = this.noise / 0.35;
       for (let k = 0; k < room.modes.length; k++) { const c = this.bc[k], s = this.bs[k], m = room.modes[k], gl = m[2], gr = m[3], gb = m[4]; let u = this.bq[k], v = this.bp[k]; for (let x = 0; x < n; x++) { const z = u * c + v * s; v = v * c - u * s + inner[k * BLOCK + x] * amount + brush[x] * mech * gb; u = z; L[x] += u * gl; R[x] += u * gr; } this.bq[k] = u; this.bp[k] = v; inner.fill(0, k * BLOCK, k * BLOCK + n); loud += Math.abs(u) + Math.abs(v); }
       if (loud < 1e-9) { this.bq.fill(0); this.bp.fill(0); this.boards = false; }
     }
     // The bridge passes low notes on to other strings far more easily than high ones.
-    const ks = 1 - Math.exp(-TAU * room.shy / sr); const kj = 1 - Math.exp(-TAU * 150 / sr); let y1 = this.soft, y2 = this.soft2, y3 = this.soft3; for (let x = 0; x < n; x++) { y1 += (bridge[x] - y1) * ks; y2 += (y1 - y2) * ks; y3 += (this.jolt[x] + brush[x] * 0.3 - y3) * kj; bridge[x] = y2 + y3 * room.jolt; } this.soft3 = Math.abs(y3) < 1e-20 ? 0 : y3; this.jolt.fill(0, 0, n); this.soft = Math.abs(y1) < 1e-20 ? 0 : y1; this.soft2 = Math.abs(y2) < 1e-20 ? 0 : y2;
+    const ks = 1 - Math.exp(-TAU * room.shy / sr); const kj = 1 - Math.exp(-TAU * 150 / sr); let y1 = this.soft, y2 = this.soft2, y3 = this.soft3; for (let x = 0; x < n; x++) { y1 += (bridge[x] - y1) * ks; y2 += (y1 - y2) * ks; y3 += (this.jolt[x] + this.nudge[x] * this.noise / 0.35 - y3) * kj; bridge[x] = y2 + y3 * room.jolt; } this.soft3 = Math.abs(y3) < 1e-20 ? 0 : y3; this.jolt.fill(0, 0, n); this.nudge.fill(0, 0, n); this.soft = Math.abs(y1) < 1e-20 ? 0 : y1; this.soft2 = Math.abs(y2) < 1e-20 ? 0 : y2;
     this.sympathy(n);
+    // Microphones hear nothing below the lowest note.
+    const w0 = Math.tan(Math.PI * 24 / sr), h0 = 1 / (1 + Math.SQRT2 * w0 + w0 * w0), h1 = 2 * (w0 * w0 - 1) * h0, h2 = (1 - Math.SQRT2 * w0 + w0 * w0) * h0, m = this.low;
+    for (const [e, y] of [L, R].entries()) { let a = m[e * 2], b = m[e * 2 + 1]; for (let x = 0; x < n; x++) { const i = y[x], o = i * h0 + a; a = -2 * i * h0 - h1 * o + b; b = i * h0 - h2 * o; y[x] = o; } m[e * 2] = Math.abs(a) < 1e-20 ? 0 : a; m[e * 2 + 1] = Math.abs(b) < 1e-20 ? 0 : b; }
     const f = this.fx;
     if (this.tapAt >= 2) f.run(L, R, outL, outR, at, n); else { f.idle(n); for (let x = 0; x < n; x++) { outL[at + x] = L[x]; outR[at + x] = R[x]; } }
     this.clock += n; this.time = this.clock / sr;
