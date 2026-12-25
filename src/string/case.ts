@@ -14,26 +14,28 @@ export function post(rings: readonly Ring[], cut = 2.5) {
   for (let i = 0; i < n; i++) for (let k = 0; k < 8; k++) { const a = l[i][k], b = l[i][(k + 1) % 8], c = l[i + 1][k], d = l[i + 1][(k + 1) % 8]; pos.push(...a, ...b, ...c, ...b, ...d, ...c); } for (let k = 1; k < 7; k++) pos.push(...l[0][0], ...l[0][k + 1], ...l[0][k], ...l[n][0], ...l[n][k], ...l[n][k + 1]);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); const o = toCreasedNormals(g, 0.5); o.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); return o;
 }
-const bend = (y0: number, y1: number, a: number, b: number, n = 9): [number, number][] => Array.from({ length: n + 1 }, (_, k) => { const t = k / n * Math.PI / 2; return [y0 + (y1 - y0) * (1 - Math.cos(t)), a + (b - a) * Math.sin(t) ** 1.0]; });
+/** Round sides shaded as one surface, with the edges left sharp. */
+const smooth = (g: THREE.BufferGeometry) => toCreasedNormals(g, 0.5);
+const bend = (y0: number, y1: number, a: number, b: number, n = 9): [number, number][] => Array.from({ length: n + 1 }, (_, k) => { const t = k / n * Math.PI / 2; return [y0 + (y1 - y0) * Math.sin(t), a + (b - a) * (1 - Math.cos(t))]; });
 
 export function body(): Part[] {
   const { out, add } = list(), arm: P[] = [[NOSE - 2, 32], [573, 32], [573, 101], [570, 105], [520, 106], [492, 111], [464, 124], [440, 146], [424, 172], [414, 204], [409, 238], [404, 268], [398, 283], [NOSE - 2, 283]];
-  add('Rim', 'paint', band(0, SKIN, BOTTOM, TOP, 1.6)); add('Inner rim', 'paint', band(SKIN - 1, 88, BOTTOM + 6, 150)); add('Liner', 'board', plan([[LEFT + 36, -170], [LEFT + 54, -170], [LEFT + 54, -1880], [LEFT + 36, -1880]], 157, 176));
-  add('Arms', 'paint', ...[RIGHT - ARM / 2, LEFT + ARM / 2].map(x => side(arm, ARM, x, { bevel: 1.6 })), ...[RIGHT - SKIN / 2, LEFT + SKIN / 2].map(x => side([[NOSE - 6, BOTTOM - 2], [NOSE + 1, BOTTOM - 2], [NOSE + 1, 284], [NOSE - 6, 284]], SKIN, x)));
+  add('Rim', 'paint', smooth(band(0, SKIN, BOTTOM, TOP, 1.6))); add('Inner rim', 'paint', band(SKIN - 1, 88, BOTTOM + 6, 150)); add('Liner', 'board', plan([[LEFT + 36, -170], [LEFT + 54, -170], [LEFT + 54, -1880], [LEFT + 36, -1880]], 157, 176));
+  add('Arms', 'paint', ...[RIGHT - ARM / 2, LEFT + ARM / 2].map(x => smooth(side(arm, ARM, x, { bevel: 1.6 }))), ...[RIGHT - SKIN / 2, LEFT + SKIN / 2].map(x => side([[NOSE - 6, BOTTOM - 2], [NOSE + 1, BOTTOM - 2], [NOSE + 1, 284], [NOSE - 6, 284]], SKIN, x)));
   // The keybed with its two stepped mouldings, and the slip and blocks round the keys.
   const wall = (x: number, s: number) => side([[-222, 8], [-218, -14], [-206, -40], [566, -40], [570, -14], [574, -12], [574, 31], [-222, 31]], 30, x - s * 15, { bevel: 1.2 });
   add('Keybed moulding', 'paint', wall(RIGHT + 1, 1), wall(LEFT - 1, -1), side([[544, -40], [567, -40], [570, -14], [574, -12], [574, 31], [571, 34], [544, 34]], WIDE - 40, MID, { round: 1, bevel: 1 }), side(block(-222, -36, -206, 31), WIDE - 40, MID), side(block(-206, -39, 548, -35), WIDE - 40, MID));
   add('Key slip', 'paint', side([[FRONT + 3, 20], [571, 20], [571, 39], [568, 43], [FRONT + 6, 44], [FRONT + 3, 42]], WIDE - 2 * ARM - 1, MID, { bevel: 0.8 })); add('Key blocks', 'paint', ...[[617, RIGHT - ARM - 1], [LEFT + ARM + 1, -617]].map(([a, b]) => side([[FALL - 30, 0], [FRONT + 1, 0], [FRONT + 1, 58], [FRONT - 4, 63], [FALL - 30, 63]], b - a, (a + b) / 2, { bevel: 1.6 })));
   // The fallboard stands open: a tall curved board with the name on it, and the rail behind it.
-  add('Fallboard', 'paint', side([...curve([[FALL + 4, 66], [FALL + 3, 90], [FALL - 5, 150], [FALL - 18, 214], [FALL - 34, 262]], 12), [FALL - 38, 266], [FALL - 58, 266], ...curve([[FALL - 56, 258], [FALL - 40, 210], [FALL - 26, 150], [FALL - 18, 90], [FALL - 18, 66]], 12)], WIDE - 2 * ARM - 6, MID, { bevel: 1.2 }));
-  add('Fallboard rail', 'paint', side([[FALL - 34, 268], [FALL - 30, 284], [FALL - 36, 292], [FALL - 74, 292], [FALL - 74, 268]], WIDE - 2 * SKIN - 2, MID, { bevel: 1.4 }), side(block(308, 60, 330, 280), WIDE - 2 * SKIN - 2, MID)); add('Key cloth', 'red', side([[FALL + 1, 53], [FALL + 1, 65], [FALL - 14, 65], [FALL - 14, 53]], 1228));
+  add('Fallboard', 'paint', smooth(side([...curve([[FALL + 4, 59], [FALL + 3, 90], [FALL - 5, 150], [FALL - 18, 214], [FALL - 34, 262]], 12), [FALL - 38, 266], [FALL - 58, 266], ...curve([[FALL - 56, 258], [FALL - 40, 210], [FALL - 26, 150], [FALL - 18, 90], [FALL - 18, 59]], 12)], WIDE - 2 * ARM - 6, MID, { bevel: 1.2 })));
+  add('Fallboard rail', 'paint', side([[FALL - 34, 268], [FALL - 30, 284], [FALL - 36, 292], [FALL - 74, 292], [FALL - 74, 268]], WIDE - 2 * SKIN - 2, MID, { bevel: 1.4 }), side(block(308, 60, 330, 280), WIDE - 2 * SKIN - 2, MID)); add('Key cloth', 'black', side([[FALL - 1, 53], [FALL - 1, 61], [FALL - 14, 61], [FALL - 14, 53]], 1228));
   // What carries it all from below: the cross beam, five beams that spread towards the tail, and the ribs of the soundboard.
   add('Beams', 'frame', side(block(-230, 0, -198, 148), WIDE - 2 * SKIN - 60, MID), ...[[-560, -640, -1870], [-330, -470, -1990], [-60, -290, -2020], [190, -110, -1980], [420, 40, -1250]].map(([a, b, z]) => beam([a, -228], [b, z], 74, 44, 128)));
   add('Soundboard', 'board', soundboard()); add('Ribs', 'key', ...ribs());
   return out;
 }
 const beam = (a: P, b: P, w: number, y0: number, y1: number) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / l * w / 2, nz = -(b[0] - a[0]) / l * w / 2; return plan([[a[0] + nx, a[1] + nz], [a[0] - nx, a[1] - nz], [b[0] - nx, b[1] - nz], [b[0] + nx, b[1] + nz]], y0, y1, { bevel: 2 }); };
-const HALF = [[RIGHT - SKIN, -28], ...inset(SKIN).filter(p => p[1] < -190), [LEFT + SKIN, -112], [446, -112], [446, -28]] as P[]; // it reaches in under the treble bridge, past the last damper
+const HALF = [[RIGHT - SKIN, -28], ...inset(SKIN).filter(p => p[1] < -190), [LEFT + SKIN, -78], [446, -78], [446, -28]] as P[]; // it reaches in under the treble bridge, past the last damper
 /** The board is drawn turned by an eighth, so that its grain can run across the piano at an angle. */
 export const TILT = Math.PI / 4; const soundboard = () => plan(HALF, 150, 157.5).rotateY(-TILT);
 function ribs() { // across the grain, clipped to the board
@@ -57,9 +59,9 @@ export const pedal = () => merge([side([[0, -7], [40, -9], [74, -3], [98, -2], [
 /** The lid, lying flat with its hinge line at x 0 and its underside at y 0, and the front part folded back over it. */
 export function lid(): Part[] {
   const { out, add } = list(), o = 14, off = (g: THREE.BufferGeometry) => g.translate(-X(LEFT), -Y(0), 0), line = inset(-o, RIM).filter(p => p[1] < FLAP), sheet: P[] = [[RIGHT + o, FLAP], ...line, [LEFT - o, FLAP]];
-  add('Lid', 'paint', off(plan(sheet, 0, 20, { bevel: 4 }))); add('Folded front', 'paint', off(plan([[RIGHT + o, FLAP - 1], [RIGHT + o, FLAP - 424], [LEFT - o, FLAP - 424], [LEFT - o, FLAP - 1]], 22, 41, { bevel: 4 })));
+  add('Lid', 'paint', off(smooth(plan(sheet, 0, 20, { bevel: 4 })))); add('Folded front', 'paint', off(plan([[RIGHT + o, FLAP - 1], [RIGHT + o, FLAP - 424], [LEFT - o, FLAP - 424], [LEFT - o, FLAP - 1]], 22, 41, { bevel: 4 })));
   // Long hinge between the two, battens and rubber buttons underneath, hinge plates on the bass side.
-  add('Lid hinges', 'brass', off(side(block(FLAP - 1, 2, FLAP + 1.4, 40), WIDE + 20, MID)), off(merge([bar([LEFT - 8, 21, FLAP + 2], [RIGHT + 8, 21, FLAP + 2], 2.6, 8)])), ...[-157, -1000, -1830].flatMap(z => [off(side(block(z - 26, -3, z + 26, 0), 36, LEFT + 19)), off(bar([LEFT + 1, -4, z - 26], [LEFT + 1, -4, z + 26], 4.5, 10)), off(side(block(z - 26, -10, z + 26, -7), 36, LEFT + 19))]));
+  add('Lid hinges', 'brass', off(side(block(FLAP - 1, 10, FLAP + 1, 32), WIDE + 20, MID)), off(bar([LEFT - 8, 21, FLAP + 2], [RIGHT + 8, 21, FLAP + 2], 2.6, 8)), ...[-157, -1000, -1830].flatMap(z => [off(side(block(z - 26, -3, z + 26, 0), 36, LEFT + 19)), off(bar([LEFT + 1, -4, z - 26], [LEFT + 1, -4, z + 26], 4.5, 10)), off(side(block(z - 26, -10, z + 26, -7), 36, LEFT + 19))]));
   add('Battens', 'paint', ...([[-330, 610], [-760, 210], [-1180, 130], [-1600, 80]] as const).map(([z, x]) => off(side(block(z - 17, -13, z + 17, 0.5), x + 560, (x - 560) / 2, { bevel: 2 })))); add('Buttons', 'black', ...([[RIGHT - 25, -60], [RIGHT - 60, -290], [250, -1000], [195, -1600], [-290, -2106], [340, -700]] as const).map(([x, z]) => off(rod(9, 7, 14).translate(X(x), Y(-3), Z(z)))));
   return out;
 }
@@ -69,10 +71,10 @@ export function prop(a: THREE.Vector3, b: THREE.Vector3): THREE.BufferGeometry {
 }
 /** The music desk with its scooped sides and arched top, leaning back, and the flat shelves beside it. */
 export function desk(): Part[] {
-  const { out, add } = list(), h = 236, right: P[] = [[442, 0], [442, 14], [430, 20], [412, 48], [400, 84], [394, 124], [394, 160], [398, 188], [392, 192], [390, 214]], top = curve([[390, 214], [240, 226], [0, h], [-240, 226], [-390, 214]], 20), outline: P[] = [...curve(right.slice(2, 8), 10), [392, 192], ...top, [-392, 192], ...curve(right.slice(2, 8), 10).reverse().map(([x, y]) => [-x, y] as P), [-442, 14], [-442, 0], [442, 0], [442, 14]], lean = (g: THREE.BufferGeometry) => g.translate(0, -Y(0), -Z(0)).rotateX(Math.PI / 2 - 0.46).translate(X(MID), Y(TOP + 3), Z(84));
+  const { out, add } = list(), h = 250, right: P[] = [[400, 0], [400, 14], [389, 20], [372, 50], [361, 88], [356, 130], [356, 168], [360, 198], [354, 203], [352, 226]], top = curve([[352, 226], [218, 239], [0, h], [-218, 239], [-352, 226]], 20), outline: P[] = [...curve(right.slice(2, 8), 10), [354, 203], ...top, [-354, 203], ...curve(right.slice(2, 8), 10).reverse().map(([x, y]) => [-x, y] as P), [-400, 14], [-400, 0], [400, 0], [400, 14]], lean = (g: THREE.BufferGeometry) => g.translate(0, -Y(0), -Z(0)).rotateX(Math.PI / 2 - 0.46).translate(X(MID), Y(TOP + 3), Z(84));
   add('Music desk', 'paint', lean(plan(outline.map(([x, y]) => [x, -y] as P), -9, 9, { bevel: 2 })), lean(plan(inlaid(outline, 13).map(([x, y]) => [x, -y] as P), 8, 11.5, { bevel: 1.4 })));
   add('Desk ledge', 'paint', side([[74, TOP - 12], [130, TOP - 12], [130, TOP - 2], [126, TOP + 2], [74, TOP + 2]], 900, MID, { bevel: 1.4 }), ...[1, -1].map(s => { const x = s > 0 ? RIGHT - SKIN - 2 : LEFT + SKIN + 2, w = Math.abs(x - (MID + s * 444)); return plan([[x, -90], [x, 306], [x - s * w, 306], [x - s * w, 262], [x - s * (w - 34), 228], [x - s * (w - 34), -90]], TOP - 14, TOP - 1, { bevel: 2 }); }));
   add('Desk hinges', 'brass', ...[-250, 0, 250].map(x => side(block(95, TOP + 1, 121, TOP + 3.4), 46, MID + x))); add('Desk rail', 'paint', side(block(-86, TOP - 14, -62, TOP - 4), 1440, MID, { bevel: 1 }));
   return out;
 }
-const inlaid = (l: P[], d: number): P[] => { const cx = 0, cy = 112; return l.map(([x, y]) => [x - Math.sign(x - cx) * Math.min(d, Math.abs(x - cx)), y + (y > cy ? -d : d)] as P); };
+const inlaid = (l: P[], d: number): P[] => { const cx = 0, cy = 118; return l.map(([x, y]) => [x - Math.sign(x - cx) * Math.min(d, Math.abs(x - cx)), y + (y > cy ? -d : d)] as P); };

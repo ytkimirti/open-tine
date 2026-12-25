@@ -6,7 +6,7 @@ import { PIN, damper, flanges, frameOf, lift, rails, solids, shared, type Finish
 export type Pose = { press: Float32Array; hammer: Float32Array; damp: Float32Array; glow: Float32Array; pedal: number; motion: Motion; squash?: number; exact?: boolean };
 export const FINISHES = { ebony: 'Satin ebony', black: 'Polished ebony', walnut: 'Walnut', cream: 'Cream lacquer', tomato: 'Tomato lacquer', teal: 'Teal lacquer' } as const;
 export type Finish = keyof typeof FINISHES;
-const PAINT: Record<string, [color: number, rough: number, coat: number, coatRough: number]> = { ebony: [0x0d0d0f, 0.46, 0.25, 0.4], black: [0x070708, 0.3, 1, 0.03], cream: [0xe9dcc0, 0.32, 1, 0.05], tomato: [0xb53420, 0.32, 1, 0.05], teal: [0x1d6a62, 0.32, 1, 0.05] };
+const PAINT: Record<string, [color: number, rough: number, coat: number, coatRough: number]> = { ebony: [0x0e0e10, 0.4, 0.5, 0.28], black: [0x070708, 0.3, 1, 0.03], cream: [0xe9dcc0, 0.32, 1, 0.05], tomato: [0xb53420, 0.32, 1, 0.05], teal: [0x1d6a62, 0.32, 1, 0.05] };
 export const VIEWS = {
   hero: { name: 'Three-quarter', p: [19.5, 7.4, 20.5], t: [0.3, -0.35, -0.6] }, player: { name: 'Player', p: [0.1, 9.6, 20.5], t: [0.1, 0.4, 4.2], lift: 1 }, bent: { name: 'Over the bent side', p: [5.1, 6.5, -10.2], t: [-0.55, 0.95, -1.6], fov: 47 }, ringing: { name: 'Ringing strings', p: [-3.9, 4.3, 9.2], t: [-0.9, 0.9, 3.2], fov: 27, lift: 1 },
   hammers: { name: 'Hammers and dampers', p: [-3.6, 3.5, 1.2], t: [-1.7, 0.85, 4.3], fov: 27, lift: 1 }, above: { name: 'From above', p: [0.1, 35, 0.02], t: [0.1, 0, 0], lift: 1 }, tail: { name: 'From the tail', p: [7.4, 8.4, -20.5], t: [-0.3, -0.2, -0.6], lift: 1 }, bridge: { name: 'Strings crossing', p: [3.4, 4.6, -7.6], t: [-1.1, 0.9, -2.6], fov: 27, lift: 1 }, exploded: { name: 'Exploded', p: [-22, 12.6, 28], t: [0, 2.6, -0.4], explode: 1 },
@@ -18,12 +18,12 @@ export function build() {
   const caseG = grp(), legsG = grp(), keysG = grp(), actionG = grp(), boardG = grp(), plateG = grp(), stringsG = grp(), dampersG = grp(), lidG = grp(), deskG = grp(), slabG = grp(), soloG = grp();
   const paint = new THREE.MeshPhysicalMaterial(), grain = wood('walnut-case', 0x7a4a2c, 0x3d2114, 0.05, 'z', 0.38);
   const mat: Record<Stuff, THREE.Material> = {
-    key: wood('spruce', 0xeed9b0, 0xb98a55, 0.0175), frame: wood('pine', 0xdfc294, 0xa87a48, 0.034, 'x', 0.6), beech: wood('beech', 0xd9b083, 0xae7a4b, 0.021, 'x', 0.55), maple: wood('maple', 0xe6c98f, 0xc39c5f, 0.0165, 'z', 0.42), walnut: wood('walnut', 0x8a5836, 0x4b2a19, 0.024, 'x', 0.5), ply: ply(),
-    ivory: new S({ color: 0xd8cfbb, roughness: 0.3, envMapIntensity: 0.6 }), ebony: new S({ color: 0x141315, roughness: 0.3 }), steel: new S({ color: 0xe6e8ec, roughness: 0.22, metalness: 1 }), brass: new S({ color: 0xd9a94e, roughness: 0.24, metalness: 1 }), wire: new S({ color: 0xb9bbbd, roughness: 0.3, metalness: 1 }),
-    felt: woollen(0xe9e2d2), red: woollen(0x961a1c), green: woollen(0x2a6b4f), leather: new S({ color: 0xc9a877, roughness: 0.9 }), black: new S({ color: 0x17151a, roughness: 0.28 }), graphite: new S({ color: 0x1b1c1f, roughness: 0.62, metalness: 0.15 }), pin: new S({ color: 0x5b5148, roughness: 0.3, metalness: 1 }),
-    gold: solid(new THREE.MeshPhysicalMaterial({ color: 0x6e551a, roughness: 0.36, metalness: 0.9, clearcoat: 0.6, clearcoatRoughness: 0.18 }), 'bronze', 'vec3 a=vObj*260.; float s=(vn(a)-.5)*far(a); diffuseColor.rgb*=1.+s*.34; rough=1.+s*.3;'), // bronze powder under lacquer
+    key: wood('spruce', 0xeed9b0, 0xb98a55, 0.0175), frame: wood('pine', 0xdfc294, 0xa87a48, 0.034, 'x', 0.6), beech: wood('beech', 0xd9b083, 0xae7a4b, 0.021, 'x', 0.55), maple: wood('maple', 0xd2b27a, 0xab8650, 0.0165, 'z', 0.42), walnut: wood('walnut', 0x8a5836, 0x4b2a19, 0.024, 'x', 0.5), ply: ply(),
+    ivory: new S({ color: 0xd8cfbb, roughness: 0.3, envMapIntensity: 0.6 }), ebony: new S({ color: 0x141315, roughness: 0.3 }), steel: new S({ color: 0xc6c8cc, roughness: 0.22, metalness: 1 }), brass: new S({ color: 0xd9a94e, roughness: 0.24, metalness: 1 }), wire: new S({ color: 0xb9bbbd, roughness: 0.3, metalness: 1 }),
+    felt: woollen(0xe9e2d2), red: woollen(0x961a1c), green: woollen(0x2a6b4f), leather: new S({ color: 0xc9a877, roughness: 0.9 }), black: new S({ color: 0x17151a, roughness: 0.28 }), graphite: new S({ color: 0x141518, roughness: 0.8 }), pin: new S({ color: 0x5b5148, roughness: 0.3, metalness: 1 }),
+    gold: solid(new THREE.MeshPhysicalMaterial({ color: 0x6e551a, roughness: 0.36, metalness: 0.9, clearcoat: 0.6, clearcoatRoughness: 0.18 }), 'bronze', 'vec3 a=vObj*420.; float s=(vn(a)-.5)*far(a); diffuseColor.rgb*=1.+s*.16; rough=1.+s*.24;'), // bronze powder under lacquer
   };
-  const spruce = wood('board', 0xbd8b42, 0xa3752f, 0.022, 'z', 0.32);
+  const spruce = wood('board', 0xad7e39, 0x936a2a, 0.022, 'z', 0.52);
   const add = (g: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, shadow = true) => { const o = new THREE.Mesh(geo, m); o.castShadow = shadow; o.receiveShadow = true; g.add(o); return o; };
 
   // Case, legs and plate. Whatever is finished like the case changes with it.

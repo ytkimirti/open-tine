@@ -20,7 +20,7 @@ const post = (z: number, y0: number, y1: number, r: number, at: P, x = 0) => rod
 const FELT: P[] = [[-9, 176], [-13.5, 188], [-13, 199], [-7.5, 206.5], [0, 209.8], [7.5, 206.5], [13, 199], [13.5, 188], [9, 176], [4.6, 184], [0, 194], [-4.6, 184]];
 
 let common: Part[] | null = null; const cut = new Map<number, Part[]>();
-export function solids(i: number): Part[] { common ??= every(); let q = cut.get(i); if (!q) cut.set(i, q = only(i)); return [...common, ...(i < DAMPED ? [] : []), ...q]; }
+export function solids(i: number): Part[] { common ??= every(); let q = cut.get(i); if (!q) cut.set(i, q = only(i)); return [...common, ...q]; }
 const list = (own = false) => { const out: Part[] = []; return { out, add: (name: string, finish: Finish, geo: THREE.BufferGeometry, on: Rides = 'still') => { out.push({ name, geo, on, finish, own }); } }; };
 function every() {
   const { out, add } = list(), k = PIN.key, w = PIN.wippen, j = PIN.jack, h = PIN.hammer;
@@ -62,7 +62,7 @@ export function flanges(): Part[] {
 }
 /** The damper and the lever that lifts it. The head lies along its string. */
 export function damper(i: number): Part[] {
-  const { out, add } = list(true), l = PIN.lever, z = -60, x = Math.tan(turned(i)) * -z, mid = i < 20 ? -52 : i < 53 ? -42 : -40, w = i < 8 ? 7 : 11, tall = i < 44 ? 1 : 0.86, turn = (g: THREE.BufferGeometry) => g.translate(0, 0, Z(mid) - Z(z)).rotateY(-turned(i)).translate(X(x), 0, 0), long = i < 20 ? 84 : i < 53 ? 70 : 54, a = near(i), b = far(i), B = a[1] + (b[1] - a[1]) * (z - a[2]) / (b[2] - a[2]) + thick(i) + 0.5, n = count(i), aside = n === 1 || SPACE - 2 * thick(i) < 1.8 ? (n - 1) / 2 * SPACE + thick(i) + 1.3 : n === 2 ? 0 : SPACE / 2; // the wire passes beside its strings
+  const { out, add } = list(true), l = PIN.lever, z = -60, x = Math.tan(turned(i)) * -z, mid = i < 20 ? -52 : i < 40 ? -42 : i < 53 ? -48 : -40, w = i < 8 ? 7 : 11, tall = i < 44 ? 1 : 0.86, turn = (g: THREE.BufferGeometry) => g.translate(0, 0, Z(mid) - Z(z)).rotateY(-turned(i)).translate(X(x), 0, 0), long = i < 20 ? 84 : i < 40 ? 70 : i < 53 ? 64 : 54, a = near(i), b = far(i), B = a[1] + (b[1] - a[1]) * (z - a[2]) / (b[2] - a[2]) + thick(i) + 0.5, n = count(i), aside = n === 1 || SPACE - 2 * thick(i) < 1.8 ? (n - 1) / 2 * SPACE + thick(i) + 1.3 : n === 2 ? 0 : SPACE / 2; // the wire passes beside its strings
   add('Damper lever', 'maple', side0([[-164, 58], [-160, 57], [-50, 56], [-43, 58], [-43, 66], [-160, 68], [-164, 66]], 8.6, l), 'lever');
   const local = (pts: P[], width: number, b = 0.6) => turn(side(pts, width, 0, { at: [mid, 0], round: 1.5, bevel: b })).translate(0, Y(0), Z(z));
   add('Damper wire', 'steel', merge([bar([x * 0.55 + aside, 66, z], [x + aside, 188, z], 0.8), bar([x + aside, 186, z], [x + aside, B + 16, z], 0.8)]), 'damper');

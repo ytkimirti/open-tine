@@ -27,6 +27,6 @@ export const lyre = (h: number, thick: number) => raise(LYRE.map(s => s.map(([a,
 /** The gold inlay of the case as a picture: lyre above, name below. Width of the plane in millimetres, height is a third of it. */
 export function inlay(wide: number, color: string) {
   const c = document.createElement('canvas'); c.width = 1536; c.height = 512; const x = c.getContext('2d')!; x.strokeStyle = color; x.lineCap = x.lineJoin = 'round'; const draw = (l: Dot[][], cx: number, cy: number, k: number, w: number) => { x.lineWidth = w; for (const s of l) { x.beginPath(); for (const [a, b] of s) x.lineTo(cx + a * k, cy - b * k); x.stroke(); } };
-  draw(strokes('STEINWAY & SONS', 78, 0.42), 768, 440, 1, 9); draw(LYRE, 768, 360, 320, 10);
+  draw(strokes('STEINWAY & SONS', 78, 0.42), 768, 440, 1, 11); draw(LYRE, 768, 362, 250, 13);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.Mesh(new THREE.PlaneGeometry(wide * K, wide / 3 * K), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.35, metalness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 }));
 }
