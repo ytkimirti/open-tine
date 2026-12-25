@@ -37,7 +37,7 @@ export class GrandEngine {
   // board: knock resonances
   private bq = new Float64Array(room.modes.length); private bp = new Float64Array(room.modes.length); private bc: Float64Array; private bs: Float64Array; private brush = new Float64Array(BLOCK); private boards = false; private inner = new Float64Array(BLOCK * room.modes.length); private weight: Float64Array; private blow = new Float64Array(BLOCK); private jolt = new Float64Array(BLOCK);
   // strings that only ring along
-  private sq = new Float64Array(KEYS * room.along); private sp = new Float64Array(KEYS * room.along); private sc = new Float64Array(KEYS * room.along); private ss = new Float64Array(KEYS * room.along); private bridge = new Float64Array(BLOCK); private tug = new Float64Array(KEYS); private tugs = false; private presses = 0; private low = new Float64Array(4); private soft = 0; private soft2 = 0; private soft3 = 0;
+  private sq = new Float64Array(KEYS * room.along); private sp = new Float64Array(KEYS * room.along); private sc = new Float64Array(KEYS * room.along); private ss = new Float64Array(KEYS * room.along); private bridge = new Float64Array(BLOCK); private tug = new Float64Array(KEYS); private tugs = false; private presses = 0; private low = new Float64Array(4); private soft3 = 0;
   // lengthwise ringing of the long strings, which hears the square of the sideways motion
   private lq = new Float64Array(KEYS); private lp = new Float64Array(KEYS); private lc = new Float64Array(KEYS); private ls = new Float64Array(KEYS); private lg = new Float64Array(KEYS); private lm = new Float64Array(KEYS);
   /** How hard each string can push the bridge against middle C, and how easily the bridge moves it. */
@@ -72,7 +72,7 @@ export class GrandEngine {
         n.c[o] = r * Math.cos(g); n.s[o] = r * Math.sin(g); n.share[o] = (Math.hypot(a, b) + Math.hypot(c, d)) / sum; n.lv[o] = a * n.gl[j]; n.lu[o] = -b * n.gl[j]; n.rv[o] = c * n.gr[j]; n.ru[o] = -d * n.gr[j]; n.nl[j] += n.lv[o]; n.ml[j] += n.lu[o]; n.nr[j] += n.rv[o]; n.mr[j] += n.ru[o];
       }
     }
-    for (let y = 0; y < room.along; y++) { const o = i * room.along + y, f = this.pitch(i, y + 1), r = Math.exp(-(Math.min(...[1, 3, 5].map(x => k.ways[Math.min(y, k.ways.length - 1)][x])) + 0.4) / sr), g = TAU * f / sr; this.sc[o] = f < sr * 0.45 ? r * Math.cos(g) : 0; this.ss[o] = f < sr * 0.45 ? r * Math.sin(g) : 0; }
+    for (let y = 0; y < room.along; y++) { const o = i * room.along + y, f = this.pitch(i, y + 1), r = Math.exp(-(Math.min(...[1, 3, 5].map(x => k.ways[Math.min(y, k.ways.length - 1)][x])) * room.linger) / sr), g = TAU * f / sr; const on = f < (y < 4 ? sr * 0.45 : 6000); this.sc[o] = on ? r * Math.cos(g) : 0; this.ss[o] = on ? r * Math.sin(g) : 0; }
     const [lf, ld, lg] = room.long[i] ?? [0, 0, 0]; if (lg) { const r = Math.exp(-ld / sr); this.lc[i] = r * Math.cos(TAU * lf / sr); this.ls[i] = r * Math.sin(TAU * lf / sr); this.lg[i] = lg; }
     this.due[i] = 0; return n;
   }
@@ -152,7 +152,7 @@ export class GrandEngine {
     }
     if (this.contact[i]) return; this.top[i] = last; if (!last) { this.live[i] = 0; if (this.due[i]) this.notes[i] = this.fit(i); }
   }
-  private wasm = swing(); private ram = new Float32Array(this.wasm.memory.buffer); private pick = new Int32Array(512);
+  private wasm = swing(); private ram = new Float32Array(this.wasm.memory.buffer); private pick = new Int32Array(1024);
 
   render(L: Float32Array, R: Float32Array, n = L.length) {
     for (let at = 0; at < n;) {
@@ -181,7 +181,7 @@ export class GrandEngine {
       if (loud < 1e-9) { this.bq.fill(0); this.bp.fill(0); this.boards = false; }
     }
     // The bridge passes low notes on to other strings far more easily than high ones.
-    const ks = 1 - Math.exp(-TAU * room.shy / sr); const kj = 1 - Math.exp(-TAU * 150 / sr); let y1 = this.soft, y2 = this.soft2, y3 = this.soft3; for (let x = 0; x < n; x++) { y1 += (bridge[x] - y1) * ks; y2 += (y1 - y2) * ks; y3 += (this.jolt[x] - y3) * kj; bridge[x] = y2 + y3 * room.jolt; } this.soft3 = Math.abs(y3) < 1e-20 ? 0 : y3; this.jolt.fill(0, 0, n); this.soft = Math.abs(y1) < 1e-20 ? 0 : y1; this.soft2 = Math.abs(y2) < 1e-20 ? 0 : y2;
+    const kj = 1 - Math.exp(-TAU * 150 / sr); let y3 = this.soft3; for (let x = 0; x < n; x++) { y3 += (this.jolt[x] - y3) * kj; bridge[x] += y3 * room.jolt; } this.soft3 = Math.abs(y3) < 1e-20 ? 0 : y3; this.jolt.fill(0, 0, n);
     this.sympathy(n); { const { ram } = this; for (let x = 0; x < n; x++) { L[x] += ram[x]; R[x] += ram[128 + x]; } }
     // Microphones hear nothing below the lowest note.
     const w0 = Math.tan(Math.PI * 24 / sr), h0 = 1 / (1 + Math.SQRT2 * w0 + w0 * w0), h1 = 2 * (w0 * w0 - 1) * h0, h2 = (1 - Math.SQRT2 * w0 + w0 * w0) * h0, m = this.low;
@@ -192,17 +192,21 @@ export class GrandEngine {
   }
   /** Undamped strings that nobody struck, shaken through the bridge. */
   private sympathy(n: number) {
-    const N = room.along, free = this.pedalAt > 0.5, { bridge, sq, sp, sc, ss } = this; const give = room.give, out = room.back;
+    const N = room.along, free = this.pedalAt > 0.5, { bridge, sq, sp, sc, ss } = this; const out = room.back;
     if (this.tugs) { let left = false; for (let i = 0; i < KEYS; i++) if (this.tug[i]) { if (this.tug[i] >= this.clock + n) { left = true; continue; } this.tug[i] = 0; if (!this.live[i]) for (let y = 0; y < N; y++) { const f = this.pitch(i, y + 1); sp[i * N + y] += room.pedal.stir * this.noise / 0.35 * wobble(i * N + y + 31 * this.presses, 14) / (1 + (f / 90) ** 3.5); } } this.tugs = left; }
-    const fade = Math.exp(-60 / this.sr), { nearL, nearR, ram, pick } = this; let m = 0;
+    const fade = Math.exp(-60 / this.sr), { nearL, nearR, ram, pick, give } = this; let m = 0;
     for (let i = 0; i < KEYS; i++) {
-      const open = (free || this.held[i] === 1 || i + LOW >= UNDAMPED) && !this.live[i], drive = open ? give * this.light[i] : 0, e = open ? 1 : fade, A = i * N, by = this.live[i] ? 0.5 : 1;
-      if (!open) { let z = 0; for (let y = A; y < A + N; y++) z += Math.abs(sq[y]) + Math.abs(sp[y]); if (z < 1e-9) { if (z) for (let y = A; y < A + N; y++) sq[y] = sp[y] = 0; continue; } }
-      const k = SEAT + m * ROW; pick[m++] = A; for (let y = 0; y < N; y++) { const o = A + y; ram[k + y] = sq[o] * by; ram[k + 4 + y] = sp[o] * by; ram[k + 8 + y] = sc[o] * e; ram[k + 12 + y] = ss[o] * e; ram[k + 16 + y] = nearL[o] * out; ram[k + 20 + y] = nearR[o] * out; ram[k + 24 + y] = drive; }
+      const open = (free || this.held[i] === 1 || i + LOW >= UNDAMPED) && !this.live[i], e = open ? 1 : fade, by = this.live[i] ? 0.5 : 1;
+      for (let A = i * N, end = A + N; A < end; A += 4) {
+        if (!ss[A]) break; if (!open) { let z = 0; for (let y = A; y < A + 4; y++) z += Math.abs(sq[y]) + Math.abs(sp[y]); if (z < 1e-9) { if (z) for (let y = A; y < A + 4; y++) sq[y] = sp[y] = 0; continue; } }
+        const k = SEAT + m * ROW; pick[m++] = A; for (let y = 0; y < 4; y++) { const o = A + y; ram[k + y] = sq[o] * by; ram[k + 4 + y] = sp[o] * by; ram[k + 8 + y] = sc[o] * e; ram[k + 12 + y] = ss[o] * e; ram[k + 16 + y] = nearL[o] * out; ram[k + 20 + y] = nearR[o] * out; ram[k + 24 + y] = open ? give[o] : 0; }
+      }
     }
     if (!m) return; let e = m; for (; e & 3; e++) ram.fill(0, SEAT + e * ROW, SEAT + e * ROW + ROW); for (let x = 0; x < n; x++) ram[384 + x] = bridge[x]; this.wasm.along(SEAT * 4, (SEAT + e * ROW) * 4, 0, n * 4);
-    for (let j = 0; j < m; j++) { const A = pick[j], k = SEAT + j * ROW; for (let y = 0; y < N; y++) { sq[A + y] = ram[k + y]; sp[A + y] = ram[k + 4 + y]; } }
+    for (let j = 0; j < m; j++) { const A = pick[j], k = SEAT + j * ROW; for (let y = 0; y < 4; y++) { sq[A + y] = ram[k + y]; sp[A + y] = ram[k + 4 + y]; } }
   }
+  /** How strongly the bridge shakes each partial of a string nobody struck: by its pitch, one number an octave from 60 Hz up, and by how light the string is. */
+  private give = (() => { const N = room.along, o = new Float64Array(KEYS * N), G = room.give; for (let i = 0; i < KEYS; i++) for (let y = 0; y < N; y++) { const x = Math.min(G.length - 1.001, Math.max(0, Math.log2(this.pitch(i, y + 1) / 60))), k = Math.floor(x); o[i * N + y] = G[k] * (G[k + 1] / G[k]) ** (x - k) * this.light[i] * (i + LOW >= UNDAMPED ? room.top : 1); } return o; })();
   /** The first eight partials of every string as position and velocity in metres, then seconds since each blow. */
   state(out: Float32Array, at = 0) {
     const Q = KEYS * MODES; out.fill(0, at, at + Q * 2);
