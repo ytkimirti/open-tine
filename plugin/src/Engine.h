@@ -46,7 +46,7 @@ public:
         const int i = key - spec.low; if (i < 0 || i >= N) return; const Key& t = spec.key[i]; const int o = i * MODES;
         if (!live[i]) { q[o] = hq[i]; p[o] = hp[i]; hq[i] = hp[i] = 0; last[i] = flux(off[i] + now[0] + q[o], 0, gap[i] * now[1]); }
         held[i] = 1; live[i] = 1; grip[i] = 0; strikes[i]++; struck[i] = time;
-        const double again = i * 131 + (double) strikes[i]; hv[i] = (spec.speed[0] + spec.speed[1] * std::pow(v, spec.speed[2])) * t.reach * (1 + 0.025 * wobble(again, 9)); kick[o + 4] = side[i] * (t.sway + 0.04 * wobble(again, 10));
+        const double again = i * 131 + (double) strikes[i]; hv[i] = std::pow(spec.speed[0] + spec.speed[1] * std::pow(v, spec.speed[2]), t.touch) * t.reach * (1 + 0.025 * wobble(again, 9)); kick[o + 4] = side[i] * (t.sway + 0.04 * wobble(again, 10));
         double y = 0; for (int m = 0; m < MODES; m++) if (m != 4) y += t.hit[m] * q[o + m];
         hx[i] = std::min(0.0, y); contact[i] = 1; shaking[i] = 1; focus = i;
         thud(clock + (int64_t) jsRound(sr * (0.003 + 0.012 * (1 - v))), jsRound(sr * (0.0035 + 0.0035 * (1 - v))), 5 + 38 * v * v, i);
@@ -90,7 +90,7 @@ private:
         const double* t = spec.coil; if (t[0] == 0) return;
         auto two = [&] (Biquad& b, double f, double q, double hp, double bp, double lp) { const double k = std::tan(PI * f / over); b.put(hp + bp * k / q + lp * k * k, 2 * (lp * k * k - hp), hp - bp * k / q + lp * k * k, 1 + k / q + k * k, 2 * (k * k - 1), 1 - k / q + k * k); };
         two(tone[0], t[0], t[1], 1, 0, 0); two(tone[1], t[4], t[5], 1, t[6], 1); two(tone[2], t[7], t[8], 0, 0, 1); two(tone[3], t[9], t[10], 0, 0, 1);
-        const double k = std::tan(PI * t[2] / over); tone[4].put(t[11] * (1 + k * t[3]), t[11] * (k * t[3] - 1), 0, 1 + k, k - 1, 0);
+        const double k = std::tan(PI * t[2] / over); tone[4].put(t[11] * (1 + k * t[3]), t[11] * (k * t[3] - 1), 0, 1 + k, k - 1, 0); two(tone[5], t[12], t[13], 1, t[14], 1);
     }
     static constexpr double OUTER = (1.55e-3 + 0.508e-3) / 2, INNER = (1.55e-3 - 0.508e-3) / 2;
     double amp(int i) const { const int o = i * MODES; return std::hypot(q[o], p[o]) + std::hypot(q[o + 1], p[o + 1]); }
@@ -110,7 +110,7 @@ private:
     }
     bool quiet() const { for (int i = 0; i < N; i++) if (live[i]) return false; return true; }
     void settle() { now[0] = voicing.offset * 1e-3; now[1] = voicing.gap; now[2] = knock; zero(by); gliding = false; slope = rest(now); slopeBy = 0; }
-    double rest(const double* w) const { double x = 0; const double d = 2e-5; for (int i = 0; i < N; i++) x += (flux(off[i] + w[0] + d, 0, gap[i] * w[1]) - flux(off[i] + w[0] - d, 0, gap[i] * w[1])) / (2 * d) * gain[i]; return x; }
+    double rest(const double* w) const { double x = spec.microphony; const double d = 2e-5; for (int i = 0; i < N; i++) x += (flux(off[i] + w[0] + d, 0, gap[i] * w[1]) - flux(off[i] + w[0] - d, 0, gap[i] * w[1])) / (2 * d) * gain[i]; return x; }
     void glide(int n) {
         const double to[3] = {voicing.offset * 1e-3, voicing.gap, knock}, tiny[3] = {1e-8, 1e-5, 1e-4};
         if (!gliding && now[0] == to[0] && now[1] == to[1] && now[2] == to[2]) return;
@@ -141,13 +141,13 @@ private:
         const int o = i * MODES; const Key& t = spec.key[i]; double Q[MODES], V[MODES], C[MODES], S[MODES]; for (int m = 0; m < MODES; m++) { Q[m] = q[o + m]; V[m] = p[o + m]; C[m] = c[o + m]; S[m] = s[o + m]; }
         const bool high = std::abs(Q[2]) + std::abs(V[2]) + std::abs(Q[3]) + std::abs(V[3]) > 1e-9, shake = shaking[i] == 1, reed = spec.reed; const double g0 = give[o], g5 = give[o + 5], g6 = give[o + 6], g7 = give[o + 7];
         const double target = held[i] ? 0 : std::max(0.0, 1 - pedalAt * 1.6), k = 1 / over; const double* F = spec.damp;
-        double of = off[i] + now[0] + by[0] * from, g1 = gap[i] * (now[1] + by[1] * from), gg = g1 * g1, kn = (now[2] + by[2] * from) * spec.hears;
+        double of = off[i] + now[0] + by[0] * from, g1 = gap[i] * (now[1] + by[1] * from), gg = g1 * g1, kn = (now[2] + by[2] * from) * t.hears;
         if (move && bend[i] != 0) { const double z = bend[i] * std::hypot(Q[0], V[0]), a = C[0], b = S[0]; C[0] = a + b * z; S[0] = b - a * z; }
         const double gn = gain[i], out = gn * over * 2.4e-4; const bool bare = listen == 0; const double v0 = t.f0 * 0.05 * std::sqrt(std::abs(gn)), v1 = v0 * t.f[1] / t.f0, v2 = v0 * t.f[2] / t.f0;
         const double* A = spec.pickup; const double level = reed || gliding ? 0 : slopeAt(i, from), D = drag[i], G = grip[i];
         double li = lift[i], la = last[i];
         for (int x = from; x < to; x++) {
-            if (gliding) { of += by[0]; g1 = gap[i] * (now[1] + by[1] * (x + 1)); gg = g1 * g1; kn += by[2] * spec.hears; la = flux(Q[0] + Q[1] + Q[2] + Q[3] + (Q[5] + Q[6] + Q[7]) * kn + of, Q[4], std::sqrt(gg)); }
+            if (gliding) { of += by[0]; g1 = gap[i] * (now[1] + by[1] * (x + 1)); gg = g1 * g1; kn += by[2] * t.hears; la = flux(Q[0] + Q[1] + Q[2] + Q[3] + (Q[5] + Q[6] + Q[7]) * kn + of, Q[4], std::sqrt(gg)); }
             if (move) for (int m = 0; m < MODES; m++) { if ((m == 2 || m == 3) && !high) continue; if (m >= BAR && !shake) break; const double z = Q[m] * C[m] + V[m] * S[m]; V[m] = V[m] * C[m] - Q[m] * S[m]; Q[m] = z; if (m == 0) V[0] -= D * std::abs(V[0]) * V[0]; }
             li += (target - li) * 0.0016;
             if (li > 1e-4) { const double a = std::abs(Q[0]) + std::abs(V[0]), d = li * k * (G != 0 ? spec.grips + (1 - spec.grips) * a / (a + spec.slips * G) : 1); for (int m = 0; m < MODES; m++) { if ((m == 2 || m == 3) && !high) continue; if (m >= BAR && !shake) break; const double z = 1 - d * F[m]; Q[m] *= z; V[m] *= z; } }
@@ -218,7 +218,7 @@ private:
     double last[MOST_KEYS] {}, drag[MOST_KEYS] {}, bend[MOST_KEYS] {}, grip[MOST_KEYS] {}, lift[MOST_KEYS] {}, hx[MOST_KEYS] {}, hv[MOST_KEYS] {}, side[MOST_KEYS] {}, off[MOST_KEYS] {}, gap[MOST_KEYS] {}, gain[MOST_KEYS] {}, struck[MOST_KEYS], hq[MOST_KEYS] {}, hp[MOST_KEYS] {}, hc[MOST_KEYS] {}, hs[MOST_KEYS] {}, hk[MOST_KEYS] {}, hw[MOST_KEYS] {};
     uint8_t held[MOST_KEYS] {}, live[MOST_KEYS] {}, shaking[MOST_KEYS] {}, due[MOST_KEYS] {}; uint32_t strikes[MOST_KEYS] {}; int contact[MOST_KEYS] {};
     double now[3] {0, 1, 1}, by[3] {}, slope = 0, slopeBy = 0; bool gliding = false, open = false, stirred = false;
-    double frame[FRAMES * 2] {}, fc[FRAMES] {}, fs[FRAMES] {}, into[FRAMES][BLOCK] {}, blow[BLOCK + 1] {}, air[BLOCK] {}, shove[BLOCK] {}, place[BLOCK] {}, steep[BLOCK * 2] {}, steepWas = 0, rail[BLOCK] {}, bus[BLOCK * 2] {}, hist[47 * 2] {}, dec[47] {}, lp[2] {}; Biquad tone[5];
+    double frame[FRAMES * 2] {}, fc[FRAMES] {}, fs[FRAMES] {}, into[FRAMES][BLOCK] {}, blow[BLOCK + 1] {}, air[BLOCK] {}, shove[BLOCK] {}, place[BLOCK] {}, steep[BLOCK * 2] {}, steepWas = 0, rail[BLOCK] {}, bus[BLOCK * 2] {}, hist[47 * 2] {}, dec[47] {}, lp[2] {}; Biquad tone[6];
     std::vector<Thud> thuds = [] { std::vector<Thud> v; v.reserve(512); return v; }();
     double rattle = 0, burst = 0, duck = 1, pedalAt = 0, quietly = 0.35, base = 0, rate = 1; int listen = 3, wantTap = 3, hi = 0; int64_t clock = 0, ran = 0; uint32_t seed = 1;
     std::vector<Event> events; size_t next = 0;

@@ -1,5 +1,5 @@
 // One tine in front of its magnet, or one reed in its slot: the field, the curve it rides on, and the voltage that comes out.
-import { HEARS, KEYS, LOW, MODES, REED, flux, reeds, setting, tines, zoneOf } from '../audio/engine.ts'; import type { Player } from '../audio/player.ts'; import { ZONES, noteName } from '../palette.ts';
+import { hears, KEYS, LOW, MODES, REED, flux, reeds, setting, tines, zoneOf } from '../audio/engine.ts'; import type { Player } from '../audio/player.ts'; import { ZONES, noteName } from '../palette.ts';
 import { SlotField, SLAB, BLADE, solderTall } from './slot.ts'; import { Surface, ink, FONT, rgba, isDay } from './canvas.ts';
 const SPAN = REED ? 4.2 : 5.6; // millimetres shown above and below the pole or slot
 export class PickupView {
@@ -25,7 +25,7 @@ export class PickupView {
     const ow = this.s.w, oh = this.s.h; if (!this.s.fit()) return; const { x, w, h } = this.s, p = this.p, i = p.focus, l = this.L(), z = ZONES[zoneOf(i + LOW)], t = tines[i], day = isDay(); if (!REED && (!this.field || ow !== w || oh !== h || this.fieldDay !== day)) this.paint(l);
     const set = setting(i), off = set.offset + p.voicing.offset * 1e-3, gap = set.gap * p.voicing.gap, k = Math.min(1, dt * 18); this.amp += (p.amp[i] - this.amp) * k; this.second += (p.amp2[i] - this.second) * k;
     const U = (m: number) => l.cy - m * 1000 * l.mm, label = (s: string, X: number, Y: number, a = 0.6, sz = 13, al: CanvasTextAlign = 'left', wt = 500) => { x.fillStyle = ink(a); x.font = `${wt} ${sz}px ${FONT}`; x.textAlign = al; x.fillText(s, X, Y); };
-    const ft = U(SPAN * 1.05e-3), fb = U(-SPAN * 1.05e-3), sw = p.motion.tip(i, p.knock * HEARS) * 1000 * l.mm, y0 = U(off); let end = l.pole - gap * 1000 * l.mm;
+    const ft = U(SPAN * 1.05e-3), fb = U(-SPAN * 1.05e-3), sw = p.motion.tip(i, p.knock * hears(i)) * 1000 * l.mm, y0 = U(off); let end = l.pole - gap * 1000 * l.mm;
     if (REED) end = this.drawSlot(i, off + sw / l.mm * 1e-3, off, ft, fb);
     else {
       // Field and pole.

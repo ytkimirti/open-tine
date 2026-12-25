@@ -4,7 +4,7 @@ export type Rig = {
   vibrato: number; rate: number; phaser: number; chorus: number; echo: number; room: number; cabinet: number;
 };
 const REED = process.env.INSTRUMENT === 'reed';
-export const flat: Rig = REED ? { volume: 0.8, bass: 0, treble: 0, drive: 0.25, vibrato: 0.35, rate: 5.75, phaser: 0, chorus: 0, echo: 0, room: 0.22, cabinet: 0.8 } : { volume: 0.8, bass: 0, treble: 0, drive: 0.18, vibrato: 0, rate: 5, phaser: 0, chorus: 0, echo: 0, room: 0.24, cabinet: 0.7 };
+export const flat: Rig = REED ? { volume: 0.8, bass: 0, treble: 0, drive: 0.25, vibrato: 0.35, rate: 5.75, phaser: 0, chorus: 0, echo: 0, room: 0.22, cabinet: 0.8 } : { volume: 0.8, bass: 0, treble: 0, drive: 0.05, vibrato: 0, rate: 5, phaser: 0, chorus: 0, echo: 0, room: 0.14, cabinet: 0 };
 
 /** Loudspeakers as a microphone hears them: [kind, Hz, sharpness, dB]. Four twelve-inch speakers in a suitcase, or two small oval ones in the lid of the reed piano.
  *  Drawn after typical published response curves: cone resonance, the dip where the box takes over, break-up peaks at 2 to 4 kHz and a steep fall after them. */
