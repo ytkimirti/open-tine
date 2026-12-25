@@ -1,23 +1,22 @@
 # Open Tine
 
-Two electric pianos you can play, pull apart while they play, and watch from the inside. Every sound comes from a physical model running live. There are no samples.
+Two electric pianos and a grand you can play, pull apart while they play, and watch from the inside. Every sound comes from a physical model running live. There are no samples.
 
 - **[Open Tine](https://open-tine.vercel.app)**: 73 keys, after the Rhodes. A rubber tip strikes a steel tine in front of a magnetic pickup.
 - **[Open Reed](https://open-tine.vercel.app/reed/)**: 64 keys, after the Wurlitzer 200. A felt hammer strikes a steel reed that swings through a slot in a charged plate.
+- **[Open String](https://open-tine.vercel.app/string/)**: 88 keys, after a concert-size grand. A felt hammer strikes one, two or three steel strings over a wooden soundboard. In the browser only for now.
 
-Play them in the browser, or **[download the plugin](https://github.com/ytkimirti/open-tine/releases/latest)** (VST3, Audio Unit and a standalone app, for macOS, Windows and Linux). It holds both pianos and shows the same live 3D view.
+Play them in the browser, or **[download the plugin](https://github.com/ytkimirti/open-tine/releases/latest)** (VST3, Audio Unit and a standalone app, for macOS, Windows and Linux). It holds the two electric pianos and shows the same live 3D view.
 
-| Open Tine | Open Reed |
-| --- | --- |
-| ![The tine piano](static/open-tine.jpg) | ![The reed piano](static/open-reed.jpg) |
-
-![Open Reed](static/open-reed.jpg)
+| Open Tine | Open Reed | Open String |
+| --- | --- | --- |
+| ![The tine piano](static/open-tine.jpg) | ![The reed piano](static/open-reed.jpg) | ![The grand piano](static/open-string.jpg) |
 
 Inspired by [Open Grand](https://github.com/o-zhu/open_grand), which does this for a concert grand.
 
 ## Views
 
-These are the tine piano's. The reed piano has the same five, with reeds, felt hammers and slots.
+These are the tine piano's. The reed piano has the same five, with reeds, felt hammers and slots. The grand shows its strings from above and, in place of the pickup, the level and fade of every overtone.
 
 | View | What it shows |
 | --- | --- |
@@ -41,7 +40,7 @@ Needs [Bun](https://bun.sh).
 bun install
 bun run dev      # http://localhost:4873
 bun run test
-bun run build    # static site in dist/, the reed piano in dist/reed/
+bun run build    # static site in dist/, the others in dist/reed/ and dist/string/
 ```
 
 ## Build the plugin
@@ -73,6 +72,17 @@ The same engine with different parts. Each reed is solved as a tapered steel str
 
 Its action is drawn from figure 2 of the Series 200 service manual and really works: `src/scene/reed/linkage.ts` finds, for every key position, where the fly pushes the hammer, where it lets go (about 1/8 inch from the reed) and where it catches it again.
 
+### The grand
+
+`src/audio/grand.ts`, with its numbers in `src/model/strings.json` and `board.json`.
+
+1. **Hammer.** The felt stiffens as it is squeezed, so a hard blow is shorter and brighter. The hammer meets the moving strings four times per sample.
+2. **Strings.** They are stiff, so their overtones run sharp. Each overtone is three slightly different swings, which gives the quick first fall, the long tail and the slow beating of a real unison.
+3. **Board.** It decides how much of every overtone reaches each ear, and it knocks when the hammer lands.
+4. **Pedal.** With the dampers up, all the other strings ring along with what you play. They leave and land one by one.
+
+The swings run in WebAssembly, sixteen at a time.
+
 Every control glides, so turning one while notes ring does not click.
 
 ### How close it is
@@ -90,6 +100,8 @@ The whole-sound figure allows for one smooth tone curve shared by every note and
 What is still missing is a faint bright tick in the first hundredth of a second, most of all in the top two octaves.
 
 The reed piano was compared with an EP200 in the same spirit but less closely: usually 3.4 dB over the first ten harmonics.
+
+The grand was tuned note by note against recordings of a sampled 7-foot grand at six strengths. Over third octaves it is usually 4.2 dB away in the attack and 5.6 dB after it. For scale, two neighbouring strengths of the recorded piano are 6.4 and 6.2 dB apart, and two neighbouring keys 4.4 and 7.6 dB. The top octave and a half is the weakest part.
 
 The hammers' speed and weight, the grommets' stiffness, the rails' mass and the speakers are estimates chosen to match.
 
