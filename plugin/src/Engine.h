@@ -122,7 +122,7 @@ private:
             c[o] = r * std::cos(a); s[o] = r * std::sin(a); c4[o] = r4 * std::cos(a4); s4[o] = r4 * std::sin(a4); turn[o] = w;
             kick[o] = on * t.hit[m] / (t.mass[m] * w); give[o] = m == 4 ? 0 : -on * (m > 4 ? spec.past : 1) * t.push[m] / (spec.rails * w * w) * through(t.f[m]);
         }
-        const double w = turn[i * MODES], e = std::exp(-t.loss[0] / sr); hc[i] = e * std::cos(w / sr); hs[i] = e * std::sin(w / sr); hk[i] = t.push[0] / (t.mass[0] * w * sr) * through(t.f[0]); hw[i] = w; side[i] = kick[i * MODES + 4];
+        const double w = turn[i * MODES], e = std::exp(-(t.loss[0] + spec.idle) / sr); hc[i] = e * std::cos(w / sr); hs[i] = e * std::sin(w / sr); hk[i] = t.push[0] / (t.mass[0] * w * sr) * through(t.f[0]); hw[i] = w; side[i] = kick[i * MODES + 4];
         drag[i] = t.drag / over; bend[i] = t.bend * w / over; off[i] = t.offset[0] + t.offset[1] * age; gap[i] = std::max(t.least, t.gap[0] + t.gap[1] * age); gain[i] = t.way * t.trim * std::pow(10.0, age * t.level / 20); due[i] = 0;
     }
     bool quiet() const { for (int i = 0; i < N; i++) if (live[i]) return false; return true; }

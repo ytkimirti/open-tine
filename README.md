@@ -62,13 +62,14 @@ The sound runs in C++ (`plugin/src/Engine.h` and `Fx.h`), a copy of the web engi
 1. **Tine and tone bar.** A Rhodes note is a lopsided tuning fork: a thin wire pressed into a metal block, which is bolted under a heavy bar floating on two sprung rubber grommets. `src/model/beam.ts` solves all of that as one structure, so every vibration belongs to both legs and energy passes both ways. Tine lengths come from the cutting chart in the 1979 Rhodes service manual, to within 4 mm. The bars are sized so their lowest resonance is near where recordings of a 1977 Mark I put it, and at the ends of the keyboard where [Münster and Pfeifle](https://www.conforg.fr/isma2014/cdrom/data/articles/000062.pdf) measured it on another one. The tuning spring's mass is then solved so the pair is in tune, and its place on the wire so the second bending mode, the bell in the attack, is near its recorded pitch. `src/model/setup.json` then holds what each key's bell, bar and set-up measured.
 2. **Hammer.** The tip is a nonlinear spring that stiffens under a hard blow, integrated at eight times the sample rate while it touches. It pushes on tine and bar together, and a tine that is already ringing changes how the next strike lands.
 3. **Decay.** How long each note rings, and how long its bell and its tone bar do, was measured key by key. A wide swing also drags, with the square of its speed, so a hard note first falls faster than a soft one, and it runs a few cents flat. When the key comes up, the felt grips the wide swing well and the last of it hardly at all: the note drops about 25 dB at once and then lingers.
-4. **Rails and frame.** Every tone generator pushes on the rails it is mounted to, so with the pedal down a struck note faintly stirs all the others. That is 30 to 50 dB below the note in the bass and fades out towards the treble, as on a piano recorded with its pedal down and up. The blow also reaches the frame that holds the pickups, which is the knock you hear in the attack of a real one even straight off the pickups. One set of 14 frame resonances, felt alike by every key, accounts for it. Three more are for the slap in the air. Keys landing, felt and the pedal are heard through the air instead. *Hammer knock* and *Key noise* in the Sound panel set the two.
-5. **Pickup.** The voltage is the rate of change of the flux through the coil. That curve is what turns a nearly pure swing into bell and bark. Its shape was found by working backwards from the recordings below: at every moment, one swing has to explain every harmonic. One curve and one gap turned out to fit all 73 keys, and every other pickup is wired the other way round. The coil and its cable ring at about 4.3 kHz. How high each tine sits and how worn its hammer tip is were read off the same recordings, key by key. *Age* in the Sound panel runs from factory fresh to well used.
-6. **Preamp, effects, speakers, room.** `src/audio/fx.ts`. The preamp has two uneven stages, so soft notes stay clean and loud ones lean over. The cabinet is heard by two microphones, and the room has separate first reflections before its tail.
+4. **Rails and frame.** Every tone generator pushes on the rails it is mounted to, so with the pedal down a struck note faintly stirs all the others. That is 30 to 50 dB below the note in the bass and fades out towards the treble, as on a piano recorded with its pedal down and up. The blow also reaches the frame that holds the pickups, which is the knock you hear in the attack of a real one even straight off the pickups. One set of 14 frame resonances, felt alike by every key, accounts for it. Five more are for the short bright click of the hammer. *Hammer knock* in the Sound panel sets it.
+5. **Pedal and mechanism.** Pressing the pedal lifts 73 pieces of felt off 73 tines, each with a small pluck, and letting go drops them back. That is most of what you hear of the pedal alone, together with a thump on the harp and the brush of felt. Keys landing, keys and dampers coming back and the pedal's own knocks are also heard through the air, by twelve resonances of the case. *Key noise* sets those.
+6. **Pickup.** The voltage is the rate of change of the flux through the coil. That curve is what turns a nearly pure swing into bell and bark. Its shape was found by working backwards from recordings: at every moment, one swing has to explain every harmonic. One curve and one gap turned out to fit all 73 keys, and every other pickup is wired the other way round. The coil and its cable ring at about 4.3 kHz. How high each tine sits and how worn its hammer tip is were read off the same recordings, key by key. *Age* in the Sound panel runs from factory fresh to well used.
+7. **Preamp, effects, speakers, room.** `src/audio/fx.ts`. The preamp has two uneven stages, so soft notes stay clean and loud ones lean over. The cabinet is heard by two microphones, and the room has separate first reflections before its tail.
 
 ### The reed piano
 
-The same engine with different parts. Each reed is solved as a tapered steel strip with a pyramid of solder on its tip, and the solder is what tunes it. The reed is one side of a capacitor and the plate around it is the other, so the voltage follows how much of the reed is still inside its slot. That is what growls when you play hard. The five zones are the five sizes of steel blank.
+The same engine with different parts. Each reed is solved as a tapered steel strip with a pyramid of solder on its tip, and the solder is what tunes it. The reed is one side of a capacitor and the plate around it is the other, so the voltage follows how much of the reed is inside its slot. Working backwards from recordings gave a simple law: the capacitance climbs in a straight line while the reed rises into its slot, stays level while it fills it, and falls again as it leaves, with every corner rounded by the gap. Reeds rest just below the middle, so a soft note stays on the slope and sounds almost pure, and a hard one runs into the corners. That is what growls when you play hard. The five zones are the five sizes of steel blank.
 
 Its action is drawn from figure 2 of the Series 200 service manual and really works: `src/scene/reed/linkage.ts` finds, for every key position, where the fly pushes the hammer, where it lets go (about 1/8 inch from the reed) and where it catches it again.
 
@@ -87,19 +88,16 @@ Every control glides, so turning one while notes ring does not click.
 
 ### How close it is
 
-The tine piano was tuned against Rhodes Classic in Spectrasonics Keyscape, an early-1970s Mark I recorded through its preamp, with Keyscape's own effects and mechanical noise turned off. All 73 keys were played at ten strengths. Only measurements were taken from it: no recording is included here or used to make a sound.
+Both pianos were tuned against Spectrasonics Keyscape: the tine piano against Rhodes Classic, an early-1970s Mark I, and the reed piano against its Wurlitzer 140B, each with Keyscape's own effects turned off. Every key was played at ten strengths or more, and the pedal and the mechanism were recorded on their own. Only measurements were taken: no recording is included here or used to make a sound.
 
-| Distance from the recordings, 35 Hz to 14 kHz | Version 1.1 | Now |
+Six performances were then played by Keyscape and by this engine from the same MIDI, pedal and mechanical noise included. This is the average difference over 60 bands from 35 Hz to 14 kHz every 50 milliseconds, for everything within 57 dB of the loudest moment.
+
+| | Version 1.1 | Now |
 | --- | --- | --- |
-| The first tenth of a second | 7.0 dB | 3.8 dB |
-| From there to 2.2 seconds | 6.7 dB | 3.1 dB |
-| Played phrases | 4.2 to 6.2 dB | 2.2 to 2.8 dB |
+| Tine piano | 4.4 to 7.3 dB | 2.5 to 4.0 dB |
+| Reed piano | 5.3 to 8.1 dB | 3.5 to 4.8 dB |
 
-One level is shared by all 730 notes and no tone control is allowed for. The phrases were put together from the recorded notes and compared with the engine playing the same MIDI. For scale, two neighbouring strengths of the same key in Keyscape are 4.3 and 3.8 dB apart. The parts of the sound within 10 dB of the loudest are 1.7 dB off. Half of the strengths were kept out of the final tuning, and the model came as close to those (3.9 and 3.1 dB) as to the others (3.8 and 2.9 dB).
-
-What is still missing: the top octave is 3 to 6 dB off, and the very hardest blows are less bright in the attack than they should be. Version 1.1 was tuned to [another Mark I, from 1977](https://github.com/sfzinstruments/jlearman.jRhodes3d), so part of its distance is the difference between two real pianos.
-
-The reed piano was compared with an EP200 in the same spirit but less closely: usually 3.4 dB over the first ten harmonics.
+What is still missing: loud bass notes keep a little too much of their nasal overtones, the top octave is the least accurate, and the soft swell of hiss after the reed piano's pedal goes down is not there.
 
 The grand was tuned note by note against recordings of a sampled 7-foot grand at six strengths. Over third octaves it is usually 4.2 dB away in the attack and 5.6 dB after it. For scale, two neighbouring strengths of the recorded piano are 6.4 and 6.2 dB apart, and two neighbouring keys 4.4 and 7.6 dB. The top octave and a half is the weakest part.
 
@@ -110,7 +108,6 @@ The hammers' speed and weight, the grommets' stiffness, the rails' mass and the 
 | Command | Output |
 | --- | --- |
 | `bun run scale` | `src/model/scale.json`, the 73 tine and tone bar pairs, and `reeds.json`, the 64 reeds |
-| `INSTRUMENT=reed bun tools/voice.ts` | `src/model/trim-reed.json`, even loudness from reed to reed |
 | `bun tools/plugin-data.ts` | `plugin/src/Data.h`, everything the C++ engine needs |
 | `bun tools/music.ts` | `src/music/pieces.json`, the setlist |
 | `bun tools/render.ts out` | Every piece as a WAV |

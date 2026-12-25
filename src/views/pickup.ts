@@ -1,5 +1,5 @@
 // One tine in front of its magnet, or one reed in its slot: the field, the curve it rides on, and the voltage that comes out.
-import { hears, KEYS, LOW, MODES, REED, flux, reeds, setting, tines, zoneOf } from '../audio/engine.ts'; import type { Player } from '../audio/player.ts'; import { ZONES, noteName } from '../palette.ts';
+import { hears, KEYS, LOW, MODES, REED, flux, middle, reeds, setting, tines, zoneOf } from '../audio/engine.ts'; import type { Player } from '../audio/player.ts'; import { ZONES, noteName } from '../palette.ts';
 import { SlotField, SLAB, BLADE, solderTall } from './slot.ts'; import { Surface, ink, FONT, rgba, isDay } from './canvas.ts';
 const SPAN = REED ? 4.2 : 5.6; // millimetres shown above and below the pole or slot
 export class PickupView {
@@ -24,9 +24,9 @@ export class PickupView {
   draw(dt: number) {
     const ow = this.s.w, oh = this.s.h; if (!this.s.fit()) return; const { x, w, h } = this.s, p = this.p, i = p.focus, l = this.L(), z = ZONES[zoneOf(i + LOW)], t = tines[i], day = isDay(); if (!REED && (!this.field || ow !== w || oh !== h || this.fieldDay !== day)) this.paint(l);
     const set = setting(i), off = set.offset + p.voicing.offset * 1e-3, gap = set.gap * p.voicing.gap, k = Math.min(1, dt * 18); this.amp += (p.amp[i] - this.amp) * k; this.second += (p.amp2[i] - this.second) * k;
-    const U = (m: number) => l.cy - m * 1000 * l.mm, label = (s: string, X: number, Y: number, a = 0.6, sz = 13, al: CanvasTextAlign = 'left', wt = 500) => { x.fillStyle = ink(a); x.font = `${wt} ${sz}px ${FONT}`; x.textAlign = al; x.fillText(s, X, Y); };
-    const ft = U(SPAN * 1.05e-3), fb = U(-SPAN * 1.05e-3), sw = p.motion.tip(i, p.knock * hears(i)) * 1000 * l.mm, y0 = U(off); let end = l.pole - gap * 1000 * l.mm;
-    if (REED) end = this.drawSlot(i, off + sw / l.mm * 1e-3, off, ft, fb);
+    const mid = middle(i), field = (u: number, g = gap) => flux(u, 0, g, i), U = (m: number) => l.cy - (m - mid) * 1000 * l.mm, label = (s: string, X: number, Y: number, a = 0.6, sz = 13, al: CanvasTextAlign = 'left', wt = 500) => { x.fillStyle = ink(a); x.font = `${wt} ${sz}px ${FONT}`; x.textAlign = al; x.fillText(s, X, Y); };
+    const ft = l.cy - SPAN * 1.05 * l.mm, fb = l.cy + SPAN * 1.05 * l.mm, sw = p.motion.tip(i, p.knock * hears(i)) * 1000 * l.mm, y0 = U(off); let end = l.pole - gap * 1000 * l.mm;
+    if (REED) end = this.drawSlot(i, off - mid + sw / l.mm * 1e-3, off - mid, ft, fb);
     else {
       // Field and pole.
       x.save(); x.beginPath(); x.roundRect(0, ft, l.pole + 1, fb - ft, 14); x.clip(); x.drawImage(this.field!, 0, ft, l.pole, fb - ft); x.restore();
@@ -42,12 +42,12 @@ export class PickupView {
     label(REED ? l.tall ? 'Drag the reed' : 'Drag the reed or the edges of its slot' : l.tall ? 'Drag the tine' : 'Drag the tine to voice the harp', 14, REED ? fb - 14 : ft + 24, 0.85, 13.5, 'left', 600);
     if (REED) label(l.tall ? 'Plate, 170 V' : 'Pickup plate, 170 V', l.fr - 12, l.cy + SLAB / 2 * l.mm + 20, 0.75, 12.5, 'right'); else label('Magnet and coil', l.fr, l.cy + 4.3 * l.mm + 20, 0.6, 12.5, 'right');
     // Flux or capacitance, sharing the vertical axis with the metal.
-    const cw = l.cr - l.cl, FX = (f: number) => l.cl + f / flux(0, 0, Math.min(gap, set.gap)) * cw * 0.92, reach = Math.min(SPAN, (l.cy - ft - 38) / l.mm); x.beginPath(); for (let q = -reach; q <= reach; q += 0.1) x.lineTo(FX(flux(q * 1e-3, 0, gap)), U(q * 1e-3)); x.strokeStyle = ink(0.5); x.lineWidth = 1.5; x.stroke();
-    const lo = off - this.amp - this.second, hi = off + this.amp + this.second; x.beginPath(); for (let q = 0; q <= 60; q++) { const u = Math.max(-SPAN * 1e-3, Math.min(SPAN * 1e-3, lo + (hi - lo) * q / 60)); x.lineTo(FX(flux(u, 0, gap)), U(u)); } x.strokeStyle = z; x.lineWidth = 4; x.lineCap = x.lineJoin = 'round'; x.stroke();
-    const now = off + sw / l.mm * 1e-3; if (Math.abs(now) < SPAN * 1e-3) { x.fillStyle = ink(1); x.beginPath(); x.arc(FX(flux(now, 0, gap)), U(now), 5, 0, 7); x.fill(); }
+    const cw = l.cr - l.cl, reach = Math.min(SPAN, (l.cy - ft - 38) / l.mm), at = Array.from({ length: 81 }, (_, q) => mid + (q / 40 - 1) * reach * 1e-3), tops = at.map(u => field(u, Math.min(gap, set.gap))), least = REED ? Math.min(...tops) : 0, most = Math.max(...tops), FX = (f: number) => l.cl + (REED ? 8 : 0) + (f - least) / (most - least) * cw * 0.92; x.beginPath(); for (const u of at) x.lineTo(FX(field(u)), U(u)); x.strokeStyle = ink(0.5); x.lineWidth = 1.5; x.stroke();
+    const lo = off - this.amp - this.second, hi = off + this.amp + this.second; x.beginPath(); for (let q = 0; q <= 60; q++) { const u = Math.max(mid - SPAN * 1e-3, Math.min(mid + SPAN * 1e-3, lo + (hi - lo) * q / 60)); x.lineTo(FX(field(u)), U(u)); } x.strokeStyle = z; x.lineWidth = 4; x.lineCap = x.lineJoin = 'round'; x.stroke();
+    const now = off + sw / l.mm * 1e-3; if (Math.abs(now - mid) < SPAN * 1e-3) { x.fillStyle = ink(1); x.beginPath(); x.arc(FX(field(now)), U(now), 5, 0, 7); x.fill(); }
     label(REED ? 'Capacitance' : 'Flux through the coil', l.cl + 14, ft + 24, 0.85, 13.5, 'left', 600);
     // Voltage over three periods and its harmonics, from every mode the engine is running. It starts where the tine crosses its rest point.
-    const o = i * MODES, turn = Math.atan2(p.modes[KEYS * MODES + o], p.modes[o]) - Math.PI / 2, n = 768, v = new Float32Array(n), dtp = 3 / t.f0 / n, wv = (q: number) => off + p.tip(i, q + turn / (2 * Math.PI * t.f0)); let last = flux(wv(-dtp), 0, gap), pk = 1e-9; for (let q = 0; q < n; q++) { const f = flux(wv(q * dtp), 0, gap); v[q] = (f - last) / dtp; last = f; pk = Math.max(pk, Math.abs(v[q])); }
+    const o = i * MODES, turn = Math.atan2(p.modes[KEYS * MODES + o], p.modes[o]) - Math.PI / 2, n = 768, v = new Float32Array(n), dtp = 3 / t.f0 / n, wv = (q: number) => off + p.tip(i, q + turn / (2 * Math.PI * t.f0)); let last = field(wv(-dtp)), pk = 1e-9; for (let q = 0; q < n; q++) { const f = field(wv(q * dtp)); v[q] = (f - last) / dtp; last = f; pk = Math.max(pk, Math.abs(v[q])); }
     const wt = l.tall ? l.top + 34 : ft, wb = l.tall ? h - l.sp - 50 : fb, wc = (wt + wb) / 2, loud = Math.min(1, Math.pow(p.glow[i], 0.6)), ht = (wb - wt) * 0.36 * loud; label('Voltage out', l.wl, wt + (l.tall ? -8 : 24), 0.85, 13.5, 'left', 600);
     x.strokeStyle = ink(0.16); x.lineWidth = 1; x.beginPath(); x.moveTo(l.wl, wc); x.lineTo(l.wr, wc); x.stroke(); x.beginPath(); for (let q = 0; q < n; q++) x.lineTo(l.wl + (l.wr - l.wl) * q / (n - 1), wc - v[q] / pk * ht); x.strokeStyle = z; x.lineWidth = 2.4; x.stroke();
     if (!day) { x.strokeStyle = rgba(z, 0.22); x.lineWidth = 9; x.stroke(); }

@@ -1,12 +1,13 @@
 // The reed piano, which runs the same engine with INSTRUMENT=reed: bun run test does both.
 import { describe, expect, test } from 'bun:test';
-import { Engine, KEYS, LOW, REED, flux, reeds, tines, trace } from '../src/audio/engine.ts';
+import { Engine, KEYS, LOW, REED, flux, middle, reeds, setting, tines, trace } from '../src/audio/engine.ts';
 const play = (e: Engine, s: number, block = 128) => { const n = Math.round(s * e.sr), L = new Float32Array(n), R = new Float32Array(n); for (let i = 0; i < n; i += block) e.render(L.subarray(i, Math.min(n, i + block)), R.subarray(i, Math.min(n, i + block))); return L; };
 const rms = (a: Float32Array) => Math.sqrt(a.reduce((s, x) => s + x * x, 0) / a.length);
 const tone = (x: Float32Array, f: number) => { let re = 0, im = 0; for (let i = 0; i < x.length; i++) { const h = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / x.length), w = 2 * Math.PI * f / 48000 * i; re += h * x[i] * Math.cos(w); im += h * x[i] * Math.sin(w); } return Math.hypot(re, im); };
 describe.if(REED)('reed piano', () => {
   test('64 reeds, each tuned by its solder', () => { expect([KEYS, LOW, tines.length, reeds.length]).toEqual([64, 33, 64, 64]); reeds.forEach((r, i) => { expect(r.midi).toBe(i + LOW); expect(Math.abs(1200 * Math.log2(r.f[0] / (440 * 2 ** ((r.midi - 69) / 12))))).toBeLessThan(0.01); expect(r.solder).toBeGreaterThan(5); }); });
-  test('capacitance is highest with the reed in its slot', () => { const g = 3.7e-4; expect(flux(0, 0, g)).toBeGreaterThan(flux(1.2e-3, 0, g)); expect(flux(1e-3, 0, g)).toBeCloseTo(flux(-1e-3, 0, g), 12); expect(flux(0, 0, g / 2)).toBeGreaterThan(flux(0, 0, g)); });
+  test('capacitance grows as a reed rises into its slot and evens out once it fills it', () => { for (const i of [0, 12, 24, 36]) { const { offset, gap } = setting(i, 0), m = middle(i), steep = (u: number) => (flux(u + 1e-5, 0, gap, i) - flux(u - 1e-5, 0, gap, i)) / 2e-5;
+    expect(offset).toBeLessThan(m); expect(m - offset).toBeLessThan(1.1e-3); expect(flux(m, 0, gap, i)).toBeGreaterThan(flux(offset - 1e-3, 0, gap, i)); expect(steep(offset)).toBeGreaterThan(Math.abs(steep(m))); } });
   test('hard bass notes are mostly overtones, soft high notes mostly fundamental', () => {
     // Greg Sullivan's EP200: at A1 fortissimo the fundamental is 19 dB below the strongest harmonic, at C sharp 5 every harmonic is at least 15 dB below it.
     const go = (k: number, v: number) => { const e = new Engine(48000); e.tap = 1; e.noise = 0; e.down(k, v); play(e, 0.05); const x = play(e, 0.35), f = reeds[k - LOW].f0; return [1, 2, 3, 4, 5, 6].map(h => 20 * Math.log10(tone(x, f * h))); };

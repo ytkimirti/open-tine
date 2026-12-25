@@ -10,7 +10,7 @@ struct FxSpec { const Speaker* cab; int cabs; double lean, blink, flat[KNOBS]; }
 struct Action { double press[5], lift[7], felt[5], tread[2][3][4], down[5], up[5], settle[2], brush[2][4]; };
 struct Spec {
     bool reed; double slant; int low, keys; const Key* key; const double *weight, *leave, *land;
-    double stiff[5], power[5], hammer, soft, longest, corner[2], rails, shy, past, felt, speed[12], microphony, grips, slips, pickup[6], coil[15], frame[FRAMES][4], damp[MODES];
+    double stiff[5], power[5], hammer, soft, longest, corner[2], rails, shy, past, idle, felt, speed[12], microphony, grips, slips, pickup[6], coil[15], frame[FRAMES][4], damp[MODES];
     Action action;
     FxSpec fx;
 };
