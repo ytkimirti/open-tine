@@ -1,6 +1,6 @@
 // A recorded electric piano: how its reeds or tines were set up, and the amplifier, room and tape it was heard through. Only numbers, no audio.
 import { FFT } from './fft.ts'; import { Line, Room, type Made } from './room.ts'; import { curve, under, type Sound } from './sound.ts';
-export type KeySound = Pick<Sound, 'name' | 'touch' | 'hz' | 'wide' | 'knock' | 'room' | 'floor' | 'grain' | 'top' | 'alike'> & {
+export type KeySound = Pick<Sound, 'name' | 'touch' | 'hz' | 'wide' | 'knock' | 'room' | 'floor' | 'grain' | 'top' | 'alike' | 'gain'> & {
   /** How high the reeds or tines sit against their pickups, mm. Per key: tuning in cents, level in dB and how much faster it fades, in doublings. */
   offset: number; gap: number; hard: number; cents: number[]; level: number[]; fade: number[];
   /** Per key: how much further its reed or tine sits from its pickup's middle than on the measured piano, mm, and how much harder its hammer lands, in steps of strength. */

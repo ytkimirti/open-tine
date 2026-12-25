@@ -14,6 +14,10 @@ Play them in the browser, or **[download the plugin](https://github.com/ytkimirt
 
 Inspired by [Open Grand](https://github.com/o-zhu/open_grand), which does this for a concert grand.
 
+## Instruments
+
+The **Instrument** menu holds all three pianos, and versions of them matched to a record: the grand to Bill Evans’s “A Time for Love” and “Here’s That Rainy Day”, the reed piano to the Wurlitzer in “For My Ladies”. A matched sound is a small file of numbers in `static/sounds` (tuning, the level and fade of every overtone, hammer, room, tape) that the same physical model plays with. It holds no audio.
+
 ## Views
 
 These are the tine piano's. The reed piano has the same five, with reeds, felt hammers and slots. The grand shows its strings from above and, in place of the pickup, the level and fade of every overtone.

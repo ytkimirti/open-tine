@@ -28,8 +28,9 @@ export class GrandFX {
     }
     this.wet = wet; this.level = Math.max(peak / 2, this.level * Math.exp(-n / (sr * 0.12)));
   }
-  private finish: Finish | null = null;
+  private finish: Finish | null = null; /** Of a recorded sound, dB. */ gain = 0;
+  private end() { const f = this.finish ??= new Finish(this.sr); f.gain = 10 ** (this.gain / 20); return f; }
   /** After a recorded sound, in place of all of the above. */
-  after(L: Float32Array, R: Float32Array, at: number, n: number) { this.glide(n); this.level = Math.max((this.finish ??= new Finish(this.sr)).run(this.rig, L, R, at, n), this.level * Math.exp(-n / (this.sr * 0.12))); }
+  after(L: Float32Array, R: Float32Array, at: number, n: number) { this.glide(n); this.level = Math.max(this.end().run(this.rig, L, R, at, n), this.level * Math.exp(-n / (this.sr * 0.12))); }
   private v = new Float64Array(8);
 }

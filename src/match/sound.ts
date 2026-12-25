@@ -17,6 +17,8 @@ export type Sound = {
   floor: [number[], number[]];
   /** Tape noise that rides on the music: level against it in dB, and how far it spreads around every overtone, Hz. */
   grain?: [number, number] | null;
+  /** How much louder than on its record it is played here, dB. */
+  gain?: number;
   /** How alike the room is in both ears, 0 to 1. */
   alike?: number;
   /** Where the recording itself runs out of treble, Hz: above it everything falls away. */

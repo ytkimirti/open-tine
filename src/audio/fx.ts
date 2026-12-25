@@ -78,9 +78,10 @@ export class FX {
   get volume() { return this.now.volume; }
   /** Put every control on its setting at once, before anything sounds. */
   jump() { Object.assign(this.now, this.rig); this.moving = false; this.size(); this.lo.shelf(180, this.rig.bass * 12, false); this.hi.shelf(2100, this.rig.treble * 12, true); }
-  private finish: Finish | null = null;
+  private finish: Finish | null = null; /** Of a recorded sound, dB. */ gain = 0;
+  private end() { const f = this.finish ??= new Finish(this.sr); f.gain = 10 ** (this.gain / 20); return f; }
   /** After a recorded sound, in place of the preamp, the cabinet and the effects. */
-  after(L: Float32Array, R: Float32Array, at: number, n: number) { this.panL = this.panR = 1; this.level = Math.max((this.finish ??= new Finish(this.sr)).run(this.rig, L, R, at, n), this.level * Math.exp(-n / (this.sr * 0.12))); }
+  after(L: Float32Array, R: Float32Array, at: number, n: number) { this.panL = this.panR = 1; this.level = Math.max(this.end().run(this.rig, L, R, at, n), this.level * Math.exp(-n / (this.sr * 0.12))); }
   /** Glide every control toward its setting, a little each sample, so nothing clicks when a knob is turned. */
   step() {
     if (!this.moving) return; const n = this.now, t = this.rig;

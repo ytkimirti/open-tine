@@ -51,7 +51,7 @@ $('midi').onclick = async () => {
 
 // Setlist and transport
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-function choose(i: number, keepRig = hosted) { /* in a plugin the sound settings belong to the project */ index = (i + pieces.length) % pieces.length; const s = pieces[index]; p.load(s.events, s.length); $('title').textContent = s.title; $('by').textContent = s.by; $('end').textContent = clock(s.length); if (!keepRig) { rig({ ...flat, volume: p.rig.volume, ...(STRING ? {} : s.rig) }); mark(''); } list(); }
+function choose(i: number, keepRig = hosted) { /* in a plugin the sound settings belong to the project */ index = (i + pieces.length) % pieces.length; const s = pieces[index]; p.load(s.events, s.length); $('title').textContent = s.title; $('by').textContent = s.by; $('end').textContent = clock(s.length); if (!keepRig) { rig(toneOf()); mark(''); } list(); }
 function list() { const o = document.querySelector('#pieces ol')!; o.replaceChildren(...pieces.map((s, i) => { const l = document.createElement('li'), b = document.createElement('button'); b.setAttribute('aria-current', String(i === index)); const t = document.createElement('b'), n = document.createElement('span'), d = document.createElement('time'); t.textContent = s.title; n.textContent = `${s.by}. ${s.note}`; d.textContent = clock(s.length); b.append(t, d, n); b.onclick = () => { choose(i); void play(true); $('pieces').hidden = true; expanded(); }; l.append(b); return l; })); }
 async function play(on: boolean) { body.classList.toggle('playing', on); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); await p.play(on); stage.wake(1); } const toggle = () => play(!p.playing);
 $('play').onclick = toggle; $('prev').onclick = () => { const on = p.playing; if (p.position > 3) p.seek(0); else { choose(index - 1); if (on) void play(true); } }; $('next').onclick = () => { const on = p.playing; choose(index + 1); if (on) void play(true); };
@@ -109,7 +109,7 @@ const AS_SET = { offset: 0, gap: 1, hardness: 0 }, PRESETS: Record<string, [Part
 };
 const mark = (n: string) => $('presets').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === n)));
 for (const [n, [r, v]] of Object.entries(PRESETS)) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { p.setVoicing(v); rig({ ...flat, volume: p.rig.volume, ...r }); mark(n); }; $('presets').append(b); }
-$('reset').onclick = () => { p.setVoicing({ ...FACTORY, hardness: FACTORY.hardness + own() }); p.setSpace(1, 1, 0); p.setNoise(0.35); p.setKnock(1); p.setRate(1); tap(LAST); rig({ ...flat, ...(STRING ? {} : pieces[index].rig), volume: 0.8 }); mark(''); };
+$('reset').onclick = () => { p.setVoicing({ ...FACTORY, hardness: FACTORY.hardness + own() }); p.setSpace(1, 1, 0); p.setNoise(0.35); p.setKnock(1); p.setRate(1); tap(LAST); rig({ ...toneOf(), volume: 0.8 }); mark(''); };
 $<HTMLInputElement>('volume').oninput = e => p.setRig({ volume: +(e.target as HTMLInputElement).value / 100 });
 const TAPS = STRING ? [['Microphones', 'The two microphones over the strings, with nothing added.'], ['Tape', 'The full signal: tone, tape, echo and room.']] as const : REED ? [['Reed', 'The bare steel, as if you put your ear to the reed bar with the amp off.'], ['Pickup', 'The changing charge on the pickup plate, before any electronics.'], ['Preamp', 'After the preamp’s drive, before the tone controls and effects.'], ['Speaker', 'The full signal, through the two speakers in the lid and the room.']] as const : [['Tine', 'The bare steel, as if you put your ear to the harp with the amp off.'], ['Pickup', 'From the coils, with the preamp’s tone but none of its drive.'], ['Preamp', 'After the preamp’s drive, before the tone controls and effects.'], ['Speaker', 'The full signal, through the cabinet and the room.']] as const;
 const LAST = TAPS.length - 1;
@@ -125,10 +125,12 @@ async function take(id: string) {
   const at = pieces.findIndex(s => s.id === `take-${id}`); if (at >= 0) return at; const r = await fetch(`takes/${id}.json${stampV}`).catch(() => null); if (!r?.ok) return -1;
   const t = await r.json() as { title: string; by: string; note: string; length: number; ev: number[][] }; return pieces.push({ id: `take-${id}`, title: t.title, by: t.by, note: t.note, rig: {}, length: t.length, events: t.ev.map(([m, kind, key, v]) => ({ t: m / 1000, kind: kind as 0 | 1 | 2, key: kind === 2 ? key : fold(key), v: v / 127 })) }) - 1;
 }
+/** The settings a piece is heard with. A matched sound is left as its record had it. */
+const toneOf = () => ({ ...flat, ...(STRING || p.sound ? {} : pieces[index].rig), volume: p.rig.volume });
 async function sound(id: string) {
   const s = SOUNDS.find(x => x.id === id && x.kind === KIND); which.value = `${KIND}:${s ? id : ''}`; const u = new URL(location.href); if (s) u.searchParams.set('sound', id); else u.searchParams.delete('sound'); history.replaceState(null, '', u);
   $('presets').hidden = $('knobs').hidden = !!s; $('knobs2').hidden = !s; $('soundNote').hidden = !s; $('soundNote').textContent = s?.note ?? '';
-  try { if (s) { which.disabled = true; await p.setSound(await fetchSound(id, stampV)); if (await take(id) >= 0) list(); } else await p.setSound(null); } catch (e) { toast((e as Error).message); return sound(''); } finally { which.disabled = false; } redraw();
+  try { if (s) { which.disabled = true; await p.setSound(await fetchSound(id, stampV)); const at = await take(id); if (!hosted) { if (at >= 0 && !p.playing && !p.position && !q.has('piece')) choose(at); else rig(toneOf()); } list(); } else { await p.setSound(null); if (!hosted) rig(toneOf()); } } catch (e) { toast((e as Error).message); return sound(''); } finally { which.disabled = false; } redraw();
 }
 which.onchange = () => { const [k, id] = which.value.split(':') as [Kind, string]; if (k === KIND) return void sound(id); const u = new URL((KIND === 'tine' ? '' : '../') + KINDS[k].page + 'index.html', location.href); if (id) u.searchParams.set('sound', id); if (!pieces[index].id.startsWith('take') && pieces[index].id !== 'file') u.searchParams.set('piece', pieces[index].id); if (view !== 'piano') u.searchParams.set('view', view); location.href = u.href; };
 void sound(q.get('sound') ?? '');
