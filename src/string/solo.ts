@@ -1,13 +1,13 @@
 // The action of one note: key, wippen, jack, hammer and damper, as solids and as a linkage. The whole piano is 88 of these.
-import * as THREE from 'three'; import { BALANCE, DAMPED, FALL, FRONT, K, TAIL, X, Y, Z, bar, block, far, isBlack, keyBody, keyTop, keyX, lane, merge, near, rod, side, slot, thick, turned, SPACE, type P } from './parts.ts'; import { strings } from './engine.ts';
+import * as THREE from 'three'; import { BALANCE, DAMPED, FALL, FRONT, K, TAIL, X, Y, Z, bar, block, far, isBlack, keyBody, keyTop, keyX, lane, merge, near, rod, side, slot, thick, turned, count, SPACE, type P } from './parts.ts';
 
 export type Rides = 'still' | 'key' | 'wippen' | 'jack' | 'hammer' | 'damper' | 'lever';
-export type Finish = 'key' | 'frame' | 'beech' | 'maple' | 'walnut' | 'ivory' | 'ebony' | 'steel' | 'brass' | 'felt' | 'red' | 'green' | 'leather' | 'gold' | 'wire' | 'ply' | 'black';
+export type Finish = 'key' | 'frame' | 'beech' | 'maple' | 'walnut' | 'ivory' | 'ebony' | 'steel' | 'brass' | 'felt' | 'red' | 'green' | 'leather' | 'gold' | 'wire' | 'ply' | 'black' | 'graphite' | 'pin';
 export type Part = { name: string; geo: THREE.BufferGeometry; on: Rides; finish: Finish; own?: boolean };
 
 /** Turning points, [z, y]. */
 export const PIN = { key: BALANCE, wippen: [12, 74] as P, jack: [118, 82] as P, hammer: [130, 158] as P, lever: [-160, 62] as P };
-const DIP = 0.0455, CAP = 105, HEEL = CAP - PIN.wippen[0], ARM = 130, SWING = 0.353, LIFT = 8.5;
+const DIP = 0.037, CAP = 105, HEEL = CAP - PIN.wippen[0], ARM = 130, SWING = 0.353, LIFT = 8.5;
 /** How far the wippen turns, for a key pressed by p. */
 const support = (p: number) => DIP * p * (BALANCE[0] - CAP) / HEEL;
 /** How far of its way up the key alone carries the hammer: the jack lets go just before the string. */
@@ -45,8 +45,8 @@ function every() {
 export function rails(w: number, x = 0): Part[] {
   const { out, add } = list();
   add('Keybed', 'ply', side(block(-190, -34, FRONT + 6, 0), w, x, { bevel: 0.6 }));
-  add('Key frame', 'frame', merge([side(block(215, 0, 255, 11.6), w, x, { bevel: 0.6 }), side(block(400, 0, 446, 2.6), w, x, { bevel: 0.6 }), side(block(-62, 0, 10, 8), w, x, { bevel: 0.6 })]));
-  add('Back rail felt', 'green', side(block(-58, 8, 0, 14), w, x, { bevel: 0.8 })); add('Front rail felt', 'green', side(block(408, 2.6, 438, 4.8), w, x, { bevel: 0.6 }));
+  add('Key frame', 'frame', merge([side(block(245, 0, 285, 11.6), w, x, { bevel: 0.6 }), side(block(450, 0, 545, 2), w, x, { bevel: 0.6 }), side(block(-62, 0, 10, 8), w, x, { bevel: 0.6 })]));
+  add('Back rail felt', 'green', side(block(-58, 8, 0, 14), w, x, { bevel: 0.8 })); add('Front rail felt', 'green', side(block(456, 2, 540, 3.8), w, x, { bevel: 0.6 }));
   add('Hammer rail', 'walnut', side([[141, 146], [176, 146], [176, 168], [141, 168]], w, x, { round: 3, bevel: 0.6 })); add('Let-off rail', 'beech', side([[138, 112], [158, 112], [158, 126], [138, 126]], w, x, { round: 2, bevel: 0.6 }));
   add('Rail bracket', 'gold', merge([side([[160, 8], [186, 8], [186, 134], [176, 146.5], [158, 146.5], [158, 60]], 7, x - w / 2 + 3.5, { round: 4, bevel: 0.8 }), side([[-24, 8], [2, 8], [2, 58], [-24, 58]], 7, x - w / 2 + 3.5, { round: 4, bevel: 0.8 })]));
   add('Wippen rail', 'beech', side([[-26, 56], [0, 56], [0, 68], [-26, 68]], w, x, { round: 2, bevel: 0.6 })); add('Damper rail', 'beech', side([[-186, 0], [-166, 0], [-166, 56], [-186, 56]], w, x, { round: 2, bevel: 0.6 }));
@@ -62,11 +62,11 @@ export function flanges(): Part[] {
 }
 /** The damper and the lever that lifts it. The head lies along its string. */
 export function damper(i: number): Part[] {
-  const { out, add } = list(true), l = PIN.lever, z = -76, x = Math.tan(turned(i)) * -z, w = i < 8 ? 7 : 11, tall = i < 44 ? 1 : 0.86, turn = (g: THREE.BufferGeometry) => g.rotateY(-turned(i)).translate(X(x), 0, 0), long = i < 26 ? 44 : 34, a = near(i), b = far(i), B = a[1] + (b[1] - a[1]) * (z - a[2]) / (b[2] - a[2]) + thick(i) + 0.5, n = strings[i].n, aside = n === 1 || SPACE - 2 * thick(i) < 1.8 ? (n - 1) / 2 * SPACE + thick(i) + 1.3 : n === 2 ? 0 : SPACE / 2; // the wire passes beside its strings
+  const { out, add } = list(true), l = PIN.lever, z = -60, x = Math.tan(turned(i)) * -z, mid = i < 20 ? -52 : i < 53 ? -42 : -40, w = i < 8 ? 7 : 11, tall = i < 44 ? 1 : 0.86, turn = (g: THREE.BufferGeometry) => g.translate(0, 0, Z(mid) - Z(z)).rotateY(-turned(i)).translate(X(x), 0, 0), long = i < 20 ? 84 : i < 53 ? 70 : 54, a = near(i), b = far(i), B = a[1] + (b[1] - a[1]) * (z - a[2]) / (b[2] - a[2]) + thick(i) + 0.5, n = count(i), aside = n === 1 || SPACE - 2 * thick(i) < 1.8 ? (n - 1) / 2 * SPACE + thick(i) + 1.3 : n === 2 ? 0 : SPACE / 2; // the wire passes beside its strings
   add('Damper lever', 'maple', side0([[-164, 58], [-160, 57], [-50, 56], [-43, 58], [-43, 66], [-160, 68], [-164, 66]], 8.6, l), 'lever');
-  const local = (pts: P[], width: number, b = 0.6) => turn(side(pts, width, 0, { at: [z, 0], round: 1.5, bevel: b })).translate(0, Y(0), Z(z));
+  const local = (pts: P[], width: number, b = 0.6) => turn(side(pts, width, 0, { at: [mid, 0], round: 1.5, bevel: b })).translate(0, Y(0), Z(z));
   add('Damper wire', 'steel', merge([bar([x * 0.55 + aside, 66, z], [x + aside, 188, z], 0.8), bar([x + aside, 186, z], [x + aside, B + 16, z], 0.8)]), 'damper');
-  add('Damper head', 'black', local([[z - long / 2, B + 9], [z + long / 2, B + 9], [z + long / 2 - 3, B + 9 + 21 * tall], [z - long / 2 + 3, B + 9 + 21 * tall]], w), 'damper'); add('Damper felt', 'felt', local([[z - long / 2, B], [z + long / 2, B], [z + long / 2, B + 9.1], [z - long / 2, B + 9.1]], w - 0.6), 'damper');
+  add('Damper head', 'black', local([[mid - long / 2, B + 7], [mid + long / 2, B + 7], [mid + long / 2 - 3, B + 7 + 21 * tall], [mid - long / 2 + 3, B + 7 + 21 * tall]], w), 'damper'); add('Damper felt', 'felt', local([[mid - long / 2, B], [mid + long / 2, B], [mid + long / 2, B + 7.1], [mid - long / 2, B + 7.1]], w - 0.6), 'damper');
   return out;
 }
 function only(i: number) {
@@ -76,7 +76,7 @@ function only(i: number) {
 }
 /** What the single key view borrows from the whole piano. The string itself is drawn by the piano, bent the way it is ringing. */
 export function shared(i: number): Part[] {
-  const a = near(i), b = far(i), x = lane(i), n = strings[i].n, reach = Math.min(1, 330 / Math.hypot(b[0] - a[0], b[2] - a[2])), end = a.map((q, k) => q + (b[k] - q) * reach), out: Part[] = [];
+  const a = near(i), b = far(i), x = lane(i), n = count(i), reach = Math.min(1, 330 / Math.hypot(b[0] - a[0], b[2] - a[2])), end = a.map((q, k) => q + (b[k] - q) * reach), out: Part[] = [];
   out.push({ name: 'String', on: 'still', finish: 'wire', geo: merge(Array.from({ length: n }, (_, k) => { const o = (k - (n - 1) / 2) * SPACE; return bar([a[0] - x + o, a[1], a[2]], [end[0] - x + o, end[1], end[2]], thick(i), 6); })) });
   out.push(...rails(44), ...flanges().map(p => ({ ...p })));
   out.push({ name: 'Plate', on: 'still', finish: 'gold', geo: side([[a[2] + 1, 200], [a[2] + 64, 200], [a[2] + 64, 209], [a[2] + 6, 209], [a[2] + 4, 216], [a[2] + 1, 216]], 44, a[0] - x, { round: 1.5, bevel: 0.6 }) }); return out;
@@ -87,11 +87,11 @@ export function frameOf(on: Rides, press = 0, h = 0, damp = 0) {
   if (on === 'key') return at(PIN.key, DIP * press); if (on === 'hammer') return at(PIN.hammer, -SWING * (1 - h));
   if (on === 'wippen') return at(PIN.wippen, -support(press));
   if (on === 'jack') return at(PIN.wippen, -support(press)).multiply(new THREE.Matrix4().makeRotationX(trip(press)).setPosition(0, (PIN.jack[1] - PIN.wippen[1]) * K, (PIN.jack[0] - PIN.wippen[0]) * K));
-  if (on === 'lever') return at(PIN.lever, -LIFT * damp / 84); if (on === 'damper') return new THREE.Matrix4().makeTranslation(0, LIFT * damp * K, 0); return new THREE.Matrix4();
+  if (on === 'lever') return at(PIN.lever, -LIFT * damp / 100); if (on === 'damper') return new THREE.Matrix4().makeTranslation(0, LIFT * damp * K, 0); return new THREE.Matrix4();
 }
 type Box = (xs: number[], zs: number[], ys: number[]) => THREE.Vector3[];
 /** What the action view needs to know: see KIT in views/action.ts. */
-export const KIT = { Y, Z, slot, travel: 0.0455, rise: ARM * SWING * K, caught: 0.7, lift, solids, shared, metal: 'String', frameOf: (on: string, press: number, h: number, damp: number) => frameOf(on as Rides, press, h, damp),
+export const KIT = { Y, Z, slot, travel: DIP, rise: ARM * SWING * K, caught: 0.7, lift, solids, shared, metal: 'String', frameOf: (on: string, press: number, h: number, damp: number) => frameOf(on as Rides, press, h, damp),
   near: ['String', 'Hammer felt', 'Hammer core', 'Hammer shank', 'Knuckle', 'Jack', 'Repetition lever', 'Damper felt', 'Damper head', 'Backcheck'], core: ['Key', 'Wippen', 'Capstan', 'Balance pin'], rest: ['Damper lever', 'Damper wire', 'Hammer rail', 'Let-off button', 'Hammer flange', 'Wippen rail', 'Plate', 'Repetition spring', 'Front pin'], behind: ['Keybed', 'Key frame', 'Rail bracket', 'Hammer rail', 'Let-off rail'], plain: 'Rail bracket',
   view: (_: number, close: boolean, box: Box) => close ? box([-0.1, 0.1], [-110, 170], [62, 250]) : box([-0.12, 0.12], [-190, FRONT], [-30, 250]), from: [[0.95, 0.2, 0.27], [0.92, 0.24, 0.3], [0.66, 0.31, 0.68]] };
 export { FALL, TAIL };

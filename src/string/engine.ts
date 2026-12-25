@@ -5,8 +5,8 @@ export { GrandEngine as Engine, KEYS, LOW, MODES, hammerSpeed, strings, type Ev 
 export type Voicing = GrandVoicing;
 export const STRING = true as boolean, REED = false as boolean, FACTORY = GRAND, BAR = MODES, hears = (_: number) => 0;
 
-/** The five parts of the harp: single and double wrapped strings over the bass bridge, then three runs of plain ones. */
-export const BASS = 26, ZONE_ENDS = [8, BASS, 44, 65, KEYS];
+/** The struts of the plate part the strings into five runs: the wrapped ones over the bass bridge, then four of plain wire. */
+export const BASS = 20, SECTIONS = [BASS, 35, 53, 71, KEYS], ZONE_ENDS = SECTIONS;
 export const zoneOf = (midi: number) => { const z = ZONE_ENDS.findIndex(e => midi - LOW < e); return z < 0 ? 4 : z; };
 export const pitch = (i: number, n: number) => n * strings[i].f0 * Math.sqrt(1 + strings[i].B * n * n);
 const LINE = 17, eight = (f: (m: number) => number) => Array.from({ length: MODES }, (_, m) => f(m));
