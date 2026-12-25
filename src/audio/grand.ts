@@ -114,11 +114,13 @@ export class GrandEngine {
     if (this.live[i] && this.strikes[i]) { const e = room.again; for (let j = 0; j < this.q[i].length; j++) { this.q[i][j] *= e; this.p[i][j] *= e; } } // a hammer landing on ringing strings stops some of what they were doing
     this.held[i] = 1; this.live[i] = 1; this.landed[i] = -1; this.strikes[i]++; this.velocity[i] = v; this.force[i] = 0; this.struck[i] = this.time; this.top[i] = this.notes[i].P;
     // How the measured piano's tone at this strength differs from what the hammer alone gives: level, slope and bend over the overtones, dB.
-    const mix = between(v), touch = strings[i].touch, [c0, c1, c2] = [0, 1, 2].map(k => mix(touch.map(t => t[k]))), tone = this.tone[i]; for (let j = 0; j < tone.length; j++) { const x = Math.min(TILT, Math.log2(j + 1)); tone[j] = 10 ** ((c0 + c1 * x + c2 * x * x) / 20); if (this.sound?.edge) tone[j] *= 10 ** (curve(this.sound.edge, this.sound.hz, this.notes[i].w[j] / TAU) * (v * 127 - 64) / 400); }
+    const mix = between(v), touch = strings[i].touch, [c0, c1, c2] = [0, 1, 2].map(k => mix(touch.map(t => t[k]))), tone = this.tone[i], bite = this.bite(i); for (let j = 0; j < tone.length; j++) { const x = Math.min(TILT, Math.log2(j + 1)); tone[j] = 10 ** ((c0 + c1 * x + c2 * x * x) / 20); if (bite) tone[j] *= 10 ** (curve(bite, this.sound!.hz, this.notes[i].w[j] / TAU) * (v * 127 - 64) / 400); }
     const K0 = room.modes.length, hard = (hammerSpeed(v) / 3) ** 0.6, bands = Array.from({ length: 12 }, (_, b) => hard * mix(room.knock.map((_, k) => this.weigh(i, b, k)))); for (let m = 0; m < K0; m++) this.weight[i * K0 + m] = bands[room.modes[m][5]];
     this.hq[i].fill(0); this.hp[i].fill(0); this.hx[i] = 0; this.hv[i] = hammerSpeed(v) * (1 + 0.02 * wobble(i * 131 + this.strikes[i], 9)); this.contact[i] = 1; this.apart[i] = 0; this.focus = i;
     const [at, n, peak] = room.press; this.thuds.push({ at: this.clock + Math.round(this.sr * at * (1.4 - v)), n: Math.round(this.sr * n), peak: peak * v ** 1.6 });
   }
+  /** How much brighter this key gets on the recording as it is played harder. */
+  private bite(i: number) { const s = this.sound, E = s?.edges; if (!E) return s?.edge; const x = Math.min(E.length - 1.0001, Math.max(0, (i + LOW - 36) / 12)), a = Math.floor(x); return E[a].map((y, k) => y + (E[a + 1][k] - y) * (x - a)); }
   up(key: number) {
     const i = key - LOW; if (i < 0 || i >= KEYS || !this.held[i]) return; this.held[i] = 0; if (this.pedalAt <= 0.5) this.landed[i] = this.clock;
     const [n, peak] = room.lift; this.thuds.push({ at: this.clock + Math.round(this.sr * 0.012), n: Math.round(this.sr * n), peak: peak * (0.5 + 0.5 * this.velocity[i]) });
@@ -151,7 +153,7 @@ export class GrandEngine {
   private ring(i: number, a: number, b: number) {
     const N = this.notes[i], q = this.q[i], p = this.p[i], { c, s, share, lv, lu, rv, ru, w } = N, { ram, pick, mono } = this; let hush = 1, n = 0, last = 0;
     const since = this.landed[i] >= 0 && !this.held[i] && this.pedalAt <= 0.5 && i + LOW < UNDAMPED ? (this.clock + a - this.landed[i]) / this.sr : -1;
-    const [D0, D1, tau, tilt] = this.sound ? [room.damper[0] * this.sound.damper, room.damper[1] * this.sound.damper, room.damper[2], room.damper[3]] : room.damper, lean = since < 0 ? 0 : (1 + 1.6 * i / (UNDAMPED - LOW)) * (D1 + D0 * Math.exp(-since / tau)) / this.sr;
+    const [D0, D1, tau, tilt] = this.sound?.dampers ?? (this.sound ? [room.damper[0] * this.sound.damper, room.damper[1] * this.sound.damper, room.damper[2], room.damper[3]] : room.damper), lean = since < 0 ? 0 : (1 + 1.6 * i / (UNDAMPED - LOW)) * (D1 + D0 * Math.exp(-since / tau)) / this.sr;
     for (let j = 0, P = this.top[i]; j < P; j++) {
       if (since >= 0) hush = Math.exp(-lean * (1 + tilt * j)); let any = false;
       for (let y = 0; y < WAYS; y++) {
