@@ -1,0 +1,68 @@
+// The room, the knock of the hammers and the tape's own noise, all made from a sound's curves when it is chosen.
+import { FFT } from './fft.ts'; import { curve, type Sound } from './sound.ts';
+const TAU = Math.PI * 2, B = 128, HEAD = 32, T = 2048, STEP = T / B;
+/** One channel through one long echo pattern: short blocks for the start, so nothing is late, and long ones for the rest, their work spread out evenly. */
+export class Line {
+  private hr: Float64Array[] = []; private hi: Float64Array[] = []; private xr: Float64Array[] = []; private xi: Float64Array[] = []; private Hr: Float64Array[] = []; private Hi: Float64Array[] = []; private Xr: Float64Array[] = []; private Xi: Float64Array[] = [];
+  private past = new Float64Array(B * 2); private long = new Float64Array(T * 2); private Sr = new Float64Array(T * 2); private Si = new Float64Array(T * 2); private out = new Float64Array(T); private at = 0; private AT = 0; private step = 0; private r = new Float64Array(B * 2); private i = new Float64Array(B * 2);
+  constructor(ir: Float64Array, private small: FFT, private big: FFT) {
+    const cut = (from: number, len: number, f: FFT) => { const r = new Float64Array(len * 2), i = new Float64Array(len * 2); r.set(ir.subarray(from, Math.min(ir.length, from + len))); f.run(r, i, -1); return [r, i]; };
+    for (let k = 0; k < HEAD; k++) { const [r, i] = cut(Math.min(ir.length, k * B), B, small); this.hr.push(r); this.hi.push(i); this.xr.push(new Float64Array(B * 2)); this.xi.push(new Float64Array(B * 2)); }
+    for (let a = HEAD * B; a < ir.length; a += T) { const [r, i] = cut(a, T, big); this.Hr.push(r); this.Hi.push(i); this.Xr.push(new Float64Array(T * 2)); this.Xi.push(new Float64Array(T * 2)); }
+  }
+  /** Adds the echo of a block of 128 to it. */
+  run(x: Float64Array) {
+    const { past, r, i, small, big, step } = this, L = B * 2; past.copyWithin(0, B); past.set(x, B); const a = this.xr[this.at], b = this.xi[this.at]; a.set(past); b.fill(0); small.run(a, b, -1); r.fill(0); i.fill(0);
+    for (let k = 0; k < HEAD; k++) { const j = (this.at - k + HEAD) % HEAD, p = this.xr[j], q = this.xi[j], u = this.hr[k], v = this.hi[k]; for (let z = 0; z <= B; z++) { r[z] += p[z] * u[z] - q[z] * v[z]; i[z] += p[z] * v[z] + q[z] * u[z]; } }
+    for (let z = 1; z < B; z++) { r[L - z] = r[z]; i[L - z] = -i[z]; } small.run(r, i, 1); this.at = (this.at + 1) % HEAD; const K = this.Hr.length;
+    this.long.set(x, T + step * B); const o = step * B; for (let z = 0; z < B; z++) x[z] = r[B + z] / L + this.out[o + z];
+    if (K) { // one sixteenth of the long echo's sums
+      const from = Math.floor(K * step / STEP), to = Math.floor(K * (step + 1) / STEP), { Sr, Si } = this; for (let k = from; k < to; k++) { const j = (this.AT - 1 - k + 2 * K) % K, p = this.Xr[j], q = this.Xi[j], u = this.Hr[k], v = this.Hi[k]; for (let z = 0; z <= T; z++) { Sr[z] += p[z] * u[z] - q[z] * v[z]; Si[z] += p[z] * v[z] + q[z] * u[z]; } }
+      if (step === STEP - 1) {
+        for (let z = 1; z < T; z++) { Sr[2 * T - z] = Sr[z]; Si[2 * T - z] = -Si[z]; } big.run(Sr, Si, 1); for (let z = 0; z < T; z++) this.out[z] = Sr[T + z] / (2 * T); Sr.fill(0); Si.fill(0);
+        const p = this.Xr[this.AT], q = this.Xi[this.AT]; p.set(this.long); q.fill(0); big.run(p, q, -1); this.AT = (this.AT + 1) % K;
+      }
+    }
+    if (step === STEP - 1) this.long.copyWithin(0, T); this.step = (step + 1) % STEP;
+  }
+}
+const random = (s: number) => () => { s = s + 0x6d2b79f5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+/** Two ears of noise, each with its own level for every frequency between two bounds. A long transform's real and imaginary parts carry one ear each. */
+const noise = (f: FFT, sr: number, rnd: () => number, lo: number, hi: number, level: (f: number, e: number) => number): [Float64Array, Float64Array] => {
+  const n = f.n, r = new Float64Array(n), i = new Float64Array(n);
+  for (let k = Math.max(1, Math.ceil(lo * n / sr)), end = Math.min(n / 2, Math.floor(hi * n / sr) + 1); k < end; k++) {
+    const a = level(k * sr / n, 0), b = level(k * sr / n, 1), p = rnd() * TAU, q = rnd() * TAU, x = a * Math.cos(p), y = a * Math.sin(p), u = b * Math.cos(q), v = b * Math.sin(q);
+    r[k] = x - v; i[k] = y + u; r[n - k] = x + v; i[n - k] = u - y;
+  }
+  f.run(r, i, 1); return [r, i];
+};
+/** What a room needs worked out before it can play: the echo for each ear, the knocks by kind and third of the keyboard, the tape's noise. */
+export type Made = { echo: [Float64Array, Float64Array]; knocks: [Float32Array, Float32Array][][]; hiss: [Float32Array, Float32Array] };
+export function make(s: Pick<Sound, 'hz' | 'wide' | 'room' | 'knock' | 'floor'>, sr: number): Made {
+  const n = 1 << 17, N = 16384, long = new FFT(n), short = new FFT(N), W2 = (8192 / 4) ** 2 * (sr / 48000) ** 2; // the fit measured with a Hann window of 8192 at 48 kHz, whose sum is half its length
+  const S = 2 ** 0.4, bands = Array.from({ length: 25 }, (_, k) => 28 * S ** k).filter(f => f < sr * 0.46), end = bands.length - 1, lo = (k: number) => k ? bands[k] / S : 0, hi = (k: number) => k < end ? bands[k] * S : sr / 2;
+  const hump = (f: number, k: number) => { const x = Math.log2(f / bands[0]) / 0.4 - k; return k === 0 && x < 0 || k === end && x > 0 ? 1 : Math.abs(x) < 1 ? Math.cos(Math.PI / 2 * x) : 0; };
+  const len = Math.round(Math.min(n / sr, 3.2) * sr), echo: Made['echo'] = [new Float64Array(len), new Float64Array(len)];
+  bands.forEach((c, k) => { const x = noise(long, sr, random(k), lo(k), hi(k), f => hump(f, k) / Math.sqrt(n)); // white at one per sample over the whole range
+    for (const t of s.room) { const w = 10 ** (curve(t.level, s.wide, c) / 10), d = 6.9 / curve(t.seconds, s.wide, c) / sr, m = Math.exp(-d); for (const e of [0, 1]) { const o = echo[e], y = x[e]; for (let z = 0, a = Math.sqrt(w * 2 * d); z < len && a > 1e-8; z++, a *= m) o[z] += y[z] * a; } } });
+  const knocks = s.knock.map((K, kind) => K.level.map((l, third) => { const o: [Float32Array, Float32Array] = [new Float32Array(N), new Float32Array(N)]; bands.forEach((c, k) => { const d = curve(K.fade, s.wide, c) / sr, m = Math.exp(-d), g = Math.sqrt(W2 * 2 * d / N), x = noise(short, sr, random(7000 + kind * 1000 + third * 100 + k), lo(k), hi(k), (f, e) => hump(f, k) * 10 ** (curve(l[e], s.hz, f) / 20) * g); for (const e of [0, 1]) for (let z = 0, a = 1; z < N && a > 1e-6; z++, a *= m) o[e][z] += x[e][z] * a * Math.min(1, z / 40); }); return o; }));
+  const w2 = 8192 * 0.375, [a, b] = noise(new FFT(n * 2), sr, random(9000), 20, sr / 2, (f, e) => 10 ** (curve(s.floor[e], s.hz, f) / 20) * Math.sqrt(W2 / w2 / (n * 2)));
+  return { echo, knocks, hiss: [Float32Array.from(a), Float32Array.from(b)] };
+}
+export class Room {
+  private lines: [Line, Line]; private knocks: Made['knocks']; private hiss: [Float32Array, Float32Array]; private hat = 0; private still = 0; private blows: { at: number; z: number; kind: number; g: number }[] = []; private clock = 0; private inL = new Float64Array(B); private inR = new Float64Array(B); private outL = new Float64Array(B); private outR = new Float64Array(B); private fill = 0; /** Tape noise, room and knock against the recording's. `rest`: seconds after the last note before the tape stops, for playing by hand. */ noise = 1; wet = 1; knock = 1; rest = Infinity; private hum = 1;
+  constructor(readonly s: Pick<Sound, 'hz' | 'wide' | 'room' | 'knock' | 'floor'>, private sr: number, made = make(s, sr)) { const small = new FFT(B * 2), big = new FFT(T * 2); this.lines = [new Line(made.echo[0], small, big), new Line(made.echo[1], small, big)]; this.knocks = made.knocks; this.hiss = made.hiss; }
+  blow(at: number, key: number, v: number, much = 1) { this.still = 0; const x = Math.min(2, key / 29), z = Math.floor(x); this.s.knock.forEach((k, kind) => this.blows.push({ at, z, kind, g: Math.pow(v / 64, k.power) * much })); }
+  hush() { this.blows = []; }
+  /** The strings' sound in, what the tape holds out. 128 samples late when blocks are uneven. */
+  run(L: Float64Array, R: Float64Array, out: Float32Array, out2: Float32Array, at: number, n: number) {
+    for (const b of this.blows) { const [p, q] = this.knocks[b.kind][Math.min(b.z, 2)], g = b.g * this.knock; for (let x = Math.max(0, b.at - this.clock); x < n; x++) { const z = this.clock + x - b.at; if (z >= p.length) break; L[x] += p[z] * g; R[x] += q[z] * g; } }
+    this.blows = this.blows.filter(b => b.at + 16384 > this.clock + n); const { inL, inR, outL, outR, hiss: [h, k] } = this, H = h.length;
+    this.still += n / this.sr; const hum = (this.hum += ((this.still < this.rest ? 1 : 0) - this.hum) * (this.rest === Infinity ? 1 : 1 - Math.exp(-n / this.sr / (this.still < this.rest ? 0.05 : 1.2)))) * this.noise;
+    for (let x = 0; x < n; x++) {
+      out[at + x] = outL[this.fill] + h[this.hat] * hum; out2[at + x] = outR[this.fill] + k[this.hat] * hum; this.hat = this.hat + 1 === H ? 0 : this.hat + 1; inL[this.fill] = L[x]; inR[this.fill] = R[x];
+      if (++this.fill === B) { this.fill = 0; outL.set(inL); outR.set(inR); this.lines[0].run(inL); this.lines[1].run(inR); for (let z = 0; z < B; z++) { outL[z] += inL[z] * this.wet; outR[z] += inR[z] * this.wet; } }
+    }
+    this.clock += n;
+  }
+}

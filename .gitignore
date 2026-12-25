@@ -3,3 +3,4 @@ dist
 .vercel
 out
 .env*
+static/takes

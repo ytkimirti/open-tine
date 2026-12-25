@@ -27,5 +27,11 @@ export class GrandFX {
     }
     this.wet = wet; this.level = Math.max(peak / 2, this.level * Math.exp(-n / (sr * 0.12)));
   }
+  /** After a recorded sound, which has its own room and tape: only the tone controls and the volume. */
+  after(L: Float32Array, R: Float32Array, at: number, n: number) {
+    this.glide(n); const { now, sr, lo, hi } = this, kb = 1 - Math.exp(-Math.PI * 2 * 180 / sr), kt = 1 - Math.exp(-Math.PI * 2 * 3200 / sr), b = 10 ** (now.bass * 9 / 20) - 1, t = 10 ** (now.treble * 9 / 20) - 1, g = now.volume / 0.8; let peak = 0;
+    for (const [e, y] of [L, R].entries()) for (let x = at; x < at + n; x++) { const v = y[x]; lo[e] += (v - lo[e]) * kb; hi[e] += (v - hi[e]) * kt; const z = (v + lo[e] * b + (v - hi[e]) * t) * g, a = Math.abs(z); y[x] = a < 0.9 ? z : Math.sign(z) * (0.9 + 0.1 * Math.tanh((a - 0.9) * 10)); if (a > peak) peak = a; }
+    this.level = Math.max(peak, this.level * Math.exp(-n / (sr * 0.12)));
+  }
   private v = new Float64Array(8);
 }

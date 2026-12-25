@@ -1,0 +1,24 @@
+// A sound: what makes one recorded piano, in one room, on one tape, differ from the measured grand. Only numbers, no audio.
+export type Sound = {
+  name: string;
+  /** Per key from A0: tuning in cents, and stiffness in doublings. */
+  cents: number[]; stiff: number[];
+  /** Per key and overtone: level for the left and right microphone in dB, how much faster the quick and slow fades are (doublings), and the right microphone's phase in radians (null where the recording did not say). */
+  level: [number, number][][]; quick: number[][]; slow: number[][]; phase: (number | null)[][];
+  /** Felt hardness, and how the strength of a key press maps onto the hammer: at 64, and how much it spreads. */
+  hard: number; touch: [number, number]; damper: number;
+  /** Curves over frequency: `hz` holds the first and last knot, evenly spaced in pitch. */
+  hz: [number, number]; wide: [number, number];
+  /** The blow itself, a slow thump and a quick tick: level per third of the keyboard and ear, fade per second, and how it grows with strength. */
+  knock: { level: [number[], number[]][]; fade: number[]; power: number }[];
+  /** Per key, how far its strings have drifted apart against the measured grand's. */
+  drift: number[];
+  room: { level: number[]; seconds: number[] }[];
+  floor: [number[], number[]];
+  /** The microphones' and tape's tone for each ear, dB: what the piano's body and its rods are heard through. */
+  tone: [number[], number[]];
+  /** How much more or less than the measured grand's its open strings ring along, dB. */
+  along: number[];
+};
+/** Value of a curve at a frequency. */
+export const curve = (k: number[], [a, b]: [number, number], f: number) => { const x = Math.min(k.length - 1.0001, Math.max(0, Math.log(f / a) / Math.log(b / a) * (k.length - 1))), i = Math.floor(x); return k[i] + (k[i + 1] - k[i]) * (x - i); };

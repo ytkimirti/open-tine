@@ -12,7 +12,7 @@
 </head>
 <body data-view="piano">
 <header>
-  <div class="name"><button id="brand" aria-label="Open String, back to the piano"><svg viewBox="0 0 40 30" aria-hidden="true"><path d="M2 5h36" stroke="#d8452f"/><path d="M2 10h31" stroke="#f0842f"/><path d="M2 15h25" stroke="#f2bf4a"/><path d="M2 20h18" stroke="#45b3a2"/><path d="M2 25h11" stroke="#6f9be8"/></svg><span>Open String</span></button><nav class="kind" aria-label="Instrument"><a href="../index.html">Tine</a><a href="../reed/index.html">Reed</a><a aria-current="page">String</a></nav></div>
+  <div class="name"><button id="brand" aria-label="Open String, back to the piano"><svg viewBox="0 0 40 30" aria-hidden="true"><path d="M2 5h36" stroke="#d8452f"/><path d="M2 10h31" stroke="#f0842f"/><path d="M2 15h25" stroke="#f2bf4a"/><path d="M2 20h18" stroke="#45b3a2"/><path d="M2 25h11" stroke="#6f9be8"/></svg><span>Open String</span></button><label class="pick" id="which"><span>Instrument</span><select id="sound"></select></label></div>
   <nav id="views" aria-label="Views"><button data-go="piano" aria-pressed="true">Piano</button><button data-go="action">Action</button><button data-go="harp">Strings</button><button data-go="pickup">Overtones</button><button data-go="score">Score</button></nav>
   <div class="tools"><button id="midi">Connect MIDI</button><button id="rigButton" aria-expanded="false" aria-controls="rig">Sound</button><button id="about" aria-haspopup="dialog">About</button></div>
 </header>
@@ -44,7 +44,7 @@
   <div class="volume"><label>Volume <input id="volume" type="range" min="0" max="100" value="80"></label></div>
 </footer>
 <section id="pieces" class="pop" aria-label="Setlist" hidden><h2>Setlist</h2><ol></ol><button id="import">Open a MIDI file</button><input id="file" type="file" accept=".mid,.midi,audio/midi" hidden></section>
-<section id="rig" aria-label="Sound" hidden><div class="head"><h2>Sound</h2><button data-close aria-label="Close sound panel"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="presets"></div><div id="knobs"></div><div class="row"><button id="export">Save as WAV</button><button id="reset">Reset sound</button></div></section>
+<section id="rig" aria-label="Sound" hidden><div class="head"><h2>Sound</h2><button data-close aria-label="Close sound panel"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><p id="soundNote" hidden></p><div id="presets"></div><div id="knobs"></div><div id="knobs2" hidden></div><div class="row"><button id="export">Save as WAV</button><button id="reset">Reset sound</button></div></section>
 <dialog id="info"><button data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <h2>Open String</h2><p>A grand piano with all 88 keys. A felt hammer hits one, two or three steel strings, and a wooden soundboard turns their ringing into sound. Every sound is made live by a physical model, with no recorded samples.</p>
   <h3>Play</h3><table><tr><td><kbd>A</kbd> to <kbd>K</kbd></td><td>White keys, with <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> for the sharps</td></tr><tr><td><kbd>Z</kbd> <kbd>X</kbd></td><td>Octave down, octave up</td></tr><tr><td><kbd>Shift</kbd></td><td>Sustain pedal</td></tr><tr><td><kbd>Space</kbd></td><td>Play or pause</td></tr></table><p>You can also click the 3D keys, connect a MIDI keyboard, or drop a MIDI file on the page.</p>

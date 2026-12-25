@@ -10,9 +10,9 @@ export async function build(minify = true) {
   await rm(dist, { recursive: true, force: true }); const v = Date.now().toString(36);
   await Promise.all((['tine', 'reed', 'string'] as const).map(async kind => {
     const out = kind === 'tine' ? dist : `${dist}/${kind}`; await mkdir(out, { recursive: true });
-    const r = await Bun.build({ entrypoints: ['src/main.ts', 'src/audio/worklet.ts', 'src/audio/export-worker.ts'].map(f => root + f), outdir: out, naming: '[name].js', target: 'browser', minify, sourcemap: minify ? 'none' : 'inline', format: 'esm', plugins: kind === 'string' ? [strings] : [], define: { 'process.env.INSTRUMENT': JSON.stringify(kind) } });
+    const r = await Bun.build({ entrypoints: ['src/main.ts', 'src/audio/worklet.ts', 'src/audio/export-worker.ts', 'src/match/room-worker.ts'].map(f => root + f), outdir: out, naming: '[name].js', target: 'browser', minify, sourcemap: minify ? 'none' : 'inline', format: 'esm', plugins: kind === 'string' ? [strings] : [], define: { 'process.env.INSTRUMENT': JSON.stringify(kind) } });
     if (!r.success) { console.error(r.logs.join('\n')); throw new Error('build failed'); }
-    for (const f of await readdir(root + 'static')) if (!f.endsWith('.html')) await cp(root + 'static/' + f, `${out}/${f}`);
+    for (const f of await readdir(root + 'static')) if (!f.endsWith('.html')) await cp(root + 'static/' + f, `${out}/${f}`, { recursive: true });
     for (const [a, b] of FONTS) await cp(root + 'node_modules/' + a, `${out}/${b}`);
     await Bun.write(out + '/index.html', (await Bun.file(root + 'static/' + PAGES[kind]).text()).replaceAll('?v=dev', '?v=' + v));
   }));

@@ -1,0 +1,15 @@
+// The sounds you can pick, for every instrument. The measured pianos are built in; the recorded ones are files of numbers, fetched when chosen.
+import type { Sound } from './sound.ts'; import type { KeySound } from './keys.ts';
+export type AnySound = Sound | KeySound; export type Kind = 'tine' | 'reed' | 'string';
+export type Pick = { id: string; kind: Kind; name: string; note: string };
+/** Where each instrument's page is, and the name of its own sound. */
+export const KINDS: Record<Kind, { page: string; group: string; own: string; note: string }> = {
+  string: { page: 'string/', group: 'Piano', own: 'Concert grand', note: 'The measured concert grand, as it is.' },
+  tine: { page: '', group: 'Rhodes', own: 'Tine piano', note: 'The measured tine piano, as it is.' },
+  reed: { page: 'reed/', group: 'Wurlitzer', own: 'Reed piano', note: 'The measured reed piano, as it is.' },
+};
+export const SOUNDS: Pick[] = [
+  { id: 'evans-alone', kind: 'string', name: 'Bill Evans, Alone', note: 'Matched to “A Time for Love”, 1968.' },
+];
+const files = new Map<string, Promise<AnySound>>();
+export const fetchSound = (id: string, v = '') => { let f = files.get(id); if (!f) files.set(id, f = fetch(`sounds/${id}.json${v}`).then(r => { if (!r.ok) throw new Error('That sound could not be loaded.'); return r.json() as Promise<AnySound>; })); f.catch(() => files.delete(id)); return f; };
