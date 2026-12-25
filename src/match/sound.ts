@@ -7,6 +7,8 @@ export type Sound = {
   level: [number, number][][]; quick: number[][]; slow: number[][]; phase: (number | null)[][];
   /** Felt hardness, and how the strength of a key press maps onto the hammer: at 64, and how much it spreads. */
   hard: number; touch: [number, number]; damper: number;
+  /** How the dampers stop a string, in place of the measured grand's: extra fade per second at first, for good, how long the first lasts, and more for each overtone. */
+  dampers?: [number, number, number, number];
   /** Curves over frequency: `hz` holds the first and last knot, evenly spaced in pitch. */
   hz: [number, number]; wide: [number, number];
   /** The blow itself, a slow thump and a quick tick: level per third of the keyboard and ear, fade per second, and how it grows with strength. */
@@ -14,6 +16,8 @@ export type Sound = {
   /** Per key, how far its strings have drifted apart against the measured grand's. */
   drift: number[];
   room: { level: number[]; seconds: number[] }[];
+  /** How long the piano's body and the nearest walls take to pass a sound on, ms over frequency: a blow builds up instead of being there at once. */
+  bloom?: number[];
   floor: [number[], number[]];
   /** Tape noise that rides on the music: level against it in dB, and how far it spreads around every overtone, Hz. */
   grain?: [number, number] | null;
@@ -27,6 +31,8 @@ export type Sound = {
   tone: [number[], number[]];
   /** How much brighter it gets as it is played harder than the measured grand does: dB for 20 steps of strength, over frequency. */
   edge?: number[];
+  /** The same for five parts of the keyboard, an octave apart from C2 up. */
+  edges?: number[][];
   /** How much more or less than the measured grand's its open strings ring along, dB. */
   along: number[];
 };

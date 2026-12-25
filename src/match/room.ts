@@ -36,23 +36,41 @@ const noise = (f: FFT, sr: number, rnd: () => number, lo: number, hi: number, le
   }
   f.run(r, i, 1); return [r, i];
 };
+/** How a knock grows with strength. A record rarely goes past 90, and a steep climb must not run on from there. */
+export const grow = (v: number, power: number) => power > 3 && v > 90 ? (90 / 64) ** power * (v / 90) ** 2 : (v / 64) ** power;
+/** A short burst that colours nothing but arrives over a while: noise that fades within the given milliseconds, reworked until every frequency passes at full strength. */
+export function bloom(ms: number[], wide: [number, number], sr: number, n = 4096) {
+  const f = new FFT(n), h = new Float64Array(n), r = new Float64Array(n), i = new Float64Array(n), rnd = random(77), S = 2 ** 0.5, end = Math.ceil(Math.log2(sr * 0.46 / 50) * 2);
+  for (let k = 0; k <= end; k++) {
+    const c = 50 * S ** k, d = 500 / Math.max(0.05, curve(ms, wide, c)) / sr; r.fill(0); i.fill(0);
+    for (let q = 1; q < n / 2; q++) { const x = Math.log2(q * sr / n / 50) * 2 - k, g = k === 0 && x < 0 || k === end && x > 0 ? 1 : Math.abs(x) < 1 ? Math.cos(Math.PI / 2 * x) : 0; if (g) { const p = rnd() * TAU; r[q] = r[n - q] = g * Math.cos(p); i[q] = g * Math.sin(p); i[n - q] = -i[q]; } }
+    f.run(r, i, 1); for (let z = 0, a = Math.sqrt(2 * d); z < n / 2; z++) h[z] += r[z] * a * Math.exp(-z * d);
+  }
+  const loud = Array.from({ length: n / 64 }, (_, b) => Math.exp(-b * 64 * 500 / Math.max(...ms) / sr / 1.5));
+  for (let t = 0; t < 80; t++) {
+    r.set(h); i.fill(0); f.run(r, i, -1); for (let q = 0; q < n; q++) { const a = Math.hypot(r[q], i[q]) || 1; r[q] /= a; i[q] /= a; }
+    f.run(r, i, 1); for (let z = 0; z < n; z++) h[z] = z < n / 2 ? r[z] / n * Math.min(1, 1.5 * loud[z >> 6]) : 0;
+  }
+  return h.subarray(0, n / 2);
+}
 /** What a room needs worked out before it can play: the echo for each ear, the knocks by kind and third of the keyboard, the tape's noise. */
 export type Made = { echo: [Float64Array, Float64Array]; knocks: [Float32Array, Float32Array][][]; hiss: [Float32Array, Float32Array] };
-export function make(s: Pick<Sound, 'hz' | 'wide' | 'room' | 'knock' | 'floor' | 'grain' | 'top' | 'alike'>, sr: number): Made {
+export function make(s: Pick<Sound, 'hz' | 'wide' | 'room' | 'knock' | 'floor' | 'grain' | 'top' | 'alike' | 'bloom'>, sr: number): Made {
   const n = 1 << 17, N = 16384, long = new FFT(n), short = new FFT(N), W2 = (8192 / 4) ** 2 * (sr / 48000) ** 2; // the fit measured with a Hann window of 8192 at 48 kHz, whose sum is half its length
   const S = 2 ** 0.4, bands = Array.from({ length: 25 }, (_, k) => 28 * S ** k).filter(f => f < sr * 0.46), end = bands.length - 1, lo = (k: number) => k ? bands[k] / S : 0, hi = (k: number) => k < end ? bands[k] * S : sr / 2;
   const hump = (f: number, k: number) => { const x = Math.log2(f / bands[0]) / 0.4 - k; return k === 0 && x < 0 || k === end && x > 0 ? 1 : Math.abs(x) < 1 ? Math.cos(Math.PI / 2 * x) : 0; };
   const len = Math.round(Math.min(n / sr, 3.2) * sr), echo: Made['echo'] = [new Float64Array(len), new Float64Array(len)];
   bands.forEach((c, k) => { const x = noise(long, sr, random(k), lo(k), hi(k), f => hump(f, k) / Math.sqrt(n)); if (s.alike) for (let z = 0, q = s.alike, u = Math.sqrt(1 - q * q); z < len; z++) x[1][z] = x[0][z] * q + x[1][z] * u; // white at one per sample over the whole range
     for (const t of s.room) { const w = 10 ** (curve(t.level, s.wide, c) / 10), d = 6.9 / curve(t.seconds, s.wide, c) / sr, m = Math.exp(-d); for (const e of [0, 1]) { const o = echo[e], y = x[e]; for (let z = 0, a = Math.sqrt(w * 2 * d); z < len && a > 1e-8; z++, a *= m) o[z] += y[z] * a; } } });
-  const knocks = s.knock.map((K, kind) => K.level.map((l, third) => { const o: [Float32Array, Float32Array] = [new Float32Array(N), new Float32Array(N)]; bands.forEach((c, k) => { const d = curve(K.fade, s.wide, c) / sr, m = Math.exp(-d), g = Math.sqrt(W2 * 2 * d / N), rise = Math.max(30, sr * 1.2 / c), /* a low thump cannot start faster than its own swing */  x = noise(short, sr, random(7000 + kind * 1000 + third * 100 + k), lo(k), hi(k), (f, e) => hump(f, k) * 10 ** (curve(l[e], s.hz, f) / 20) * g * under(s.top, f)); for (const e of [0, 1]) for (let z = 0, a = 1; z < N && a > 1e-6; z++, a *= m) o[e][z] += x[e][z] * a * (z < rise ? 0.5 - 0.5 * Math.cos(Math.PI * z / rise) : 1); }); return o; }));
+  if (s.bloom) { const h = bloom(s.bloom, s.wide, sr); for (const o of echo) for (let z = 0; z < h.length; z++) o[z] += h[z]; } // what comes straight from the piano is part of the echo then
+  const knocks = s.knock.map((K, kind) => K.level.map((l, third) => { const o: [Float32Array, Float32Array] = [new Float32Array(N), new Float32Array(N)]; bands.forEach((c, k) => { const d = curve(K.fade, s.wide, c) / sr, m = Math.exp(-d), g = Math.sqrt(W2 * 2 * d / N), rise = Math.max(30, sr * 1.2 / c), /* a low thump cannot start faster than its own swing */  x = noise(short, sr, random(7000 + kind * 1000 + third * 100 + k), lo(k), hi(k), (f, e) => hump(f, k) * 10 ** (curve(l[e], s.hz, f) / 20) * g * under(s.top, f)); for (const e of [0, 1]) for (let z = 0, a = 1; z < N && a > 1e-6; z++, a *= m) o[e][z] += x[e][z] * a * (z < rise ? 0.5 - 0.5 * Math.cos(Math.PI * z / rise) : z > N - 2048 ? (N - z) / 2048 : 1); }); return o; }));
   const w2 = 8192 * 0.375, [a, b] = noise(new FFT(n * 2), sr, random(9000), 20, sr / 2, (f, e) => 10 ** (curve(s.floor[e], s.hz, f) / 20) * Math.sqrt(W2 / w2 / (n * 2)));
   return { echo, knocks, hiss: [Float32Array.from(a), Float32Array.from(b)] };
 }
 export class Room {
   private lines: [Line, Line]; private knocks: Made['knocks']; private hiss: [Float32Array, Float32Array]; private hat = 0; private still = 0; private dice = 1; private gl = [0, 0, 0]; private gr = [0, 0, 0]; private blows: { at: number; z: number; kind: number; g: number }[] = []; private clock = 0; private inL = new Float64Array(B); private inR = new Float64Array(B); private outL = new Float64Array(B); private outR = new Float64Array(B); private fill = 0; /** Tape noise, room and knock against the recording's. `rest`: seconds after the last note before the tape stops, for playing by hand. */ noise = 1; wet = 1; knock = 1; rest = Infinity; private hum = 1;
-  constructor(readonly s: Pick<Sound, 'hz' | 'wide' | 'room' | 'knock' | 'floor' | 'grain' | 'top' | 'alike'>, private sr: number, made = make(s, sr)) { const small = new FFT(B * 2), big = new FFT(T * 2); this.lines = [new Line(made.echo[0], small, big), new Line(made.echo[1], small, big)]; this.knocks = made.knocks; this.hiss = made.hiss; }
-  blow(at: number, key: number, v: number, much = 1) { this.still = 0; const x = Math.min(2, key / 29), z = Math.floor(x); this.s.knock.forEach((k, kind) => this.blows.push({ at, z, kind, g: Math.pow(v / 64, k.power) * much })); }
+  constructor(readonly s: Pick<Sound, 'hz' | 'wide' | 'room' | 'knock' | 'floor' | 'grain' | 'top' | 'alike' | 'bloom'>, private sr: number, made = make(s, sr)) { const small = new FFT(B * 2), big = new FFT(T * 2); this.lines = [new Line(made.echo[0], small, big), new Line(made.echo[1], small, big)]; this.knocks = made.knocks; this.hiss = made.hiss; }
+  blow(at: number, key: number, v: number, much = 1) { this.still = 0; const x = Math.min(2, key / 29), z = Math.floor(x); this.s.knock.forEach((k, kind) => this.blows.push({ at, z, kind, g: grow(v, k.power) * much })); }
   hush() { this.blows = []; }
   /** The strings' sound in, what the tape holds out. 128 samples late when blocks are uneven. */
   run(L: Float64Array, R: Float64Array, out: Float32Array, out2: Float32Array, at: number, n: number) {
@@ -62,7 +80,7 @@ export class Room {
     for (let x = 0; x < n; x++) {
       this.dice = Math.imul(this.dice, 1664525) + 1013904223 | 0; gl[0] += (this.dice / 2147483648 - gl[0]) * gk; gl[1] += (gl[0] - gl[1]) * far; gl[2] += (gl[1] - gl[2]) * far; this.dice = Math.imul(this.dice, 1664525) + 1013904223 | 0; gr[0] += (this.dice / 2147483648 - gr[0]) * gk; gr[1] += (gr[0] - gr[1]) * far; gr[2] += (gr[1] - gr[2]) * far;
       out[at + x] = outL[this.fill] * (1 + gl[2] * ga) + h[this.hat] * hum; out2[at + x] = outR[this.fill] * (1 + gr[2] * ga) + k[this.hat] * hum; this.hat = this.hat + 1 === H ? 0 : this.hat + 1; inL[this.fill] = L[x]; inR[this.fill] = R[x];
-      if (++this.fill === B) { this.fill = 0; outL.set(inL); outR.set(inR); this.lines[0].run(inL); this.lines[1].run(inR); for (let z = 0; z < B; z++) { outL[z] += inL[z] * this.wet; outR[z] += inR[z] * this.wet; } }
+      if (++this.fill === B) { this.fill = 0; outL.set(inL); outR.set(inR); this.lines[0].run(inL); this.lines[1].run(inR); const dry = this.s.bloom ? 0 : 1; for (let z = 0; z < B; z++) { outL[z] = outL[z] * dry + inL[z] * this.wet; outR[z] = outR[z] * dry + inR[z] * this.wet; } }
     }
     this.clock += n;
   }
