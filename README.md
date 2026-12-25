@@ -16,7 +16,7 @@ Inspired by [Open Grand](https://github.com/o-zhu/open_grand), which does this f
 
 ## Instruments
 
-The **Instrument** menu holds all three pianos, and versions of them matched to a record: the grand to Bill Evans’s “A Time for Love”, “Here’s That Rainy Day” and “Peace Piece” and to Keith Jarrett’s Köln Concert, the reed piano to the Wurlitzer in “For My Ladies”. A matched sound is a small file of numbers in `static/sounds` (tuning, the level and fade of every overtone, hammer, room, tape) that the same physical model plays with. It holds no audio.
+The **Instrument** menu holds all three pianos, and versions of them matched to a record: the grand to Bill Evans’s “A Time for Love”, “Here’s That Rainy Day” and “Peace Piece” and to Keith Jarrett’s Köln Concert and “Be My Love”, the reed piano to the Wurlitzer in “For My Ladies”. A matched sound is a small file of numbers in `static/sounds` (tuning, the level and fade of every overtone, hammer, room, tape) that the same physical model plays with. It holds no audio.
 
 ## Views
 
