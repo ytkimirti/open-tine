@@ -17,6 +17,8 @@ export type Sound = {
   floor: [number[], number[]];
   /** The microphones' and tape's tone for each ear, dB: what the piano's body and its rods are heard through. */
   tone: [number[], number[]];
+  /** How much brighter it gets as it is played harder than the measured grand does: dB for 20 steps of strength, over frequency. */
+  edge?: number[];
   /** How much more or less than the measured grand's its open strings ring along, dB. */
   along: number[];
 };

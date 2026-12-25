@@ -114,7 +114,7 @@ export class GrandEngine {
     if (this.live[i] && this.strikes[i]) { const e = room.again; for (let j = 0; j < this.q[i].length; j++) { this.q[i][j] *= e; this.p[i][j] *= e; } } // a hammer landing on ringing strings stops some of what they were doing
     this.held[i] = 1; this.live[i] = 1; this.landed[i] = -1; this.strikes[i]++; this.velocity[i] = v; this.force[i] = 0; this.struck[i] = this.time; this.top[i] = this.notes[i].P;
     // How the measured piano's tone at this strength differs from what the hammer alone gives: level, slope and bend over the overtones, dB.
-    const mix = between(v), touch = strings[i].touch, [c0, c1, c2] = [0, 1, 2].map(k => mix(touch.map(t => t[k]))), tone = this.tone[i]; for (let j = 0; j < tone.length; j++) { const x = Math.min(TILT, Math.log2(j + 1)); tone[j] = 10 ** ((c0 + c1 * x + c2 * x * x) / 20); }
+    const mix = between(v), touch = strings[i].touch, [c0, c1, c2] = [0, 1, 2].map(k => mix(touch.map(t => t[k]))), tone = this.tone[i]; for (let j = 0; j < tone.length; j++) { const x = Math.min(TILT, Math.log2(j + 1)); tone[j] = 10 ** ((c0 + c1 * x + c2 * x * x) / 20); if (this.sound?.edge) tone[j] *= 10 ** (curve(this.sound.edge, this.sound.hz, this.notes[i].w[j] / TAU) * (v * 127 - 64) / 400); }
     const K0 = room.modes.length, hard = (hammerSpeed(v) / 3) ** 0.6, bands = Array.from({ length: 12 }, (_, b) => hard * mix(room.knock.map((_, k) => this.weigh(i, b, k)))); for (let m = 0; m < K0; m++) this.weight[i * K0 + m] = bands[room.modes[m][5]];
     this.hq[i].fill(0); this.hp[i].fill(0); this.hx[i] = 0; this.hv[i] = hammerSpeed(v) * (1 + 0.02 * wobble(i * 131 + this.strikes[i], 9)); this.contact[i] = 1; this.apart[i] = 0; this.focus = i;
     const [at, n, peak] = room.press; this.thuds.push({ at: this.clock + Math.round(this.sr * at * (1.4 - v)), n: Math.round(this.sr * n), peak: peak * v ** 1.6 });
@@ -191,7 +191,7 @@ export class GrandEngine {
     // Keys, pedal and dampers: short pushes on the board.
     if (this.thuds.length) { for (const t of this.thuds) for (let x = Math.max(0, t.at - this.clock), e = Math.min(n, t.at + t.n - this.clock); x < e; x++) { this.seed = (this.seed * 1664525 + 1013904223) >>> 0; const y = Math.sin(Math.PI * (this.clock + x - t.at + 0.5) / t.n); brush[x] += t.peak * y * (1 + 0.5 * (this.seed / 2147483648 - 1)) / sr; this.boards = true; } this.thuds = this.thuds.filter(t => t.at + t.n > this.clock + n); }
     if (this.boards) {
-      let loud = 0; const amount = this.knock, mech = this.noise / 0.35;
+      let loud = 0; const amount = this.sound ? 0 : this.knock, mech = this.noise / 0.35;
       for (let k = 0; k < room.modes.length; k++) { const c = this.bc[k], s = this.bs[k], m = room.modes[k], T = this.toned, gl = m[2] * (T ? T[k * 2] : 1), gr = m[3] * (T ? T[k * 2 + 1] : 1), gb = m[4]; let u = this.bq[k], v = this.bp[k]; for (let x = 0; x < n; x++) { const z = u * c + v * s; v = v * c - u * s + inner[k * BLOCK + x] * amount + brush[x] * mech * gb; u = z; L[x] += u * gl; R[x] += u * gr; } this.bq[k] = u; this.bp[k] = v; inner.fill(0, k * BLOCK, k * BLOCK + n); loud += Math.abs(u) + Math.abs(v); }
       if (loud < 1e-9) { this.bq.fill(0); this.bp.fill(0); this.boards = false; }
     }

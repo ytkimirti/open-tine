@@ -3,7 +3,7 @@
 import { GrandEngine, GRAND, KEYS, LOW, MODES, hammerSpeed, strings, type GrandVoicing } from '../audio/grand.ts';
 export { GrandEngine as Engine, KEYS, LOW, MODES, hammerSpeed, strings, type Ev } from '../audio/grand.ts';
 export type Voicing = GrandVoicing;
-export const STRING = true as boolean, REED = false as boolean, FACTORY = GRAND, BAR = MODES, HEARS = 0;
+export const STRING = true as boolean, REED = false as boolean, FACTORY = GRAND, BAR = MODES, hears = (_: number) => 0;
 
 /** The five parts of the harp: single and double wrapped strings over the bass bridge, then three runs of plain ones. */
 export const BASS = 26, ZONE_ENDS = [8, BASS, 44, 65, KEYS];

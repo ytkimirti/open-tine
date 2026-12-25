@@ -1,6 +1,7 @@
-// Sets each pickup's trim so loudness is even from key to key, like a technician with a screwdriver.
+// Sets each reed's trim so loudness is even from key to key. The tine piano needs none: INSTRUMENT=reed bun tools/voice.ts
 import { Engine, KEYS, LOW, REED } from '../src/audio/engine.ts';
-const path = new URL(REED ? '../src/model/trim-reed.json' : '../src/model/trim.json', import.meta.url).pathname;
+if (!REED) { console.log('usage: INSTRUMENT=reed bun tools/voice.ts'); process.exit(1); }
+const path = new URL('../src/model/trim-reed.json', import.meta.url).pathname;
 const trim: number[] = [];
 const sr = 48000, n = sr * 0.5, L = new Float32Array(n), R = new Float32Array(n);
 for (let i = 0; i < KEYS; i++) {

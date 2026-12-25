@@ -1,5 +1,5 @@
 // Page side of the instrument: talks to the worklet and keeps a drawable copy of its state.
-import { BAR, FACTORY, HEARS, KEYS, LOW, MODES, STRING, tines, zoneOf, type Ev, type Voicing } from './engine.ts'; import { flat, type Rig } from './fx.ts'; import type { Msg } from './worklet.ts'; import { Host, hosted, type Settings } from './host.ts'; import type { Made } from '../match/room.ts'; import type { AnySound } from '../match/sounds.ts'; import { Motion, STATE } from '../scene/motion.ts';
+import { BAR, FACTORY, KEYS, LOW, MODES, STRING, tines, hears, zoneOf, type Ev, type Voicing } from './engine.ts'; import { flat, type Rig } from './fx.ts'; import type { Msg } from './worklet.ts'; import { Host, hosted, type Settings } from './host.ts'; import type { Made } from '../match/room.ts'; import type { AnySound } from '../match/sounds.ts'; import { Motion, STATE } from '../scene/motion.ts';
 const HEAD = 6;
 export class Player {
   ctx: AudioContext | null = null; node: { port: { postMessage: (m: Msg) => void } } | null = null; private host: Host | null = null; onsettings: ((s: Settings) => void) | null = null; private ages = new Float32Array(KEYS).fill(1e3); private queue: Msg[] = []; private starting: Promise<void> | null = null;
@@ -88,7 +88,7 @@ export class Player {
   /** Displacement of key i's tip in metres, tone bar included, `t` seconds after the last frame, ignoring decay. */
   tip(i: number, t: number) {
     let y = 0; const M = KEYS * MODES, T = tines[i];
-    for (let m = 0; m < MODES; m++) if (m !== 4 || STRING) { const o = i * MODES + m, w = 2 * Math.PI * T.f[m] * t; y += (m < BAR ? 1 : this.knock * HEARS) * (this.modes[o] * Math.cos(w) + this.modes[M + o] * Math.sin(w)); }
+    for (let m = 0; m < MODES; m++) if (m !== 4 || STRING) { const o = i * MODES + m, w = 2 * Math.PI * T.f[m] * t; y += (m < BAR ? 1 : this.knock * hears(i)) * (this.modes[o] * Math.cos(w) + this.modes[M + o] * Math.sin(w)); }
     return y;
   }
 }

@@ -1,10 +1,11 @@
+import { Finish } from '../match/finish.ts';
 // Preamp, stompboxes, cabinet and room, in the order you would plug them in.
 export type Rig = {
   volume: number; bass: number; treble: number; drive: number;
   vibrato: number; rate: number; phaser: number; chorus: number; echo: number; room: number; cabinet: number;
 };
 const REED = process.env.INSTRUMENT === 'reed';
-export const flat: Rig = REED ? { volume: 0.8, bass: 0, treble: 0, drive: 0.25, vibrato: 0.35, rate: 5.75, phaser: 0, chorus: 0, echo: 0, room: 0.22, cabinet: 0.8 } : { volume: 0.8, bass: 0, treble: 0, drive: 0.18, vibrato: 0, rate: 5, phaser: 0, chorus: 0, echo: 0, room: 0.24, cabinet: 0.7 };
+export const flat: Rig = REED ? { volume: 0.8, bass: 0, treble: 0, drive: 0.25, vibrato: 0.35, rate: 5.75, phaser: 0, chorus: 0, echo: 0, room: 0.22, cabinet: 0.8 } : { volume: 0.8, bass: 0, treble: 0, drive: 0.05, vibrato: 0, rate: 5, phaser: 0, chorus: 0, echo: 0, room: 0.14, cabinet: 0 };
 
 /** Loudspeakers as a microphone hears them: [kind, Hz, sharpness, dB]. Four twelve-inch speakers in a suitcase, or two small oval ones in the lid of the reed piano.
  *  Drawn after typical published response curves: cone resonance, the dip where the box takes over, break-up peaks at 2 to 4 kHz and a steep fall after them. */
@@ -77,6 +78,9 @@ export class FX {
   get volume() { return this.now.volume; }
   /** Put every control on its setting at once, before anything sounds. */
   jump() { Object.assign(this.now, this.rig); this.moving = false; this.size(); this.lo.shelf(180, this.rig.bass * 12, false); this.hi.shelf(2100, this.rig.treble * 12, true); }
+  private finish: Finish | null = null;
+  /** After a recorded sound, in place of the preamp, the cabinet and the effects. */
+  after(L: Float32Array, R: Float32Array, at: number, n: number) { this.panL = this.panR = 1; this.level = Math.max((this.finish ??= new Finish(this.sr)).run(this.rig, L, R, at, n), this.level * Math.exp(-n / (this.sr * 0.12))); }
   /** Glide every control toward its setting, a little each sample, so nothing clicks when a knob is turned. */
   step() {
     if (!this.moving) return; const n = this.now, t = this.rig;
