@@ -4,7 +4,7 @@ export const grandFlat: GrandRig = { volume: 0.8, bass: 0, treble: 0, drive: 0.3
 const LINES = [29.7, 37.1, 41.1, 43.7, 53.3, 61.7, 71.9, 83.1], SOFTEN = [4.7, 3.6, 12.7, 9.3];
 export class GrandFX {
   readonly rig: GrandRig = { ...grandFlat }; private now: GrandRig = { ...grandFlat }; volume = 0.8; level = 0; panL = 1; panR = 1;
-  private lo = [0, 0]; private hi = [0, 0]; private lines: Float32Array[]; private at = new Int32Array(8); private damp = new Float32Array(8); private smear: Float32Array[]; private sat = new Int32Array(4); private ec: Float32Array[]; private ea = 0; private ed = [0, 0]; private wet = 0; private wow = 0;
+  private lo = [0, 0]; private hi = [0, 0]; private lines: Float32Array[]; private at = new Int32Array(8); private damp = new Float32Array(8); private smear: Float32Array[]; private sat = new Int32Array(4); private ec: Float32Array[]; private ea = 0; private ed = [0, 0]; private wet = 0;
   constructor(readonly sr: number) { this.lines = LINES.map(m => new Float32Array(Math.round(m * sr / 1000))); this.smear = SOFTEN.map(m => new Float32Array(Math.round(m * sr / 1000))); this.ec = [0, 1].map(() => new Float32Array(Math.round(sr * 0.8))); }
   set(r: Partial<GrandRig>) { Object.assign(this.rig, r); } jump() { Object.assign(this.now, this.rig); this.volume = this.rig.volume; }
   private glide(n: number) { const k = 1 - Math.exp(-n / (this.sr * 0.03)); for (const j of Object.keys(this.now) as (keyof GrandRig)[]) this.now[j] += (this.rig[j] - this.now[j]) * k; this.volume = this.now.volume; }
