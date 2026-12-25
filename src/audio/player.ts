@@ -18,7 +18,7 @@ export class Player {
       await c.audioWorklet.addModule('worklet.js' + (document.documentElement.dataset.v ?? ''));
       const n = new AudioWorkletNode(c, 'open-tine', { numberOfInputs: 0, outputChannelCount: [2] }); n.connect(c.destination); this.node = n;
       n.port.onmessage = ({ data }: MessageEvent<Float32Array>) => this.take(data);
-      const init: Msg[] = [{ k: 'rig', r: this.rig }, { k: 'voicing', v: this.voicing }, { k: 'tap', v: this.tap }, { k: 'noise', v: this.noise }, { k: 'knock', v: this.knock }, { k: 'rate', v: this.rate }, { k: 'space', wet: this.wet, noise: this.hiss, vibrato: this.vibrato }]; for (const m of [...init, ...this.queue]) n.port.postMessage(m); this.queue = []; if (this.sound) await this.setSound(this.sound);
+      const init: Msg[] = [{ k: 'rig', r: this.rig }, { k: 'voicing', v: this.voicing }, { k: 'tap', v: this.tap }, { k: 'noise', v: this.noise }, { k: 'knock', v: this.knock }, { k: 'rate', v: this.rate }, { k: 'space', wet: this.wet, noise: this.hiss, vibrato: this.vibrato }]; for (const m of init) n.port.postMessage(m); this.flush(); if (this.sound) await this.setSound(this.sound);
     })();
   }
   private take(f: Float32Array) { if (f[5] >= this.serial) { this.pos = f[0]; this.stamp = performance.now(); this.seen = f[5]; } this.pan = [f[1], f[2]]; this.level = f[3]; this.focus = f[4]; this.modes.set(f.subarray(HEAD)); this.motion.read(this.modes); this.quiet = 0; }
@@ -26,8 +26,10 @@ export class Player {
   attach() {
     if (this.host) return; const o = KEYS * MODES * 2;
     this.host = this.node = new Host(f => { this.take(f); for (let i = 0; i < KEYS; i++) { const age = this.modes[o + i]; if (age < this.ages[i] - 1e-4 && age < 0.2 && !this.playing) this.blow(i); this.ages[i] = age; if (!this.playing) this.live[i] = this.host!.held[i]; } if (!this.playing) this.pedalLive = this.host!.pedal; }, s => { Object.assign(this.rig, s.rig); Object.assign(this.voicing, s.voicing); this.noise = s.noise; this.knock = s.knock; this.onsettings?.(s); });
-    for (const m of this.queue) this.node!.port.postMessage(m); this.queue = [];
+    this.flush();
   }
+  /** Hand over what was asked for before there was sound. Of several pieces only the last is still waiting, and both sides must count the same. */
+  private flush() { this.serial = this.queue.filter(m => m.k === 'load' || m.k === 'seek').length; for (const m of this.queue) this.node!.port.postMessage(m); this.queue = []; }
   private send(m: Msg) { if (this.node) this.node.port.postMessage(m); else if (m.k === 'load' || m.k === 'seek' || m.k === 'play') { if (m.k === 'load') this.queue = []; this.queue.push(m); } }
   down(key: number, v: number) { const i = key - LOW; if (i < 0 || i >= KEYS) return; void this.start(); this.send({ k: 'down', key, v }); this.live[i] = 1; this.blow(i); this.press[i] = Math.max(this.press[i], 0.6); }
   private blow(i: number) { this.hammer[i] = 1; this.hv[i] = -9; this.onstrike?.(i); }
