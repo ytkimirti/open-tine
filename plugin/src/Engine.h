@@ -45,7 +45,7 @@ public:
     void down(int key, double v) {
         const int i = key - spec.low; if (i < 0 || i >= N) return; const Key& t = spec.key[i]; const int o = i * MODES;
         if (!live[i]) { q[o] = hq[i]; p[o] = hp[i]; hq[i] = hp[i] = 0; last[i] = flux(off[i] + now[0] + q[o], 0, gap[i] * now[1]); }
-        held[i] = 1; live[i] = 1; grip[i] = 0; strikes[i]++; struck[i] = time;
+        held[i] = 1; live[i] = 1; grip[i] = lift[i] = 0; strikes[i]++; struck[i] = time;
         const double again = i * 131 + (double) strikes[i]; hv[i] = std::pow(spec.speed[0] + spec.speed[1] * std::pow(v, spec.speed[2]), t.touch) * t.reach * (1 + 0.025 * wobble(again, 9)); kick[o + 4] = side[i] * (t.sway + 0.04 * wobble(again, 10));
         double y = 0; for (int m = 0; m < MODES; m++) if (m != 4) y += t.hit[m] * q[o + m];
         hx[i] = std::min(0.0, y); contact[i] = 1; shaking[i] = 1; focus = i;

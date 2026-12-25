@@ -54,6 +54,7 @@ test('the picture follows the engine, slowed down', () => {
   for (let k = 0; k < 60; k++) m.update(1 / 60); const before = e.tip(i); play(e, 1 / 200); expect(Math.abs(m.tip(i) - e.tip(i))).toBeLessThan(0.12 * m.size[i * 8]); expect(Math.abs(before)).toBeLessThan(0.02);
   m.speed = 1; m.update(1 / 60); expect(Math.abs(m.tip(i))).toBeLessThan(0.25 * m.size[i * 8]); expect(m.smear(i, 0)).toBeGreaterThan(0.6 * m.size[i * 8]);
 });
+test('a key played again right after it was let go is as loud as the first time', () => { const e = new Engine(48000); e.tap = 1; e.noise = 0; e.down(60, 0.6); const a = rms(play(e, 0.1)); e.up(60); play(e, 0.06); e.down(60, 0.6); const b = rms(play(e, 0.1)); expect(Math.abs(20 * Math.log10(b / a))).toBeLessThan(1); });
 test('a wide swing dies faster than a small one', () => { const rate = (v: number) => { const e = new Engine(48000), i = 62 - LOW; e.down(62, v); play(e, 0.1); const a = e.mode(i, 0); play(e, 0.4); return Math.log(a / e.mode(i, 0)); }; expect(rate(0.95)).toBeGreaterThan(rate(0.2) * 1.6); });
 test('a released note drops at once, then lingers', () => {
   // On a real one, 20 to 35 dB down within a few hundredths of a second, and after that much slower.

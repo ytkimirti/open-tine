@@ -239,7 +239,7 @@ export class Engine {
   down(key: number, v: number) {
     const i = key - LOW; if (i < 0 || i >= KEYS) return;
     if (!this.live[i]) { const o = i * MODES; this.q[o] = this.hq[i]; this.p[o] = this.hp[i]; this.hq[i] = this.hp[i] = 0; this.last[i] = flux(this.off[i] + this.now[0] + this.q[o], 0, this.gap[i] * this.now[1]); }
-    this.held[i] = 1; this.live[i] = 1; this.grip[i] = 0; this.strikes[i]++; this.velocity[i] = v; this.force[i] = 0; this.struck[i] = this.time;
+    this.held[i] = 1; this.live[i] = 1; this.grip[i] = this.lift[i] = 0; this.strikes[i]++; this.velocity[i] = v; this.force[i] = 0; this.struck[i] = this.time;
     // No two blows of a real hammer are quite the same.
     const again = i * 131 + this.strikes[i]; this.hv[i] = strikeSpeed(i, v) * (1 + 0.025 * wobble(again, 9)); this.kick[i * MODES + 4] = this.side[i] * (0.07 + 0.05 * wobble(i, 5) + 0.04 * wobble(again, 10));
     let y = 0; for (let m = 0; m < MODES; m++) if (m !== 4) y += tines[i].hit[m] * this.q[i * MODES + m];
