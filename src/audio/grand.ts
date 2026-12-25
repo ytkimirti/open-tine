@@ -134,6 +134,7 @@ export class GrandEngine {
   /** Hammer on string, in quarter steps. Returns how many samples it took of the n asked for. */
   private strike(i: number, n: number) {
     const N = this.notes[i], k = strings[i], q = this.hq[i], p = this.hp[i], tone = this.tone[i], P = N.P, dt = 1 / (this.sr * SUB), K = k.hard * 2 ** (this.voicing.hardness * 1.6), M = k.mass * 1e-3, lose = data.loss, { hit, kick, ch, sh, nl, ml, nr, mr, w } = N; let hx = this.hx[i], hv = this.hv[i], x = 0;
+    const heard = this.sound ? Math.min(1, Math.max(0, (92 - i - LOW) / 6)) : 1; // the top strings swing faster than the hammer pushes, and that slow push would be heard as a tap on wood
     for (; x < n && this.contact[i]; x++) {
       let l = 0, r = 0, sum = 0, total = 0, last = 0;
       for (let z = 0; z < SUB; z++) {
@@ -142,7 +143,7 @@ export class GrandEngine {
         if (d > 0) { const F = K * Math.pow(d, k.p) * Math.max(0, 1 + lose * (hv - u)), g = F * dt; this.push = last = F; total += g; if (F > this.force[i]) this.force[i] = F; hv -= g / M; for (let j = 0; j < P; j++) p[j] += kick[j] * g; this.apart[i] = 0; } else this.apart[i]++;
       }
       for (let j = 0; j < P; j++) { const t = tone[j], u = (q[j] - kick[j] * last / w[j]) * t, v = p[j] * t; l += v * nl[j] + u * ml[j]; r += v * nr[j] + u * mr[j]; sum += v * w[j]; } // a string merely held aside by the hammer is silent
-      this.L[x] += l; this.R[x] += r; this.mono[x] += sum; this.blow[x] = total;
+      this.L[x] += l * heard; this.R[x] += r * heard; this.mono[x] += sum; this.blow[x] = total;
       if (++this.contact[i] > this.sr * 0.02 || hv < 0 && this.apart[i] > this.sr * SUB * 0.0015) { this.hx[i] = hx; this.hv[i] = hv; this.release(i); x++; break; }
     }
     this.hx[i] = hx; this.hv[i] = hv; const K0 = room.modes.length; for (let m = 0; m < K0; m++) { const g = this.weight[i * K0 + m], a = m * BLOCK; for (let y = 0; y < x; y++) this.inner[a + y] += this.blow[y] * g; } const joltBy = this.weigh(i, 2) / this.weigh(39, 2); for (let y = 0; y < x; y++) this.jolt[y] += this.blow[y] * joltBy; this.boards = true; return x;
