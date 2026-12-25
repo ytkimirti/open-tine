@@ -123,7 +123,7 @@ for (const [k, x] of Object.entries(KINDS)) { const g = document.createElement('
 /** The performance a sound was matched to, if its notes are kept here. */
 async function take(id: string) {
   const at = pieces.findIndex(s => s.id === `take-${id}`); if (at >= 0) return at; const r = await fetch(`takes/${id}.json${stampV}`).catch(() => null); if (!r?.ok) return -1;
-  const t = await r.json() as { title: string; by: string; note: string; length: number; ev: number[][] }; return pieces.push({ id: `take-${id}`, title: t.title, by: t.by, note: t.note, rig: {}, length: t.length, events: t.ev.map(([m, kind, key, v]) => ({ t: m / 1000, kind: kind as 0 | 1 | 2, key: kind === 2 ? key : fold(key), v: v / 127 })) }) - 1;
+  const t = await r.json() as { title: string; by: string; note: string; length: number; ev: number[][] }; return pieces.push({ id: `take-${id}`, title: t.title, by: t.by, note: t.note, rig: {}, length: t.length, events: t.ev.map(([m, kind, key, v]) => ({ t: m / 1000, kind: kind as Ev['kind'], key: kind > 1 ? key : fold(key), v: v / 127 })) }) - 1;
 }
 /** The settings a piece is heard with. A matched sound is left as its record had it. */
 const toneOf = () => ({ ...flat, ...(STRING || p.sound ? {} : pieces[index].rig), volume: p.rig.volume });
