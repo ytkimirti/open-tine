@@ -33,8 +33,8 @@ public:
     void setPedal(double v) { const double d = v - pedalAt; pedalAt = v; if (d < 0) for (int i = 0; i < N; i++) if (live[i] && !held[i]) grip[i] = swing(i);
         const bool down = v > 0.6; if (down == freed) return; freed = down; const Action& a = spec.action; const double* w = down ? a.down : a.up;
         thud(clock + (int64_t) jsRound(sr * w[4]), jsRound(sr * w[0]), w[1], 34);
-        { const double* t = a.brush[down ? 0 : 1]; hear(t[0], t[1], t[2], 3); }
-        for (int j = 0; j < 3; j++) { const double* t = a.tread[down ? 0 : 1][j]; hear(t[0], t[1], t[2] * (1 + 0.2 * wobble(presses, 13 + j)), j == 2 ? 2 : 1); }
+        { const double* t = a.brush[down ? 0 : 1]; hear(t[0], t[1], t[2], 3, t[3]); }
+        for (int j = 0; j < 3; j++) { const double* t = a.tread[down ? 0 : 1][j]; hear(t[0], t[1], t[2] * (1 + 0.2 * wobble(presses, 13 + j)), j == 2 ? 2 : 1, t[3]); }
         for (int i = 0; i < N; i++) if (!held[i]) { tug[i] = clock + 1 + (int64_t) jsRound(sr * (w[2] + w[3] * (0.5 + 0.5 * wobble(i + 97.0 * presses, 12)))); tugs = true; }
         presses++;
     }
@@ -85,7 +85,7 @@ public:
     bool silent() const { return quiet() && !stirred; }
 
 private:
-    struct Thud { int64_t at; int n; double peak; int key, way; };
+    struct Thud { int64_t at; int n; double peak; int key, way; double soft, was; };
     static constexpr int A = MOST_KEYS * MODES; const double ends = std::max(1, spec.keys - 1);
     template <typename T, size_t S> static void zero(T (&a)[S]) { std::fill(std::begin(a), std::end(a), T {}); }
     static double wobble(double k, double s) { const double x = std::sin(k * 12.9898 + s * 78.233) * 43758.5453; return (x - std::floor(x)) * 2 - 1; }
@@ -111,8 +111,8 @@ private:
     }
     double amp(int i) const { const int o = i * MODES; return std::hypot(q[o], p[o]) + std::hypot(q[o + 1], p[o + 1]); }
     double swing(int i) const { return std::hypot(q[i * MODES], p[i * MODES]); }
-    void thud(int64_t at, double n, double peak, int key, int way = 0) { if (thuds.size() < thuds.capacity()) thuds.push_back({at, (int) n, peak, key, way}); }
-    void hear(double at, double n, double peak, int way) { thud(clock + (int64_t) jsRound(sr * at), std::max(2.0, jsRound(sr * n)), way > 1 ? peak * std::sqrt(sr / 44100) : peak, 34, way); }
+    void thud(int64_t at, double n, double peak, int key, int way = 0, double hz = 0) { if (thuds.size() < thuds.capacity()) thuds.push_back({at, (int) n, peak, key, way, hz > 0 ? 1 - std::exp(-2 * PI * hz / sr) : 1, 0}); }
+    void hear(double at, double n, double peak, int way, double hz = 0) { thud(clock + (int64_t) jsRound(sr * at), std::max(2.0, jsRound(sr * n)), way > 1 ? peak * std::sqrt(sr / 44100) : peak, 34, way, hz); }
 
     double through(double f) const { const double q = f * spec.shy; return 1 / (1 + q * q * q); }
     void fit(int i) {
@@ -197,9 +197,9 @@ private:
         for (int i = 0; i < N; i++) if (live[i]) { if (contact[i]) strike(i, n * 2); else ring(i, 0, n * 2, true); }
         if (open || stirred || tugs) sympathy(n);
         if (!thuds.empty()) {
-            for (const auto& t : thuds) for (int64_t x = std::max<int64_t>(0, t.at - clock), e = std::min<int64_t>(n, t.at + t.n - clock); x < e; x++) {
+            for (auto& t : thuds) for (int64_t x = std::max<int64_t>(0, t.at - clock), e = std::min<int64_t>(n, t.at + t.n - clock); x < e; x++) {
                 double f = t.peak * std::sin(PI * ((double) (clock + x - t.at) + 0.5) / t.n) / sr; rattle = 1;
-                if (t.way > 1) { seed = seed * 1664525u + 1013904223u; f *= seed / 2147483648.0 - 1; }
+                if (t.way > 1) { seed = seed * 1664525u + 1013904223u; f *= t.was += (seed / 2147483648.0 - 1 - t.was) * t.soft; }
                 if (t.way % 3) for (int k = AIR; k < FRAMES; k++) into[k][x] += f; else for (int k = 0; k < AIR; k++) into[k][x] += f * spec.weight[k * N + std::min(t.key, N - 1)] * (k ? 1 : 2.5);
             }
             thuds.erase(std::remove_if(thuds.begin(), thuds.end(), [&] (const Thud& t) { return t.at + t.n <= clock + n; }), thuds.end());

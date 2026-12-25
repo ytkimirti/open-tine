@@ -7,7 +7,7 @@ struct Key { double f0, f[MODES], mass[MODES], hit[MODES], push[MODES], loss[MOD
 struct Speaker { int kind; double hz, q, db; };
 struct FxSpec { const Speaker* cab; int cabs; double lean, blink, flat[KNOBS]; };
 /** What the key, its damper and the pedal do besides moving the tine. */
-struct Action { double press[5], lift[7], felt[5], tread[2][3][3], down[5], up[5], settle[2], brush[2][3]; };
+struct Action { double press[5], lift[7], felt[5], tread[2][3][4], down[5], up[5], settle[2], brush[2][4]; };
 struct Spec {
     bool reed; double slant; int low, keys; const Key* key; const double *weight, *leave, *land;
     double stiff[5], power[5], hammer, soft, longest, corner[2], rails, shy, past, felt, speed[12], microphony, grips, slips, pickup[6], coil[15], frame[FRAMES][4], damp[MODES];

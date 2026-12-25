@@ -95,8 +95,9 @@ const through = (f: number) => REED ? 1 : 1 / (1 + (f / SHY) ** 3);
 const FELT = REED ? 0.5 : 1;
 /** What the coils pick up from being shaken themselves, as much as a pickup whose flux changed this steeply per metre. */
 const MICROPHONY = REED ? 0 : setup.microphony;
-/** `way` 0 is a knock that reaches the pickups, 1 one that only the room hears, 2 a brush of felt that only the room hears, 3 one that reaches the pickups. */
-type Thud = { at: number; n: number; peak: number; key: number; way: number };
+/** `way` 0 is a knock that reaches the pickups, 1 one that only the room hears, 2 a brush of felt that only the room hears, 3 one that reaches the pickups.
+ *  Felt is soft, so its brush loses treble: `soft` is how far each sample moves towards the noise, `was` where it is. */
+type Thud = { at: number; n: number; peak: number; key: number; way: number; soft?: number; was?: number };
 
 /** Trim that evens out the reeds' loudness from key to key, filled in by tools/voice.ts. The tines need none: they are as even as their set-up makes them. */
 const trim: number[] = REED ? reedSetup.notes.map(n => n.level) : [];
@@ -113,7 +114,7 @@ const CORNER = REED ? reedSetup.corner : [15000, 15000];
 const LONGEST = REED ? 0.03 : 0.014;
 
 /** What is left of the damper's hold on the smallest swings, and the share of the swing it lands on at which it has lost half. */
-const GRIPS = REED ? 0.12 : 0.0069, SLIPS = 0.272;
+const GRIPS = REED ? 0.0179 : 0.0069, SLIPS = REED ? 0.102 : 0.272;
 
 /** What the pedal alone does. As it goes down the felts let go one after another, and each tine, which its felt held a little to one side, is left ringing.
  *  As it comes up they land again, each with a small knock that dies in the felt. Per note: how far the tine is left swinging and how far the landing moves it, in micrometres. */
@@ -175,9 +176,9 @@ export class Engine {
     this.fx = new FX(sr);
     [this.k1, this.k2] = CORNER.map(f => 1 - Math.exp(-2 * Math.PI * f / this.over));
     if (!REED) this.wind();
-    for (let i = 0; i < KEYS; i++) FRAME.forEach((_, k) => { this.weight[k * KEYS + i] = k >= AIR ? 1 : k < BODY ? setupOf(i).knock : setupOf(i).click; });
+    for (let i = 0; i < KEYS; i++) FRAME.forEach((_, k) => { this.weight[k * KEYS + i] = k >= AIR ? (REED ? 0 : 1) : k < BODY ? setupOf(i).knock : setupOf(i).click; });
     FRAME.forEach(([f, d], k) => { const a = 2 * Math.PI * f / sr, e = Math.exp(-d / sr); this.fc[k] = e * Math.cos(a); this.fs[k] = e * Math.sin(a); });
-    for (let m = 0; m < MODES; m++) this.felt[m] = (REED ? [55, 160, 320, 500, 70, 25, 60, 60] : [857, 379, 757, 1136, 1029, 9.4, 18.8, 18.8])[m];
+    for (let m = 0; m < MODES; m++) this.felt[m] = (REED ? [404, 96.5, 193, 289, 485, 32.4, 64.7, 64.7] : [857, 379, 757, 1136, 1029, 9.4, 18.8, 18.8])[m];
     this.revoice();
   }
 
@@ -225,8 +226,8 @@ export class Engine {
   get pedal() { return this.pedalAt; }
   set pedal(v: number) { const d = v - this.pedalAt; this.pedalAt = v; if (d < 0) for (let i = 0; i < KEYS; i++) if (this.live[i] && !this.held[i]) this.grip[i] = this.mode(i, 0); const down = v > 0.6; if (down === this.freed) return; this.freed = down;
     const [n, peak, ...when] = down ? PEDAL.down : PEDAL.up; this.thuds.push({ at: this.clock + Math.round(this.sr * when[2]), n: Math.round(this.sr * n), peak, key: 34, way: 0 });
-    { const [at, n, peak] = PEDAL.brush[down ? 0 : 1]; this.hear(at, n, peak, 3); }
-    ACTION.tread[down ? 0 : 1].forEach(([at, n, peak], j) => this.hear(at, n, peak * (1 + 0.2 * wobble(this.presses, 13 + j)), j === 2 ? 2 : 1));
+    { const [at, n, peak, hz] = PEDAL.brush[down ? 0 : 1]; this.hear(at, n, peak, 3, hz); }
+    ACTION.tread[down ? 0 : 1].forEach(([at, n, peak, hz], j) => this.hear(at, n, peak * (1 + 0.2 * wobble(this.presses, 13 + j)), j === 2 ? 2 : 1, hz));
     for (let i = 0; i < KEYS; i++) if (!this.held[i]) { this.tug[i] = this.clock + 1 + Math.round(this.sr * (when[0] + when[1] * (0.5 + 0.5 * wobble(i + 97 * this.presses, 12)))); this.tugs = true; } this.presses++; }
   setRig(r: Partial<Rig>) { this.fx.set(r); if (!this.clock) this.fx.jump(); }
 
@@ -267,7 +268,7 @@ export class Engine {
     const [n, peak, least, power, at, share, lean] = ACTION.lift, F = peak * (least + (1 - least) * this.velocity[i] ** power) * Math.exp(-2 * lean * i / (KEYS - 1)); this.hear(0.0005, n, F, 1); this.hear(at, n * 1.6, F * share, 1);
   }
   /** A sound of the mechanism, `at` seconds from now and `n` seconds long. */
-  private hear(at: number, n: number, peak: number, way: number) { this.thuds.push({ at: this.clock + Math.round(this.sr * at), n: Math.max(2, Math.round(this.sr * n)), peak: way > 1 ? peak * Math.sqrt(this.sr / 44100) : peak, key: 34, way }); }
+  private hear(at: number, n: number, peak: number, way: number, hz = 0) { this.thuds.push({ at: this.clock + Math.round(this.sr * at), n: Math.max(2, Math.round(this.sr * n)), peak: way > 1 ? peak * Math.sqrt(this.sr / 44100) : peak, key: 34, way, soft: hz ? 1 - Math.exp(-2 * Math.PI * hz / this.sr) : 1, was: 0 }); }
 
   /** One struck tine, n oversampled steps, added into the bus. The hammer is integrated in quarter steps. */
   private strike(i: number, bus: Float64Array, n: number) {
@@ -384,7 +385,7 @@ export class Engine {
     if (this.thuds.length) {
       for (const t of this.thuds) for (let x = Math.max(0, t.at - this.clock), e = Math.min(n, t.at + t.n - this.clock); x < e; x++) {
         let f = t.peak * Math.sin(Math.PI * (this.clock + x - t.at + 0.5) / t.n) / sr; this.rattle = 1;
-        if (t.way > 1) { this.seed = (this.seed * 1664525 + 1013904223) >>> 0; f *= this.seed / 2147483648 - 1; }
+        if (t.way > 1) { this.seed = (this.seed * 1664525 + 1013904223) >>> 0; f *= t.was = t.was! + (this.seed / 2147483648 - 1 - t.was!) * t.soft!; }
         if (t.way % 3) for (let k = AIR; k < B; k++) into[k * BLOCK + x] += f; else for (let k = 0; k < AIR; k++) into[k * BLOCK + x] += f * this.weight[k * KEYS + t.key] * (k ? 1 : 2.5);
       }
       this.thuds = this.thuds.filter(t => t.at + t.n > this.clock + n);
