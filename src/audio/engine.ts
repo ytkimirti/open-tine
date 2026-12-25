@@ -68,7 +68,7 @@ export const drift = (i: number, age: number) => 5 * age * wobble(i, 8);
 /** The field in front of the pole's long sharp edge falls off as one over the distance. ALL is how much of its strength the tine passes on whichever way the field
  *  points, for soft steel is magnetised along any field it meets; STRAIGHT and NEAR are the parts that depend on facing the pole. Fitted to every harmonic, at every loudness and
  *  moment, of a 1977 Stage 73, and closer than blunter poles on a second piano too. EDGE only sets the scale. */
-const ALL = 1.15, STRAIGHT = -0.31, NEAR = 0.16, EDGE = 5e-4;
+const POLE = [0.846, 0.376, -0.027, -0.404, 0.21], EDGE = 5e-4;
 /** Pickup plate and reed tip, metres: half their sum and half their difference. */
 const PLATE = 1.55e-3, TIP = 0.508e-3, OUTER = (PLATE + TIP) / 2, INNER = (PLATE - TIP) / 2;
 /** What the pickup reads for a tip at height u and sideways offset w (metres).
@@ -77,7 +77,7 @@ const PLATE = 1.55e-3, TIP = 0.508e-3, OUTER = (PLATE + TIP) / 2, INNER = (PLATE
 export function flux(u: number, w: number, gap: number) {
   if (REED) { const g = gap * gap, s = (x: number) => Math.sqrt(x * x + g); return (s(u + OUTER) - s(u + INNER) - s(u - INNER) + s(u - OUTER)) * 0.5 / gap * (1 + 1.5 * w * w / g); }
   const d = 1 / (gap * gap + u * u + 0.35 * w * w);
-  return EDGE * (gap * d * (STRAIGHT + NEAR * gap * gap * d) + ALL * Math.sqrt(d));
+  const r = gap * Math.sqrt(d); return EDGE / gap * r * (POLE[0] + r * (POLE[1] + r * (POLE[2] + r * (POLE[3] + r * r * POLE[4]))));
 }
 
 /** Lost per swing: in the steel, in the rubber grommets while a note rings, and in the grommets when the whole bar rocks on them. */
@@ -118,6 +118,7 @@ type Thud = { at: number; n: number; peak: number; key: number };
 /** Trim that evens out loudness from key to key, filled in by tools/voice.ts. */
 const trim: number[] = REED ? reedTrim : tineTrim;
 /** Corner of the coil and cable, twice, or of the reed bar's own capacitance against the preamp's input and then the preamp. */
+const COIL = [45.4, 1.758, 70.4, 4.146, 3537, 0.209, 3.523, 4284, 6.05, 3202, 1.03, 1], BEND = 2.6;
 const CORNER = REED ? [1744, 12900] : [15000, 15000];
 /** A blow is over when the hammer has left, or after this long. */
 const LONGEST = REED ? 0.03 : 0.014;
@@ -433,6 +434,6 @@ export function trace(key: number, v: number, voicing: Partial<Voicing>, knock =
 /** Every constant and per-key number above, for tools/plugin-data.ts to hand to the C++ copy of this engine. */
 export const spec = () => ({
   reed: REED, low: LOW, keys: KEYS, stiff: STIFF.map((k, z) => k * DENT[z] ** (1.8 - POWER[z])), power: POWER, hammer: HAMMER, soft: SOFT, longest: LONGEST, corner: CORNER, rails: RAILS, shy: REED ? 0 : 1 / SHY, past: PAST, felt: FELT, heard: HEARD, speed: REED ? [0.08, 2.4, 1.15] : [0.14, 2.5, 1.6],
-  hears: HEARS, grips: GRIPS, slips: REED ? 0 : SLIPS, pickup: [ALL, STRAIGHT, NEAR, EDGE], frame: FRAME, weight: Array.from(new Engine(48000)['weight']), damp: Array.from(new Engine(48000)['felt']),
-  key: tines.map((t, i) => { const a = setting(i, 0), b = setting(i, 1); return { f0: t.f0, f: t.f, mass: t.mass, hit: t.hit, push: t.push, loss: losses(i), zone: zoneOf(i + LOW), reach: REED ? ramp(REACH, i) : read(i, BLOW), hard: REED ? 1 : read(i, HARD), drag: REED ? 0 : drag(i), offset: [a.offset, b.offset - a.offset], gap: [a.gap, REED ? b.gap - a.gap : 0.18e-3 * wobble(i, 2)], least: REED ? 0 : 0.45e-3, drift: drift(i, 1), level: 2.5 * wobble(i, 7), sway: 0.07 + 0.05 * wobble(i, 5), trim: trim[i] ?? 1 }; }),
+  hears: HEARS, grips: GRIPS, slips: REED ? 0 : SLIPS, pickup: [...POLE, EDGE], coil: REED ? new Array(12).fill(0) : COIL, frame: FRAME, weight: Array.from(new Engine(48000)['weight']), damp: Array.from(new Engine(48000)['felt']),
+  key: tines.map((t, i) => { const a = setting(i, 0), b = setting(i, 1); return { f0: t.f0, f: t.f, mass: t.mass, hit: t.hit, push: t.push, loss: losses(i), zone: zoneOf(i + LOW), reach: REED ? ramp(REACH, i) : read(i, BLOW), hard: REED ? 1 : read(i, HARD), drag: REED ? 0 : drag(i), offset: [a.offset, b.offset - a.offset], gap: [a.gap, REED ? b.gap - a.gap : 0.18e-3 * wobble(i, 2)], least: REED ? 0 : 0.45e-3, drift: drift(i, 1), level: 2.5 * wobble(i, 7), sway: 0.07 + 0.05 * wobble(i, 5), trim: trim[i] ?? 1, bend: REED ? 0 : BEND, way: REED || i % 2 ? 1 : -1 }; }),
 });
