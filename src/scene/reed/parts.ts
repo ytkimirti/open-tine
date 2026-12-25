@@ -2,7 +2,7 @@
 // Profiles are in that drawing's pixels, 0.495 mm each, with everything at rest. Reeds have the sizes in src/model/reeds.json.
 import * as THREE from 'three';
 import * as T from '../parts.ts';
-import { reeds, setting, tines, KEYS } from '../../audio/engine.ts';
+import { reeds, setting, tines, KEYS, middle } from '../../audio/engine.ts';
 import { BUTT, FLY, PIVOT, REED, SCREW, STOP, STRIKE, SWING, TILT, arc, spin, type P } from './linkage.ts';
 export { PIVOT, STRIKE, SWING }; export { tines }; export const { box, rod, merge, isBlack, coil } = T;
 
@@ -18,12 +18,13 @@ export const block = (x0: number, y0: number, x1: number, y1: number): P[] => [[
 const pair = (pts: P[], a: number, b: number, o: Parameters<typeof prof>[2]) => [across(pts, a, b, o), across(pts, -b, -a, o)];
 const pinned = ([x, y]: readonly number[], [ax, ay]: readonly number[], r: number, w: number) => rod(r, w, 12).rotateZ(Math.PI / 2).translate(0, (y - ay) * K, (x - ax) * K);
 
-/** Clamped edge and tip of each reed along the drawing, and how far its tip is bent up from the row's average so that it sits in its slot as the sound engine says. */
+/** Clamped edge and tip of each reed along the drawing, and how much it leans so that its tip sits in its slot as the sound engine says. */
 export const root = (i: number) => STRIKE - reeds[i].strike * 0.01 / K, tip = (i: number) => root(i) + reeds[i].L * 0.01 / K;
-const MEAN = reeds.reduce((s, _, i) => s + setting(i).offset, 0) / KEYS * 10;
-export const lean = (i: number) => (setting(i).offset * 10 - MEAN) / (reeds[i].L / 100);
+/** The plates sit this much above the reeds' clamped ends, about as far as the reeds rest below the middle of their slots, so most tips barely lean. */
+const RAISED = 0.006;
+export const lean = (i: number) => ((setting(i).offset - middle(i)) * 10 + RAISED) / (reeds[i].L / 100);
 /** Middle of a reed's thickness at the clamp, and of the pickup plate. The plate is 1.55 mm thick. */
-export const reedY = (i: number) => Y(REED) + reeds[i].thick[0] / 200, PLATE = 0.0155, PLATE_Y = Y(REED) + 0.0028 - MEAN;
+export const reedY = (i: number) => Y(REED) + reeds[i].thick[0] / 200, PLATE = 0.0155, PLATE_Y = Y(REED) + 0.0028 + RAISED;
 /** Cast solder: 8.9 mg per cubic millimetre, a flat-topped pyramid as long as the engine says. */
 export const solderTall = (i: number) => reeds[i].solder / 8.9 / (0.62 * reeds[i].width * reeds[i].pyramid) / 100;
 /** Top of the reed where the damper sits. */
@@ -100,7 +101,7 @@ function loft(st: { z: number; pts: P[] }[]) {
 }
 /** Two pickup plates, one for each reed bar: a comb whose slots the reed tips swing through. */
 export const HALVES = [[0, 31], [32, 63]] as const, SLOT_END = 1.3 / 0.495;
-const FRONT = HALVES.map(([a, b]) => { const f = (i: number) => (tip(b) - tip(a)) / (b - a) * (i - a) + tip(a); let drop = 9; for (let i = a; i <= b; i++) drop = Math.max(drop, f(i) - tip(i) + 9.5); return (i: number) => f(i) - drop; });
+const FRONT = HALVES.map(([a, b]) => { const f = (i: number) => (tip(b) - tip(a)) / (b - a) * (i - a) + tip(a); let drop = 5.7; for (let i = a; i <= b; i++) drop = Math.max(drop, f(i) - tip(i) + 6.2); return (i: number) => f(i) - drop; });
 export const BACK = [1125, 1096] as const, combFront = (i: number) => FRONT[i < 32 ? 0 : 1](i);
 export function comb(h: 0 | 1, a: number = HALVES[h][0], b: number = HALVES[h][1], back: number = BACK[h]) {
   const s = new THREE.Shape(), x0 = slot(a) - PITCH / 2 + 0.006, x1 = slot(b) + PITCH / 2 - 0.006, f = FRONT[h], z = (sx: number) => (sx - 825) * K, line = (x: number) => z(f(x / PITCH + 31.5)); s.moveTo(x1, z(back)); s.lineTo(x0, z(back)); s.lineTo(x0, line(x0));
