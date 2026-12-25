@@ -12,6 +12,7 @@ export const SOUNDS: Pick[] = [
   { id: 'fml', kind: 'reed', name: 'For My Ladies', note: 'Matched to the Wurlitzer alone in “For My Ladies”, live in Copenhagen.' },
   { id: 'evans-alone', kind: 'string', name: 'Bill Evans, A Time for Love', note: 'Matched to “A Time for Love” from Alone, 1968.' },
   { id: 'evans-rainyday', kind: 'string', name: 'Bill Evans, Rainy Day', note: 'Matched to “Here’s That Rainy Day” from Alone, 1968.' },
+  { id: 'evans-peacepiece', kind: 'string', name: 'Bill Evans, Peace Piece', note: 'Matched to “Peace Piece”, 1958.' },
 ];
 const files = new Map<string, Promise<AnySound>>();
 export const fetchSound = (id: string, v = '') => { let f = files.get(id); if (!f) files.set(id, f = fetch(`sounds/${id}.json${v}`).then(r => { if (!r.ok) throw new Error('That sound could not be loaded.'); return r.json() as Promise<AnySound>; })); f.catch(() => files.delete(id)); return f; };
