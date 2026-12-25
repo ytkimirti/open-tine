@@ -2,11 +2,11 @@
 // Needs the wabt package from anywhere: WABT=/path/to/wabt/index.js bun tools/swing.ts
 const wabt = await (await import(process.env.WABT ?? 'wabt')).default();
 // Memory: left, right and mono sums at 0, 512 and 1024, what shakes the strings at 1536, then groups of four swings:
-// position, velocity, turn (cos, sin), left, right, mono or give.
-const G = 4, GROUP = 112, at = (k: number, row: number) => k * GROUP + row * 16, NAMES = ['u', 'v', 'c', 's', 'l', 'r', 'm'], groups = Array.from({ length: G }, (_, k) => k);
+// position, velocity, turn (cos, sin), left, right, mono or give, and how much of the position each ear hears besides the velocity, which sets its phase.
+const G = 4, GROUP = 144, at = (k: number, row: number) => k * GROUP + row * 16, NAMES = ['u', 'v', 'c', 's', 'l', 'r', 'm', 'a', 'b'], groups = Array.from({ length: G }, (_, k) => k);
 const get = (n: string) => `(local.get $${n})`, set = (n: string, v: string) => `(local.set $${n} ${v})`, mul = (a: string, b: string) => `(f32x4.mul ${a} ${b})`, add = (a: string, b: string) => `(f32x4.add ${a} ${b})`, sub = (a: string, b: string) => `(f32x4.sub ${a} ${b})`;
 /** Adds up the four lanes of every group and puts the total on top of what is already there. */
-const put = (offset: number, row: string) => `${set('t', groups.map(k => mul(get('u' + k), get(row + k))).reduce(add))}
+const put = (offset: number, row: string, more?: string) => `${set('t', groups.map(k => { const x = mul(get('v' + k), get(row + k)); return more ? add(x, mul(get('u' + k), get(more + k))) : x; }).reduce(add))}
       ${set('t', add(get('t'), `(i8x16.shuffle 8 9 10 11 12 13 14 15 0 1 2 3 4 5 6 7 ${get('t')} ${get('t')})`))}
       (f32.store offset=${offset} ${get('x')} (f32.add (f32.load offset=${offset} ${get('x')}) (f32.add (f32x4.extract_lane 0 ${get('t')}) (f32x4.extract_lane 1 ${get('t')}))))`;
 const loop = (name: string, driven: boolean) => `(func (export "${name}") (param $p i32) (param $end i32) (param $a i32) (param $b i32) (local $x i32) (local $t v128) (local $f v128)
@@ -17,8 +17,8 @@ const loop = (name: string, driven: boolean) => `(func (export "${name}") (param
     (block $done (loop $step (br_if $done (i32.ge_u ${get('x')} ${get('b')}))
       ${driven ? set('f', `(v128.load32_splat offset=1536 ${get('x')})`) : ''}
       ${groups.map(k => { const v = sub(mul(get('v' + k), get('c' + k)), mul(get('u' + k), get('s' + k))); return [set('z' + k, add(mul(get('u' + k), get('c' + k)), mul(get('v' + k), get('s' + k)))), set('v' + k, driven ? add(v, mul(get('f'), get('m' + k))) : v), set('u' + k, get('z' + k))].join(' '); }).join('\n      ')}
-      ${put(0, 'l')}
-      ${put(512, 'r')}
+      ${put(0, 'l', driven ? undefined : 'a')}
+      ${put(512, 'r', driven ? undefined : 'b')}
       ${driven ? '' : put(1024, 'm')}
       ${set('x', `(i32.add ${get('x')} (i32.const 4))`)} (br $step)))
     ${groups.map(k => `(v128.store offset=${at(k, 0)} ${get('p')} ${get('u' + k)}) (v128.store offset=${at(k, 1)} ${get('p')} ${get('v' + k)})`).join(' ')}
@@ -28,8 +28,8 @@ await Bun.write(new URL('../src/audio/swing.ts', import.meta.url).pathname, `// 
 const code = '${Buffer.from(buffer).toString('base64').replace(/=+$/, '')}';
 /** An audio worklet has no atob. */
 const bytes = () => { const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', out = new Uint8Array(Math.floor(code.length * 3 / 4)); let at = 0, bits = 0, have = 0; for (const c of code) { bits = (bits << 6 | A.indexOf(c)) & 0xffff; if ((have += 6) >= 8) { have -= 8; out[at++] = bits >> have & 255; } } return out; };
-/** Memory: left, right and mono sums at bytes 0, 512 and 1024, what shakes the strings at 1536, then from 2048 groups of four swings, seven rows each:
- *  position, velocity, cosine, sine, left, right, and mono or give. \`from\` and \`end\` are bytes, 448 to a step; \`a\` and \`b\` are samples times four. */
+/** Memory: left, right and mono sums at bytes 0, 512 and 1024, what shakes the strings at 1536, then from 2048 groups of four swings, nine rows each:
+ *  position, velocity, cosine, sine, left and right of the velocity, mono or give, then left and right of the position. \`from\` and \`end\` are bytes, 576 to a step; \`a\` and \`b\` are samples times four. */
 export type Swing = { memory: WebAssembly.Memory; ring: (from: number, end: number, a: number, b: number) => void; along: (from: number, end: number, a: number, b: number) => void };
 export const swing = () => new WebAssembly.Instance(new WebAssembly.Module(bytes())).exports as unknown as Swing;
 `); console.log(buffer.length, 'bytes');

@@ -7,12 +7,12 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { build as tine, type Pose } from './piano.ts'; import { build as reed } from './reed/piano.ts';
-import { slot as tineSlot } from './parts.ts'; import { slot as reedSlot } from './reed/parts.ts'; import { REED } from '../audio/engine.ts';
+import { slot as tineSlot } from './parts.ts'; import { slot as reedSlot } from './reed/parts.ts'; import { REED, STRING } from '../audio/engine.ts'; import * as piano from './piano.ts';
 import { ZONES } from '../palette.ts';
 
 const slot = REED ? reedSlot : tineSlot, build = (REED ? reed : tine) as unknown as typeof tine;
 type View = { name: string; p: [number, number, number]; t: [number, number, number]; fov?: number; explode?: number; flip?: number; lift?: number };
-export const VIEWS: Record<string, View> = REED ? {
+export const VIEWS: Record<string, View> = STRING ? (piano as unknown as { VIEWS: Record<string, View> }).VIEWS : REED ? {
   hero: { name: 'Three-quarter', p: [-13.6, 8.2, 18.8], t: [0.2, -2.95, 0] },
   ringing: { name: 'Ringing reeds', p: [-5.2, 2.75, 1.5], t: [-2.35, 1.25, -1.05], fov: 27, flip: 1, lift: 1 },
   player: { name: 'Player', p: [0, 10.4, 15], t: [0, 0.5, -0.4] },
@@ -77,10 +77,10 @@ export class Stage {
     const pos: number[] = [], uv: number[] = [], idx: number[] = []; pts.forEach(([z, y, s], i) => { for (const x of [-60, 60]) { pos.push(x, y, z); uv.push(x, s); } if (i) { const a = i * 2 - 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     const m = new THREE.ShaderMaterial({
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.lights, { uZone: { value: ZONES.map(c => new THREE.Color(c)) }, uE: { value: new Float32Array(5) }, uDay: { value: 0 } }]), lights: true, side: THREE.DoubleSide,
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.lights, { uZone: { value: ZONES.map(c => new THREE.Color(c)) }, uE: { value: new Float32Array(5) }, uDay: { value: 0 }, uFoot: { value: new THREE.Vector2(...((this.piano as { foot?: number[] }).foot ?? [4.6, 1.6])) } }]), lights: true, side: THREE.DoubleSide,
       vertexShader: `#include <common>\n#include <shadowmap_pars_vertex>\nvarying vec2 vS; varying vec3 vW;
         void main(){ vS=uv; vec3 objectNormal=normal; vec3 transformedNormal=normalMatrix*normal; vec4 worldPosition=modelMatrix*vec4(position,1.); vW=worldPosition.xyz; gl_Position=projectionMatrix*viewMatrix*worldPosition;\n#include <shadowmap_vertex>\n}`,
-      fragmentShader: `#include <common>\n#include <packing>\n#include <lights_pars_begin>\n#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>\nvarying vec2 vS; varying vec3 vW; uniform vec3 uZone[5]; uniform float uE[5]; uniform float uDay;
+      fragmentShader: `#include <common>\n#include <packing>\n#include <lights_pars_begin>\n#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>\nvarying vec2 vS; varying vec3 vW; uniform vec3 uZone[5]; uniform float uE[5]; uniform float uDay; uniform vec2 uFoot;
         // Distance across the band: down the wall on the right, a wide turn under the piano, off to the left.
         float band(vec2 p){ vec2 c=vec2(-3.,37.5); float r=13.; vec2 d=p-c; if(d.x>0.&&d.y<0.) return length(d)-r; if(d.x<=0.) return -d.y-r; return d.x-r; }
         float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
@@ -89,7 +89,7 @@ export class Stage {
           float f=fract(k), edge=smoothstep(0.,aa,f)*smoothstep(0.,aa,1.-f)*on; vec3 c=mix(base,mix(z*.12,z*.86,uDay),edge); 
           float sh=mix(1.,getShadowMask(),.85); vec2 q=vW.xz-vec2(-1.,0.); float wall=smoothstep(-13.,-24.,vW.z); float pool=exp(-dot(q,q)/mix(420.,900.,wall))*mix(1.,.55,wall);
           float glow=exp(-pow(length(vec2(vW.x+3.,(vW.y-2.)*1.2))/17.,2.))*wall;
-          float contact=1.-.55*exp(-pow(max(0.,length(max(abs(vW.xz)-vec2(4.6,1.6),0.))),2.)/5.)*(1.-wall);
+          float contact=1.-.55*exp(-pow(max(0.,length(max(abs(vW.xz)-uFoot,0.))),2.)/5.)*(1.-wall);
           vec3 lit=c*(mix(.27,.62,uDay)+mix(2.1,.52,uDay)*pool*sh+mix(1.1,.35,uDay)*glow)*contact; lit+=edge*z*e*mix(.5,.12,uDay)*(.35+pool+glow);
           lit+=(hash(gl_FragCoord.xy)-.5)*.004; gl_FragColor=vec4(lit,1.); }`,
     });

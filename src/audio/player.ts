@@ -1,5 +1,5 @@
 // Page side of the instrument: talks to the worklet and keeps a drawable copy of its state.
-import { BAR, FACTORY, HEARS, KEYS, LOW, MODES, tines, zoneOf, type Ev, type Voicing } from './engine.ts'; import { flat, type Rig } from './fx.ts'; import type { Msg } from './worklet.ts'; import { Host, hosted, type Settings } from './host.ts'; import { Motion, STATE } from '../scene/motion.ts';
+import { BAR, FACTORY, HEARS, KEYS, LOW, MODES, STRING, tines, zoneOf, type Ev, type Voicing } from './engine.ts'; import { flat, type Rig } from './fx.ts'; import type { Msg } from './worklet.ts'; import { Host, hosted, type Settings } from './host.ts'; import { Motion, STATE } from '../scene/motion.ts';
 const HEAD = 6;
 export class Player {
   ctx: AudioContext | null = null; node: { port: { postMessage: (m: Msg) => void } } | null = null; private host: Host | null = null; onsettings: ((s: Settings) => void) | null = null; private ages = new Float32Array(KEYS).fill(1e3); private queue: Msg[] = []; private starting: Promise<void> | null = null;
@@ -71,14 +71,14 @@ export class Player {
       }
       if (!on && this.press[i] < 1e-3 && this.hammer[i] < 2e-3 && Math.abs(this.hv[i]) < 0.05) this.press[i] = this.hammer[i] = this.pv[i] = this.hv[i] = 0; if (this.pedal < 1e-3 && !this.hammer[i] && this.damp[i] < 2e-3 && Math.abs(this.dv[i]) < 0.1) this.damp[i] = this.dv[i] = 0;
       const o = i * MODES, a = Math.hypot(this.modes[o], this.modes[M + o]), b = Math.hypot(this.modes[o + 1], this.modes[M + o + 1]); this.amp[i] = a; this.amp2[i] = b;
-      const g = Math.min(1, 1.2 * Math.pow(a / (0.0055 * Math.exp(-3.3 * i / (KEYS - 1))), 0.55)), s = g > this.glow[i] ? 1 : k(0.05); this.glow[i] += (g - this.glow[i]) * s; if (this.glow[i] < 2e-3) this.glow[i] = 0;
+      const g = Math.min(1, 1.2 * Math.pow(a / ((STRING ? 0.0011 : 0.0055) * Math.exp((STRING ? -4.6 : -3.3) * i / (KEYS - 1))), 0.55)), s = g > this.glow[i] ? 1 : k(0.05); this.glow[i] += (g - this.glow[i]) * s; if (this.glow[i] < 2e-3) this.glow[i] = 0;
       const z = zoneOf(i + LOW); this.zones[z] = Math.min(1, this.zones[z] + this.glow[i] * 0.42);
     }
   }
   /** Displacement of key i's tip in metres, tone bar included, `t` seconds after the last frame, ignoring decay. */
   tip(i: number, t: number) {
     let y = 0; const M = KEYS * MODES, T = tines[i];
-    for (let m = 0; m < MODES; m++) if (m !== 4) { const o = i * MODES + m, w = 2 * Math.PI * T.f[m] * t; y += (m < BAR ? 1 : this.knock * HEARS) * (this.modes[o] * Math.cos(w) + this.modes[M + o] * Math.sin(w)); }
+    for (let m = 0; m < MODES; m++) if (m !== 4 || STRING) { const o = i * MODES + m, w = 2 * Math.PI * T.f[m] * t; y += (m < BAR ? 1 : this.knock * HEARS) * (this.modes[o] * Math.cos(w) + this.modes[M + o] * Math.sin(w)); }
     return y;
   }
 }

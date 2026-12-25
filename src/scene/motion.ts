@@ -1,10 +1,10 @@
 // Turns the engine's modal state into motion you can see. Every mode keeps its real frequency, starting
 // point and size; the picture just runs the clock slower. Each frame covers a window of time, so whatever
 // is still too fast for the screen is blurred as it would be on film, never faked with a slower wobble.
-import { BAR, KEYS, LOW, MODES, REED, tines } from '../audio/engine.ts';
+import { BAR, KEYS, LOW, MODES, REED, STRING, tines } from '../audio/engine.ts';
 const TAU = Math.PI * 2, M = KEYS * MODES, N = MODES;
 /** How far a swing may be shown, in metres, and how much small ones are enlarged. A reed has less room under its damper. */
-export const ROOM = REED ? 0.005 : 0.012, ZOOM = REED ? 5 : 8;
+export const ROOM = REED ? 0.005 : STRING ? 0.0085 : 0.012, ZOOM = REED ? 5 : 8;
 /** Frame layout, after the header: every mode's position, then velocity, then seconds since each strike. */
 export const STATE = M * 2 + KEYS;
 const omega = new Float64Array(KEYS * N); tines.forEach((t, i) => t.f.forEach((f, m) => { omega[i * N + m] = TAU * f; }));
@@ -43,7 +43,7 @@ export class Motion {
   /** How much of a mode is lost in the blur, metres. */
   smear(i: number, m: number) { const j = i * N + m, d = this.to[j] - this.from[j], s = d < 1e-4 ? 1 : Math.sin(Math.min(Math.PI, d / 2)) / (d / 2); return this.size[j] * Math.sqrt(Math.max(0, 1 - s * s)); }
   /** Where the tip of the tine is, metres, averaged over the frame. `knock` weighs the modes that live in the tone bar. */
-  tip(i: number, knock = 1) { let y = 0; for (let m = 0; m < N; m++) if (m !== 4) y += this.mean(i, m) * (m < BAR ? 1 : knock); return y; }
+  tip(i: number, knock = 1) { let y = 0; for (let m = 0; m < N; m++) if (m !== 4 || STRING) y += this.mean(i, m) * (m < BAR ? 1 : knock); return y; }
   /** Set one key by hand, for the action view. */
   hold(i: number, y: readonly number[], scale: number) { const o = i * N; for (let m = 0; m < N; m++) { this.size[o + m] = Math.abs(y[m] ?? 0); this.from[o + m] = this.to[o + m] = (y[m] ?? 0) < 0 ? Math.PI : 0; } this.scale[i] = scale; }
 }

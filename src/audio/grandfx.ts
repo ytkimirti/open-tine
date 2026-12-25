@@ -1,6 +1,7 @@
 // What the microphones' signal goes through: tone, tape, echo and a hall, all stereo.
 export type GrandRig = { volume: number; bass: number; treble: number; drive: number; vibrato: number; rate: number; phaser: number; chorus: number; echo: number; room: number; cabinet: number };
 export const grandFlat: GrandRig = { volume: 0.8, bass: 0, treble: 0, drive: 0.35, vibrato: 0, rate: 5, phaser: 0, chorus: 0, echo: 0, room: 0, cabinet: 0 };
+export { grandFlat as flat, type GrandRig as Rig, GrandFX as FX }; // the names the shared page uses
 const LINES = [29.7, 37.1, 41.1, 43.7, 53.3, 61.7, 71.9, 83.1], SOFTEN = [4.7, 3.6, 12.7, 9.3];
 export class GrandFX {
   readonly rig: GrandRig = { ...grandFlat }; private now: GrandRig = { ...grandFlat }; volume = 0.8; level = 0; panL = 1; panR = 1;
