@@ -30,7 +30,7 @@ function every() {
   // Wippen: hinged at the back, pushed up at its heel, carrying the jack and the repetition lever.
   add('Wippen', 'maple', side0([[6, 69], [18, 67], [92, 66], [94, 58.6], [116, 58.6], [117, 68], [126, 72], [126, 88.5], [111, 88.5], [110, 79], [96, 79], [94, 118], [84, 118], [82, 80], [18, 80], [6, 79]], 9.4, w), 'wippen');
   add('Heel felt', 'red', side0([[94, 57.4], [116, 57.4], [116, 58.8], [94, 58.8]], 9.2, w, 0, 0.2, 0.1), 'wippen');
-  add('Repetition lever', 'beech', merge([side0([[56, 124], [84, 117], [94, 117], [107, 124], [107, 131.5], [56, 131.5]], 9.4, w), ...[-3.9, 3.9].map(x => side0([[106, 124], [127, 125], [127, 131.5], [106, 131.5]], 1.6, w, x, 0.4, 0.2))]), 'wippen');
+  add('Repetition lever', 'beech', merge([side0([[56, 121], [84, 117], [94, 117], [107, 124], [107, 131.5], [94, 131.5], [56, 126]], 9.4, w), ...[-3.9, 3.9].map(x => side0([[106, 124], [127, 125], [127, 131.5], [106, 131.5]], 1.6, w, x, 0.4, 0.2))]), 'wippen');
   add('Repetition spring', 'brass', bar([0, 80 - w[1] + 60, 74 - w[0] - 640], [0, 123.4 - w[1] + 60, 62 - w[0] - 640], 0.55), 'wippen');
   add('Jack', 'beech', side0([[114.6, 78], [122, 78], [148, 80], [148, 86], [122, 88], [120.4, 138.6], [110.5, 138.6], [113.6, 86]], 5, j, 0, 1.2, 0.5), 'jack');
   // Hammer: drawn as it lands, with its shank level.
@@ -45,8 +45,8 @@ function every() {
 export function rails(w: number, x = 0): Part[] {
   const { out, add } = list();
   add('Keybed', 'ply', side(block(-190, -34, FRONT + 6, 0), w, x, { bevel: 0.6 }));
-  add('Key frame', 'frame', merge([side(block(215, 0, 255, 11.6), w, x, { bevel: 0.6 }), side(block(400, 0, 446, 6), w, x, { bevel: 0.6 }), side(block(-62, 0, 10, 8), w, x, { bevel: 0.6 })]));
-  add('Back rail felt', 'green', side(block(-58, 8, 0, 14), w, x, { bevel: 0.8 })); add('Front rail felt', 'green', side(block(408, 6, 438, 10), w, x, { bevel: 0.6 }));
+  add('Key frame', 'frame', merge([side(block(215, 0, 255, 11.6), w, x, { bevel: 0.6 }), side(block(400, 0, 446, 2.6), w, x, { bevel: 0.6 }), side(block(-62, 0, 10, 8), w, x, { bevel: 0.6 })]));
+  add('Back rail felt', 'green', side(block(-58, 8, 0, 14), w, x, { bevel: 0.8 })); add('Front rail felt', 'green', side(block(408, 2.6, 438, 4.8), w, x, { bevel: 0.6 }));
   add('Hammer rail', 'walnut', side([[141, 146], [176, 146], [176, 168], [141, 168]], w, x, { round: 3, bevel: 0.6 })); add('Let-off rail', 'beech', side([[138, 112], [158, 112], [158, 126], [138, 126]], w, x, { round: 2, bevel: 0.6 }));
   add('Rail bracket', 'gold', merge([side([[160, 8], [186, 8], [186, 134], [176, 146.5], [158, 146.5], [158, 60]], 7, x - w / 2 + 3.5, { round: 4, bevel: 0.8 }), side([[-24, 8], [2, 8], [2, 58], [-24, 58]], 7, x - w / 2 + 3.5, { round: 4, bevel: 0.8 })]));
   add('Wippen rail', 'beech', side([[-26, 56], [0, 56], [0, 68], [-26, 68]], w, x, { round: 2, bevel: 0.6 })); add('Damper rail', 'beech', side([[-186, 0], [-166, 0], [-166, 56], [-186, 56]], w, x, { round: 2, bevel: 0.6 }));
@@ -62,16 +62,16 @@ export function flanges(): Part[] {
 }
 /** The damper and the lever that lifts it. The head lies along its string. */
 export function damper(i: number): Part[] {
-  const { out, add } = list(true), l = PIN.lever, z = -76, x = Math.sin(turned(i)) * -z, w = i < 8 ? 7 : 11, tall = i < 44 ? 1 : 0.86, turn = (g: THREE.BufferGeometry) => g.rotateY(-turned(i)).translate(X(x), 0, 0), long = i < 26 ? 44 : 34, B = 212.4 + thick(i);
+  const { out, add } = list(true), l = PIN.lever, z = -76, x = Math.tan(turned(i)) * -z, w = i < 8 ? 7 : 11, tall = i < 44 ? 1 : 0.86, turn = (g: THREE.BufferGeometry) => g.rotateY(-turned(i)).translate(X(x), 0, 0), long = i < 26 ? 44 : 34, a = near(i), b = far(i), B = a[1] + (b[1] - a[1]) * (z - a[2]) / (b[2] - a[2]) + thick(i) + 0.5, n = strings[i].n, aside = n === 1 || SPACE - 2 * thick(i) < 1.8 ? (n - 1) / 2 * SPACE + thick(i) + 1.3 : n === 2 ? 0 : SPACE / 2; // the wire passes beside its strings
   add('Damper lever', 'maple', side0([[-164, 58], [-160, 57], [-50, 56], [-43, 58], [-43, 66], [-160, 68], [-164, 66]], 8.6, l), 'lever');
   const local = (pts: P[], width: number, b = 0.6) => turn(side(pts, width, 0, { at: [z, 0], round: 1.5, bevel: b })).translate(0, Y(0), Z(z));
-  add('Damper wire', 'steel', bar([x * 0.55, 66, z], [x, B + 16, z], 0.95), 'damper');
+  add('Damper wire', 'steel', merge([bar([x * 0.55 + aside, 66, z], [x + aside, 188, z], 0.8), bar([x + aside, 186, z], [x + aside, B + 16, z], 0.8)]), 'damper');
   add('Damper head', 'black', local([[z - long / 2, B + 9], [z + long / 2, B + 9], [z + long / 2 - 3, B + 9 + 21 * tall], [z - long / 2 + 3, B + 9 + 21 * tall]], w), 'damper'); add('Damper felt', 'felt', local([[z - long / 2, B], [z + long / 2, B], [z + long / 2, B + 9.1], [z - long / 2, B + 9.1]], w - 0.6), 'damper');
   return out;
 }
 function only(i: number) {
   const { out, add } = list(true), pin = isBlack(i) ? FRONT - 86 : FRONT - 34;
-  add('Key', 'key', keyBody(i), 'key'); add('Key cap', isBlack(i) ? 'ebony' : 'ivory', keyTop(i), 'key'); add('Front pin', 'steel', post(pin, 4, 30, 2.2, [0, 0], keyX(i) - lane(i)).translate(0, Y(0), Z(0)));
+  add('Key', 'key', keyBody(i), 'key'); add('Key cap', isBlack(i) ? 'ebony' : 'ivory', keyTop(i), 'key'); add('Front pin', 'steel', post(pin, 2, 26, 2.2, [0, 0], keyX(i) - lane(i)).translate(0, Y(0), Z(0)));
   if (i < DAMPED) out.push(...damper(i)); return out;
 }
 /** What the single key view borrows from the whole piano. The string itself is drawn by the piano, bent the way it is ringing. */
