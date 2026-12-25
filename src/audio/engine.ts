@@ -141,6 +141,8 @@ export class Engine {
   sound: KeySound | null = null; space: Room | null = null; private chain: Chain | null = null; private ear = [new Float64Array(BLOCK), new Float32Array(BLOCK), new Float32Array(BLOCK)] as const;
   /** Become the piano of a recording, or the measured one again. */
   setSound(s: KeySound | null, made?: Made) { this.hush(); this.sound = s; this.chain = s ? new Chain(s, this.sr, made) : null; this.space = this.chain?.room ?? null; this.voicing.offset = s ? s.offset : FACTORY.offset; this.voicing.gap = s ? s.gap : FACTORY.gap; this.voicing.hardness = s ? s.hard : FACTORY.hardness; this.revoice(); }
+  /** Vibrato of a recorded sound, cents. */
+  set vibrato(v: number) { if (this.chain) this.chain.vibrato = v; }
   held = new Uint8Array(KEYS);
   live = new Uint8Array(KEYS);
   strikes = new Uint32Array(KEYS); velocity = new Float32Array(KEYS);
