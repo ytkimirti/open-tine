@@ -2,7 +2,7 @@
 // AudioWorklet, in the WAV export worker and in the tests.
 // Two instruments share it. INSTRUMENT=reed, set when a page is bundled or in the environment, picks the
 // electrostatic reed piano; anything else is the tine piano.
-import scale from '../model/scale.json'; import reedScale from '../model/reeds.json'; import reedTrim from '../model/trim-reed.json'; import setup from '../model/setup.json';
+import scale from '../model/scale.json'; import reedScale from '../model/reeds.json'; import reedTrim from '../model/trim-reed.json'; import setup from '../model/setup.json'; import pedals from '../model/pedal.json';
 import { FX, type Rig } from './fx.ts';
 
 export const REED = process.env.INSTRUMENT === 'reed';
@@ -15,7 +15,7 @@ const asTine = (r: (typeof reedScale)[number]): TineSpec => { const eight = (a: 
 type Setup = (typeof setup.notes)[number];
 const setupOf = (i: number): Setup => setup.notes[i];
 /** The solved tone generators, with the pitches their upper modes and bars turned out to have. */
-const asMeasured = (t: TineSpec, i: number): TineSpec => { const n = setupOf(i), set = (a: number[], v: Record<number, number>) => a.map((x, j) => v[j] ?? x); return { ...t, f: set(t.f, { 1: n.bell * t.f0, 2: n.third * t.f0, 5: n.bar }), hit: set(t.hit, { 1: t.hit[1] * n.bellHit, 2: t.hit[2] * n.thirdHit }) }; };
+const asMeasured = (t: TineSpec, i: number): TineSpec => { const n = setupOf(i), set = (a: number[], v: Record<number, number>) => a.map((x, j) => v[j] ?? x); return { ...t, f: set(t.f, { 1: n.bell * t.f0, 2: n.third * t.f0, 3: n.fourth * t.f0, 5: n.bar }), hit: set(t.hit, { 1: t.hit[1] * n.bellHit, 2: t.hit[2] * n.thirdHit, 3: t.hit[3] * n.fourthHit }) }; };
 export const tines: TineSpec[] = REED ? reedScale.map(asTine) : scale.map(asMeasured);
 /** Height in mm, gap as a factor, hammer hardness, and how far the instrument has drifted since it was last serviced. */
 export type Voicing = { offset: number; gap: number; hardness: number; age: number };
@@ -25,8 +25,9 @@ export type Ev = { t: number; kind: 0 | 1 | 2; key: number; v: number };
 
 /** Hammer tip zones from the service manual, in 73-key numbering. For reeds, the five blanks they are cut from. */
 export const zoneOf = (midi: number) => { if (REED) return reedScale[midi - LOW]?.blank ?? 0; const k = midi - 20; return k <= 30 ? 0 : k <= 40 ? 1 : k <= 50 ? 2 : k <= 64 ? 3 : 4; };
-/** The tips pack down, so they harden more as the blow gets heavier. DENT is a middling squeeze in metres. Reeds are struck by maple covered in felt. */
-const STIFF = REED ? [3e5, 1.4e6, 5e6, 4e7, 2e8] : [9e5, 4e6, 1.5e7, 7e7, 2.6e8], POWER = REED ? [2.9, 2.9, 2.8, 2.7, 2.6] : [3.2, 2.9, 2.2, 1.9, 1.8], DENT = REED ? [7e-4, 6e-4, 4.5e-4, 3e-4, 2e-4] : [7.2e-4, 5.2e-4, 3.3e-4, 2e-4, 1.2e-4], HAMMER = REED ? 0.003 : 0.0065;
+/** How the push of the tip grows with its squeeze. Rubber is nearly even, about the power of one and a half that a ball pressed on a plate has: then every overtone comes out as strong as in the recordings
+ *  at every loudness at once. The thick soft tips of the low notes stiffen more. DENT is a middling squeeze in metres. Reeds are struck by maple covered in felt. */
+const STIFF = REED ? [3e5, 1.4e6, 5e6, 4e7, 2e8] : [9e5, 4e6, 1.5e7, 7e7, 2.6e8], POWER = REED ? [2.9, 2.9, 2.8, 2.7, 2.6] : [2.1, 1.95, 1.6, 1.45, 1.4], DENT = REED ? [7e-4, 6e-4, 4.5e-4, 3e-4, 2e-4] : [7.2e-4, 5.2e-4, 3.3e-4, 2e-4, 1.2e-4], HAMMER = REED ? 0.003 : 0.0065;
 /** Felt and rubber give back less than they take: the share of the push that depends on speed, seconds per metre. */
 const SOFT = REED ? 0.35 : 0.5;
 /** How much of the bar's rocking the pickup hears. It hangs on the same harp and follows the rest. */
@@ -72,19 +73,19 @@ const FADE = [[33, 2], [41, 4], [47, 6], [56, 8.5], [64, 10.5], [67, 13], [73, 2
 export function losses(i: number) {
   if (REED) { const m = i + LOW, a = ramp(FADE, m) / 8.686 * (1 + 0.12 * wobble(i, 3)); return tines[i].f.map((f, j) => j > 4 ? 1 : a * [1, 1, 1, 1, 1.6][j] + [0, 2.5e-3, 5e-3, 8e-3, 0][j] * Math.PI * f); }
   const t = tines[i], n = setupOf(i), a = n.fade * (1 + 0.12 * wobble(i, 3)), rocks = (j: number) => Math.PI * t.f[j] * (STEEL + ROCKING * t.rubber[j]) * n.barsFade;
-  return [a, n.bellFade, n.thirdFade, n.thirdFade * 2, a * 1.35, n.barFade, rocks(6), rocks(7)];
+  return [a, n.bellFade, n.thirdFade, n.fourthFade, a * 1.35, n.barFade, rocks(6), rocks(7)];
 }
 
 /** The frame the harp is bolted to: resonances heard on many different keys in the 1977 recordings
  *  (Hz, decay per second, how much the pickups feel, how much the room hears), then three for the slap in the air. The reed piano's come from the EP200's. */
 export const FRAME = REED ? [
-  [50, 16, 0.5, 0.5], [88, 20, 1, 0.8], [128, 24, 1.4, 1], [145, 26, 1.3, 1], [168, 28, 1.2, 1.1], [191, 30, 1.6, 1.2], [215, 34, 1.7, 1.2], [242, 36, 1.8, 1.2], [290, 44, 1.6, 1.1], [338, 50, 1.6, 1.1], [388, 58, 1.9, 1], [440, 64, 2, 0.9], [547, 80, 1.6, 0.8], [680, 100, 1.4, 0.6],
+  [50, 16, 0.5, 0.5], [88, 20, 1, 0.8], [128, 24, 1.4, 1], [145, 26, 1.3, 1], [168, 28, 1.2, 1.1], [191, 30, 1.6, 1.2], [215, 34, 1.7, 1.2], [242, 36, 1.8, 1.2], [290, 44, 1.6, 1.1], [338, 50, 1.6, 1.1], [388, 58, 1.9, 1], [440, 64, 2, 0.9], [547, 80, 1.6, 0.8], [680, 100, 1.4, 0.6], [800, 100, 0, 0], [900, 100, 0, 0], [1000, 100, 0, 0], [1100, 100, 0, 0],
   [620, 380, 0, 2.2], [1500, 750, 0, 2.4], [2700, 1200, 0, 1.5],
 ] : [
   ...setup.frame,
   [760, 420, 0, 2.2], [1750, 800, 0, 2.6], [3100, 1300, 0, 1.7],
 ];
-const AIR = 14, BLOCK = 256;
+const AIR = 18, BLOCK = 256;
 /** Moving mass of the harp's rails, or of the cast reed bar, in kilograms, an estimate. It decides how much one tone generator shakes the others. */
 const RAILS = REED ? 3 : 2.8;
 /** Above this many hertz the tine piano's rails and rubber pass on less and less, each way. Set by a second piano recorded with the pedal down and up: its low neighbours
@@ -115,6 +116,12 @@ const LONGEST = REED ? 0.03 : 0.014;
 
 /** What is left of the damper's hold on the smallest swings, and the share of the swing it lands on at which it has lost half. */
 const GRIPS = REED ? 0.12 : 0.084, SLIPS = 0.109;
+
+/** What the pedal alone does. As it goes down the felts let go one after another, and each tine, which its felt held a little to one side, is left ringing.
+ *  As it comes up they land again, each with a small knock that dies in the felt. Per note: how far the tine is left swinging and how far the landing moves it, in micrometres. */
+const PEDAL = pedals[REED ? 'reed' : 'tine'], PLUCK = PEDAL.leave.map(x => x * 1e-6), LAND = PEDAL.land.map(x => x * 1e-6);
+/** How fast the felt quiets a tine that hardly moves, per second. */
+const settles = (i: number) => PEDAL.settle[0] + (PEDAL.settle[1] - PEDAL.settle[0]) * i / (KEYS - 1);
 
 const DEC = (() => { // half-band decimator
   const n = 47, h = new Float64Array(n); let s = 0;
@@ -149,6 +156,8 @@ export class Engine {
   private shaking = new Uint8Array(KEYS);
   /** Tines nobody struck, undamped by the pedal or a held key: the rails pass them a little of everything else that moves. */
   private hq = new Float64Array(KEYS); private hp = new Float64Array(KEYS); private hc = new Float64Array(KEYS); private hs = new Float64Array(KEYS); private hk = new Float64Array(KEYS); private hw = new Float64Array(KEYS); private give = new Float64Array(KEYS * MODES); private rail = new Float64Array(BLOCK); private open = false; private stirred = false;
+  /** When the felt next leaves or lands on each tine, on this engine's clock, and whether the pedal has them all off. */
+  private tug = new Float64Array(KEYS); private tugs = false; private freed = false; private presses = 0;
   /** When each key was last struck, on this engine's clock. */
   struck = new Float64Array(KEYS).fill(-1e3); private clock = 0;
   // Height, gap and knock glide to their settings: the value at the start of a block and its change per step.
@@ -168,7 +177,7 @@ export class Engine {
     this.fx = new FX(sr);
     [this.k1, this.k2] = CORNER.map(f => 1 - Math.exp(-2 * Math.PI * f / this.over));
     if (!REED) this.wind();
-    for (let i = 0; i < KEYS; i++) FRAME.forEach((_, k) => { this.weight[k * KEYS + i] = REED ? 0.62 + 0.38 * Math.cos(Math.PI * (k % 7 + 1) * i / 72 + k * 1.3) : setupOf(i).knock; });
+    for (let i = 0; i < KEYS; i++) FRAME.forEach((_, k) => { this.weight[k * KEYS + i] = REED ? 0.62 + 0.38 * Math.cos(Math.PI * (k % 7 + 1) * i / 72 + k * 1.3) : k < AIR - 3 ? setupOf(i).knock : setupOf(i).click; });
     FRAME.forEach(([f, d], k) => { const a = 2 * Math.PI * f / sr, e = Math.exp(-d / sr); this.fc[k] = e * Math.cos(a); this.fs[k] = e * Math.sin(a); });
     for (let m = 0; m < MODES; m++) this.felt[m] = (REED ? [55, 160, 320, 500, 70, 25, 60, 60] : [257, 149, 298, 446, 308, 14.5, 29, 29])[m];
     this.revoice();
@@ -216,7 +225,9 @@ export class Engine {
   get tap() { return this.wantTap; }
   set tap(v: number) { this.wantTap = v; if (this.quiet()) this.listen = v; }
   get pedal() { return this.pedalAt; }
-  set pedal(v: number) { const d = v - this.pedalAt; this.pedalAt = v; if (d < 0) for (let i = 0; i < KEYS; i++) if (this.live[i] && !this.held[i]) this.grip[i] = this.mode(i, 0); if (Math.abs(d) > 0.5) this.thuds.push({ at: this.clock, n: Math.round(this.sr * 0.009), peak: d > 0 ? 5 : 8, key: 34 }); }
+  set pedal(v: number) { const d = v - this.pedalAt; this.pedalAt = v; if (d < 0) for (let i = 0; i < KEYS; i++) if (this.live[i] && !this.held[i]) this.grip[i] = this.mode(i, 0); const down = v > 0.6; if (down === this.freed) return; this.freed = down;
+    const [n, peak, ...when] = down ? PEDAL.down : PEDAL.up; this.thuds.push({ at: this.clock + Math.round(this.sr * when[2]), n: Math.round(this.sr * n), peak, key: 34 });
+    for (let i = 0; i < KEYS; i++) if (!this.held[i]) { this.tug[i] = this.clock + 1 + Math.round(this.sr * (when[0] + when[1] * (0.5 + 0.5 * wobble(i + 97 * this.presses, 12)))); this.tugs = true; } this.presses++; }
   setRig(r: Partial<Rig>) { this.fx.set(r); if (!this.clock) this.fx.jump(); }
 
   /** Load a performance. Playback time is separate from the audio clock. */
@@ -234,7 +245,7 @@ export class Engine {
   play(on: boolean) { this.playing = on; if (!on) this.allOff(); }
   allOff() { this.held.fill(0); this.pedal = 0; }
   /** Silence everything at once, for a hard stop. */
-  hush() { this.allOff(); this.q.fill(0); this.p.fill(0); this.hq.fill(0); this.hp.fill(0); this.frame.fill(0); this.thuds = []; this.burst = this.rattle = 0; this.live.fill(0); this.shaking.fill(0); this.contact.fill(0); }
+  hush() { this.allOff(); this.q.fill(0); this.p.fill(0); this.hq.fill(0); this.hp.fill(0); this.frame.fill(0); this.thuds = []; this.burst = this.rattle = 0; this.live.fill(0); this.shaking.fill(0); this.contact.fill(0); this.tug.fill(0); this.tugs = false; }
 
   down(key: number, v: number) {
     const i = key - LOW; if (i < 0 || i >= KEYS) return;
@@ -328,14 +339,18 @@ export class Engine {
   /** Tines that were never struck, shaken through the rails. Their swing is far too small to leave the straight part of the flux curve. */
   private sympathy(bus: Float64Array, n: number) {
     const { hq, hp, rail } = this, bare = this.listen === 0; this.stirred = false;
+    let later = false;
     for (let i = 0; i < KEYS; i++) {
-      if (this.live[i]) continue; const free = this.held[i] === 1 || this.pedal > 0.6; let u = hq[i], v = hp[i];
-      if (!(free && this.open) && Math.abs(u) + Math.abs(v) < 1e-10) { hq[i] = hp[i] = 0; continue; }
-      const felt = free ? 1 : 1 - this.felt[0] / this.sr, c = this.hc[i] * felt, s = this.hs[i] * felt, k = this.hk[i], g = Math.sqrt(Math.abs(this.gain[i])), a = bare ? tines[i].f0 * 0.05 * g : this.slopeAt(i, 0) * this.hw[i] * this.gain[i] * 2.4e-4, b = bare || !this.gliding ? 0 : (this.slopeAt(i, n * 2) * this.hw[i] * this.gain[i] * 2.4e-4 - a) / n;
-      for (let x = 0; x < n; x++) { const z = u * c + v * s; v = v * c - u * s + rail[x] * k; u = z; const e = v * (a + b * x); bus[x * 2] += e; bus[x * 2 + 1] += e; }
+      let nudge = -1; const by = (this.freed ? PLUCK[i] : LAND[i]) * (1 + 0.15 * wobble(i + 97 * this.presses, 11));
+      if (this.tug[i]) { if (this.tug[i] < this.clock + n) { nudge = Math.max(0, this.tug[i] - this.clock); this.tug[i] = 0; } else later = true; }
+      if (this.live[i]) { if (nudge >= 0) this.p[i * MODES] += by; continue; }
+      const free = this.held[i] === 1 || this.pedal > 0.6; let u = hq[i], v = hp[i];
+      if (nudge < 0 && !(free && this.open) && Math.abs(u) + Math.abs(v) < 1e-10) { hq[i] = hp[i] = 0; continue; }
+      const felt = free ? 1 : 1 - settles(i) / this.sr, c = this.hc[i] * felt, s = this.hs[i] * felt, k = this.hk[i], g = Math.sqrt(Math.abs(this.gain[i])), a = bare ? tines[i].f0 * 0.05 * g : this.slopeAt(i, 0) * this.hw[i] * this.gain[i] * 2.4e-4, b = bare || !this.gliding ? 0 : (this.slopeAt(i, n * 2) * this.hw[i] * this.gain[i] * 2.4e-4 - a) / n;
+      for (let x = 0; x < n; x++) { if (x === nudge) u += by; const z = u * c + v * s; v = v * c - u * s + rail[x] * k; u = z; const e = v * (a + b * x); bus[x * 2] += e; bus[x * 2 + 1] += e; }
       hq[i] = u; hp[i] = v; this.stirred = true;
     }
-    rail.fill(0, 0, n);
+    this.tugs = later; rail.fill(0, 0, n);
   }
 
   private bus = new Float64Array(BLOCK * 2);
@@ -358,7 +373,7 @@ export class Engine {
     const { hist, bus, into, frame, air, steep, shove, place } = this, stages = this.listen >= 2, sr = this.sr, B = FRAME.length;
     bus.fill(0, 0, n * 2); steep.fill(0, 0, n * 2); this.glide(n * 2); this.open = this.pedal > 0.6; for (let i = 0; i < KEYS && !this.open; i++) if (this.held[i] && !this.live[i]) this.open = true;
     for (let i = 0; i < KEYS; i++) if (this.live[i]) { if (this.contact[i]) this.strike(i, bus, n * 2); else this.ring(i, bus, 0, n * 2, true); }
-    if (this.open || this.stirred) this.sympathy(bus, n);
+    if (this.open || this.stirred || this.tugs) this.sympathy(bus, n);
     // Keys landing on felt, as short pushes on the frame.
     if (this.thuds.length) {
       for (const t of this.thuds) for (let x = Math.max(0, t.at - this.clock), e = Math.min(n, t.at + t.n - this.clock); x < e; x++) { const f = t.peak * Math.sin(Math.PI * (this.clock + x - t.at + 0.5) / t.n) / sr; for (let k = 0; k < AIR; k++) into[k * BLOCK + x] += f * this.weight[k * KEYS + t.key] * (k ? 1 : 2.5); this.rattle = 1; }

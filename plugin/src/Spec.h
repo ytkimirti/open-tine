@@ -1,7 +1,7 @@
 // The shape of the numbers in Data.h. See src/audio/engine.ts for what they mean.
 #pragma once
 namespace tine {
-constexpr int MODES = 8, BAR = 5, BLOCK = 256, FRAMES = 17, AIR = 14, KNOBS = 11, MOST_KEYS = 73;
+constexpr int MODES = 8, BAR = 5, BLOCK = 256, FRAMES = 21, AIR = 18, KNOBS = 11, MOST_KEYS = 73;
 struct Key { double f0, f[MODES], mass[MODES], hit[MODES], push[MODES], loss[MODES]; int zone; double reach, touch, hears, hard, drag, offset[2], gap[2], least, drift, level, sway, trim, bend, way; };
 /** kind 0 high-pass, 1 low-pass, 2 peak. */
 struct Speaker { int kind; double hz, q, db; };
