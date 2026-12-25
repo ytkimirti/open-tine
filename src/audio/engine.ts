@@ -203,7 +203,7 @@ export class Engine {
       this.give[o] = m === 4 ? 0 : -quiet * (m > 4 ? PAST : 1) * t.push[m] / (RAILS * w ** 2) * through(t.f[m]);
     }
     const w = this.turn[i * MODES], e = Math.exp(-loss[0] / sr); this.hc[i] = e * Math.cos(w / sr); this.hs[i] = e * Math.sin(w / sr); this.hk[i] = t.push[0] / (t.mass[0] * w * sr) * through(t.f[0]); this.hw[i] = w; this.side[i] = this.kick[i * MODES + 4];
-    this.drag[i] = drag(i) / this.over; this.bend[i] = setupOf(i).flat * FLAT * w / this.over; this.off[i] = s.offset; this.gap[i] = s.gap; this.gain[i] = way(i) * 10 ** ((this.sound?.level[i] ?? 0) / 20) * (trim[i] ?? 1) * 10 ** (age * 2.5 * wobble(i, 7) / 20); this.due[i] = 0;
+    this.drag[i] = drag(i) / this.over; this.bend[i] = setupOf(i).flat * FLAT * w / this.over; this.off[i] = s.offset + (this.sound?.shift?.[i] ?? 0) * 1e-3; this.gap[i] = s.gap; this.gain[i] = way(i) * 10 ** ((this.sound?.level[i] ?? 0) / 20) * (trim[i] ?? 1) * 10 ** (age * 2.5 * wobble(i, 7) / 20); this.due[i] = 0;
   }
   revoice() { for (let i = 0; i < KEYS; i++) this.fit(i); this.worn = this.voicing.age; this.settle(); }
   private quiet() { for (let i = 0; i < KEYS; i++) if (this.live[i]) return false; return true; }
@@ -253,7 +253,7 @@ export class Engine {
 
   down(key: number, v: number) {
     const i = key - LOW; if (i < 0 || i >= KEYS) return;
-    if (this.sound) { v = Math.min(127, Math.max(3, this.sound.touch[0] + (v * 127 - 64) * this.sound.touch[1])) / 127; this.space!.blow(this.clock, i, v * 127, this.knock); }
+    if (this.sound) { v = Math.min(127, Math.max(3, this.sound.touch[0] + (v * 127 - 64) * this.sound.touch[1] + (this.sound.force?.[i] ?? 0))) / 127; this.space!.blow(this.clock, i, v * 127, this.knock); }
     if (!this.live[i]) { const o = i * MODES; this.q[o] = this.hq[i]; this.p[o] = this.hp[i]; this.hq[i] = this.hp[i] = 0; this.last[i] = flux(this.off[i] + this.now[0] + this.q[o], 0, this.gap[i] * this.now[1], i); }
     this.held[i] = 1; this.live[i] = 1; this.grip[i] = this.lift[i] = 0; this.strikes[i]++; this.velocity[i] = v; this.force[i] = 0; this.struck[i] = this.time;
     // No two blows of a real hammer are quite the same.

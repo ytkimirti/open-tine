@@ -15,6 +15,10 @@ export type Sound = {
   drift: number[];
   room: { level: number[]; seconds: number[] }[];
   floor: [number[], number[]];
+  /** Tape noise that rides on the music: level against it in dB, and how far it spreads around every overtone, Hz. */
+  grain?: [number, number] | null;
+  /** Where the recording itself runs out of treble, Hz: above it everything falls away. */
+  top?: number;
   /** The microphones' and tape's tone for each ear, dB: what the piano's body and its rods are heard through. */
   tone: [number[], number[]];
   /** How much brighter it gets as it is played harder than the measured grand does: dB for 20 steps of strength, over frequency. */
@@ -22,5 +26,7 @@ export type Sound = {
   /** How much more or less than the measured grand's its open strings ring along, dB. */
   along: number[];
 };
+/** What is left of a frequency under a recording's ceiling. */
+export const under = (top: number | undefined, f: number) => top ? 1 / (1 + (f / top) ** 4) : 1;
 /** Value of a curve at a frequency. */
 export const curve = (k: number[], [a, b]: [number, number], f: number) => { const x = Math.min(k.length - 1.0001, Math.max(0, Math.log(f / a) / Math.log(b / a) * (k.length - 1))), i = Math.floor(x); return k[i] + (k[i + 1] - k[i]) * (x - i); };

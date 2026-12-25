@@ -1,8 +1,10 @@
 // A recorded electric piano: how its reeds or tines were set up, and the amplifier, room and tape it was heard through. Only numbers, no audio.
-import { FFT } from './fft.ts'; import { Line, Room, type Made } from './room.ts'; import { curve, type Sound } from './sound.ts';
-export type KeySound = Pick<Sound, 'name' | 'touch' | 'hz' | 'wide' | 'knock' | 'room' | 'floor'> & {
+import { FFT } from './fft.ts'; import { Line, Room, type Made } from './room.ts'; import { curve, under, type Sound } from './sound.ts';
+export type KeySound = Pick<Sound, 'name' | 'touch' | 'hz' | 'wide' | 'knock' | 'room' | 'floor' | 'grain' | 'top'> & {
   /** How high the reeds or tines sit against their pickups, mm. Per key: tuning in cents, level in dB and how much faster it fades, in doublings. */
   offset: number; gap: number; hard: number; cents: number[]; level: number[]; fade: number[];
+  /** Per key: how much further its reed or tine sits from its pickup's middle than on the measured piano, mm, and how much harder its hammer lands, in steps of strength. */
+  shift?: number[]; force?: number[];
   /** What the amplifier, speaker and microphones do to each ear, dB over frequency, and how far the amplifier leans over. */
   tone: [number[], number[]]; drive: number;
 };
@@ -16,7 +18,7 @@ export function filter(level: (f: number) => number, sr: number, n = 4096, keep 
 /** Everything after the pickup. */
 export class Chain {
   readonly room: Room; private tone: [Line, Line]; private L = new Float64Array(128); private R = new Float64Array(128); private a = new Float64Array(128); private b = new Float64Array(128); private fill = 0; private l = new Float64Array(128); private r = new Float64Array(128); level = 0;
-  constructor(readonly s: KeySound, sr: number, made?: Made) { const small = new FFT(256), big = new FFT(4096), ear = (e: 0 | 1) => new Line(filter(f => curve(s.tone[e], s.hz, f), sr), small, big); this.tone = [ear(0), ear(1)]; this.room = new Room(s, sr, made); }
+  constructor(readonly s: KeySound, sr: number, made?: Made) { const small = new FFT(256), big = new FFT(4096), ear = (e: 0 | 1) => new Line(filter(f => curve(s.tone[e], s.hz, f) + 20 * Math.log10(under(s.top, f)), sr), small, big); this.tone = [ear(0), ear(1)]; this.room = new Room(s, sr, made); }
   /** One channel in, up to 128 samples, both ears out. */
   run(x: Float64Array, outL: Float32Array, outR: Float32Array, at: number, n: number, volume = 1) {
     const { L, R, a, b, l, r } = this, d = this.s.drive;

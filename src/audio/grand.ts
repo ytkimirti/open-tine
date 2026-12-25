@@ -1,7 +1,7 @@
 // The grand piano as one sample-accurate object, with the same outside as the electric pianos' Engine.
 // A felt hammer meets one, two or three stiff strings. Every partial of the note is a swing of those strings; the bridge
 // turns it into sound through the board, first quickly (all strings together) and then slowly (strings against each other).
-import data from '../model/strings.json'; import room from '../model/board.json'; import { GrandFX, type GrandRig } from './grandfx.ts'; import { swing } from './swing.ts'; import { Room, type Made } from '../match/room.ts'; import { curve, type Sound } from '../match/sound.ts';
+import data from '../model/strings.json'; import room from '../model/board.json'; import { GrandFX, type GrandRig } from './grandfx.ts'; import { swing } from './swing.ts'; import { Room, type Made } from '../match/room.ts'; import { curve, under, type Sound } from '../match/sound.ts';
 
 export const LOW = 21, KEYS = 88, MODES = 8, WAYS = 3;
 export type StringSpec = (typeof data.keys)[number];
@@ -70,7 +70,7 @@ export class GrandEngine {
     for (let j = 0; j < P; j++) {
       const f = this.pitch(i, j + 1), w = TAU * f, x = Math.PI * (j + 1) * k.width; n.w[j] = w; const y = Math.sin(Math.PI * (j + 1) * k.beta); n.hit[j] = (y < 0 ? -1 : 1) * Math.sqrt(y * y + 0.0144) * (x ? Math.sin(x) / x : 1); // felt is wide and the string gives, so no partial is missed altogether
       n.kick[j] = n.hit[j] / (m * w); n.ch[j] = Math.cos(w * h); n.sh[j] = Math.sin(w * h);
-      const lift = this.sound?.level[i][j] ?? [0, 0]; n.gl[j] = 10 ** ((k.board[j][0] + lift[0]) / 20) * w; n.gr[j] = 10 ** ((k.board[j][1] + lift[1]) / 20) * w;
+      const lift = this.sound?.level[i][j] ?? [0, 0]; const cap = this.sound ? under(this.sound.top, f) : 1; n.gl[j] = 10 ** ((k.board[j][0] + lift[0]) / 20) * w * cap; n.gr[j] = 10 ** ((k.board[j][1] + lift[1]) / 20) * w * cap;
       // A note's strings pull on each other through the bridge, so every partial is three swings a little apart in pitch, each with its own fade and its own way to the two ears.
       const W = this.sound ? this.heardWays(i, j) : k.ways[j], mid = (W[0] + W[2] + W[4]) / 3; let sum = 0; for (let y = 0; y < WAYS; y++) sum += Math.hypot(W[6 + 2 * y], W[7 + 2 * y]) + Math.hypot(W[12 + 2 * y], W[13 + 2 * y]) || 1e-9;
       for (let y = 0; y < WAYS; y++) {
