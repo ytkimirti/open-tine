@@ -181,16 +181,18 @@ export class Stage {
     for (const p of [this.piano, one]) if (p) { p.pixel.value = 2 * Math.tan(this.camera.fov * Math.PI / 360) / this.tall; p.fanMat.uniforms.uGain.value = (1 - d * 0.35) * (p === one ? 1 - 0.8 * this.near : 1); }
     if (this.stale) { this.renderer.shadowMap.needsUpdate = true; this.stale = false; } this.pace(dt); this.composer.render(dt); this.dig(); if (STRING) this.mirror(); return true;
   }
+  /** Whatever stands in the room besides the piano and the lights: the backdrop, falling notes, the single key, hands. */
+  private others() { return this.scene.children.filter(o => o !== this.piano.all && !(o instanceof THREE.Light)); }
   private dug = false; private get deep() { return (this.piano as unknown as { deep: Hollow }).deep; }
   /** Takes the heights of the piano from above, once, as soon as it stands there whole. Of the grand only what lies in the case. */
   private dig() {
-    if (this.dug || this.apart || this.shape.some(v => v > 0.001)) return; this.dug = true; const low = new Set(['plate', 'board', 'dampers', 'keys', 'case']), off = [...(STRING ? Object.entries(this.piano.groups).filter(([k]) => !low.has(k)).map(([, g]) => g) : []), this.wall, this.fall.group, ...(this.lone ? [this.lone.all] : [])], was = off.map(o => o.visible);
+    if (this.dug || this.apart || this.shape.some(v => v > 0.001)) return; this.dug = true; const low = new Set(['plate', 'board', 'dampers', 'keys', 'case']), off = [...(STRING ? Object.entries(this.piano.groups).filter(([k]) => !low.has(k)).map(([, g]) => g) : []), ...this.others()], was = off.map(o => o.visible);
     this.deep.take(this.renderer, this.scene, on => off.forEach((o, n) => { o.visible = on ? false : was[n]; })); this.deep.u.uSunk.value = 1; this.wake(0.1);
   }
   /** Lacquer mirrors what stands round it. The plate and its strings are photographed from above whenever the light in the room has changed. */
   private mirror() {
     const a = (this.piano as unknown as { around: Around }).around, d = Math.round(this.lit * 8); if (this.apart || this.shape.some(v => v > 0.001) || d === this.seen) return; if (this.seen < 0) a.veneer(this.renderer); this.seen = d;
-    const keep = new Set<string>(['strings', 'plate', 'board', 'dampers']), off = [...Object.entries(this.piano.groups).filter(([k]) => !keep.has(k)).map(([, g]) => g), this.wall, this.fall.group, ...(this.lone ? [this.lone.all] : [])], was = off.map(o => o.visible);
+    const keep = new Set<string>(['strings', 'plate', 'board', 'dampers']), off = [...Object.entries(this.piano.groups).filter(([k]) => !keep.has(k)).map(([, g]) => g), ...this.others()], was = off.map(o => o.visible);
     a.look(this.renderer, this.scene, on => off.forEach((o, n) => { o.visible = on ? false : was[n]; })); this.wake(0.1);
   }
 }
