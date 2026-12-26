@@ -20,7 +20,7 @@ export function build() {
   const mat: Record<Stuff, THREE.Material> = {
     key: wood('spruce', 0xeed9b0, 0xb98a55, 0.0175), frame: wood('pine', 0xdfc294, 0xa87a48, 0.034, 'x', 0.6), beech: wood('beech', 0xd9b083, 0xae7a4b, 0.021, 'x', 0.55), maple: wood('maple', 0xd2b27a, 0xab8650, 0.0165, 'z', 0.42), walnut: wood('walnut', 0x8a5836, 0x4b2a19, 0.024, 'x', 0.5), ply: ply(),
     ivory: new S({ color: 0xcfc6b2, roughness: 0.3, envMapIntensity: 0.4 }), ebony: new S({ color: 0x141315, roughness: 0.3 }), steel: new S({ color: 0xc6c8cc, roughness: 0.22, metalness: 1 }), brass: new S({ color: 0xd9a94e, roughness: 0.24, metalness: 1 }), wire: new S({ color: 0xb9bbbd, roughness: 0.3, metalness: 1 }),
-    felt: woollen(0xe9e2d2), red: woollen(0x961a1c), green: woollen(0x2a6b4f), leather: new S({ color: 0xc9a877, roughness: 0.9 }), black: new S({ color: 0x17151a, roughness: 0.28 }), graphite: new S({ color: 0x141518, roughness: 0.8 }), pin: new S({ color: 0x5b5148, roughness: 0.3, metalness: 1 }),
+    felt: woollen(0xe9e2d2), red: woollen(0x961a1c), green: woollen(0x2a6b4f), leather: new S({ color: 0xc9a877, roughness: 0.9 }), black: new S({ color: 0x17151a, roughness: 0.28 }), graphite: new S({ color: 0x141518, roughness: 0.8 }), pin: new S({ color: 0x969aa0, roughness: 0.32, metalness: 1 }),
     gold: solid(new THREE.MeshPhysicalMaterial({ color: 0x6e551a, roughness: 0.36, metalness: 0.9, clearcoat: 0.6, clearcoatRoughness: 0.18 }), 'bronze', 'vec3 a=vObj*420.; float s=(vn(a)-.5)*far(a); diffuseColor.rgb*=1.+s*.16; rough=1.+s*.24;'), // bronze powder under lacquer
   };
   const spruce = wood('board', 0xad7e39, 0x936a2a, 0.022, 'z', 0.52);
@@ -30,7 +30,7 @@ export function build() {
   const lacquer: THREE.Mesh[] = [], put = (g: THREE.Object3D, l: C.Part[]) => l.map(p => { const o = add(g, p.geo, p.finish === 'paint' ? paint : p.finish === 'board' ? spruce : mat[p.finish]); o.name = p.name; if (p.finish === 'paint') lacquer.push(o); return o; });
   for (const o of put(caseG, C.body())) if (o.name === 'Soundboard') { o.rotation.y = C.TILT; boardG.add(o); } else if (o.name === 'Ribs') boardG.add(o); put(legsG, C.legs());
   const pedals = [-58, 0, 58].map(x => { const g = new THREE.Group(); g.position.set(X(x), Y(-610), Z(204)); add(g, C.pedal(), mat.brass); legsG.add(g); return g; });
-  for (const [w, x, y, z, turn] of [[522, EDGE[1] + 0.6, 180, 100, 1], [350, 14, 166, FALL - 5.4, 0]] as const) { const o = inlay(w, '#c9a04c'); o.position.set(X(x), Y(y), Z(z)); o.rotation.set(turn ? 0 : -0.15, turn * Math.PI / 2, 0); caseG.add(o); }
+  const signs: THREE.Mesh[] = []; for (const [w, x, y, z, turn] of [[522, EDGE[1] + 0.6, 180, 100, 1], [350, 14, 166, FALL - 5.4, 0]] as const) { const o = inlay(w, '#c9a04c'); if (turn) signs.push(o); o.position.set(X(x), Y(y), Z(z)); o.rotation.set(turn ? 0 : -0.15, turn * Math.PI / 2, 0); caseG.add(o); }
   const small = /pins|Coils|Agraffes|slots|panel|Name|Crest/; for (const p of plate()) add(p.name.startsWith('Bridge') ? boardG : plateG, p.geo, mat[p.finish], !small.test(p.name) || p.name === 'Tuning pins').name = p.name;
 
   // Strings: every one of them, front, speaking and back lengths. The speaking length bends the way the engine says it is bending.
@@ -106,7 +106,7 @@ export function build() {
     // The single key can still be clicked.
     caps.forEach((c, k) => { c.visible = !on || k === i; }); keysG.visible = true; for (const c of keysG.children) c.visible = !on || c === caps[i]; if (on) for (const o of [...lone]) if (o.name === 'Key' || o.name === 'Key cap') { soloG.remove(o.mesh); lone.splice(lone.indexOf(o), 1); }
   }
-  function finish(f: Finish) { if (f !== 'walnut') { const [c, r, k, q] = PAINT[f]; paint.color.setHex(c); Object.assign(paint, { roughness: r, clearcoat: k, clearcoatRoughness: q }); } for (const o of lacquer) o.material = f === 'walnut' ? grain : paint; }
+  function finish(f: Finish) { if (f !== 'walnut') { const [c, r, k, q] = PAINT[f]; paint.color.setHex(c); Object.assign(paint, { roughness: r, clearcoat: k, clearcoatRoughness: q }); } for (const o of lacquer) o.material = f === 'walnut' ? grain : paint; for (const o of signs) o.visible = f !== 'ebony'; } // satin ones of the seventies have no name on the side
   finish('ebony'); setSolo(-1); layout(0, 0, 0);
   return { all, caps, cloth, pose, layout, setSolo, finish, groups, fanMat, pixel, floor: Y(FLOOR), /** Half the size of the shadow under it. */ foot: [4.4, 7.8], height: undefined as ((i: number) => number) | undefined, get solo() { return solo; } };
 }
