@@ -18,7 +18,7 @@ export function along(m: Move, eye: THREE.Vector3, target: THREE.Vector3) {
 }
 /** Takes key i out of the row, so that it does not leave with the others. Anything drawn once per key is found by its count. */
 export function omit(all: THREE.Object3D, i: number, keys: number) {
-  all.traverse(o => { if (o.userData.key === i) o.visible = false; else if (o instanceof THREE.BatchedMesh) o.setVisibleAt(i, false); else if (o instanceof THREE.InstancedMesh && o.count % keys === 0) { for (let k = i; k < o.count; k += keys) o.setMatrixAt(k, NONE); o.instanceMatrix.needsUpdate = true; } });
+  all.traverse(o => { if (o.userData.key === i) o.visible = false; else if (o instanceof THREE.BatchedMesh) { if (i < o.instanceCount) o.setVisibleAt(i, false); } else if (o instanceof THREE.InstancedMesh && o.count % keys === 0) { for (let k = i; k < o.count; k += keys) o.setMatrixAt(k, NONE); o.instanceMatrix.needsUpdate = true; } });
 }
 const NONE = new THREE.Matrix4().makeScale(0, 0, 0);
 /** Where each layer goes: up in the order they lie on each other, and the case with its legs down. `rise` is how far it stands off when the piano is taken apart. */

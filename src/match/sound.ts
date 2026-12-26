@@ -15,6 +15,14 @@ export type Sound = {
   knock: { level: [number[], number[]][]; fade: number[]; power: number }[];
   /** Per key, how far its strings have drifted apart against the measured grand's. */
   drift: number[];
+  /** And per overtone on top of that: how much faster or slower it beats. */
+  beat?: number[][];
+  /** How far every overtone lies from where the key's tuning and stiffness put it, Hz. */
+  stray?: number[][];
+  /** Where in its swing every overtone starts for the left and right microphone, as a turn in radians on top of all the above: which overtones add up and which cancel. */
+  turn?: ([number, number] | null)[][];
+  /** How the three swings of an overtone share it differently from the measured grand's, per ear: what the first and the last gain, as a point in the plane, against the whole. The middle one gives it up. */
+  mix?: (number[] | null)[][];
   room: { level: number[]; seconds: number[] }[];
   /** How long the piano's body and the nearest walls take to pass a sound on, ms over frequency: a blow builds up instead of being there at once. */
   bloom?: number[];

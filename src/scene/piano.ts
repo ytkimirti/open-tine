@@ -5,7 +5,7 @@ import { tines, KEYS, LOW, zoneOf, setting } from '../audio/engine.ts';
 import { ZONES } from '../palette.ts';
 import * as G from './parts.ts';
 import { K, Y, Z, slot, PIVOT, HALF, root, tip } from './parts.ts';
-import type { Motion } from './motion.ts'; import { extruded, felt as woollen, ply, wood } from './materials.ts'; import { armWidth, shelf, solids, strap as strapAt, type Part } from './solo.ts';
+import type { Motion } from './motion.ts'; import { extruded, felt as woollen, ply, wood } from './materials.ts'; import { hollow, sunk } from './hollow.ts'; import { armWidth, shelf, solids, strap as strapAt, type Part } from './solo.ts';
 
 export type Pose = { press: Float32Array; hammer: Float32Array; damp: Float32Array; glow: Float32Array; pedal: number; motion: Motion; /** How far the solo key's hammer tip is squeezed, world units. */ squash?: number; /** The hammer's height is already the real one, not the player's 0 to 1. */ exact?: boolean };
 export const FINISHES = { smoke: 'Smoked acrylic', black: 'Black vinyl', champagne: 'Champagne sparkle', red: 'Red sparkle', blue: 'Blue sparkle', green: 'Green sparkle' } as const;
@@ -43,9 +43,9 @@ export function build() {
   const all = new THREE.Group();
   const grp = () => { const g = new THREE.Group(); all.add(g); return g; };
   const caseG = grp(), legsG = grp(), keysG = grp(), hammersG = grp(), dampersG = grp(), harpG = grp(), coverG = grp(), nameG = grp(), slabG = grp();
-  const bump = tolex(), S = THREE.MeshStandardMaterial, D = THREE.DoubleSide;
+  const bump = tolex(); bump.repeat.set(2.1, 2.1); const S = THREE.MeshStandardMaterial, D = THREE.DoubleSide;
   const mat = {
-    tolex: new S({ color: 0x17151a, roughness: 0.62, bumpMap: bump, bumpScale: 2.2 }),
+    tolex: new S({ color: 0x151416, roughness: 0.56, bumpMap: bump, bumpScale: 0.95 }),
     black: new S({ color: 0x121113, roughness: 0.45, metalness: 0.1 }),
     chrome: new S({ color: 0xe9ecf0, roughness: 0.09, metalness: 1 }),
     alu: extruded(0xbfc3c9, 0.4), aluLong: extruded(0x7d8187, 0.5, 'z'), aluSoft: extruded(0xb4b8bf, 0.34, 'x', D),
@@ -93,6 +93,7 @@ export function build() {
 
   // Keys.
   const caps = Array.from({ length: KEYS }, (_, i) => { const m = (G.isBlack(i) ? mat.ebony : mat.ivory).clone(); m.emissive = zoneColor[zoneOf(i + LOW)].clone(); m.emissiveIntensity = 0; const o = add(keysG, G.keyTop(i), m); o.position.set(slot(i), Y(PIVOT.key[1]), Z(PIVOT.key[0])); o.userData.key = i; return o; });
+  const box = caps.reduce((b, c) => b.expandByObject(c), new THREE.Box3()), deep = hollow({ x0: box.min.x - 0.3, x1: box.max.x + 0.3, z0: box.min.z - 0.4, z1: box.max.z + 0.3 }); for (const c of caps) sunk(c.material as THREE.MeshStandardMaterial, deep);
   const st = G.pedestal(), pedestal = inst(keysG, st.block, mat.wood), pedFelt = inst(keysG, st.felt, mat.greenFelt);
   const bodies = Array.from({ length: KEYS }, (_, i) => G.keyBody(i)), stick = new THREE.BatchedMesh(KEYS, bodies.reduce((n, g) => n + g.attributes.position.count, 0), 1, mat.wood.clone());
   for (const g of bodies) stick.addInstance(stick.addGeometry(g)); Object.assign(stick, { castShadow: true, receiveShadow: true, frustumCulled: false, perObjectFrustumCulled: false, sortObjects: false }); keysG.add(stick);
@@ -262,7 +263,7 @@ export function build() {
     for (const [k, g] of Object.entries(groups)) { const [y, z] = spread[k]; g.position.set(0, y * explode, z * explode); }
     const hy = Y(168), hz = Z(1178); harpG.rotation.x = 0; q.set(0, hy, hz); m4.makeRotationX(-flip * 1.22); harpG.rotation.x = -flip * 1.22; harpG.position.add(q).sub(q.clone().applyMatrix4(m4));
     coverG.position.y += liftOff * 5; coverG.position.z -= liftOff * 3; coverG.visible = solo < 0 && liftOff < 0.98; coverG.rotation.x = -liftOff * 0.35;
-    strap.visible = explode < 0.02;
+    strap.visible = explode < 0.02; harpG.visible = solo >= 0 || lid.material === mat.smoke || explode + Math.abs(flip) + liftOff > 1e-4; // half of all there is to draw, and nobody sees it under a lid that lets no light through
   }
   function setSolo(i: number) {
     solo = i; dirty = true; for (const [m, n] of lone) m.count = i < 0 ? n : n / KEYS; slabG.visible = i >= 0; caseG.visible = legsG.visible = nameG.visible = i < 0; for (const r of [...rails, ...beds, ...supports, bars, guide, punch, balance, pedestal, pedFelt, stick]) r.visible = i < 0;
@@ -273,6 +274,6 @@ export function build() {
   let soloBar: THREE.Group | null = null;
   function finish(f: Finish) { const old = lid.material as THREE.Material; if (f === 'smoke') lid.material = mat.smoke; else if (f === 'black') lid.material = mat.tolex; else lid.material = sparkle(...SPARK[f]); lid.castShadow = f !== 'smoke'; if (old !== mat.smoke && old !== mat.tolex) old.dispose(); }
   fixed(); layout(0, 0, 0);
-  return { all, caps, cloth, pose, layout, setSolo, finish, groups, knobs, fanMat, pixel, pickups: [pole, bobbin, winding, stem], floor: FLOOR, height: undefined as ((i: number) => number) | undefined, get solo() { return solo; } };
+  return { all, caps, cloth, deep, pose, layout, setSolo, finish, groups, knobs, fanMat, pixel, pickups: [pole, bobbin, winding, stem], floor: FLOOR, height: undefined as ((i: number) => number) | undefined, get solo() { return solo; } };
 }
 export type Piano = ReturnType<typeof build>;
