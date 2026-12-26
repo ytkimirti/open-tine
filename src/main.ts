@@ -11,13 +11,17 @@ const p = new Player(), stage = new Stage($<HTMLCanvasElement>('stage')), pickup
 const action = new ActionView(p, stage, $<HTMLCanvasElement>('graph'), $('labels'), document.querySelector<SVGSVGElement>('#labels svg')!); action.pickup = pickup;
 let view = 'piano', index = 0, toastTimer = 0;
 // Hands play the pieces they were worked out for (tools/hands). Only the grand has the keyboard they learned on.
-const hands = STRING ? new Hands(document.documentElement.dataset.v ?? '') : null; if (hands) { stage.scene.add(hands.group); hands.want = localStorage.getItem('hands') !== 'off'; p.hands = hands; stage.fall.line = Z(FALL + 17); VIEWS.hands = { name: 'Hands', p: [0.1, 4.3, 12.1], t: [0, -0.05, 6.95], lift: 1 }; }
+const hands = STRING ? new Hands(document.documentElement.dataset.v ?? '') : null; if (hands) { stage.scene.add(hands.group); hands.want = localStorage.getItem('hands') !== 'off'; p.hands = hands; stage.fall.line = Z(FALL + 17); VIEWS.hands = { name: 'Hands', p: [0.1, 4.3, 12.1], t: [0, -0.05, 6.95], tall: [0.1, 5.4, 10], lift: 1 }; }
 const showHands = () => { const b = document.getElementById('hands'); if (b) { b.hidden = !hands?.track; press('hands', !!hands?.want); } stage.wake(1); };
 const toast = (s: string, ms = 3200) => { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = window.setTimeout(() => { $('toast').hidden = true; }, ms); };
 const fill = (r: HTMLInputElement) => r.style.setProperty('--f', `${(+r.value - +r.min) / (+r.max - +r.min) * 100}%`);
 document.querySelectorAll<HTMLInputElement>('input[type=range]').forEach(r => { fill(r); r.addEventListener('input', () => fill(r)); });
 const slide = (id: string, v: number) => { const r = $<HTMLInputElement>(id); r.value = String(v); fill(r); };
 const press = (id: string, on: boolean) => $(id).setAttribute('aria-pressed', String(on));
+
+// An app's own browser can push the page down under its bar, which cuts as much off at the bottom. Keep the controls in the part that shows.
+const seen = window.visualViewport, cut = () => { if (!seen || seen.scale > 1.01) return; const low = document.querySelector('footer')!.getBoundingClientRect().bottom - seen.offsetTop - seen.height; document.documentElement.style.setProperty('--cut', `${Math.max(0, Math.round(low), -Math.round(scrollY))}px`); };
+cut(); for (const e of ['scroll', 'resize', 'load']) { addEventListener(e, cut); seen?.addEventListener(e, cut); }
 
 // Views
 function go(v: string) {

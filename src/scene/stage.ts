@@ -11,7 +11,7 @@ import { slot as tineSlot } from './parts.ts'; import { slot as reedSlot } from 
 import { ZONES } from '../palette.ts'; import { FLIGHT, along, flight, fling, omit, type Move } from './flight.ts'; import { Fall } from './fall.ts'; import { GROUND } from './floor.ts'; import { isBlack } from './parts.ts';
 
 const slot = REED ? reedSlot : tineSlot, build = (REED ? reed : tine) as unknown as typeof tine;
-type View = { name: string; p: [number, number, number]; t: [number, number, number]; fov?: number; explode?: number; flip?: number; lift?: number };
+type View = { name: string; p: [number, number, number]; t: [number, number, number]; /** Where from on an upright screen. */ tall?: [number, number, number]; fov?: number; explode?: number; flip?: number; lift?: number };
 export const VIEWS: Record<string, View> = STRING ? (piano as unknown as { VIEWS: Record<string, View> }).VIEWS : REED ? {
   hero: { name: 'Three-quarter', p: [-14.3, 9.9, 19.8], t: [0.2, -1.15, 0] },
   ringing: { name: 'Ringing reeds', p: [-5.2, 2.75, 1.5], t: [-2.35, 1.25, -1.05], fov: 27, flip: 1, lift: 1 },
@@ -118,7 +118,7 @@ export class Stage {
   setLights(day: boolean) { this.lights = day ? 1 : 0; this.wake(1.5); }
 
   private target(name: string) {
-    const v = VIEWS[name], aspect = this.camera.aspect, wide = Math.min(1, aspect / 1.55), t = new THREE.Vector3(...v.t), p = new THREE.Vector3(...v.p).sub(t).multiplyScalar(1 / Math.max(0.24, wide)).add(t);
+    const v = VIEWS[name], aspect = this.camera.aspect, wide = Math.min(1, aspect / 1.55), t = new THREE.Vector3(...v.t), p = new THREE.Vector3(...(aspect < 1 && v.tall || v.p)).sub(t).multiplyScalar(1 / Math.max(0.24, wide)).add(t);
     return { p, t, f: v.fov ?? 28, l: [v.explode ?? 0, v.flip ?? 0, v.lift ?? (this.coverOff ? 1 : 0)] };
   }
   jump(name: string) { this.view = name; const v = this.target(name); this.camera.position.copy(v.p); this.controls?.target.copy(v.t); this.camera.fov = v.f; this.shape = v.l; this.camera.lookAt(v.t); this.camera.updateProjectionMatrix(); this.wake(); }
