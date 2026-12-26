@@ -1,6 +1,6 @@
 // The case of a New York Model D: rim, arms, fallboard, legs, lyre, lid and music desk. Millimetres, as in parts.ts.
 import * as THREE from 'three'; import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BED, BOTTOM, EDGE, FALL, FLOOR, FRONT, K, NOSE, RIM, SKIN, TOP, X, Y, Z, band, bar, block, curve, inset, merge, plan, rod, side, type P } from './parts.ts';
+import { BED, BOTTOM, EDGE, FALL, FLOOR, FRONT, K, NOSE, RIM, SKIN, TOP, X, Y, Z, band, bar, block, curve, inset, merge, plan, rod, side, soften, type P } from './parts.ts';
 import type { Finish } from './solo.ts';
 
 /** `paint` is whatever the case is finished in. */
@@ -44,10 +44,18 @@ function ribs() { // across the grain, clipped to the board
 }
 
 /** Legs with their brackets and casters, and the lyre. The pedals are separate: they move. */
+/** A twin wheel as on a concert grand, trailing behind the leg: two dished drums, the fork between them that comes down from the foot of the leg, and the brake on top. */
+function caster() {
+  const r = 47, w = 34, gap = 12, back = -46, mid = FLOOR + r, fork: P[] = [[8, -577], [8, FLOOR + 34], [-1, FLOOR + 34], [-1, -606], [-5, -597], [-12, -593], ...Array.from({ length: 12 }, (_, k): P => { const t = (62 - k * 27) * Math.PI / 180; return [back + 41 * Math.cos(t), mid + 41 * Math.sin(t)]; }), [-20, -577]];
+  // The drum from its axle outwards: hub cap, the ring round it, the dish, the rim, the tread and the plain inner face.
+  const drum = (s: number) => soften(new THREE.LatheGeometry(([[0, 27.6], [14.4, 27.3], [15.8, 26.5], [16.4, 25], [16.6, 21.5], [19.6, 21.2], [21.2, 20], [22, 17], [23.4, 13.5], [26, 11.2], [29.5, 10.6], [33.5, 12], [37, 15], [39.8, 19.6], [41.6, 25], [42.6, w - 1], [44.2, w], [45.8, w], [r, w - 1.2], [r, 1.4], [45.6, 0], [0, 0]] as const).map(([a, b]) => new THREE.Vector2(a * K, b * K)).reverse(), 44).rotateZ(-s * Math.PI / 2).translate(s * gap * K, Y(mid), back * K), 0.6);
+  return [...[-1, 1].map(drum), side(fork, 2 * gap - 4, 0, { bevel: 1.2 }).translate(0, 0, -Z(0)), rod(15, 5, 24).translate(0, Y(-579), 0), rod(12, 2 * gap + 2, 20).rotateZ(Math.PI / 2).translate(0, Y(mid), back * K),
+    ...([[[0, FLOOR + 82, -62], [0, FLOOR + 106, -96], 4.5], [[-19, FLOOR + 100, -84], [19, FLOOR + 100, -84], 5], [[-22, FLOOR + 100, -84], [-19, FLOOR + 100, -84], 7], [[19, FLOOR + 100, -84], [22, FLOOR + 100, -84], 7], [[0, FLOOR + 104, -93], [0, FLOOR + 110, -101], 6.5]] as const).map(([a, b, q]) => bar(a, b, q, 12).translate(0, 0, -Z(0)))];
+}
 export function legs(): Part[] {
-  const { out, add } = list(), front: Ring[] = [[-612, 39, 39], [-606, 41, 41], [-534, 46, 46], [-524, 44, 44], [-516, 38, 38], [-170, 55, 55], [-164, 56, 56], [-160, 59, 59], [-154, 60, 60], ...bend(-154, -58, 60, 236).map(([y, b]) => [y, 60, b] as Ring), [-40, 61, 240]], tail: Ring[] = [...front.slice(0, 9), ...bend(-154, -58, 60, 128).map(([y, b]) => [y, b, 60 + (b - 60) * 0.45] as Ring), [-40, 132, 94]], move = (r: Ring[], x: number, z: number) => r.map(([y, a, b]) => [y, a, b, x, z] as const), spots = [[RIGHT - 66, 158, front], [LEFT + 66, 158, front], [-290, -1956, tail]] as const;
+  const { out, add } = list(), front: Ring[] = [[-578, 39, 39], [-573, 41, 41], [-502, 46, 46], [-492, 44, 44], [-484, 38, 38], [-170, 55, 55], [-164, 56, 56], [-160, 59, 59], [-154, 60, 60], ...bend(-154, -58, 60, 236).map(([y, b]) => [y, 60, b] as Ring), [-40, 61, 240]], tail: Ring[] = [...front.slice(0, 9), ...bend(-154, -58, 60, 128).map(([y, b]) => [y, b, 60 + (b - 60) * 0.45] as Ring), [-40, 132, 94]], move = (r: Ring[], x: number, z: number) => r.map(([y, a, b]) => [y, a, b, x, z] as const), spots = [[RIGHT - 66, 158, front], [LEFT + 66, 158, front], [-290, -1956, tail]] as const;
   add('Legs', 'paint', ...spots.map(([x, z, r]) => post(move(r, x, z))), post([[-40, 160, 112, -290, -1956], [-6, 160, 112, -290, -1956]]), post([[-6, 178, 128, -290, -1956], [40, 178, 128, -290, -1956]]));
-  add('Casters', 'brass', ...spots.flatMap(([x, z], i) => { const a = [0.6, -0.5, 2.4][i], dx = Math.sin(a), dz = Math.cos(a), cx = x - dx * 20, cz = z - dz * 20, put = (g: THREE.BufferGeometry, y: number, u = cx, v = cz) => g.translate(X(u), Y(y), Z(v)); return [put(rod(17, 7, 16), -615, x, z), ...[-1, 1].map(s => put(new THREE.BoxGeometry(5 * K, 44 * K, 24 * K).rotateY(a), -638, cx + s * dz * 16, cz - s * dx * 16)), put(new THREE.BoxGeometry(37 * K, 6 * K, 30 * K).rotateY(a), -620), put(rod(26, 25, 24).rotateZ(Math.PI / 2).rotateY(a), FLOOR + 26), put(rod(6, 44, 10).rotateZ(Math.PI / 2).rotateY(a), FLOOR + 26)]; }));
+  add('Casters', 'brass', ...spots.flatMap(([x, z], i) => caster().map(g => g.rotateY([3.1, 3.25, 2.95][i]).translate(X(x), 0, Z(z)))));
   // Lyre: two tapering posts between a block under the keybed and the box that holds the pedals, braced from behind.
   add('Lyre', 'paint', post([[-62, 112, 58, 0, 172], [-40, 118, 64, 0, 172]]), ...[-1, 1].map(s => post([[-566, 25, 23, s * 66, 168], [-552, 24, 22, s * 66, 168], [-548, 17, 16, s * 65, 168], [-74, 24, 22, s * 62, 168], [-62, 28, 26, s * 62, 168]])), post([[-642, 108, 40, 0, 164], [-636, 110, 42, 0, 164], [-590, 108, 40, 0, 164], [-584, 104, 37, 0, 164], [-578, 100, 34, 0, 164], [-568, 98, 32, 0, 164]]), ...[-1, 1].map(s => bar([s * 74, -520, 150], [s * 118, BED, -110], 10, 8)));
   add('Pedal plate', 'brass', side(block(203, -634, 206.5, -588), 214, 0, { round: 1, bevel: 0.6 })); add('Pedal rods', 'brass', ...[-28, 0, 28].map(x => bar([x, -575, 158], [x, BED, 158], 3.2, 10)));
@@ -66,9 +74,14 @@ export function lid(): Part[] {
   add('Battens', 'paint', ...([[-140, 640], [-670, 300], [-1190, 190], [-1710, 110]] as const).map(([z, x]) => off(side(block(z - 17, -13, z + 17, 0.5), x + 560, (x - 560) / 2, { bevel: 2 })))); add('Buttons', 'black', ...([[RIGHT - 25, -60], [RIGHT - 60, -290], [250, -1000], [195, -1600], [-290, -2106], [340, -700]] as const).map(([x, z]) => off(rod(9, 7, 14).translate(X(x), Y(-3), Z(z)))));
   return out;
 }
-/** The prop from the rim up to the lid, as two pieces of one stick. */
+/** The prop from the rim up to the lid: a flat stick, wider below a pair of shoulders, with the short prop lying in a slot of the wide part and a flared foot. */
 export function prop(a: THREE.Vector3, b: THREE.Vector3): THREE.BufferGeometry {
-  const l = a.distanceTo(b) / K, turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()), y0 = 60; const g = post([[0, 9, 17], [40, 9, 19], [250, 9, 18], [262, 9, 14], [l - 60, 7, 11], [l, 6, 8]].map(([y, p, q]) => [y + y0, p, q, 0, -780] as const), 2); return g.applyQuaternion(turn).translate(a.x, a.y, a.z);
+  const l = a.distanceTo(b) / K, turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()), o = { at: [0, 0] as P }, slot = 14, top = 288;
+  const half: P[] = [[34, 0], [34, 64], ...curve([[33, 72], [28.5, 86], [25, 104], [23.6, 126]], 8), ...curve([[22.6, 330], [22.2, 352], [20.2, 368], [16.2, 384], [14.2, 398], [13.8, 414]], 12), [12, l - 14], [9, l - 3], [5, l]];
+  return merge([side([...half, ...half.map(([z, y]): P => [-z, y]).reverse()], 20, 0, { ...o, bevel: 1.8, holes: [block(-slot, 20, slot, top)] }),
+    side(block(-slot - 1, 18, slot + 1, top + 1), 9, 0, o), // the floor of the slot, seen from both sides
+    side([[-10.8, 101], [10.8, 101], [10.8, top - 3], [-10.8, top - 3]], 18.4, 0, { ...o, bevel: 1 }), side(block(-7, 20, 7, 97), 17.4, 0, { ...o, bevel: 1 }), side(block(9, 232, 17.5, 250), 20.8, 0, { ...o, bevel: 1, round: 3 }), // the short prop, its foot and its catch
+  ]).applyQuaternion(turn).translate(a.x, a.y, a.z);
 }
 /** The music desk with its scooped sides and arched top, leaning back, and the flat shelves beside it. */
 export function desk(): Part[] {
