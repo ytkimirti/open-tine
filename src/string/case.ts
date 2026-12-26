@@ -15,7 +15,7 @@ export function post(rings: readonly Ring[], cut = 2.5) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); const o = toCreasedNormals(g, 0.5); o.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); return o;
 }
 /** Round sides shaded as one surface, with the edges left sharp. */
-const smooth = (g: THREE.BufferGeometry) => toCreasedNormals(g, 0.5);
+const smooth = (g: THREE.BufferGeometry) => toCreasedNormals(g, 0.24);
 const bend = (y0: number, y1: number, a: number, b: number, n = 9): [number, number][] => Array.from({ length: n + 1 }, (_, k) => { const t = k / n * Math.PI / 2; return [y0 + (y1 - y0) * Math.sin(t), a + (b - a) * (1 - Math.cos(t))]; });
 
 export function body(): Part[] {
@@ -50,11 +50,11 @@ export function legs(): Part[] {
   add('Casters', 'brass', ...spots.flatMap(([x, z], i) => { const a = [0.6, -0.5, 2.4][i], dx = Math.sin(a), dz = Math.cos(a), cx = x - dx * 20, cz = z - dz * 20, put = (g: THREE.BufferGeometry, y: number, u = cx, v = cz) => g.translate(X(u), Y(y), Z(v)); return [put(rod(17, 7, 16), -615, x, z), ...[-1, 1].map(s => put(new THREE.BoxGeometry(5 * K, 44 * K, 24 * K).rotateY(a), -638, cx + s * dz * 16, cz - s * dx * 16)), put(new THREE.BoxGeometry(37 * K, 6 * K, 30 * K).rotateY(a), -620), put(rod(26, 25, 24).rotateZ(Math.PI / 2).rotateY(a), FLOOR + 26), put(rod(6, 44, 10).rotateZ(Math.PI / 2).rotateY(a), FLOOR + 26)]; }));
   // Lyre: two tapering posts between a block under the keybed and the box that holds the pedals, braced from behind.
   add('Lyre', 'paint', post([[-62, 112, 58, 0, 172], [-40, 118, 64, 0, 172]]), ...[-1, 1].map(s => post([[-566, 25, 23, s * 66, 168], [-552, 24, 22, s * 66, 168], [-548, 17, 16, s * 65, 168], [-74, 24, 22, s * 62, 168], [-62, 28, 26, s * 62, 168]])), post([[-642, 108, 40, 0, 164], [-636, 110, 42, 0, 164], [-590, 108, 40, 0, 164], [-584, 104, 37, 0, 164], [-578, 100, 34, 0, 164], [-568, 98, 32, 0, 164]]), ...[-1, 1].map(s => bar([s * 74, -520, 150], [s * 118, BED, -110], 10, 8)));
-  add('Pedal plate', 'brass', side(block(203, -632, 206.5, -592), 206, 0, { round: 1, bevel: 0.6 })); add('Pedal rods', 'brass', ...[-28, 0, 28].map(x => bar([x, -575, 158], [x, BED, 158], 3.2, 10)));
+  add('Pedal plate', 'brass', side(block(203, -634, 206.5, -588), 214, 0, { round: 1, bevel: 0.6 })); add('Pedal rods', 'brass', ...[-28, 0, 28].map(x => bar([x, -575, 158], [x, BED, 158], 3.2, 10)));
   return out;
 }
 /** One pedal, drawn about the point where it leaves the box. */
-export const pedal = () => merge([side([[0, -7], [40, -9], [74, -3], [98, -2], [112, -7], [110, -11], [96, -8], [74, -9], [40, -15], [0, -12]], 15, 0, { at: [0, 0], round: 4, bevel: 1.4 }), new THREE.SphereGeometry(1, 20, 12).scale(17 * K, 4.6 * K, 34 * K).rotateX(0.05).translate(0, -4 * K, 86 * K)]);
+export const pedal = () => merge([side([[0, -6], [40, -8], [74, -2], [98, -1], [114, -6], [112, -13], [96, -10], [74, -11], [40, -17], [0, -13]], 19, 0, { at: [0, 0], round: 4, bevel: 1.4 }), new THREE.SphereGeometry(1, 20, 12).scale(22 * K, 6 * K, 38 * K).rotateX(0.05).translate(0, -4.4 * K, 88 * K)]);
 
 /** The lid, lying flat with its hinge line at x 0 and its underside at y 0, and the front part folded back over it. */
 export function lid(): Part[] {
