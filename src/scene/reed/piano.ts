@@ -163,7 +163,7 @@ export function build() {
   function layout(explode: number, flip: number, off: number) {
     Object.assign(e, { explode, flip, lift: off }); for (const [k, g] of Object.entries(groups)) { const [a, b] = spread[k]; g.position.set(0, a * explode, b * explode); }
     q.set(0, Y(596), Z(1262)); const t = -flip * 1.32; dampersG.rotation.x = t; dampersG.position.add(q).sub(q.clone().applyMatrix4(m4.makeRotationX(t))); dampersG.position.y += flip * 2.2; dampersG.position.z -= flip * 1.6; ampG.position.y += flip * 4.5; ampG.position.z += flip * 1.5; ampG.visible = solo < 0 && flip < 0.98;
-    coverG.position.y += off * 5; coverG.position.z -= off * 3; coverG.rotation.x = -off * 0.35; coverG.visible = solo < 0 && off < 0.98;
+    coverG.position.y += off * 5; coverG.position.z -= off * 3; coverG.rotation.x = -off * 0.35; coverG.visible = solo < 0 && off < 0.98; harpG.visible = dampersG.visible = solo >= 0 || explode + Math.abs(flip) + off > 1e-4; // nothing shows under the closed lid
   }
   function setSolo(i: number) {
     solo = i; dirty = true; slabG.visible = i >= 0; caseG.visible = legsG.visible = ampG.visible = i < 0; for (const r of [...rails, ...beds, ...fixed, pins, punches, rail, pull, sustain]) r.visible = i < 0; for (const c of hammersG.children) if (c instanceof THREE.Mesh && !(c instanceof THREE.InstancedMesh)) c.visible = i < 0;

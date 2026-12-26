@@ -263,7 +263,7 @@ export function build() {
     for (const [k, g] of Object.entries(groups)) { const [y, z] = spread[k]; g.position.set(0, y * explode, z * explode); }
     const hy = Y(168), hz = Z(1178); harpG.rotation.x = 0; q.set(0, hy, hz); m4.makeRotationX(-flip * 1.22); harpG.rotation.x = -flip * 1.22; harpG.position.add(q).sub(q.clone().applyMatrix4(m4));
     coverG.position.y += liftOff * 5; coverG.position.z -= liftOff * 3; coverG.visible = solo < 0 && liftOff < 0.98; coverG.rotation.x = -liftOff * 0.35;
-    strap.visible = explode < 0.02;
+    strap.visible = explode < 0.02; harpG.visible = solo >= 0 || lid.material === mat.smoke || explode + Math.abs(flip) + liftOff > 1e-4; // half of all there is to draw, and nobody sees it under a lid that lets no light through
   }
   function setSolo(i: number) {
     solo = i; dirty = true; for (const [m, n] of lone) m.count = i < 0 ? n : n / KEYS; slabG.visible = i >= 0; caseG.visible = legsG.visible = nameG.visible = i < 0; for (const r of [...rails, ...beds, ...supports, bars, guide, punch, balance, pedestal, pedFelt, stick]) r.visible = i < 0;
