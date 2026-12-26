@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { Engine, KEYS, LOW, flux, tines, trace, type Ev } from '../src/audio/engine.ts'; import { events, parse } from '../src/music/midi.ts'; import { wav } from '../src/audio/wav.ts'; import pieces from '../src/music/pieces.json';
 import { Motion } from '../src/scene/motion.ts'; import { clashes } from '../tools/collide.ts'; import scale from '../src/model/scale.json';
+import { readFileSync } from 'node:fs'; import type { KeySound } from '../src/match/keys.ts';
 const play = (e: Engine, s: number, block = 128) => { const n = Math.round(s * e.sr), L = new Float32Array(n), R = new Float32Array(n); for (let i = 0; i < n; i += block) e.render(L.subarray(i, Math.min(n, i + block)), R.subarray(i, Math.min(n, i + block))); return L; };
 const rms = (a: Float32Array) => Math.sqrt(a.reduce((s, x) => s + x * x, 0) / a.length);
 
@@ -59,4 +60,9 @@ test('a wide swing dies faster than a small one', () => { const rate = (v: numbe
 test('a released note drops at once, then lingers', () => {
   // On a real one, 20 to 35 dB down within a few hundredths of a second, and after that much slower.
   for (const k of [45, 53, 61]) { const e = new Engine(48000), i = k - LOW, db = (a: number) => 20 * Math.log10(e.mode(i, 0) / a); e.down(k, 0.7); play(e, 1); const a = e.mode(i, 0); e.up(k); play(e, 0.05); const first = db(a); expect(first).toBeLessThan(-20); play(e, 0.05); expect(db(a)).toBeGreaterThan(-65); expect(first - db(a)).toBeLessThan(-first * 0.5); }
+});
+test('the player’s hand on the volume turns the instrument down and back, and leaves others alone', () => {
+  const S = JSON.parse(readFileSync(new URL('../static/sounds/keepon.json', import.meta.url), 'utf8')) as KeySound; S.floor = S.floor.map(e => e.map(() => -200)) as KeySound['floor']; S.room = S.room.map(r => ({ ...r, level: r.level.map(() => -90) })); S.knock = [];
+  const go = (hand: Ev[]) => { const e = new Engine(48000); e.setSound(S); e.playing = true; e.load([{ t: 0, kind: 1, key: 57, v: 0.6 }, ...hand]); return play(e, 1.5); }, db = (a: Float32Array, b: Float32Array, s: number) => 20 * Math.log10(rms(a.subarray(s * 48000, (s + 0.2) * 48000)) / rms(b.subarray(s * 48000, (s + 0.2) * 48000)));
+  const plain = go([]), hand = go([{ t: 0.5, kind: 4, key: 0, v: -12 / 127 }, { t: 1, kind: 4, key: 0, v: 0 }]); expect(db(hand, plain, 0.2)).toBeCloseTo(0, 3); expect(db(hand, plain, 0.7)).toBeCloseTo(-12, 0); expect(db(hand, plain, 1.2)).toBeCloseTo(0, 1);
 });
