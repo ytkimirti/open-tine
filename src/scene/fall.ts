@@ -17,7 +17,7 @@ export function landing(cap: THREE.BufferGeometry, black: boolean) {
   cap.computeBoundingBox(); const b = cap.boundingBox!, x = (b.min.x + b.max.x) / 2, z = b.max.z - (b.max.z - b.min.z) * (black ? 0.36 : 0.17), hit = new THREE.Raycaster(new THREE.Vector3(x, b.max.y + 1, z), new THREE.Vector3(0, -1, 0)).intersectObject(new THREE.Mesh(cap, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })))[0]; return { at: new THREE.Vector3(x, hit ? hit.point.y : b.max.y, z), w: b.max.x - b.min.x };
 }
 export class Fall {
-  readonly group = new THREE.Group(); /** Taken down while the piano is apart. */ gain = 1; shown: Note[] = []; private src: unknown = null; private notes: Note[] = []; private on = 0; private lands: ReturnType<typeof landing>[];
+  readonly group = new THREE.Group(); /** Taken down while the piano is apart. */ gain = 1; /** While hands play, the bars come down behind the fingers: how much, 0 to 1, and the line they then keep to. */ back = 0; line = 0; shown: Note[] = []; private src: unknown = null; private notes: Note[] = []; private on = 0; private lands: ReturnType<typeof landing>[];
   private at = this.many(3); private box = this.many(4); private hue = this.many(3); private lit = this.many(3); private bars: THREE.InstancedBufferGeometry; private spot = this.many(4); private tint = this.many(4); private pools: THREE.InstancedBufferGeometry; private u = { uGain: { value: 0 }, uDay: { value: 0 } }; private v = new THREE.Vector3(); private hues = ZONES.map(c => new THREE.Color(c));
   private many(n: number) { return new THREE.InstancedBufferAttribute(new Float32Array(MOST * n), n).setUsage(THREE.DynamicDrawUsage); }
   constructor(readonly caps: THREE.Mesh[], isBlack: (i: number) => boolean) {
@@ -45,8 +45,8 @@ export class Fall {
     for (const n of list) {
       const l = this.lands[n.i], c = this.hues[zoneOf(n.i + LOW)], on = n.a <= now, low = Math.max(0, height(n.a, now)), high = Math.min(TOP, Math.max(low + 0.02, height(Math.max(n.b, n.a + SHORT), now) - GAP)); this.v.copy(l.at).applyMatrix4(this.caps[n.i].matrixWorld);
       // A thread of light shows where the next ones will land.
-      const soon = on ? 0 : 1 - (n.a - now) / 1.3; if (soon > 0 && low > 0.05 && k < MOST - 1) { this.at.setXYZ(k, this.v.x, this.v.y, this.v.z); this.box.setXYZW(k, 0.005, 0.005, 0, low); this.hue.setXYZ(k, c.r, c.g, c.b); this.lit.setXYZ(k, 0, n.v, soon); k++; }
-      this.at.setXYZ(k, this.v.x, this.v.y, this.v.z); this.box.setXYZW(k, l.w * 0.43, Math.min(0.045, l.w * 0.3), low, high); this.hue.setXYZ(k, c.r, c.g, c.b); this.lit.setXYZ(k, on ? 1 : 0, n.v, 0); k++;
+      const z = this.v.z + (this.line - this.v.z) * this.back, soon = on ? 0 : 1 - (n.a - now) / 1.3; if (soon > 0 && low > 0.05 && k < MOST - 1) { this.at.setXYZ(k, this.v.x, this.v.y, z); this.box.setXYZW(k, 0.005, 0.005, 0, low); this.hue.setXYZ(k, c.r, c.g, c.b); this.lit.setXYZ(k, 0, n.v, soon); k++; }
+      this.at.setXYZ(k, this.v.x, this.v.y, z); this.box.setXYZW(k, l.w * 0.43, Math.min(0.045, l.w * 0.3), low, high); this.hue.setXYZ(k, c.r, c.g, c.b); this.lit.setXYZ(k, on ? 1 : 0, n.v, 0); k++;
       // The key lights up under a note just before it lands, flashes, and stays lit while it is held.
       const glow = on ? 0.42 + 0.9 * Math.exp((n.a - now) / 0.13) : 0.3 * Math.max(0, 1 - (n.a - now) / 0.35) ** 2; if (glow > 0.01) { this.spot.setXYZW(s, this.v.x, this.v.y + 0.006, this.v.z, 0.24 + 0.22 * Math.min(1, glow)); this.tint.setXYZW(s, c.r, c.g, c.b, glow * (0.5 + 0.5 * n.v)); s++; }
     }
