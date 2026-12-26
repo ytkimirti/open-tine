@@ -21,7 +21,9 @@ const press = (id: string, on: boolean) => $(id).setAttribute('aria-pressed', St
 
 // An app's own browser can push the page down under its bar, which cuts as much off at the bottom. Keep the controls in the part that shows.
 const seen = window.visualViewport, cut = () => { if (!seen || seen.scale > 1.01) return; const low = document.querySelector('footer')!.getBoundingClientRect().bottom - seen.offsetTop - seen.height; document.documentElement.style.setProperty('--cut', `${Math.max(0, Math.round(low), -Math.round(scrollY))}px`); };
-cut(); for (const e of ['scroll', 'resize', 'load']) { addEventListener(e, cut); seen?.addEventListener(e, cut); }
+// The two sizes change one after the other, so look again when things have settled.
+let later = 0; const recut = () => { cut(); clearTimeout(later); later = window.setTimeout(cut, 350); };
+recut(); for (const e of ['scroll', 'resize', 'load', 'pageshow']) { addEventListener(e, recut); seen?.addEventListener(e, recut); } new ResizeObserver(recut).observe(document.documentElement);
 
 // Views
 function go(v: string) {
