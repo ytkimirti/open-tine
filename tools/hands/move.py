@@ -45,7 +45,7 @@ def solve(T0,T1,tch,other=None,q0=None,iters=22,log=print,right=False,style=None
     for f in range(5):
         l=byf[f]
         for a,b in zip(l,l[1:]): # one finger on two keys
-            if abs(tch[a]['s']-tch[b]['s'])<.045 and abs(x[a]-x[b])<25 and tch[a]['key']!=tch[b]['key']: m=(x[a]+x[b])/2; x[a]=x[b]=m; dbl[a]=dbl[b]=True
+            if abs(tch[a]['s']-tch[b]['s'])<.045 and abs(x[a]-x[b])<29 and tch[a]['key']!=tch[b]['key']: m=(x[a]+x[b])/2; x[a]=x[b]=m; dbl[a]=dbl[b]=True
         for i in l:
             n=tch[i]; k=(t>=n['s']-.004)&(t<=n['e']+.004); eng[k,f]=i
         for i in l[::-1]: nxt[t<tch[i]['s'],f]=i

@@ -57,8 +57,8 @@ def joined(R,c,T0,T1):
     return [x/w[:,None] for x in q]
 def notes(n,a=0.,b=1e9):
     """A take's notes with their fingers, choices made by hand put in, let go early where the hand has to leap."""
-    d=score(n); N=json.load(open(f'out/{n}.fing.json')); fix=json.load(open(Path(__file__).with_name('fixes.json'))).get(n,{})
-    for i,(h,f) in fix.items(): N[int(i)].update(hand=h,finger=f)
+    d=score(n); N=json.load(open(f'out/{n}.fing.json')); fix=json.load(open(Path(__file__).with_name('fixes.json'))).get(n.split('.')[0],{})
+    for i,(h,f) in fix.items(): x=N[int(i)]; x.update(hand=h,finger=f,off=x.get('off0',x['off']))
     N=[x for x in N if a<=x['on']<=b-.3 and x['hand']>=0]; k=leaps(N,[(e[0]/1000,e[3]) for e in d['ev'] if e[1]==2]); print('let go early before leaps',k); return N,d
 if __name__=='__main__':
     from move import touches; from audit import audit; from pack import pack
