@@ -80,7 +80,7 @@ footer{position:fixed;inset:auto 0 0;height:var(--foot);display:grid;grid-templa
 .row{display:flex;gap:8px;margin-top:18px}.row button{background:var(--raise)}
 dialog{inset:0 0 var(--cut);margin:auto;border:0;border-radius:18px;background:var(--solid);color:var(--ink);width:min(620px,calc(100vw - 28px));max-height:calc(86% - var(--cut));overflow:auto;padding:28px 30px;line-height:1.58}dialog::backdrop{background:#0009}
 dialog [data-close]{position:absolute;right:14px;top:14px}dialog h2{font-size:32px;margin-bottom:10px}dialog h3{font-size:19px;margin:20px 0 6px}dialog p{margin:0 0 10px;text-wrap:pretty}dialog a{color:var(--hot)}td{padding:3px 16px 3px 0;vertical-align:top}kbd{font:600 12.5px Figtree,sans-serif;background:var(--raise);padding:2px 7px;border-radius:5px}
-#toast{position:fixed;left:50%;bottom:calc(var(--foot) + 66px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 17px;border-radius:10px;font-weight:600;z-index:9}
+#toast{position:fixed;left:50%;width:max-content;max-width:calc(100vw - 24px);bottom:calc(var(--foot) + 66px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 17px;border-radius:10px;font-weight:600;z-index:9}
 body.drop:after{content:"Drop the MIDI file to play it";position:fixed;inset:14px;border:3px dashed var(--hot);border-radius:20px;background:#120c10d9;color:#f5ecdc;display:grid;place-items:center;font:400 30px Caprasimo,serif;z-index:20}
 @media (max-width:1040px){.drive{gap:10px 12px}#lab{gap:14px 20px;grid-template-columns:minmax(322px,1fr) minmax(0,600px)}}
 @media(max-width:820px){:root{--head:96px;--bar:112px}header{grid-template-columns:1fr auto;grid-template-rows:48px 44px;padding:0 6px}#views{grid-row:2;grid-column:1/3;justify-content:space-between}.name{gap:0}#brand{font-size:20px;gap:7px;padding:6px 7px}#brand svg{width:26px;height:20px}#which select{max-width:42vw;text-overflow:ellipsis}.tools button{padding:8px 9px}nav button{padding:6px 11px}#midi{display:none}footer{grid-template-columns:1fr auto;grid-template-rows:62px 42px;gap:0 8px;padding:2px 12px calc(2px + var(--low))}.time{grid-column:1/3}.volume{display:none}#library{min-width:0}#library b{white-space:nowrap}
@@ -88,5 +88,5 @@ body.drop:after{content:"Drop the MIDI file to play it";position:fixed;inset:14p
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 body.day[data-view=piano] header{background:linear-gradient(var(--bg) 30%,transparent)}
 @media(max-width:820px){#pianoBar .slide{flex:1 1 40%;gap:7px;padding:0 10px}#pianoBar .slide input{flex:1;width:40px;min-width:0}}
-@media(max-width:820px){header{background:linear-gradient(var(--bg) 25%,transparent)}}
+@media(max-width:820px){header{background:linear-gradient(var(--bg) 45%,transparent)}}
 @media(max-width:480px){#brand{font-size:0;gap:0}#which select{max-width:46vw}}

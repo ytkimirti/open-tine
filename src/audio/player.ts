@@ -12,6 +12,7 @@ export class Player {
 
   async start() {
     if (hosted) { this.attach(); return; }
+    if (!('AudioWorkletNode' in globalThis)) return;
     if (this.starting) { await this.starting; if (this.ctx!.state === 'suspended') await this.ctx!.resume(); return; }
     return this.starting = (async () => {
       const nav = navigator as { audioSession?: { type: string } }; if (nav.audioSession) nav.audioSession.type = 'playback'; /* an iPhone set to silent would mute it */ const c = this.ctx = new AudioContext({ latencyHint: 'interactive' }); void c.resume();
