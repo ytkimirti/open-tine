@@ -24,9 +24,19 @@ const raise = (l: Dot[][], thick: number, y = 0) => merge(l.flatMap(s => s.slice
 const LYRE: Dot[][] = [[[-0.3, 0.02], [0.3, 0.02]], [[-0.2, 0.07], [0.2, 0.07]], [[0, 0.07], [0, 0.17]], [[0, 0.17], ...arc(-0.17, 0.33, 0.2, 0.17, -40, -180, 6), [-0.4, 0.5], [-0.31, 0.68], [-0.24, 0.8], ...arc(-0.32, 0.87, 0.09, 0.08, -20, 200, 7)], [[0, 0.17], ...arc(0.17, 0.33, 0.2, 0.17, -140, 0, 6), [0.4, 0.5], [0.31, 0.68], [0.24, 0.8], ...arc(0.32, 0.87, 0.09, 0.08, 200, -20, 7)], [[-0.27, 0.8], [0.27, 0.8]], [[0, 0.8], [0, 0.97]], ...[-0.12, 0, 0.12].map(x => [[x, 0.2], [x, 0.8]] as Dot[]), [...arc(0, 0.6, 0.09, 0.08, 30, 250, 6), ...arc(0, 0.43, 0.1, 0.09, 70, -150, 6)]];
 /** The lyre as raised metal, standing on its foot at the origin. */
 export const lyre = (h: number, thick: number) => raise(LYRE.map(s => s.map(([a, b]) => [a * h, b * h] as Dot)), thick);
+/** The lyre of the inlay, whose lines swell and thin: two arms that curl at both ends, a bar, four strings, the S and the foot. Each line is a chain of points with a width. */
+type Swell = readonly [number, number, number]; const CREST: readonly (readonly Swell[])[] = [
+  ...[1, -1].map(s => ([[0.185, 0.845, 0.03], [0.2, 0.875, 0.034], [0.235, 0.88, 0.03], [0.262, 0.85, 0.02], [0.25, 0.8, 0.018], [0.2, 0.775, 0.02], [0.15, 0.795, 0.026], [0.128, 0.76, 0.03], [0.15, 0.69, 0.034], [0.23, 0.57, 0.04], [0.305, 0.44, 0.046], [0.335, 0.32, 0.046], [0.31, 0.2, 0.04], [0.24, 0.125, 0.032], [0.155, 0.125, 0.026], [0.108, 0.185, 0.022], [0.125, 0.255, 0.022], [0.18, 0.285, 0.024], [0.222, 0.255, 0.03], [0.205, 0.222, 0.03]] as const).map(([a, b, w]): Swell => [a * s, b, w])),
+  [[-0.15, 0.83, 0.022], [0.15, 0.83, 0.022]], [[-0.13, 0.225, 0.03], [0.13, 0.225, 0.03]], [[0, 0.83, 0.012], [0, 0.93, 0.012]], [[0, 0.95, 0.075], [0, 0.952, 0.075]], ...[-0.078, -0.026, 0.026, 0.078].map(a => [[a, 0.83, 0.008], [a, 0.23, 0.008]] as Swell[]),
+  [[0.06, 0.655, 0.024], [0.03, 0.69, 0.018], [-0.03, 0.685, 0.018], [-0.055, 0.635, 0.024], [-0.02, 0.59, 0.026], [0.045, 0.555, 0.026], [0.09, 0.49, 0.026], [0.07, 0.41, 0.022], [0, 0.375, 0.02], [-0.075, 0.4, 0.022], [-0.095, 0.47, 0.024], [-0.05, 0.525, 0.022], [0.02, 0.515, 0.016]], [[0, 0.22, 0.05], [0, 0.13, 0.05], [0, 0.1, 0.09]],
+];
+function crest(x: CanvasRenderingContext2D, cx: number, cy: number, h: number) {
+  for (const l of CREST) { const c = new THREE.CatmullRomCurve3(l.map(p => new THREE.Vector3(...p)), false, 'centripetal'), n = l.length < 3 ? 60 : l.length * 26; for (let k = 0; k <= n; k++) { const p = c.getPoint(k / n); x.beginPath(); x.arc(cx + p.x * h, cy - p.y * h, p.z * h / 2, 0, 7); x.fill(); } }
+  x.beginPath(); const at = (a: number, b: number) => [cx + a * h, cy - b * h] as const; x.moveTo(...at(-0.045, 0.12)); x.bezierCurveTo(...at(-0.06, 0.06), ...at(-0.16, 0.06), ...at(-0.205, 0)); x.lineTo(...at(0.205, 0)); x.bezierCurveTo(...at(0.16, 0.06), ...at(0.06, 0.06), ...at(0.045, 0.12)); x.fill();
+}
 /** The gold inlay of the case as a picture: lyre above, name below. Width of the plane in millimetres, height is a third of it. */
 export function inlay(wide: number, color: string) {
   const c = document.createElement('canvas'); c.width = 1536; c.height = 512; const x = c.getContext('2d')!; x.strokeStyle = color; x.lineCap = x.lineJoin = 'round'; const draw = (l: Dot[][], cx: number, cy: number, k: number, w: number) => { x.lineWidth = w; for (const s of l) { x.beginPath(); for (const [a, b] of s) x.lineTo(cx + a * k, cy - b * k); x.stroke(); } };
-  draw(strokes('STEINWAY & SONS', 60, 0.8), 768, 440, 1, 9); draw(LYRE, 768, 380, 205, 11);
+  draw(strokes('STEINWAY & SONS', 60, 0.8), 768, 440, 1, 7.2); x.fillStyle = color; crest(x, 768, 356, 212);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.Mesh(new THREE.PlaneGeometry(wide * K, wide / 3 * K), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.35, metalness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 }));
 }

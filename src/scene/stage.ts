@@ -7,8 +7,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'; import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { build as tine, type Pose } from './piano.ts'; import { build as reed } from './reed/piano.ts';
-import { slot as tineSlot } from './parts.ts'; import { slot as reedSlot } from './reed/parts.ts'; import { KEYS, REED, STRING } from '../audio/engine.ts'; import * as piano from './piano.ts';
-import { ZONES } from '../palette.ts'; import { FLIGHT, along, flight, fling, omit, type Move } from './flight.ts'; import { Fall } from './fall.ts'; import { isBlack } from './parts.ts';
+import { slot as tineSlot } from './parts.ts'; import { slot as reedSlot } from './reed/parts.ts'; import { KEYS, REED, STRING } from '../audio/engine.ts'; import * as piano from './piano.ts'; import type { Around } from '../string/lacquer.ts';
+import { ZONES } from '../palette.ts'; import { FLIGHT, along, flight, fling, omit, type Move } from './flight.ts'; import { Fall } from './fall.ts'; import { GROUND } from './floor.ts'; import { isBlack } from './parts.ts';
 
 const slot = REED ? reedSlot : tineSlot, build = (REED ? reed : tine) as unknown as typeof tine;
 type View = { name: string; p: [number, number, number]; t: [number, number, number]; fov?: number; explode?: number; flip?: number; lift?: number };
@@ -40,12 +40,12 @@ export class Stage {
   private lone: ReturnType<typeof build> | null = null; get one() { if (!this.lone) { this.lone = build(); if (STRING) this.gild(this.lone, this.gilt[0].envMap!); this.lone.setSolo(0); this.lone.all.visible = false; this.scene.add(this.lone.all); } return this.lone; }
   apart = 0; private goal = 0; near = 0; /** Moves the single key against what stays put, world units. */ nudge = new THREE.Vector3(); /** Groups of the single key moved out of the way, world units up. */ moved: Record<string, number> = {}; readonly fall = new Fall(this.piano.caps, isBlack);
   shape = [0, 0, 0]; view = 'hero'; zones = new Float32Array(5); lights = 0; private lit = 0; coverOff = false; awake = 0; lost = false;
-  fixedDpr = 0; private gilt: THREE.MeshStandardMaterial[] = []; private back = new THREE.Color(); private stale = true; private posed = '';
+  fixedDpr = 0; private gilt: THREE.MeshStandardMaterial[] = []; private back = new THREE.Color(); private stale = true; private posed = ''; /** The light the picture of the plate was last taken in. */ private seen = -1;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.setClearColor(0x120c10);
-    this.envs = [this.studio(), this.studio(true)]; const e = this.envs[0].image as { width: number; height: number }; this.env = new THREE.WebGLRenderTarget(e.width, e.height, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); this.env.texture.mapping = this.envs[0].mapping; this.scene.environment = this.env.texture; this.scene.environmentIntensity = 0.62;
+    this.envs = [this.studio(), this.studio(true)]; this.env = this.blank(); this.scene.environment = this.env.texture; this.scene.environmentIntensity = 0.62;
     if (STRING) this.gild(this.piano, this.dome());
     this.key = new THREE.DirectionalLight(0xffe7c8, 2.6); this.key.position.set(-9, 17, 11); this.key.castShadow = true;
     const s = this.key.shadow; s.mapSize.set(2048, 2048); Object.assign(s.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 4, far: 46 }); s.bias = -0.0006; s.normalBias = 0.03; s.radius = 5;
@@ -93,25 +93,22 @@ export class Stage {
       uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.lights, { uZone: { value: ZONES.map(c => new THREE.Color(c)) }, uE: { value: new Float32Array(5) }, uDay: { value: 0 }, uAway: { value: 0 }, uPaper: { value: new THREE.Color() }, uFoot: { value: new THREE.Vector2(...((this.piano as { foot?: number[] }).foot ?? [4.6, 1.6])) } }]), lights: true, side: THREE.DoubleSide,
       vertexShader: `#include <common>\n#include <shadowmap_pars_vertex>\nvarying vec2 vS; varying vec3 vW;
         void main(){ vS=uv; vec3 objectNormal=normal; vec3 transformedNormal=normalMatrix*normal; vec4 worldPosition=modelMatrix*vec4(position,1.); vW=worldPosition.xyz; gl_Position=projectionMatrix*viewMatrix*worldPosition;\n#include <shadowmap_vertex>\n}`,
-      fragmentShader: `#include <common>\n#include <packing>\n#include <lights_pars_begin>\n#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>\nvarying vec2 vS; varying vec3 vW; uniform vec3 uZone[5]; uniform float uE[5]; uniform float uDay; uniform float uAway; uniform vec3 uPaper; uniform vec2 uFoot;
-        // Distance across the band: down the wall on the right, a wide turn under the piano, off to the left.
-        float band(vec2 p){ vec2 c=vec2(-3.,37.5); float r=13.; vec2 d=p-c; if(d.x>0.&&d.y<0.) return length(d)-r; if(d.x<=0.) return -d.y-r; return d.x-r; }
+      fragmentShader: `#include <common>\n#include <packing>\n#include <lights_pars_begin>\n#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>\nvarying vec2 vS; varying vec3 vW; uniform float uAway; uniform vec3 uPaper;\n${GROUND}
         float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
-        void main(){ vec2 p=vS; float d=band(p), w=1.55; float k=d/w+2.5; int i=int(floor(k)); float aa=fwidth(k);
-          vec3 night=vec3(.026,.015,.018), day=vec3(.80,.66,.47); vec3 base=mix(night,day,uDay); float on=step(0.,k)*step(k,5.); vec3 z=vec3(0.); float e=0.; for(int j=0;j<5;j++) if(j==i){ z=uZone[j]; e=uE[j]; }
-          float f=fract(k), edge=smoothstep(0.,aa,f)*smoothstep(0.,aa,1.-f)*on; vec3 c=mix(base,mix(z*.12,z*.86,uDay),edge); 
-          float sh=mix(1.,getShadowMask(),.85); vec2 q=vW.xz-vec2(-1.,0.); float wall=smoothstep(-13.,-24.,vW.z); float pool=exp(-dot(q,q)/mix(420.,900.,wall))*mix(1.,.55,wall);
-          float glow=exp(-pow(length(vec2(vW.x+3.,(vW.y-2.)*1.2))/17.,2.))*wall;
-          float contact=1.-.55*exp(-pow(max(0.,length(max(abs(vW.xz)-uFoot,0.))),2.)/5.)*(1.-wall);
-          vec3 lit=c*(mix(.27,.62,uDay)+mix(2.1,.52,uDay)*pool*sh+mix(1.1,.35,uDay)*glow)*contact; lit+=edge*z*e*mix(.5,.12,uDay)*(.35+pool+glow);
-          lit+=(hash(gl_FragCoord.xy)-.5)*.004; gl_FragColor=vec4(mix(lit,uPaper,uAway),1.); }`,
+        void main(){ float sh=mix(1.,getShadowMask(),.85), wall=smoothstep(-13.,-24.,vW.z), glow=exp(-pow(length(vec2(vW.x+3.,(vW.y-2.)*1.2))/17.,2.))*wall;
+          vec3 lit=ground(vS,vW.xz,fwidth(band(vS)),sh,wall,glow); lit+=(hash(gl_FragCoord.xy)-.5)*.004; gl_FragColor=vec4(mix(lit,uPaper,uAway),1.); }`,
     });
     const o = this.wall = new THREE.Mesh(g, m); o.receiveShadow = true; o.frustumCulled = false; this.scene.add(o); return m;
   }
-  private env!: THREE.WebGLRenderTarget; private quad = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { a: { value: null }, b: { value: null }, k: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'varying vec2 u; uniform sampler2D a; uniform sampler2D b; uniform float k; void main(){ gl_FragColor=mix(texture2D(a,u),texture2D(b,u),k); }', depthTest: false, depthWrite: false })); private lit0 = -1; private lit1 = '';
+  /** The light the scene sees: a mix of the two rooms, made side by side and level by level, since a filtered environment is a cube with a blurrier copy of itself on every level. */
+  private env!: THREE.WebGLCubeRenderTarget; private quad = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { a: { value: null }, b: { value: null }, k: { value: 0 }, face: { value: 0 }, lod: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u=position.xy; gl_Position=vec4(position.xy,0.,1.); }',
+    fragmentShader: 'varying vec2 u; uniform samplerCube a, b; uniform float k, lod; uniform int face; void main(){ vec3 d=face==0?vec3(1.,-u.y,-u.x):face==1?vec3(-1.,-u.y,u.x):face==2?vec3(u.x,1.,u.y):face==3?vec3(u.x,-1.,-u.y):face==4?vec3(u.x,-u.y,1.):vec3(-u.x,-u.y,-1.); gl_FragColor=mix(textureLod(a,d,lod),textureLod(b,d,lod),k); }', depthTest: false, depthWrite: false }));
+  private blank() { const pm = new THREE.PMREMGenerator(this.renderer), t = pm.fromScene(new THREE.Scene()) as THREE.WebGLCubeRenderTarget; pm.dispose(); return t; }
+  private blend(k: number) { const u = (this.quad.material as THREE.ShaderMaterial).uniforms, r = this.renderer, was = r.getRenderTarget(), n = this.env.texture.mipmaps!.length; u.a.value = this.envs[0]; u.b.value = this.envs[1]; u.k.value = k; for (let l = 0; l < n; l++) for (let f = 0; f < 6; f++) { u.lod.value = l; u.face.value = f; r.setRenderTarget(this.env, f, l); this.quad.render(r); } r.setRenderTarget(was); }
+  private lit0 = -1; private lit1 = '';
   /** The room at k = 0, and at 1 the light of the single key: from over the viewer's shoulder, with the shadow map drawn in tight around it. */
   private relight(k: number) {
-    if (k !== this.lit0) { this.lit0 = k; const u = (this.quad.material as THREE.ShaderMaterial).uniforms, r = this.renderer; u.a.value = this.envs[0]; u.b.value = this.envs[1]; u.k.value = k; r.setRenderTarget(this.env); this.quad.render(r); r.setRenderTarget(null); }
+    if (k !== this.lit0) { this.lit0 = k; this.blend(k); }
     const x = k && this.lone ? slot(this.lone.solo) : 0, n = this.near, was = this.lit1; if ((this.lit1 = [k, x, n].join()) === was) return; const m = (a: number, b: number) => a + (b - a) * k, s = this.key.shadow, c = s.camera, w = m(11, 3.3 - 2.2 * n), t = this.controls.target;
     this.key.target.position.set(x * k + (t.x - x) * n, m(0, 0.8) + (t.y - 0.8) * n, t.z * n); for (const l of [this.rim, this.fill]) l.target.position.set(x * k, m(0, 0.8), 0); for (const l of [this.key, this.rim, this.fill]) l.target.updateMatrixWorld();
     this.key.position.set(m(-9, x + 7.5), m(17, 11), m(11, 5.5)); if (REED) this.key.position.lerp(this.eye.set(x + 5, 8, -9), n); this.rim.position.set(m(10, x - 7), 8, m(-12, -8)); this.fill.position.set(m(12, x + 9), m(3, 2), m(9, -6)); this.rim.color.setHex(STRING ? 0xcddcf4 : 0x8fb6ff).lerp(this.tint.setHex(0xe4eaff), k); this.fill.color.setHex(STRING ? 0xffe0c4 : 0xff9a5a).lerp(this.tint.setHex(0xffe2c4), k);
@@ -178,8 +175,15 @@ export class Stage {
     if (this.awake <= 0) return false; this.awake -= dt;
     const d = this.lit, l = f.light, u = this.cyc.uniforms, mix = (a: number, b: number) => a + (b - a) * l; u.uDay.value = d; for (let i = 0; i < 5; i++) u.uE.value[i] += (this.zones[i] - u.uE.value[i]) * Math.min(1, dt * 9);
     this.relight(l); this.wall.visible = l < 1; this.back.copy(this.paper[2]).lerp(this.paper[0], l).lerp(this.paper[1], d); this.scene.background = this.back; u.uAway.value = l; u.uPaper.value.copy(this.back); one?.cloth.color.setHex(0x34262a).lerp(this.paper[1], d);
-    this.key.intensity = mix(2.5 + d * 1.1, 2.9 - d * 0.8); this.rim.intensity = mix(0.8 - d * 0.3, 1.1 - d * 0.5); this.fill.intensity = mix(0.8, 0.5); this.scene.environmentIntensity = mix(0.78 + d * 0.3, 0.8 + d * 0.12); if (REED) { this.key.intensity *= 1 - 0.72 * this.near; this.fill.intensity *= 1 - 0.6 * this.near; this.scene.environmentIntensity *= 1 - (0.62 - d * 0.3) * this.near; } /* the field in the slot shows against the dark */ this.bloom.strength = 0.3 - d * 0.2; for (const m of this.gilt) m.envMapIntensity = 0.8 + d * 0.2; this.renderer.toneMappingExposure = 1.14 - d * 0.1;
+    this.key.intensity = mix(2.5 + d * 1.1, 2.9 - d * 0.8); this.rim.intensity = mix(0.8 - d * 0.3, 1.1 - d * 0.5); this.fill.intensity = mix(0.8, 0.5); this.scene.environmentIntensity = mix(0.78 + d * 0.3, 0.8 + d * 0.12); if (REED) { this.key.intensity *= 1 - 0.72 * this.near; this.fill.intensity *= 1 - 0.6 * this.near; this.scene.environmentIntensity *= 1 - (0.62 - d * 0.3) * this.near; } /* the field in the slot shows against the dark */ this.bloom.strength = 0.3 - d * 0.2; for (const m of this.gilt) m.envMapIntensity = 1 + d * 0.15; this.renderer.toneMappingExposure = 1.14 - d * 0.1;
+    if (STRING) { const m = (this.piano as unknown as { around: Around }).around.u; m.uDay.value = d; m.uE.value = u.uE.value; m.uWhole.value = Math.max(0, 1 - this.shape[0] * 12) * (s ? 0 : 1); m.uKeyLit.value = 1.4 + 0.3 * d; }
     for (const p of [this.piano, one]) if (p) { p.pixel.value = 2 * Math.tan(this.camera.fov * Math.PI / 360) / this.tall; p.fanMat.uniforms.uGain.value = (1 - d * 0.35) * (p === one ? 1 - 0.8 * this.near : 1); }
-    if (this.stale) { this.renderer.shadowMap.needsUpdate = true; this.stale = false; } this.pace(dt); this.composer.render(dt); return true;
+    if (this.stale) { this.renderer.shadowMap.needsUpdate = true; this.stale = false; } this.pace(dt); this.composer.render(dt); if (STRING) this.mirror(); return true;
+  }
+  /** Lacquer mirrors what stands round it. The plate and its strings are photographed from above whenever the light in the room has changed. */
+  private mirror() {
+    const a = (this.piano as unknown as { around: Around }).around, d = Math.round(this.lit * 8); if (this.apart || this.shape.some(v => v > 0.001) || d === this.seen) return; if (this.seen < 0) a.veneer(this.renderer); this.seen = d;
+    const keep = new Set<string>(['strings', 'plate', 'board', 'dampers']), off = [...Object.entries(this.piano.groups).filter(([k]) => !keep.has(k)).map(([, g]) => g), this.wall, this.fall.group, ...(this.lone ? [this.lone.all] : [])], was = off.map(o => o.visible);
+    a.look(this.renderer, this.scene, on => off.forEach((o, n) => { o.visible = on ? false : was[n]; })); this.wake(0.1);
   }
 }
