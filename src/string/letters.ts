@@ -25,18 +25,38 @@ const LYRE: Dot[][] = [[[-0.3, 0.02], [0.3, 0.02]], [[-0.2, 0.07], [0.2, 0.07]],
 /** The lyre as raised metal, standing on its foot at the origin. */
 export const lyre = (h: number, thick: number) => raise(LYRE.map(s => s.map(([a, b]) => [a * h, b * h] as Dot)), thick);
 /** The lyre of the inlay, whose lines swell and thin: two arms that curl at both ends, a bar, four strings, the S and the foot. Each line is a chain of points with a width. */
-type Swell = readonly [number, number, number]; const CREST: readonly (readonly Swell[])[] = [
+type Swell = readonly [number, number, number];
+/** The ampersand, an E of two bowls whose tail ends in a short bar. */
+const AND: readonly (readonly Swell[])[] = [[[0.5, 0.9, 0.05], [0.41, 0.965, 0.06], [0.27, 0.94, 0.08], [0.185, 0.81, 0.1], [0.215, 0.665, 0.085], [0.33, 0.585, 0.055], [0.41, 0.58, 0.045]], [[0.41, 0.58, 0.045], [0.24, 0.535, 0.08], [0.09, 0.415, 0.105], [0.055, 0.255, 0.115], [0.125, 0.095, 0.1], [0.27, 0.035, 0.08], [0.415, 0.085, 0.085], [0.5, 0.22, 0.09], [0.525, 0.35, 0.07], [0.51, 0.44, 0.05]], [[0.38, 0.445, 0.055], [0.5, 0.44, 0.06], [0.68, 0.45, 0.05]]];
+const CREST: readonly (readonly Swell[])[] = [
   ...[1, -1].map(s => ([[0.185, 0.845, 0.03], [0.2, 0.875, 0.034], [0.235, 0.88, 0.03], [0.262, 0.85, 0.02], [0.25, 0.8, 0.018], [0.2, 0.775, 0.02], [0.15, 0.795, 0.026], [0.128, 0.76, 0.03], [0.15, 0.69, 0.034], [0.23, 0.57, 0.04], [0.305, 0.44, 0.046], [0.335, 0.32, 0.046], [0.31, 0.2, 0.04], [0.24, 0.125, 0.032], [0.155, 0.125, 0.026], [0.108, 0.185, 0.022], [0.125, 0.255, 0.022], [0.18, 0.285, 0.024], [0.222, 0.255, 0.03], [0.205, 0.222, 0.03]] as const).map(([a, b, w]): Swell => [a * s, b, w])),
-  [[-0.15, 0.83, 0.022], [0.15, 0.83, 0.022]], [[-0.13, 0.225, 0.03], [0.13, 0.225, 0.03]], [[0, 0.83, 0.012], [0, 0.93, 0.012]], [[0, 0.95, 0.075], [0, 0.952, 0.075]], ...[-0.078, -0.026, 0.026, 0.078].map(a => [[a, 0.83, 0.008], [a, 0.23, 0.008]] as Swell[]),
-  [[0.06, 0.655, 0.024], [0.03, 0.69, 0.018], [-0.03, 0.685, 0.018], [-0.055, 0.635, 0.024], [-0.02, 0.59, 0.026], [0.045, 0.555, 0.026], [0.09, 0.49, 0.026], [0.07, 0.41, 0.022], [0, 0.375, 0.02], [-0.075, 0.4, 0.022], [-0.095, 0.47, 0.024], [-0.05, 0.525, 0.022], [0.02, 0.515, 0.016]], [[0, 0.22, 0.05], [0, 0.13, 0.05], [0, 0.1, 0.09]],
+  [[-0.16, 0.83, 0.034], [0.16, 0.83, 0.034]], [[-0.135, 0.225, 0.042], [0.135, 0.225, 0.042]], [[0, 0.83, 0.012], [0, 0.93, 0.012]], [[0, 0.95, 0.085], [0, 0.952, 0.085]], ...[-0.078, -0.026, 0.026, 0.078].map(a => [[a, 0.83, 0.009], [a, 0.23, 0.009]] as Swell[]),
+  ...AND.map(l => l.map(([a, b, w]): Swell => [(a - 0.33) * 0.36, 0.385 + b * 0.32, w * 0.36])), [[0, 0.22, 0.05], [0, 0.13, 0.05], [0, 0.1, 0.09]],
 ];
+const swell = (x: CanvasRenderingContext2D, l: readonly Swell[], cx: number, cy: number, w: number, h: number) => { const c = new THREE.CatmullRomCurve3(l.map(p => new THREE.Vector3(...p)), false, 'centripetal'), n = l.length < 3 ? 60 : l.length * 26; for (let k = 0; k <= n; k++) { const p = c.getPoint(k / n); x.beginPath(); x.arc(cx + p.x * w, cy - p.y * h, p.z * h / 2, 0, 7); x.fill(); } };
 function crest(x: CanvasRenderingContext2D, cx: number, cy: number, h: number) {
-  for (const l of CREST) { const c = new THREE.CatmullRomCurve3(l.map(p => new THREE.Vector3(...p)), false, 'centripetal'), n = l.length < 3 ? 60 : l.length * 26; for (let k = 0; k <= n; k++) { const p = c.getPoint(k / n); x.beginPath(); x.arc(cx + p.x * h, cy - p.y * h, p.z * h / 2, 0, 7); x.fill(); } }
-  x.beginPath(); const at = (a: number, b: number) => [cx + a * h, cy - b * h] as const; x.moveTo(...at(-0.045, 0.12)); x.bezierCurveTo(...at(-0.06, 0.06), ...at(-0.16, 0.06), ...at(-0.205, 0)); x.lineTo(...at(0.205, 0)); x.bezierCurveTo(...at(0.16, 0.06), ...at(0.06, 0.06), ...at(0.045, 0.12)); x.fill();
+  const w = h * 1.1; for (const l of CREST) swell(x, l, cx, cy, w, h);
+  // The foot, with a scalloped edge below.
+  x.beginPath(); const at = (a: number, b: number) => [cx + a * w, cy - b * h] as const; x.moveTo(...at(-0.04, 0.17)); x.bezierCurveTo(...at(-0.055, 0.1), ...at(-0.12, 0.085), ...at(-0.215, 0.018)); x.lineTo(...at(-0.2, -0.004));
+  for (const [a, b] of [[-0.17, -0.125], [-0.09, -0.04], [0, 0.04], [0.09, 0.125], [0.17, 0.2]]) { x.quadraticCurveTo(...at(a - 0.012, 0.03), ...at(b - 0.012, 0.002)); x.quadraticCurveTo(...at(b, -0.012), ...at(b + 0.012, 0.002)); }
+  x.lineTo(...at(0.215, 0.018)); x.bezierCurveTo(...at(0.12, 0.085), ...at(0.055, 0.1), ...at(0.04, 0.17)); x.fill();
 }
-/** The gold inlay of the case as a picture: lyre above, name below. Width of the plane in millimetres, height is a third of it. */
-export function inlay(wide: number, color: string) {
-  const c = document.createElement('canvas'); c.width = 1536; c.height = 512; const x = c.getContext('2d')!; x.strokeStyle = color; x.lineCap = x.lineJoin = 'round'; const draw = (l: Dot[][], cx: number, cy: number, k: number, w: number) => { x.lineWidth = w; for (const s of l) { x.beginPath(); for (const [a, b] of s) x.lineTo(cx + a * k, cy - b * k); x.stroke(); } };
-  draw(strokes('STEINWAY & SONS', 60, 0.8), 768, 440, 1, 7.2); x.fillStyle = color; crest(x, 768, 356, 212);
+/** The capitals of the inlay: width, then uprights and slants as x, y and width at both ends, cut off level, then bars as y, thickness and both ends, then curves. */
+const CAPS: Record<string, readonly [number, (readonly number[])[], (readonly number[])[]?, (readonly (readonly Swell[])[])?]> = {
+  S: [0.53, [], [], [[[0.475, 0.885, 0.06], [0.39, 0.945, 0.07], [0.27, 0.96, 0.08], [0.135, 0.9, 0.095], [0.085, 0.77, 0.105], [0.15, 0.64, 0.11], [0.28, 0.525, 0.115], [0.41, 0.405, 0.11], [0.465, 0.26, 0.105], [0.41, 0.115, 0.095], [0.27, 0.04, 0.08], [0.13, 0.05, 0.07], [0.035, 0.115, 0.06]]]],
+  T: [0.63, [[0.315, 0, 0.115, 0.315, 1, 0.105]], [[0.957, 0.086, 0, 0.63]]], E: [0.5, [[0.055, 0, 0.11, 0.055, 1, 0.11]], [[0.958, 0.084, 0, 0.47], [0.53, 0.08, 0, 0.41], [0.043, 0.086, 0, 0.5]]], I: [0.115, [[0.057, 0, 0.115, 0.057, 1, 0.115]]],
+  N: [0.67, [[0.042, 0, 0.084, 0.042, 1, 0.084], [0.628, 0, 0.084, 0.628, 1, 0.084], [0.06, 1, 0.12, 0.61, 0, 0.12]]], W: [0.98, [[0.06, 1, 0.12, 0.27, 0, 0.13], [0.275, 0, 0.09, 0.49, 1, 0.08], [0.49, 1, 0.12, 0.7, 0, 0.13], [0.705, 0, 0.09, 0.94, 1, 0.08]]],
+  A: [0.74, [[0.04, 0, 0.08, 0.36, 1, 0.09], [0.375, 1, 0.12, 0.675, 0, 0.13]], [[0.33, 0.078, 0.14, 0.58]]], Y: [0.74, [[0.065, 1, 0.13, 0.365, 0.45, 0.12], [0.7, 1, 0.08, 0.385, 0.45, 0.09], [0.37, 0, 0.115, 0.37, 0.5, 0.11]]],
+  O: [0.88, [], [], [Array.from({ length: 25 }, (_, k): Swell => { const t = k / 12 * Math.PI, c = Math.cos(t); return [0.44 + 0.39 * c, 0.5 + 0.46 * Math.sin(t), 0.078 + 0.034 * c * c]; })]], '&': [0.68, [], [], AND],
+};
+/** The name, as it is spaced on the case: letters half their height apart, words a little more than one. */
+function name(x: CanvasRenderingContext2D, cx: number, cy: number, h: number) {
+  const w = h * 1.065, gap = 0.5, word = 1.12, all = 'STEINWAY & SONS', wide = [...all].reduce((s, c, k) => s + (c === ' ' ? word - gap : CAPS[c][0] + (k < all.length - 1 ? gap : 0)), 0); let at = cx - wide * w / 2;
+  for (const c of all) { if (c === ' ') { at += (word - gap) * w; continue; } const [size, slants, bars = [], curves = []] = CAPS[c], poly = (l: number[][]) => { x.beginPath(); for (const [a, b] of l) x.lineTo(at + a * w, cy - b * h); x.fill(); };
+    for (const [a, b, p, d, e, q] of slants) poly([[a - p / 2, b], [a + p / 2, b], [d + q / 2, e], [d - q / 2, e]]); for (const [y, t, a, b] of bars) poly([[a, y - t / 2], [b, y - t / 2], [b, y + t / 2], [a, y + t / 2]]); for (const l of curves) swell(x, l, at, cy, w, h); at += (size + gap) * w; }
+}
+/** The gold inlay of the case as a picture: lyre above, name below. Width of the plane in millimetres, height is a third of it; the lyre is `tall` letters high. */
+export function inlay(wide: number, color: string, tall: number) {
+  const c = document.createElement('canvas'); c.width = 1536; c.height = 512; const x = c.getContext('2d')!; x.fillStyle = color; name(x, 768, 472, 80); crest(x, 768, 330, 80 * tall);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.Mesh(new THREE.PlaneGeometry(wide * K, wide / 3 * K), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.35, metalness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 }));
 }

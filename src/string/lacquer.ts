@@ -1,7 +1,7 @@
 // What a piano case is finished in: black or coloured lacquer, polished or rubbed to satin, or walnut veneer under a clear coat. A dark
 // polished thing looks like what stands round it, so besides the room it mirrors the keys, the plate with its strings, and the floor.
 import * as THREE from 'three'; import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'; import { KEYS } from './engine.ts';
-import { EDGE, FALL, FLOOR, FRONT, K, NOSE, RIM, WHITE, X, Y, Z, isBlack, keyX } from './parts.ts'; import { GROUND } from '../scene/floor.ts'; import { ZONES } from '../palette.ts';
+import { EDGE, FALL, FLOOR, FRONT, K, NOSE, RIM, TOP, WHITE, X, Y, Z, isBlack, keyX } from './parts.ts'; import { GROUND } from '../scene/floor.ts'; import { ZONES } from '../palette.ts';
 
 const f = (v: number) => v < 0 ? `(${v.toFixed(5)})` : v.toFixed(5), STRIP = 1024, HALF = 26 * WHITE, SHARP = 10.5, INSIDE = { x0: X(EDGE[0]), x1: X(EDGE[1]), z0: Z(-2136), z1: Z(306), y: Y(206) };
 /** Everything the lacquer knows about its surroundings. One set for all the parts of a piano. */
@@ -36,7 +36,7 @@ const VENEER = `varying vec2 u; float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031)
     float k=r*52.+fbm(vec2(r*26.,2.))*5., f=fract(k), i=floor(k), dark=h(vec2(i,5.)); 
     float ring=smoothstep(.1,.93,f)*(1.-smoothstep(.94,1.,f)), line=smoothstep(.72,.93,f)*(1.-smoothstep(.95,1.,f));
     float cloud=fbm(vec2(p.x*2.2,p.y*16.)+40.)-.47, fibre=n(vec2(p.x*22.,p.y*900.))-.5, fine=n(vec2(p.x*60.,p.y*1700.)+9.)-.5, streak=n(vec2(p.x*2.6,p.y*130.)+60.);
-    float tone=.37+ring*(.05+.13*dark)+line*(.03+.24*dark*dark)+cloud*.62+fibre*.12+fine*.07+smoothstep(.62,.95,streak)*.16;
+    float tone=.37+ring*(.04+.09*dark)+line*(.03+.10*dark*dark)+cloud*.62+fibre*.12+fine*.07+smoothstep(.62,.95,streak)*.14;
     gl_FragColor=vec4(clamp(tone,0.,1.),0.,.5+.5*clamp((fbm(vec2(p.x*7.,p.y*5.)+80.)-.47)*2.6,-1.,1.),1.); }`;
 
 /** Adds the surroundings to what the material mirrors. `satin` smears a mirror image across the rubbing marks. */
@@ -56,14 +56,16 @@ export function lacquer(a: Around, wood: boolean) {
   const m = new THREE.MeshPhysicalMaterial(), satin = { value: 0 }; m.customProgramCacheKey = () => wood ? 'veneer' : 'lacquer'; m.userData.satin = satin;
   m.onBeforeCompile = s => { Object.assign(s.uniforms, a.u, { uSatin: satin });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt; varying vec2 vGrain;').replace('#include <project_vertex>', '#include <project_vertex>\nvAt=(modelMatrix*vec4(transformed,1.)).xyz; vGrain=uv;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vGrain; uniform sampler2D uGrain; float figure, lean, pore;\n${MIRROR}
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vGrain; uniform sampler2D uGrain; float figure, lean, pore, under;\n${MIRROR}
       float hh(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); } float nn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y); }`)
-      .replace('#include <envmap_physical_pars_fragment>', THREE.ShaderChunk.envmap_physical_pars_fragment.replace('return envMapColor.rgb * envMapIntensity;', 'vec4 by=nearby(reflectVec,roughness); return mix(min(envMapColor.rgb*envMapIntensity,vec3(1.5)),by.rgb/max(by.a,1e-3),by.a);'))
+      .replace('#include <envmap_physical_pars_fragment>', THREE.ShaderChunk.envmap_physical_pars_fragment.replace('return envMapColor.rgb * envMapIntensity;', `vec4 by=nearby(reflectVec,roughness${wood ? '*(1.-.75*under)' : ''}); ${wood ? `/* under the lid the coat mirrors, the wood beneath it does not */ by.rgb=mix(by.rgb,mix(vec3(dot(by.rgb,vec3(.3,.6,.1))),by.rgb,.55)*(roughness>.2?.1:mix(.3,1.,smoothstep(${f(Y(TOP))},${f(Y(TOP) + 2.6)},vAt.y))),under);` : ''} return mix(min(envMapColor.rgb*envMapIntensity,vec3(1.5)),by.rgb/max(by.a,1e-3),by.a);`))
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n{ vec2 r=vec2(vGrain.x*30.,vGrain.y*2600.); float d=length(fwidth(r)), rub=(nn(r)-.5)*clamp(1.5-d,0.,1.); roughnessFactor*=1.+rub*.5*uSatin; diffuseColor.rgb*=1.+rub*.5*uSatin; }`);
     if (wood) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n{ vec4 g=texture2D(uGrain,vGrain/vec2(2.4,.6)); figure=g.r; lean=g.b-.5; vec2 a=vec2(vGrain.x*105.,vGrain.y*3300.), k=vec2(0.,floor(a.y)); a.x+=hh(k.yy)*7.; k.x=floor(a.x); float at=fract(a.x), len=.3+.65*hh(k+3.); /* open pores: hairlines a few millimetres long, only from close by */
         pore=step(hh(k),.07+.17*figure)*smoothstep(0.,.1,at)*(1.-smoothstep(len-.12,len,at))*(1.-abs(fract(a.y)-.5)*1.2)*clamp(1.5-fwidth(a.y)*1.1,0.,1.); 
         vec3 pale=vec3(.232,.103,.032), mid=vec3(.150,.0615,.0180), deep=vec3(.045,.0165,.0062); vec3 c=figure<.5?mix(pale,mid,figure*2.):mix(mid,deep,figure*2.-1.); c*=1.-.62*pore; diffuseColor.rgb*=c; }`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n{ vec3 along=dFdx(vViewPosition)*dFdy(vGrain.y)-dFdy(vViewPosition)*dFdx(vGrain.y); float l=length(along); if(l>1e-9) normal=normalize(normal+along/l*lean*.34); }`); };
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n{ vec3 along=dFdx(vViewPosition)*dFdy(vGrain.y)-dFdy(vViewPosition)*dFdx(vGrain.y); float l=length(along); under=smoothstep(.3,.7,-inverseTransformDirection(normal,viewMatrix).y)*smoothstep(${f(Y(TOP + 2))},${f(Y(TOP + 12))},vAt.y); if(l>1e-9) normal=normalize(normal+along/l*lean*.34*(1.-.8*under)); }`)
+      // The underside of the open lid gets its light back from the floor and the plate, more of it the higher up.
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectDiffuse+=(material.diffuseColor+vec3(0.,.002,.009))*under*mix(.3,.78,smoothstep(${f(Y(TOP))},${f(Y(TOP) + 4.5)},vAt.y))*mix(.35,1.,uDay);`); };
   return m;
 }
 
