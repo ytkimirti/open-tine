@@ -121,9 +121,18 @@ const list: Piece[] = [
   { id: 'prelude', title: 'Prelude in C minor', by: 'J. S. Bach', note: 'BWV 847, dry and driven', rig: { drive: 0.42, room: 0.14, cabinet: 0.75, phaser: 0.3, treble: 0.2 }, make: () => score('prelude', { bar: 4, bpm: 104, pedal: [], tune: 0.6, rest: 0.5, swell: u => 0.92 + 0.2 * bump(u, 0.8, 0.12), rubato: 0.015, top: 55 }) },
   { id: 'lastset', title: 'After the Last Set', by: 'Original', note: 'A ballad in D, up to the shortest tine', rig: { chorus: 0.5, echo: 0.4, room: 0.5, vibrato: 0.35, rate: 3.2, drive: 0.12, cabinet: 0.55, treble: 0.1 }, make: lastSet },
 ];
+/** Two hands have to be able to play it. Where a chord is too wide for any way to share it out, a note in its middle is left out, or the left hand breaks it: the bass on time, the rest just after. */
+function playable(notes: N[]) {
+  const near = 0.06, reach = 16, fits = (k: number[]) => k.some((_, n) => [k.slice(0, n), k.slice(n)].every(h => h.length <= 5 && (!h.length || h[h.length - 1] - h[0] <= reach))), l = [...notes].sort((a, b) => a.t - b.t), gone = new Set<N>();
+  for (let i = 0; i < l.length;) {
+    const c = l.filter((n, j) => j >= i && n.t - l[i].t <= near).sort((a, b) => a.key - b.key), k = c.map(n => n.key); if (fits(k)) { i++; continue; }
+    const drop = c.slice(1, -1).find(n => fits(k.filter(x => x !== n.key))); if (drop) gone.add(drop); else for (const n of c.slice(1, -1)) { n.t += 0.15; n.d -= 0.15; } i += c.length;
+  }
+  return notes.filter(n => !gone.has(n));
+}
 const out = [];
 for (const { make, ...p } of list) {
-  const { notes, pedal } = await make(), ev = events(notes, pedal), end = Math.max(...ev.map(e => e.t)) + 3;
+  const { notes: all, pedal } = await make(), notes = playable(all), ev = events(notes, pedal), end = Math.max(...ev.map(e => e.t)) + 3;
   out.push({ ...p, length: +end.toFixed(2), ev: ev.map(e => [Math.round(e.t * 1000), e.kind, e.key, Math.round(e.v * 127)]) });
   console.log(p.title.padEnd(20), notes.length, 'notes', end.toFixed(0) + ' s', 'velocity', Math.min(...notes.map(n => n.v)).toFixed(2), Math.max(...notes.map(n => n.v)).toFixed(2));
 }

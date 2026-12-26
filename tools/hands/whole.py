@@ -1,6 +1,6 @@
 # A whole piece: cut at quiet moments, solved side by side, joined where neighbours overlap. python whole.py <take> [workers] [from] [to]
 import json,sys,time,numpy as np,multiprocessing as mp
-from pathlib import Path; TAKES=str(Path(__file__).resolve().parents[2]/'static/takes')+'/'
+from pathlib import Path; from keys import score,target
 def job(a):
     import move; from move import play
     N,t0,t1,st,move.HOME[:]=a; log=[]; r=play(N,t0,t1,rounds=1,style=st,log=lambda *x:log.append(' '.join(map(str,x)))); return t0,t1,r['qL'],r['qR'],log
@@ -57,11 +57,11 @@ def joined(R,c,T0,T1):
     return [x/w[:,None] for x in q]
 def notes(n,a=0.,b=1e9):
     """A take's notes with their fingers, choices made by hand put in, let go early where the hand has to leap."""
-    d=json.load(open(TAKES+n+'.json')); N=json.load(open(f'out/{n}.fing.json')); fix=json.load(open(Path(__file__).with_name('fixes.json'))).get(n,{})
-    for i,(h,f) in fix.items(): N[int(i)].update(hand=h,finger=f)
+    d=score(n); N=json.load(open(f'out/{n}.fing.json')); fix=json.load(open(Path(__file__).with_name('fixes.json'))).get(n.split('.')[0],{})
+    for i,(h,f) in fix.items(): x=N[int(i)]; x.update(hand=h,finger=f,off=x.get('off0',x['off']))
     N=[x for x in N if a<=x['on']<=b-.3 and x['hand']>=0]; k=leaps(N,[(e[0]/1000,e[3]) for e in d['ev'] if e[1]==2]); print('let go early before leaps',k); return N,d
 if __name__=='__main__':
     from move import touches; from audit import audit; from pack import pack
-    n=sys.argv[1]; W=int(sys.argv[2]) if len(sys.argv)>2 else 8; a=float(sys.argv[3]) if len(sys.argv)>3 else 0.; b=float(sys.argv[4]) if len(sys.argv)>4 else float(np.ceil(json.load(open(TAKES+n+'.json'))['length'])); N,d=notes(n,a,b); t=time.time(); q,T,parts=whole(N,a,b,W,style=styles(N,b)); print(n,'solved in',round(time.time()-t),'s',parts,'parts'); np.savez(f'out/{n}.whole.npz',qL=q[0],qR=q[1],t0=a); json.dump(T,open(f'out/{n}.whole.json','w'))
+    n=sys.argv[1]; W=int(sys.argv[2]) if len(sys.argv)>2 else 8; a=float(sys.argv[3]) if len(sys.argv)>3 else 0.; b=float(sys.argv[4]) if len(sys.argv)>4 else float(np.ceil(score(n)['length'])); N,d=notes(n,a,b); t=time.time(); q,T,parts=whole(N,a,b,W,style=styles(N,b)); print(n,'solved in',round(time.time()-t),'s',parts,'parts'); np.savez(f'out/{n}.whole.npz',qL=q[0],qR=q[1],t0=a); json.dump(T,open(f'out/{n}.whole.json','w'))
     for h in (0,1): print('LR'[h]); audit([x for x in T if x['hand']==h],q[h],h==1,a)
-    k=int(round(a*60)); q=[np.concatenate([np.repeat(x[:1],k,0),x]) for x in q]; print(pack(TAKES+n+'.hands',q,T))
+    k=int(round(a*60)); q=[np.concatenate([np.repeat(x[:1],k,0),x]) for x in q]; print(pack(target(n),q,T))

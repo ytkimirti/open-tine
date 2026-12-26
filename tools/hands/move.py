@@ -45,7 +45,7 @@ def solve(T0,T1,tch,other=None,q0=None,iters=22,log=print,right=False,style=None
     for f in range(5):
         l=byf[f]
         for a,b in zip(l,l[1:]): # one finger on two keys
-            if abs(tch[a]['s']-tch[b]['s'])<.045 and abs(x[a]-x[b])<25 and tch[a]['key']!=tch[b]['key']: m=(x[a]+x[b])/2; x[a]=x[b]=m; dbl[a]=dbl[b]=True
+            if abs(tch[a]['s']-tch[b]['s'])<.045 and abs(x[a]-x[b])<29 and tch[a]['key']!=tch[b]['key']: m=(x[a]+x[b])/2; x[a]=x[b]=m; dbl[a]=dbl[b]=True
         for i in l:
             n=tch[i]; k=(t>=n['s']-.004)&(t<=n['e']+.004); eng[k,f]=i
         for i in l[::-1]: nxt[t<tch[i]['s'],f]=i
@@ -73,7 +73,7 @@ def solve(T0,T1,tch,other=None,q0=None,iters=22,log=print,right=False,style=None
     q=torch.tensor(q); tt=torch.tensor; ON=tt(on); KX=tt(kx); KB=tt(kb); NX=tt(nx); NB=tt(nb); TAU=tt(tau); PR=tt(press); LOUD=tt(loud[nxt]); KD=tt(kd)
     ST=None if style is None else tt(style); ZM=0. if style is None else 578.-float(np.median(style[:,4]))
     # black keys around each finger are looked up from here
-    bx=np.sort(np.array([sgn*keyx(m) for m in range(21,109) if black(m)])); BX=tt(bx); anchor=None
+    bx=np.sort(np.array([sgn*keyx(m) for m in range(LO,HI+1) if black(m)])); BX=tt(bx); anchor=None
     def terms(q,jac,stage):
         P,D=chain(q,jac); R=[]; JtJ=torch.zeros(T,ND,ND) if jac else None; Jtr=torch.zeros(T,ND) if jac else None; cost=0.; tag={}
         def put(name,r,J): # r: T x m, J: T x m x ND
@@ -82,20 +82,20 @@ def solve(T0,T1,tch,other=None,q0=None,iters=22,log=print,right=False,style=None
             if jac: JtJ+=J.transpose(1,2)@J; Jtr+=(J.transpose(1,2)@r[...,None])[...,0]
         def lin(name,val,w,J): put(name,val*w,J*w[...,None] if jac else None)
         ballP=P[:,:,3]; bD=D[:,:,3] if jac else None; g=lambda a:bD[:,:,a] if jac else None; zero=torch.zeros(T,5)
-        y,xx,z=ballP[...,1],ballP[...,0],ballP[...,2]; rest=torch.where(KB,61.5,50.); surf=rest-(z-BAL[0])*DIP*PR; on1=ON*1.
+        y,xx,z=ballP[...,1],ballP[...,0],ballP[...,2]; rest=torch.where(KB,BT,50.); surf=rest-torch.where(KB,(z-BALB)*DIPB,(z-BALW)*DIPW)*PR; on1=ON*1.
         lin('contact',y-BR-surf+.9,on1/.25,g(1))
         dx=xx-KX; lim=torch.where(KB,2.6,5.6); lim=torch.where(KD,1.,lim); h=torch.sign(dx)*torch.relu(dx.abs()-lim); lin('side',h,on1*(h!=0)/.35,g(0)); lin('mid',dx,on1/torch.where(~KB&(z<508),2.2,6.),g(0))
-        z0=torch.where(KB,487.,527.).clone(); z0[:,0]+=4; z0[:,4]+=2; z0=torch.where(KD&~KB,z0+8,z0); lin('depth',z-z0,on1/18.,g(2)); zl,zh=torch.where(KB,424.,torch.where(KD,514.,430.)),torch.where(KB,497.,545.); h=torch.relu(z-zh)-torch.relu(zl-z); lin('edge',h,on1*(h!=0)/.45,g(2))
+        z0=torch.where(KB,487.+ZB,527.).clone(); z0[:,0]+=4; z0[:,4]+=2; z0=torch.where(KD&~KB,z0+8,z0); lin('depth',z-z0,on1/18.,g(2)); zl,zh=torch.where(KB,424.,torch.where(KD,514.,430.)),torch.where(KB,497.+ZB,545.); h=torch.relu(z-zh)-torch.relu(zl-z); lin('edge',h,on1*(h!=0)/.45,g(2))
         if anchor is not None: ax,az=anchor; lin('slip',xx-ax,on1/.8,g(0)); lin('slip',z-az,on1/1.2,g(2))
         # waiting fingers
         off=1-on1; lev=torch.where(z<556,50.-0*z,30.); under=torch.where(TAU<.12,NB,tt(blk[prv]))
-        ownsurf=torch.where((PR>0)&(~tt(blk[own])),50.-(z-BAL[0])*DIP*PR,lev); h=torch.relu(ownsurf+1.6-(y-BR)); lin('floor',-h,off*(h>0)/.35,g(1))
+        ownsurf=torch.where((PR>0)&(~tt(blk[own])),50.-(z-BALW)*DIPW*PR,lev); h=torch.relu(ownsurf+1.6-(y-BR)); lin('floor',-h,off*(h>0)/.35,g(1))
         # among the black keys a waiting finger stays above them, unless it is on its way down between two of them or just coming up
         ib=torch.searchsorted(BX,xx.contiguous()); db=torch.minimum((xx-BX[ib.clamp(0,len(bx)-1)]).abs(),(xx-BX[(ib-1).clamp(0,len(bx)-1)]).abs()); XO=tt(x[own]); WO=~tt(blk[own]); amid=(~ON)&(z<509)&(db<5.25+BR+1.5)&~((TAU<.075)&~NB&((xx-NX).abs()<6.5))&~((PR>.15)&WO&((xx-XO).abs()<6.5))
-        base=torch.where(amid|(NB&(TAU<.5)),61.5,50.); h=torch.relu(63.-(y-BR))*amid; lin('clear',-h,(h>0)/1.3,g(1))
-        lin('hover',y-BR-((torch.where(NB&(TAU<.5),61.5,50.)+9.) if ST is None else torch.maximum(39.6+ST[:,5:10],base+3.5)),off/(11. if ST is None else 4.),g(1))
-        w=torch.clamp(1-TAU/.42,0,1)**2*off; lin('aim',xx-NX,w/3.,g(0)); nz=torch.where(NB,487.,527.); lin('aimz',z-nz,w/9.,g(2))
-        prep=torch.where(NB,61.5,50.)+2.5+9*LOUD; wp=torch.exp(-((TAU-.055)/.035)**2)*off; lin('prep',y-BR-prep,wp/3.5,g(1))
+        base=torch.where(amid|(NB&(TAU<.5)),BT,50.); h=torch.relu(BT+1.5-(y-BR))*amid; lin('clear',-h,(h>0)/1.3,g(1))
+        lin('hover',y-BR-((torch.where(NB&(TAU<.5),BT,50.)+9.) if ST is None else torch.maximum(39.6+ST[:,5:10],base+3.5)),off/(11. if ST is None else 4.),g(1))
+        w=torch.clamp(1-TAU/.42,0,1)**2*off; lin('aim',xx-NX,w/3.,g(0)); nz=torch.where(NB,487.+ZB,527.); lin('aimz',z-nz,w/9.,g(2))
+        prep=torch.where(NB,BT,50.)+2.5+9*LOUD; wp=torch.exp(-((TAU-.055)/.035)**2)*off; lin('prep',y-BR-prep,wp/3.5,g(1))
         lin('fall',torch.relu(FALL+8-z)*-1.,(z<FALL+8)/.8,g(2))
         # joints above the keys
         for a in (1,2): r=JR[:,a-1]; yy=P[:,:,a,1]; h=torch.relu(50+r+.5-yy)*(P[:,:,a,2]<560); lin('knuckle',-h,(h>0)/.6,D[:,:,a,1] if jac else None)
@@ -104,10 +104,10 @@ def solve(T0,T1,tch,other=None,q0=None,iters=22,log=print,right=False,style=None
             p=P[:,:,a]; r=(BR if a==3 else JR[:,a-1]).expand(T,5); r=torch.where(ON&(~KB),r*(.9 if a==3 else .88),r) if a>1 else r; ix=torch.searchsorted(BX,p[...,0].contiguous())
             for s_ in (-1,0):
                 b=BX[(ix+s_).clamp(0,len(bx)-1)]; mine=(a==3)&(((ON&KB)&((b-KX).abs()<14))|(~ON&(PR>0)&tt(blk[own])&((b-tt(x[own])).abs()<4)))
-                d=torch.stack([p[...,0]-b,p[...,1]-48.,p[...,2]-450.],-1); hx=tt([5.,13.5,52.]); e=d.abs()-hx; o=torch.relu(e); ol=o.norm(dim=-1); inside=ol<1e-6
+                d=torch.stack([p[...,0]-b,p[...,1]-(BT-13.5),p[...,2]-450.-ZB],-1); hx=tt([5.,13.5,52.]); e=d.abs()-hx; o=torch.relu(e); ol=o.norm(dim=-1); inside=ol<1e-6
                 up=(a==3)&(~ON)&(e[...,0]<-1.2); ch=torch.where(up,1,e[...,:2].argmax(-1)); n=torch.where(inside[...,None],torch.nn.functional.one_hot(ch,3)*1.,o/ol.clamp(min=1e-6)[...,None])*torch.where((up&inside)[...,None],1.,torch.sign(d)); sdf=torch.where(inside,torch.where(up,e[...,1],e[...,:2].max(-1).values),ol); 
                 if a>=2: # on, or on the way to or from, a white key: this side of its black neighbour and no other, however far it strayed
-                    side_=torch.sign(XO-b); lock=WO&(ON|(PR>0)|(TAU<.06))&((XO-b).abs()<22)&(p[...,2]<502)&(p[...,1]<62.)&~KD; ex=(p[...,0]-b)*side_-5.; sdf=torch.where(lock,ex,sdf); n=torch.where(lock[...,None],torch.stack([side_,0*b,0*b],-1),n)
+                    side_=torch.sign(XO-b); lock=WO&(ON|(PR>0)|(TAU<.06))&((XO-b).abs()<22)&(p[...,2]<502)&(p[...,1]<BT+.5)&~KD; ex=(p[...,0]-b)*side_-5.; sdf=torch.where(lock,ex,sdf); n=torch.where(lock[...,None],torch.stack([side_,0*b,0*b],-1),n)
                 h=torch.relu(r-sdf)*(~mine); lin('black',-h,(h>0)/.45,(D[:,:,a]*n[...,None]).sum(-2) if jac else None)
         # fingers against each other
         p1,p2=P[:,PI,PA],P[:,PJ,PB]; d=p1-p2; l=d.norm(dim=-1).clamp(min=1e-3); h=torch.relu(PK-l); hit=(h>0).any(0).nonzero()[:,0]
@@ -163,11 +163,11 @@ def solve(T0,T1,tch,other=None,q0=None,iters=22,log=print,right=False,style=None
             for f in range(5):
                 for i in np.unique(eng[:,f]):
                     if i<0: continue
-                    k=eng[:,f]==i; lm=1. if dbl[i] else (2.6 if blk[i] else 5.6 if np.median(Pn[k,f,2])>510 else 2.5); ax[k,f]=np.clip(np.median(Pn[k,f,0]),x[i]-lm,x[i]+lm); az[k,f]=np.clip(np.median(Pn[k,f,2]),424 if blk[i] else 430,497 if blk[i] else 545)
+                    k=eng[:,f]==i; lm=1. if dbl[i] else (2.6 if blk[i] else 5.6 if np.median(Pn[k,f,2])>510 else 2.5); ax[k,f]=np.clip(np.median(Pn[k,f,0]),x[i]-lm,x[i]+lm); az[k,f]=np.clip(np.median(Pn[k,f,2]),424 if blk[i] else 430,497+ZB if blk[i] else 545)
             anchor=(tt(ax),tt(az))
         P,JJ,Jr,cost,tag=terms(q,True,0); cost+=smooth(q)
         if ok and gain<2e-4 and anchor is not None and it>iters//2+1: break
-    P=P.numpy(); y=P[:,:,3,1]; sf=np.where(kb,61.5,50)-(P[:,:,3,2]-265)*DIP*press; e=np.abs(y-BR.numpy()-sf+.9); ex=np.maximum(0,np.abs(P[:,:,3,0]-kx)-np.where(kb,2.6,5.6)); bad={}
+    P=P.numpy(); y=P[:,:,3,1]; sf=np.where(kb,BT-(P[:,:,3,2]-BALB)*DIPB*press,50-(P[:,:,3,2]-BALW)*DIPW*press); e=np.abs(y-BR.numpy()-sf+.9); ex=np.maximum(0,np.abs(P[:,:,3,0]-kx)-np.where(kb,2.6,5.6)); bad={}
     for f in range(5):
         for i in np.unique(eng[:,f]):
             if i>=0: k=eng[:,f]==i; bad[int(i)]=(float(np.max(e[k,f])),float(np.max(ex[k,f])))

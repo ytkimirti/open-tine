@@ -2,7 +2,7 @@
 import os
 for k_ in ("OMP_NUM_THREADS","OPENBLAS_NUM_THREADS"): os.environ.setdefault(k_,"1")
 import torch, json, numpy as np
-from keys import keyx, black, W
+from keys import *; from keys import W
 torch.set_default_dtype(torch.float64); torch.set_num_threads(int(__import__("os").environ.get("TH","1")))
 H=json.load(open('hand.json')); DOF=H['dof']; B=H['bones']; F=['thumb','index','middle','ring','little']; ND=6+len(DOF)
 di={d:6+i for i,d in enumerate(DOF)}; bi={b['name']:i for i,b in enumerate(B)}
@@ -28,8 +28,8 @@ def points(q):
     Rs,Ps=bones(q); o=[]
     for k in range(5): R,P=Rs[last[k]],Ps[last[k]]; o.append(torch.stack([Ps[root[k]],Ps[mid[k]],P,P+R@(ball[k]-at[last[k]])]))
     return torch.stack(o)
-FRONT,FALL,BAL,DIP=554.,404.,(265.,14.),0.037
-def top(z,press,blk): return (61.5 if blk else 50.)-(z-BAL[0])*DIP*press
+FRONT=554.
+def top(z,press,blk): return (BT if blk else 50.)-(z-bal(blk))*dip(blk)*press
 
 # The same chain for all frames at once, with exact derivatives: turning a joint moves a point at right angles to the line from the joint.
 def rotb(a,t):

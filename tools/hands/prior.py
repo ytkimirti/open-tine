@@ -2,10 +2,10 @@
 import sys,json,numpy as np,torch
 from nn import Net,predict,piece
 net=Net(); net.load_state_dict(torch.load('nn.pt',weights_only=True))
-from pathlib import Path; W=str(Path(__file__).resolve().parents[2]/'static/takes')+'/'
+from keys import score
 def take(n): # the same note list as fingers-cli.ts makes
     N,held=[],{}
-    for ms,kind,key,v in json.load(open(W+n+'.json'))['ev']:
+    for ms,kind,key,v in score(n)['ev']:
         t=ms/1000
         if kind==2: continue
         if key in held: w=held.pop(key); w[1]=min(w[1],t)
