@@ -23,6 +23,8 @@ export type Sound = {
   turn?: ([number, number] | null)[][];
   /** How the three swings of an overtone share it differently from the measured grand's, per ear: what the first and the last gain, as a point in the plane, against the whole. The middle one gives it up. */
   mix?: (number[] | null)[][];
+  /** What the room of this recording does differently from the made-up echo below, for each ear, worked out from the recording: as it would be at 48 kHz, kept at `rate` as 16-bit numbers in base64, times `size`. Added to it. */
+  echo?: { rate: number; size: number; ears: string[] };
   room: { level: number[]; seconds: number[] }[];
   /** How long the piano's body and the nearest walls take to pass a sound on, ms over frequency: a blow builds up instead of being there at once. */
   bloom?: number[];

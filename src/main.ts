@@ -127,11 +127,11 @@ $('export').onclick = () => { const s = pieces[index], b = $<HTMLButtonElement>(
 
 // Which instrument: a measured one, or one matched to a recording. Those of the other kinds live on their own pages.
 const KIND: Kind = STRING ? 'string' : REED ? 'reed' : 'tine', which = $<HTMLSelectElement>('sound'), stampV = document.documentElement.dataset.v ?? '';
-for (const [k, x] of Object.entries(KINDS)) { const g = document.createElement('optgroup'); g.label = x.group; g.append(new Option(x.own, `${k}:`)); for (const s of SOUNDS) if (s.kind === k) g.append(new Option(s.name, `${k}:${s.id}`)); which.append(g); }
+for (const [k, x] of Object.entries(KINDS)) { const g = document.createElement('optgroup'); g.label = x.group; g.append(new Option(x.own, `${k}:`)); which.append(g); const albums = new Map([['', g]]); for (const s of SOUNDS) if (s.kind === k) { const n = s.album ?? ''; let a = albums.get(n); if (!a) { albums.set(n, a = document.createElement('optgroup')); a.label = n; which.append(a); } a.append(new Option(s.name, `${k}:${s.id}`)); } }
 /** The performance a sound was matched to, if its notes are kept here. */
 async function take(id: string) {
   const at = pieces.findIndex(s => s.id === `take-${id}`); if (at >= 0) return at; const r = await fetch(`takes/${id}.json${stampV}`).catch(() => null); if (!r?.ok) return -1;
-  const t = await r.json() as { title: string; by: string; note: string; length: number; ev: number[][] }; return pieces.push({ id: `take-${id}`, title: t.title, by: t.by, note: t.note, rig: {}, length: t.length, events: t.ev.map(([m, kind, key, v, lean, end]) => ({ t: m / 1000, kind: kind as Ev['kind'], key: kind > 1 ? key : fold(key), v: v / 127, ...(end === undefined ? {} : { lean, end: end / 1000 }) })) }) - 1;
+  const t = await r.json() as { title: string; by: string; note: string; length: number; ev: [number, number, number, number, number?, number?, number[]?][] }; return pieces.push({ id: `take-${id}`, title: t.title, by: t.by, note: t.note, rig: {}, length: t.length, events: t.ev.map(([m, kind, key, v, lean, end, shape]) => kind === 5 ? { t: 0, kind, key: 0, v: v / 1000, curve: shape!.map(x => x / 1000) } : ({ t: m / 1000, kind: kind as Ev['kind'], key: kind > 1 ? key : fold(key), v: v / 127, ...(end === undefined ? {} : { lean, end: end / 1000, shape }) })) }) - 1;
 }
 /** The settings a piece is heard with. A matched sound is left as its record had it. */
 const toneOf = () => ({ ...flat, ...(STRING || p.sound ? {} : pieces[index].rig), volume: p.rig.volume });

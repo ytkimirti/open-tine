@@ -53,9 +53,14 @@ export function bloom(ms: number[], wide: [number, number], sr: number, n = 4096
   }
   return h.subarray(0, n / 2);
 }
+/** Adds an echo kept at a low rate to one at the full rate. */
+function learned(code: string, rate: number, size: number, sr: number, out: Float64Array) {
+  const raw = atob(code), n = raw.length >> 1, h = Float64Array.from({ length: n }, (_, z) => ((raw.charCodeAt(z * 2) | raw.charCodeAt(z * 2 + 1) << 8) << 16 >> 16) * size), step = rate / sr, gain = 48000 / sr, W = 24;
+  for (let z = 0; z < out.length && z * step < n + W; z++) { const x = z * step, a = Math.max(0, Math.ceil(x - W)), b = Math.min(n - 1, Math.floor(x + W)); let y = 0; for (let k = a; k <= b; k++) { const d = x - k, u = Math.cos(Math.PI / 2 * d / W); y += h[k] * (d ? Math.sin(Math.PI * d) / (Math.PI * d) : 1) * u * u; } out[z] += y * gain; }
+}
 /** What a room needs worked out before it can play: the echo for each ear, the knocks by kind and third of the keyboard, the tape's noise. */
 export type Made = { echo: [Float64Array, Float64Array]; knocks: [Float32Array, Float32Array][][]; hiss: [Float32Array, Float32Array] };
-export function make(s: Pick<Sound, 'hz' | 'wide' | 'room' | 'knock' | 'floor' | 'grain' | 'top' | 'alike' | 'far' | 'bloom'>, sr: number): Made {
+export function make(s: Pick<Sound, 'hz' | 'wide' | 'room' | 'knock' | 'floor' | 'grain' | 'top' | 'alike' | 'far' | 'bloom' | 'echo'>, sr: number): Made {
   const n = 1 << 17, N = 16384, long = new FFT(n), short = new FFT(N), W2 = (8192 / 4) ** 2 * (sr / 48000) ** 2; // the fit measured with a Hann window of 8192 at 48 kHz, whose sum is half its length
   const S = 2 ** 0.4, bands = Array.from({ length: 25 }, (_, k) => 28 * S ** k).filter(f => f < sr * 0.46), end = bands.length - 1, lo = (k: number) => k ? bands[k] / S : 0, hi = (k: number) => k < end ? bands[k] * S : sr / 2;
   const hump = (f: number, k: number) => { const x = Math.log2(f / bands[0]) / 0.4 - k; return k === 0 && x < 0 || k === end && x > 0 ? 1 : Math.abs(x) < 1 ? Math.cos(Math.PI / 2 * x) : 0; };
@@ -63,13 +68,14 @@ export function make(s: Pick<Sound, 'hz' | 'wide' | 'room' | 'knock' | 'floor' |
   bands.forEach((c, k) => { const x = noise(long, sr, random(k), lo(k), hi(k), f => hump(f, k) / Math.sqrt(n)); if (s.alike) for (let z = 0, q = s.alike, u = Math.sqrt(1 - q * q); z < len; z++) x[1][z] = x[0][z] * q + x[1][z] * u; // white at one per sample over the whole range
     for (const t of s.room) { const w = 10 ** (curve(t.level, s.wide, c) / 10), d = 6.9 / curve(t.seconds, s.wide, c) / sr, m = Math.exp(-d); for (const e of [0, 1]) { const o = echo[e], y = x[e]; for (let z = 0, a = Math.sqrt(w * 2 * d) * (e ? 10 ** ((s.far ?? 0) / 20) : 1); z < len && a > 1e-8; z++, a *= m) o[z] += y[z] * a; } } });
   if (s.bloom) { const h = bloom(s.bloom, s.wide, sr); for (const o of echo) for (let z = 0; z < h.length; z++) o[z] += h[z]; } // what comes straight from the piano is part of the echo then
+  s.echo?.ears.forEach((c, e) => learned(c, s.echo!.rate, s.echo!.size, sr, echo[e]));
   const knocks = s.knock.map((K, kind) => K.level.map((l, third) => { const o: [Float32Array, Float32Array] = [new Float32Array(N), new Float32Array(N)]; bands.forEach((c, k) => { const d = curve(K.fade, s.wide, c) / sr, m = Math.exp(-d), g = Math.sqrt(W2 * 2 * d / N), rise = Math.max(30, sr * 1.2 / c), /* a low thump cannot start faster than its own swing */  x = noise(short, sr, random(7000 + kind * 1000 + third * 100 + k), lo(k), hi(k), (f, e) => hump(f, k) * 10 ** (curve(l[e], s.hz, f) / 20) * g * under(s.top, f)); for (const e of [0, 1]) for (let z = 0, a = 1; z < N && a > 1e-6; z++, a *= m) o[e][z] += x[e][z] * a * (z < rise ? 0.5 - 0.5 * Math.cos(Math.PI * z / rise) : z > N - 2048 ? (N - z) / 2048 : 1); }); return o; }));
   const w2 = 8192 * 0.375, [a, b] = noise(new FFT(n * 2), sr, random(9000), 20, sr / 2, (f, e) => 10 ** (curve(s.floor[e], s.hz, f) / 20) * Math.sqrt(W2 / w2 / (n * 2)));
   return { echo, knocks, hiss: [Float32Array.from(a), Float32Array.from(b)] };
 }
 export class Room {
   private lines: [Line, Line]; private knocks: Made['knocks']; private hiss: [Float32Array, Float32Array]; private hat = 0; private still = 0; private dice = 1; private gl = [0, 0, 0]; private gr = [0, 0, 0]; private blows: { at: number; z: number; kind: number; g: number }[] = []; private clock = 0; private inL = new Float64Array(B); private inR = new Float64Array(B); private outL = new Float64Array(B); private outR = new Float64Array(B); private fill = 0; /** Tape noise, room and knock against the recording's. `rest`: seconds after the last note before the tape stops, for playing by hand. */ noise = 1; wet = 1; knock = 1; rest = Infinity; private hum = 1;
-  constructor(readonly s: Pick<Sound, 'hz' | 'wide' | 'room' | 'knock' | 'floor' | 'grain' | 'top' | 'alike' | 'far' | 'bloom'>, private sr: number, made = make(s, sr)) { const small = new FFT(B * 2), big = new FFT(T * 2); this.lines = [new Line(made.echo[0], small, big), new Line(made.echo[1], small, big)]; this.knocks = made.knocks; this.hiss = made.hiss; }
+  constructor(readonly s: Pick<Sound, 'hz' | 'wide' | 'room' | 'knock' | 'floor' | 'grain' | 'top' | 'alike' | 'far' | 'bloom' | 'echo'>, private sr: number, made = make(s, sr)) { const small = new FFT(B * 2), big = new FFT(T * 2); this.lines = [new Line(made.echo[0], small, big), new Line(made.echo[1], small, big)]; this.knocks = made.knocks; this.hiss = made.hiss; }
   blow(at: number, key: number, v: number, much = 1) { this.still = 0; const x = Math.min(2, key / 29), z = Math.floor(x); this.s.knock.forEach((k, kind) => this.blows.push({ at, z, kind, g: grow(v, k.power) * much })); }
   hush() { this.blows = []; }
   /** The strings' sound in, what the tape holds out. 128 samples late when blocks are uneven. */

@@ -23,7 +23,7 @@ export const tines: TineSpec[] = (REED ? reedScale.map(asTine) : scale).map(asMe
 export type Voicing = { offset: number; gap: number; hardness: number; age: number };
 export const FACTORY: Voicing = { offset: 0, gap: 1, hardness: 0, age: 0.3 };
 /** kind 0 key up, 1 key down, 2 pedal, 3 pitch bend of a recorded sound, where v is cents over 127, 4 the player's hand on its volume, dB over 127. Time in seconds. */
-export type Ev = { t: number; kind: 0 | 1 | 2 | 3 | 4; key: number; v: number; lean?: number; end?: number }; // lean and end are the grand's, see there
+export type Ev = { t: number; kind: 0 | 1 | 2 | 3 | 4 | 5; key: number; v: number; lean?: number; end?: number; shape?: number[]; curve?: number[] }; // kind 5, lean, end, shape and curve are the grand's, see there
 
 /** Hammer tip zones from the service manual, in 73-key numbering. For reeds, the five blanks they are cut from. */
 export const zoneOf = (midi: number) => { if (REED) return reedScale[midi - LOW]?.blank ?? 0; const k = midi - 20; return k <= 30 ? 0 : k <= 40 ? 1 : k <= 50 ? 2 : k <= 64 ? 3 : 4; };

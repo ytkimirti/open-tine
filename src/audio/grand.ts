@@ -9,8 +9,25 @@ export const strings: StringSpec[] = data.keys;
 export type GrandVoicing = { offset: number; gap: number; hardness: number; age: number };
 /** hardness: how hard the felt is, in doublings. age: how far the unisons have drifted. offset and gap belong to the electric pianos and do nothing here. */
 export const GRAND: GrandVoicing = { offset: 0, gap: 1, hardness: 0, age: 0.3 };
-/** A transcribed blow may also say how much brighter it was than its strength alone makes it (`lean`, dB an octave) and when its damper really fell (`end`, seconds), whatever key and pedal say. */
-export type Ev = { t: number; kind: 0 | 1 | 2; key: number; v: number; lean?: number; end?: number };
+/** A transcribed blow may also say how much brighter it was than its strength alone makes it (`lean`, dB an octave) how its tone was shaped besides (`shape`, dB at 80 Hz and every 1.17 octaves up), and when its damper really fell (`end`, seconds), whatever key and pedal say. Kind 4 is the record being faded, dB over 127. One of kind 5 says how the tape machine's speed wandered: `curve` is how many seconds it was behind a steady one, every `v` seconds. */
+export type Ev = { t: number; kind: 0 | 1 | 2 | 3 | 4 | 5; key: number; v: number; lean?: number; end?: number; shape?: number[]; curve?: number[] };
+const shaped = (s: number[], f: number) => { const x = Math.min(s.length - 1.0001, Math.max(0, Math.log2(f / 80) / 1.17)), i = Math.floor(x); return s[i] + (s[i + 1] - s[i]) * (x - i); };
+/** A tape machine whose speed wanders: what goes in comes out a little later, now more, now less. */
+class Tape {
+  static taps = 12; static fine = 2048; static table = (() => { const { taps: K, fine: F } = Tape, t = new Float32Array(K * (F + 1)); for (let i = 0; i <= F; i++) for (let k = 0; k < K; k++) { const x = k - K / 2 + 1 - i / F; t[i * K + k] = (x ? Math.sin(Math.PI * x) / (Math.PI * x) : 1) * Math.cos(Math.PI * x / (K + 1)) ** 2; } return t; })();
+  private l: Float32Array; private r: Float32Array; private at = 0; private mask: number; private on = 0;
+  constructor(readonly curve: number[], readonly step: number, private sr: number) { const n = 1 << Math.ceil(Math.log2((Math.max(...curve) + 0.1) * sr * 4)); this.l = new Float32Array(n); this.r = new Float32Array(n); this.mask = n - 1; }
+  /** `t` is where in the piece the block starts, `by` how far it goes on per sample. Not running, it lets everything straight through, for playing by hand. */
+  run(L: Float32Array, R: Float32Array, a: number, n: number, t: number, by: number, running: boolean) {
+    const { l, r, mask, curve: c } = this, K = Tape.taps, F = Tape.fine, T = Tape.table, soft = 200 / this.sr;
+    for (let z = a; z < a + n; z++, t += by) {
+      const w = this.at++; l[w & mask] = L[z]; r[w & mask] = R[z]; this.on = Math.min(1, Math.max(0, this.on + (running ? soft : -soft))); if (!this.on) continue;
+      const x = Math.min(c.length - 1.001, Math.max(0, t / this.step)), i = Math.floor(x), d = Math.max(K, (c[i] + (c[i + 1] - c[i]) * (x - i)) * by ** -1), q = w - d, b = Math.floor(q), f = Math.round((q - b) * F) * K; let y = 0, u = 0;
+      for (let k = 0, s = b - K / 2 + 1; k < K; k++, s++) { y += l[s & mask] * T[f + k]; u += r[s & mask] * T[f + k]; }
+      L[z] += (y - L[z]) * this.on; R[z] += (u - R[z]) * this.on;
+    }
+  }
+}
 /** Notes above this have no dampers, as on a real grand. */
 export const UNDAMPED = 89;
 const wobble = (k: number, s: number) => { const x = Math.sin(k * 12.9898 + s * 78.233) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
@@ -36,7 +53,7 @@ export class GrandEngine {
   /** Ringing swings: position and velocity over frequency, metres. And the fresh blow still under the hammer. */
   private q: Float64Array[] = []; private p: Float64Array[] = []; private hq: Float64Array[] = []; private hp: Float64Array[] = []; private top = new Int32Array(KEYS); private tone: Float64Array[] = [];
   private hx = new Float64Array(KEYS); private hv = new Float64Array(KEYS); private contact = new Int32Array(KEYS); private apart = new Int32Array(KEYS);
-  private landed = new Float64Array(KEYS).fill(-1); private until = new Float64Array(KEYS).fill(-1); private clock = 0; private seed = 1;
+  private landed = new Float64Array(KEYS).fill(-1); private until = new Float64Array(KEYS).fill(-1); private clock = 0; private seed = 1; private fadeTo = 0; private fade = 0; private tape: Tape | null = null;
   // board: knock resonances
   private bq = new Float64Array(room.modes.length); private bp = new Float64Array(room.modes.length); private bc: Float64Array; private bs: Float64Array; private brush = new Float64Array(BLOCK); private boards = false; private inner = new Float64Array(BLOCK * room.modes.length); private weight: Float64Array; private blow = new Float64Array(BLOCK); private jolt = new Float64Array(BLOCK);
   // strings that only ring along
@@ -105,21 +122,26 @@ export class GrandEngine {
     // The dampers let go one after another, each leaving its string stirred.
     this.presses++; for (let i = 0; i < KEYS; i++) this.tug[i] = on && !this.held[i] && i + LOW < UNDAMPED ? this.clock + this.sr * (0.012 + 0.05 * (0.5 + 0.5 * wobble(i + 97 * this.presses, 12))) : 0; this.tugs = on;
   }
-  load(events: Ev[]) { this.events = events; this.seek(0); }
-  seek(t: number) { this.base = t; this.ran = 0; this.allOff(); let i = 0, down = 0; while (i < this.events.length && this.events[i].t < t) { if (this.events[i].kind === 2) down = this.events[i].v; i++; } this.pedal = this.playing ? down : 0; this.next = i; }
+  load(events: Ev[]) {
+    const c = events.find(e => e.kind === 5), w = c?.curve; this.tape = w ? new Tape(w, c.v, this.sr) : null;
+    // Notes are given at the moment they are heard. The strings have to be struck as much earlier as the tape then runs behind.
+    const early = (t: number) => { const x = Math.min(w!.length - 1.001, Math.max(0, t / c!.v)), i = Math.floor(x); return Math.max(0, t - w![i] - (w![i + 1] - w![i]) * (x - i)); };
+    this.events = w ? events.map(e => e.kind > 3 ? e : { ...e, t: early(e.t), ...(e.end === undefined ? {} : { end: early(e.end) }) }).sort((a, b) => a.t - b.t) : events; this.seek(0);
+  }
+  seek(t: number) { this.base = t; this.ran = 0; this.allOff(); let i = 0, down = 0, fade = 0; while (i < this.events.length && this.events[i].t < t) { if (this.events[i].kind === 2) down = this.events[i].v; else if (this.events[i].kind === 4) fade = this.events[i].v * 127; i++; } if (this.playing) this.fadeTo = this.fade = fade; this.pedal = this.playing ? down : 0; this.next = i; }
   get position() { return this.base + this.ran * this.rate / this.sr; }
   setRate(r: number) { this.base = this.position; this.ran = 0; this.rate = r; }
   play(on: boolean) { this.playing = on; if (!on) this.allOff(); }
-  allOff() { this.until.fill(-1); for (let i = 0; i < KEYS; i++) if (this.held[i]) this.up(i + LOW); this.pedal = 0; }
+  allOff() { this.fadeTo = this.fade = 0; this.until.fill(-1); for (let i = 0; i < KEYS; i++) if (this.held[i]) this.up(i + LOW); this.pedal = 0; }
   hush() { this.held.fill(0); this.pedalAt = 0; for (let i = 0; i < KEYS; i++) { this.q[i].fill(0); this.p[i].fill(0); this.hq[i].fill(0); this.hp[i].fill(0); } this.contact.fill(0); this.live.fill(0); this.bq.fill(0); this.bp.fill(0); this.sq.fill(0); this.sp.fill(0); this.lq.fill(0); this.lp.fill(0); this.thuds = []; }
 
-  down(key: number, v: number, lean = 0, until = -1) {
+  down(key: number, v: number, lean = 0, until = -1, shape?: number[]) {
     const i = key - LOW; if (i < 0 || i >= KEYS) return; if (this.sound) { v = Math.min(127, Math.max(3, this.sound.touch[0] + (v * 127 - 64) * this.sound.touch[1])) / 127; this.space!.blow(this.clock, i, v * 127, this.knock); }
     if (this.contact[i]) this.release(i);
     if (this.live[i] && this.strikes[i]) { const e = room.again; for (let j = 0; j < this.q[i].length; j++) { this.q[i][j] *= e; this.p[i][j] *= e; } } // a hammer landing on ringing strings stops some of what they were doing
     this.held[i] = 1; this.live[i] = 1; this.landed[i] = -1; this.until[i] = until; this.strikes[i]++; this.velocity[i] = v; this.force[i] = 0; this.struck[i] = this.time; this.top[i] = this.notes[i].P;
     // How the measured piano's tone at this strength differs from what the hammer alone gives: level, slope and bend over the overtones, dB.
-    const mix = between(v), touch = strings[i].touch, [c0, c1, c2] = [0, 1, 2].map(k => mix(touch.map(t => t[k]))), tone = this.tone[i], bite = this.bite(i), far = v * 127 - 64, over = !this.sound?.edges ? far : far > 24 ? 24 + (far - 24) * 0.1 : Math.max(-36, far); for (let j = 0; j < tone.length; j++) { const x = Math.min(TILT, Math.log2(j + 1)); tone[j] = 10 ** ((c0 + c1 * x + c2 * x * x) / 20); if (bite) tone[j] *= 10 ** (curve(bite, this.sound!.hz, this.notes[i].w[j] / TAU) * over / 400); if (lean) tone[j] *= 10 ** (lean * Math.min(3.4, Math.max(-3.5, Math.log2(this.notes[i].w[j] / TAU / 700))) / 20); }
+    const mix = between(v), touch = strings[i].touch, [c0, c1, c2] = [0, 1, 2].map(k => mix(touch.map(t => t[k]))), tone = this.tone[i], bite = this.bite(i), far = v * 127 - 64, over = !this.sound?.edges ? far : far > 24 ? 24 + (far - 24) * 0.1 : Math.max(-36, far); for (let j = 0; j < tone.length; j++) { const x = Math.min(TILT, Math.log2(j + 1)); tone[j] = 10 ** ((c0 + c1 * x + c2 * x * x) / 20); if (bite) tone[j] *= 10 ** (curve(bite, this.sound!.hz, this.notes[i].w[j] / TAU) * over / 400); if (lean) tone[j] *= 10 ** (lean * Math.min(3.4, Math.max(-3.5, Math.log2(this.notes[i].w[j] / TAU / 700))) / 20); if (shape) tone[j] *= 10 ** (shaped(shape, this.notes[i].w[j] / TAU) / 20); }
     const K0 = room.modes.length, hard = (hammerSpeed(v) / 3) ** 0.6, bands = Array.from({ length: 12 }, (_, b) => hard * mix(room.knock.map((_, k) => this.weigh(i, b, k)))); for (let m = 0; m < K0; m++) this.weight[i * K0 + m] = bands[room.modes[m][5]];
     this.hq[i].fill(0); this.hp[i].fill(0); this.hx[i] = 0; this.hv[i] = hammerSpeed(v) * (1 + 0.02 * wobble(i * 131 + this.strikes[i], 9)); this.contact[i] = 1; this.apart[i] = 0; this.focus = i;
     const [at, n, peak] = room.press; this.thuds.push({ at: this.clock + Math.round(this.sr * at * (1.4 - v)), n: Math.round(this.sr * n), peak: peak * v ** 1.6 });
@@ -181,11 +203,11 @@ export class GrandEngine {
     for (let at = 0; at < n;) {
       let m = Math.min(BLOCK, n - at);
       if (this.playing) {
-        for (; this.next < this.events.length && this.events[this.next].t <= this.position + 1e-9; this.next++) { const e = this.events[this.next]; if (e.kind === 1) this.down(e.key, e.v, e.lean, e.end === undefined ? -1 : this.clock + Math.max(0, e.end - e.t) * this.sr / this.rate); else if (e.kind === 0) this.up(e.key); else this.pedal = e.v; }
+        for (; this.next < this.events.length && this.events[this.next].t <= this.position + 1e-9; this.next++) { const e = this.events[this.next]; if (e.kind === 1) this.down(e.key, e.v, e.lean, e.end === undefined ? -1 : this.clock + Math.max(0, e.end - e.t) * this.sr / this.rate, e.shape); else if (e.kind === 0) this.up(e.key); else if (e.kind === 2) this.pedal = e.v; else if (e.kind === 4) this.fadeTo = e.v * 127; }
         if (this.next < this.events.length) m = Math.max(1, Math.min(m, Math.ceil((this.events[this.next].t - this.position) * this.sr / this.rate - 1e-6)));
         this.ran += m;
       }
-      this.chunk(L, R, at, m); at += m;
+      const from = this.position - (this.playing ? m * this.rate / this.sr : 0); this.chunk(L, R, at, m); this.tape?.run(L, R, at, m, from, this.rate / this.sr, this.playing); if (this.fade || this.fadeTo) { const k = 1 - Math.exp(-8 / this.sr); for (let x = at; x < at + m; x++) { this.fade += (this.fadeTo - this.fade) * k; const g = 10 ** (this.fade / 20); L[x] *= g; R[x] *= g; } } at += m;
     }
   }
   private chunk(outL: Float32Array, outR: Float32Array, at: number, n: number) {
