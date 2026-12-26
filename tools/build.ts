@@ -3,7 +3,7 @@
 import type { BunPlugin } from 'bun'; import { mkdir, cp, readdir, rm } from 'node:fs/promises';
 const root = new URL('..', import.meta.url).pathname, dist = root + 'dist';
 const FONTS = [['@fontsource/caprasimo/files/caprasimo-latin-400-normal.woff2', 'display.woff2'], ['@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2', 'text.woff2']];
-const SWAP: Record<string, string> = { 'audio/engine.ts': 'string/engine.ts', 'audio/fx.ts': 'audio/grandfx.ts', 'scene/piano.ts': 'string/piano.ts', 'scene/parts.ts': 'string/parts.ts', 'scene/solo.ts': 'string/solo.ts', 'scene/reed/piano.ts': 'string/piano.ts', 'scene/reed/parts.ts': 'string/parts.ts', 'scene/reed/solo.ts': 'string/solo.ts', 'views/harp.ts': 'string/harp.ts', 'views/pickup.ts': 'string/pickup.ts' };
+const SWAP: Record<string, string> = { 'audio/engine.ts': 'string/engine.ts', 'audio/fx.ts': 'audio/grandfx.ts', 'scene/piano.ts': 'string/piano.ts', 'scene/parts.ts': 'string/parts.ts', 'scene/solo.ts': 'string/solo.ts', 'scene/reed/piano.ts': 'string/piano.ts', 'scene/reed/parts.ts': 'string/parts.ts', 'scene/reed/solo.ts': 'string/solo.ts', 'views/pickup.ts': 'string/pickup.ts' };
 export const strings: BunPlugin = { name: 'strings', setup(b) { b.onResolve({ filter: /^\.\.?\/.*\.ts$/ }, a => { const p = new URL(a.path, 'file://' + a.importer).pathname, to = p.startsWith(root + 'src/') && SWAP[p.slice(root.length + 4)]; return to ? { path: root + 'src/' + to } : undefined; }); } };
 const PAGES = { tine: 'index.html', reed: 'reed.html', string: 'string.html' } as const;
 export async function build(minify = true) {

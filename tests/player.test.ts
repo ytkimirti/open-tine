@@ -12,3 +12,13 @@ test('keys go down with the music, however many pieces were chosen before the fi
     for (const loads of [1, 2, 3]) { const p = new Player(); for (let i = 0; i < loads; i++) p.load(song(60 + i), 3); if (loads === 3) p.seek(0.1); await p.play(); for (let i = 0; i < 30; i++) { nodes.at(-1)!.run(1 / 60); p.update(1 / 60); } expect(p.position).toBeGreaterThan(0.4); expect(p.press[60 + loads - 1 - 28]).toBeGreaterThan(0.9); p.load(song(50), 3); await p.play(); for (let i = 0; i < 30; i++) { nodes.at(-1)!.run(1 / 60); p.update(1 / 60); } expect(p.press[50 - 28]).toBeGreaterThan(0.9); }
   } finally { performance.now = real; }
 });
+test('falling notes touch down when the engine strikes, at any tempo and after a jump', async () => {
+  const { height, notesOf } = await import('../src/scene/fall.ts'), { KEYS, MODES } = await import('../src/audio/engine.ts'), real = performance.now; performance.now = () => now; try {
+    const keys = [60, 61, 64, 66], ev = keys.flatMap((key, k) => [{ t: 1 + k * 0.4, kind: 1 as const, key, v: 0.7 }, { t: 1.3 + k * 0.4, kind: 0 as const, key, v: 0 }]);
+    for (const rate of [1, 0.5]) for (const from of [0, 0.7]) {
+      const p = new Player(); p.load(song(50), 3); p.load(ev, 5); p.setRate(rate); await p.play(); if (from) p.seek(from); const down = new Map<number, number>(), struck = new Map<number, number>(), pressed = new Map<number, number>();
+      for (let i = 0; i < 260 / rate; i++) { nodes.at(-1)!.run(1 / 60); p.update(1 / 60); for (const n of notesOf(p.events)) { if (!down.has(n.i) && height(n.a, p.position) <= 0) down.set(n.i, now); if (!struck.has(n.i) && p.modes[KEYS * MODES * 2 + n.i] < 0.1) struck.set(n.i, now - p.modes[KEYS * MODES * 2 + n.i] * 1000); if (!pressed.has(n.i) && p.press[n.i] > 0.9) pressed.set(n.i, now); } }
+      expect(down.size).toBe(4); for (const [i, t] of down) { expect(Math.abs(t - struck.get(i)!)).toBeLessThan(26); expect(Math.abs(t - pressed.get(i)!)).toBeLessThan(40); }
+    }
+  } finally { performance.now = real; }
+});

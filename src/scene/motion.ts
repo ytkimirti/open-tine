@@ -9,11 +9,14 @@ export const ROOM = REED ? 0.005 : STRING ? 0.0085 : 0.012, ZOOM = REED ? 5 : 8;
 export const STATE = M * 2 + KEYS;
 const omega = new Float64Array(KEYS * N); tines.forEach((t, i) => t.f.forEach((f, m) => { omega[i * N + m] = TAU * f; }));
 
+/** World units per metre for a swing this wide. A zoom of 1 shows it at its true size. */
+export const enlarge = (wide: number, zoom = ZOOM, room = ROOM) => 10 * zoom / (1 + zoom * Math.min(1, Math.max(0, zoom - 1)) * wide / room);
+
 export class Motion {
   /** Share of real time, 1 is live speed. */
   speed = 1 / 30;
   /** Enlargement of small swings. Wide ones are held back so no part leaves its space. */
-  zoom = ZOOM;
+  zoom = ZOOM; /** The most any swing is let out to, metres. */ room = ROOM;
   /** Size of each mode in metres, and its angle at the start and end of the frame. */
   size = new Float32Array(KEYS * N); from = new Float64Array(KEYS * N); to = new Float64Array(KEYS * N);
   /** World units per metre for each key. */
@@ -34,7 +37,7 @@ export class Motion {
   update(dt: number) {
     const k = 1 - Math.exp(-dt / 0.16), t = Math.max(1e-4, dt) * this.speed;
     for (let i = 0; i < KEYS; i++) {
-      const o = i * N, a = this.size[o] + this.size[o + 1]; this.wide[i] = a > this.wide[i] ? a : this.wide[i] + (a - this.wide[i]) * k; this.scale[i] = 10 * this.zoom / (1 + this.zoom * this.wide[i] / ROOM);
+      const o = i * N, a = this.size[o] + this.size[o + 1]; this.wide[i] = a > this.wide[i] ? a : this.wide[i] + (a - this.wide[i]) * k; this.scale[i] = enlarge(this.wide[i], this.zoom, this.room);
       if (this.wide[i] > 1e-9) for (let m = 0; m < N; m++) { const j = o + m, b = this.to[j] % TAU; this.from[j] = b; this.to[j] = b + omega[j] * t; }
     }
   }

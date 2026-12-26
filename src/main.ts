@@ -1,5 +1,5 @@
 import { FACTORY, KEYS, LOW, REED, STRING, type Ev, type Voicing } from './audio/engine.ts'; import { flat, type Rig } from './audio/fx.ts'; import { hosted } from './audio/host.ts'; import { Player } from './audio/player.ts'; import { events, parse } from './music/midi.ts'; import raw from './music/pieces.json';
-import { Stage, VIEWS } from './scene/stage.ts'; import { FINISHES as TINE_LIDS, type Finish } from './scene/piano.ts'; import { FINISHES as REED_LIDS } from './scene/reed/piano.ts'; import { Harp } from './views/harp.ts'; import { PickupView } from './views/pickup.ts'; import { Roll } from './views/roll.ts'; import { ActionView } from './views/action.ts'; import { setDay } from './views/canvas.ts'; import { noteName } from './palette.ts'; import { speedName } from './scene/motion.ts'; import { fetchSound, KINDS, SOUNDS, type Kind } from './match/sounds.ts';
+import { Stage, VIEWS } from './scene/stage.ts'; import { FINISHES as TINE_LIDS, type Finish } from './scene/piano.ts'; import { FINISHES as REED_LIDS } from './scene/reed/piano.ts'; import { PickupView } from './views/pickup.ts'; import { ActionView } from './views/action.ts'; import { setDay } from './views/canvas.ts'; import { noteName } from './palette.ts'; import { speedName } from './scene/motion.ts'; import { fetchSound, KINDS, SOUNDS, type Kind } from './match/sounds.ts';
 
 const FINISHES = REED ? REED_LIDS : TINE_LIDS;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T, body = document.body, q = new URLSearchParams(location.search);
@@ -7,8 +7,8 @@ type Piece = { id: string; title: string; by: string; note: string; rig: Partial
 /** Notes past either end of the keyboard move in by an octave. */
 const fold = (k: number) => { while (k < LOW) k += 12; while (k >= LOW + KEYS) k -= 12; return k; };
 const pieces: Piece[] = raw.map(p => ({ ...p, rig: p.rig as Partial<Rig>, events: p.ev.map(([t, kind, key, v]) => ({ t: t / 1000, kind: kind as 0 | 1 | 2, key: kind === 2 ? key : fold(key), v: v / 127 })) }));
-const p = new Player(), stage = new Stage($<HTMLCanvasElement>('stage')), harp = new Harp($<HTMLCanvasElement>('harp'), p), mini = new Harp($<HTMLCanvasElement>('mini'), p, true), pickup = new PickupView($<HTMLCanvasElement>('pickup'), p), roll = new Roll($<HTMLCanvasElement>('score'), p);
-const action = new ActionView(p, stage, $<HTMLCanvasElement>('graph'), $('labels'), document.querySelector<SVGSVGElement>('#labels svg')!);
+const p = new Player(), stage = new Stage($<HTMLCanvasElement>('stage')), pickup = new PickupView($<HTMLCanvasElement>('pickup'), p, stage);
+const action = new ActionView(p, stage, $<HTMLCanvasElement>('graph'), $('labels'), document.querySelector<SVGSVGElement>('#labels svg')!); action.pickup = pickup;
 let view = 'piano', index = 0, toastTimer = 0;
 const toast = (s: string, ms = 3200) => { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = window.setTimeout(() => { $('toast').hidden = true; }, ms); };
 const fill = (r: HTMLInputElement) => r.style.setProperty('--f', `${(+r.value - +r.min) / (+r.max - +r.min) * 100}%`);
@@ -18,8 +18,8 @@ const press = (id: string, on: boolean) => $(id).setAttribute('aria-pressed', St
 
 // Views
 function go(v: string) {
-  if (v === view) { if (v === 'piano') camera('hero'); return; } if (view === 'action') { action.leave(); stage.go(stage.view === 'solo' ? 'hero' : stage.view, 1.3); }
-  view = v; body.dataset.view = v; document.querySelectorAll<HTMLElement>('nav [data-go]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.go === v))); if (v === 'action') { action.enter(); facts(); } stage.reshadow(); stage.wake(1);
+  if (!['piano', 'action', 'pickup'].includes(v)) v = 'piano'; if (v === view) { if (v === 'piano') camera('hero'); return; }
+  view = v; body.dataset.view = v; document.querySelectorAll<HTMLElement>('nav [data-go]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.go === v))); if (v === 'piano') { action.leave(); stage.go(stage.view); } else { action.enter(v === 'pickup'); facts(); } stage.wake(1);
 }
 document.querySelectorAll<HTMLElement>('nav [data-go]').forEach(b => { b.onclick = () => go(b.dataset.go!); }); $('brand').onclick = () => go('piano');
 const cam = $<HTMLSelectElement>('camera'), fin = $<HTMLSelectElement>('finish'); for (const [k, v] of Object.entries(VIEWS)) cam.add(new Option(v.name, k)); for (const [k, v] of Object.entries(FINISHES)) fin.add(new Option(v, k)); fin.add(new Option(STRING ? 'Lid off' : 'Cover off', 'off'));
@@ -27,20 +27,18 @@ function camera(name: string) { cam.value = name; stage.go(name); slide('explode
 cam.onchange = () => camera(cam.value); fin.onchange = () => { const off = fin.value === 'off'; if (!off) stage.piano.finish(fin.value as Finish); if (off !== stage.coverOff) stage.toggleCover(); stage.reshadow(); };
 $<HTMLInputElement>('explode').oninput = e => stage.setShape(0, +(e.target as HTMLInputElement).value / 100);
 $('lights').onclick = () => { const d = body.classList.toggle('day'); setDay(d); stage.setLights(d); press('lights', d); };
-$('dockButton').onclick = () => { press('dockButton', body.classList.toggle('dock')); stage.wake(1); };
-// One slow clock for every view: from real time down to 1/400.
+// One slow clock for the piano and the single key: from real time down to 1/400.
 const vibs = [...document.querySelectorAll<HTMLInputElement>('.vib input')], pace = (u: number) => { p.motion.speed = Math.pow(400, u / 100 - 1); for (const r of vibs) { r.value = String(u); fill(r); r.nextElementSibling!.textContent = speedName(p.motion.speed); r.setAttribute('aria-valuetext', speedName(p.motion.speed)); } stage.wake(1); }; for (const r of vibs) r.addEventListener('input', () => pace(+r.value)); pace(q.has('speed') ? +q.get('speed')! : 100);
 
 // Playing by hand
 const pointers = new Map<number, number>(), el = stage.canvas; let glide = false;
-el.addEventListener('pointerdown', e => { if (view !== 'piano' && view !== 'action' || e.button) return; const k = stage.pick(e); if (!k) return; stage.controls.enabled = false; glide = true; el.setPointerCapture(e.pointerId); pointers.set(e.pointerId, k.key); p.down(k.key + LOW, k.v); stage.wake(1); }, { capture: true });
-el.addEventListener('pointermove', e => { if (!glide) { if ((view === 'piano' || view === 'action') && !e.buttons) el.style.cursor = stage.pick(e) ? 'pointer' : 'grab'; return; } if (!pointers.has(e.pointerId)) return; const k = stage.pick(e), was = pointers.get(e.pointerId)!; if (k && k.key !== was) { p.up(was + LOW); p.down(k.key + LOW, k.v); pointers.set(e.pointerId, k.key); } });
+el.addEventListener('pointerdown', e => { if (e.button) return; const k = stage.pick(e); if (!k) return; stage.controls.enabled = false; glide = true; el.setPointerCapture(e.pointerId); pointers.set(e.pointerId, k.key); p.down(k.key + LOW, k.v); stage.wake(1); }, { capture: true });
+el.addEventListener('pointermove', e => { if (!glide) { if (!e.buttons && !pickup.over) el.style.cursor = stage.pick(e) ? 'pointer' : 'grab'; return; } if (!pointers.has(e.pointerId)) return; const k = stage.pick(e), was = pointers.get(e.pointerId)!; if (k && k.key !== was) { p.up(was + LOW); p.down(k.key + LOW, k.v); pointers.set(e.pointerId, k.key); } });
 const lift = (e: PointerEvent) => { const k = pointers.get(e.pointerId); if (k === undefined) return; p.up(k + LOW); pointers.delete(e.pointerId); if (!pointers.size) { glide = false; stage.controls.enabled = true; } }; el.addEventListener('pointerup', lift); el.addEventListener('pointercancel', lift);
-{ const h = $<HTMLCanvasElement>('harp'); let k = -1; const at = (e: PointerEvent) => harp.keyAt(e.clientX - h.getBoundingClientRect().left); h.addEventListener('pointerdown', e => { k = at(e); if (k >= 0) { h.setPointerCapture(e.pointerId); p.down(k + LOW, 0.7); } }); h.addEventListener('pointermove', e => { harp.hover = at(e); if (k >= 0 && harp.hover >= 0 && harp.hover !== k) { p.up(k + LOW); k = harp.hover; p.down(k + LOW, 0.6); } }); h.addEventListener('pointerup', () => { if (k >= 0) p.up(k + LOW); k = -1; }); h.addEventListener('pointerleave', () => { harp.hover = -1; }); }
 const MAP = 'awsedftgyhujk', held = new Map<string, number>(); let octave = 60;
 window.addEventListener('keydown', e => {
   const t = e.target as HTMLElement; if (e.metaKey || e.ctrlKey || e.altKey || t.matches?.('select,input[type=text]') || $<HTMLDialogElement>('info').open) return; const k = e.key.toLowerCase();
-  if (e.code === 'Space') { if (t.matches?.('button') && t.id !== 'play') return; e.preventDefault(); if (!e.repeat) void toggle(); return; } if (e.repeat) return; if (k === 'shift') p.sustain(1); if (k === 'z') octave = Math.max(36, octave - 12); if (k === 'x') octave = Math.min(84, octave + 12); if (k === 'escape') { $('rig').hidden = $('pieces').hidden = true; expanded(); }
+  if (e.code === 'Space') { if (t.matches?.('button') && t.id !== 'play') return; e.preventDefault(); if (!e.repeat) void toggle(); return; } if (e.repeat) return; if (k === 'shift') p.sustain(1); if (k === 'z') octave = Math.max(36, octave - 12); if (k === 'x') octave = Math.min(84, octave + 12); if (k === 'escape') { if ($('rig').hidden && $('pieces').hidden && view !== 'piano') go('piano'); $('rig').hidden = $('pieces').hidden = true; expanded(); }
   const i = MAP.indexOf(k); if (i >= 0 && k.length === 1 && !held.has(k)) { held.set(k, octave + i); p.down(octave + i, 0.68); }
 });
 window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (k === 'shift') p.sustain(0); const n = held.get(k); if (n !== undefined) { held.delete(k); p.up(n); } }); window.addEventListener('blur', () => { for (const n of held.values()) p.up(n); held.clear(); p.sustain(0); });
@@ -143,14 +141,16 @@ action.onchange = facts; $('strike').onclick = () => action.strike(); $('slow').
 const still = q.has('still');
 new ResizeObserver(() => stage.resize()).observe(stage.canvas); let last = performance.now();
 function frame(now: number) {
-  if (!still) requestAnimationFrame(frame); const dt = still ? 1 / 60 : Math.min(0.1, (now - last) / 1000); last = now; p.update(dt); stage.zones = p.zones; stage.shift = view === 'piano' && innerWidth > 820 && body.classList.contains('dock') ? 0.12 : 0;
-  if (view === 'action') { action.update(dt); stage.frame(dt, action.pose); action.drawLabels(); action.drawGraph(); if (action.playing) facts(); } else if (view === 'piano') { stage.frame(dt, { press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow, pedal: p.pedal, motion: p.motion }); if (body.classList.contains('dock')) mini.draw(dt); } else if (view === 'harp') harp.draw(dt); else if (view === 'pickup') pickup.draw(dt); else roll.draw();
+  if (!still) requestAnimationFrame(frame); const dt = still ? Math.min(0.5, (now - last) / 1000) : Math.min(0.1, (now - last) / 1000); last = now; p.update(dt); stage.zones = p.zones; action.update(dt); if (stage.fall.update(dt, p, body.classList.contains('day'), stage.camera.position)) stage.wake(0.1);
+  stage.frame(dt, { press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow, pedal: p.pedal, motion: p.motion }, action.pose); pickup.draw(dt, action.pose.motion, !action.slow); if (view !== 'piano') { action.drawLabels(); action.drawGraph(); if (action.playing) facts(); }
   if (!seeking) { const t = p.position; slide('seek', p.length ? t / p.length * 1000 : 0); $('now').textContent = clock(t); }
 }
-const start = Math.max(0, pieces.findIndex(s => s.id === q.get('piece'))); choose(start); body.classList.toggle('dock', innerWidth > 820); press('dockButton', innerWidth > 820); stage.resize();
+// The single key is built once the page has come to rest, or when it is first asked for.
+if (!still) setTimeout(() => (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f)))(() => { void stage.one; pickup.warm(); void stage.renderer.compileAsync(stage.one.all, stage.camera, stage.scene); }), 1200);
+const start = Math.max(0, pieces.findIndex(s => s.id === q.get('piece'))); choose(start); stage.resize();
 if (q.has('camera') && VIEWS[q.get('camera')!]) { stage.jump(q.get('camera')!); cam.value = q.get('camera')!; slide('explode', cam.value === 'exploded' ? 100 : 0); } if (q.has('t')) p.seek(+q.get('t')!); if (q.has('day')) $('lights').click(); if (q.has('near')) { action.near = true; press('closer', true); } if (q.has('key')) action.key = Math.max(LOW, Math.min(LOW + KEYS - 1, +q.get('key')!)); action.compute(); if (q.has('view')) go(q.get('view')!);
 /** Pose a chord without audio and draw one frame. */
 const snap = (notes: [number, number][] = [], steps = 1) => { p.modes.fill(0); for (const [k, a] of notes) { const i = k - LOW; p.modes[i * 8] = a * (STRING ? 0.002 : REED ? 0.004 : 0.006) * Math.exp((STRING ? -4.6 : -3.3) * i / (KEYS - 1)); p.modes[i * 8 + 1] = p.modes[i * 8] * 0.05; p.focus = i; p.heldLive[i] = 1; } p.modes.fill(1e3, KEYS * 16); p.motion.read(p.modes); p.freeze = true; for (let n = 0; n < 30; n++) p.update(1 / 60); stage.wake(9); stage.settle(); for (let n = 0; n < steps; n++) frame(last + 16); const g = stage.renderer.getContext(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4)); return 'ok'; };
-Object.assign(window, { tine: { p, stage, harp, action, noteName, play, snap, go, camera } }); requestAnimationFrame(frame);
+Object.assign(window, { tine: { p, stage, action, pickup, noteName, play, snap, go, camera, frame: (dt: number) => { frame(last + dt * 1000); } } }); requestAnimationFrame(frame);
 // In the plugin, the host brings the MIDI and keeps the settings.
 if (hosted) { body.classList.add('hosted'); $('midi').hidden = $('export').hidden = true; p.onsettings = redraw; p.attach(); }

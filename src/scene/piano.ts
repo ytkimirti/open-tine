@@ -273,6 +273,6 @@ export function build() {
   let soloBar: THREE.Group | null = null;
   function finish(f: Finish) { const old = lid.material as THREE.Material; if (f === 'smoke') lid.material = mat.smoke; else if (f === 'black') lid.material = mat.tolex; else lid.material = sparkle(...SPARK[f]); lid.castShadow = f !== 'smoke'; if (old !== mat.smoke && old !== mat.tolex) old.dispose(); }
   fixed(); layout(0, 0, 0);
-  return { all, caps, cloth, pose, layout, setSolo, finish, groups, knobs, fanMat, pixel, floor: FLOOR, height: undefined as ((i: number) => number) | undefined, get solo() { return solo; } };
+  return { all, caps, cloth, pose, layout, setSolo, finish, groups, knobs, fanMat, pixel, pickups: [pole, bobbin, winding, stem], floor: FLOOR, height: undefined as ((i: number) => number) | undefined, get solo() { return solo; } };
 }
 export type Piano = ReturnType<typeof build>;

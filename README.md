@@ -20,15 +20,13 @@ The **Instrument** menu holds all three pianos, and versions of them matched to 
 
 ## Views
 
-These are the tine piano's. The reed piano has the same five, with reeds, felt hammers and slots. The grand shows its strings from above and, in place of the pickup, the level and fade of every overtone.
+All of them are one 3D scene, and going from one to the next is one camera move. These are the tine piano's. The reed piano has the same three, with reeds, felt hammers and slots. In place of the pickup, the grand shows one string and the level and fade of every overtone.
 
 | View | What it shows |
 | --- | --- |
-| **Piano** | The whole instrument in 3D, playable with the mouse. Eight cameras, including one beside the ringing tines, an exploded view and the harp tilted up to its service position. |
-| **Action** | One key taken out with the rails that carry it, cut open at its pins, following whatever you play in real time. *Slow motion* replays each strike with contact force, tine position and pickup voltage. *Close-up* moves in on the tine, the block that holds it and the tone bar. |
-| **Harp** | All 73 tines, each fanned out by how far it is swinging, with the wire bending inside. |
-| **Pickup** | The tine in the magnet's field, the flux curve, the voltage and its harmonics. Drag the tine to voice the piano. |
-| **Score** | The performance as falling notes. |
+| **Piano** | The whole instrument in 3D, playable with the mouse. Eight cameras, including one beside the ringing tines, an exploded view and the harp tilted up to its service position. When a piece plays, its notes fall from above and land on their keys as they sound. |
+| **Action** | The piano comes apart around one key, left standing with the rails that carry it and cut open at its pins, following whatever you play in real time. *Slow motion* replays each strike with contact force, tine position and pickup voltage. *Close-up* moves in on the tine, the block that holds it and the tone bar. |
+| **Pickup** | On to the end of that key's tine in the magnet's field, at its true size, with the flux curve, the voltage and its harmonics beside it. Drag the tine to voice the piano. |
 
 The metal moves the way the sound engine says it is moving. Every mode of every tine, and of its tone bar, keeps its real frequency and size, and the **Vibration** slider runs that motion anywhere from real time, where it starts, down to 1/400. Anything still too fast for the screen is blurred by how long the wire spends at each point, as a camera would see it. Small swings are enlarged up to eight times.
 

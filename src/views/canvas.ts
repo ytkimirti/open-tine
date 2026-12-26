@@ -6,8 +6,6 @@ export class Surface {
 }
 let day = false; export const setDay = (d: boolean) => { day = d; };
 export const ink = (a: number) => day ? `rgba(48,30,24,${a})` : `rgba(245,236,220,${a})`;
-export const glowMode = (): GlobalCompositeOperation => day ? 'multiply' : 'lighter';
 export const isDay = () => day;
 export const FONT = 'Figtree, system-ui, sans-serif';
 export const rgba = (hex: string, a: number) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
-export const gold = '#f2bf4a', blue = '#6f9be8';

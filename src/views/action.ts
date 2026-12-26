@@ -1,5 +1,5 @@
 // One key taken out of the piano. It plays along in real time, or replays a strike slowly enough to watch the hammer meet the tine or reed.
-import * as THREE from 'three'; import { KEYS, LOW, REED, STRING, tines, trace, zoneOf, type Trace } from '../audio/engine.ts'; import type { Player } from '../audio/player.ts'; import type { Stage } from '../scene/stage.ts'; import type { Pose } from '../scene/piano.ts'; import { Motion, ROOM, ZOOM, speedName } from '../scene/motion.ts';
+import * as THREE from 'three'; import { KEYS, LOW, REED, STRING, tines, trace, zoneOf, type Trace } from '../audio/engine.ts'; import type { Player } from '../audio/player.ts'; import type { Stage } from '../scene/stage.ts'; import type { Pose } from '../scene/piano.ts'; import { Motion, enlarge, speedName } from '../scene/motion.ts'; import type { PickupView } from './pickup.ts';
 import { TIPS, ZONES, noteName } from '../palette.ts'; import * as tine from '../scene/parts.ts'; import * as fork from '../scene/solo.ts'; import * as reed from '../scene/reed/parts.ts'; import * as cut from '../scene/reed/solo.ts'; import { arrange, type Shape, type Spot } from './labels.ts'; import { Surface, FONT, ink, rgba } from './canvas.ts';
 const FORK = ['Tone bar', 'Tone generator', 'Mounting spring', 'Tine', 'Tuning spring', 'Pickup', 'Hammer tip', 'Damper felt'];
 type Frame = (on: string, press: number, h: number, damp: number, pedal: number, i: number) => THREE.Matrix4; type Box = (xs: number[], zs: number[], ys: number[]) => THREE.Vector3[];
@@ -13,6 +13,7 @@ const { Y, Z, slot, lift, solids, shared, frameOf } = KIT, CORE = [...KIT.near, 
 type Local = { at: Float32Array; on: string; name: string };
 export class ActionView {
   key = 57; velocity = 0.62; tr!: Trace; private t0 = 0.1; private clock = 0; playing = false; labels = true; near = false; /** Replay strikes in slow motion instead of following the playing. */ slow = false; private graph: Surface; private marks: { name: HTMLElement; g: SVGGElement }[] = []; pose: Pose; onchange: (() => void) | null = null; private own = new Motion(); private open = false; private said = '';
+  /** The close-up of the metal and its pickup, and how much of the way there has been gone. */ pickup!: PickupView; metal = false; close = 0; private wait = 0; private focus = -1; private next = 0;
   private forms = new Map<number, Local[]>(); spots: (Spot | null)[] = []; private seen = ''; private steady = 0; private laid = ''; private job: Generator<undefined, void> | null = null; private fitted = '';
   constructor(readonly p: Player, readonly stage: Stage, el: HTMLCanvasElement, readonly overlay: HTMLElement, svg: SVGSVGElement) {
     this.graph = new Surface(el); const z = () => new Float32Array(KEYS); this.pose = { press: z(), hammer: z(), damp: z(), glow: z(), pedal: 0, motion: this.own };
@@ -30,20 +31,24 @@ export class ActionView {
   get total() { return this.gears().reduce((s, [a, b, r]) => s + (b - a) / r, 0); }
   set(o: { key?: number; velocity?: number }) { if (o.velocity) this.velocity = o.velocity; if (o.key) this.show(Math.max(LOW, Math.min(LOW + KEYS - 1, o.key))); else this.compute(); if (!this.playing) this.clock = this.toClock(this.tr.contact * 0.45); this.stage.wake(); this.onchange?.(); }
   /** Swap in another key where the last one stood. */
-  private show(key: number) { const was = this.key; this.key = key; this.compute(); for (const a of [this.pose.press, this.pose.hammer, this.pose.damp, this.pose.glow]) a.fill(0); this.own.still(); if (!this.open) return; this.stage.piano.setSolo(key - LOW); this.stage.follow(was - LOW, key - LOW); if (this.near) this.look(0.5); }
+  private show(key: number) { if (this.open && this.stage.apart > 0 && this.stage.apart < 1) { this.next = key; return; } const was = this.key; this.next = 0; this.key = key; this.compute(); for (const a of [this.pose.press, this.pose.hammer, this.pose.damp, this.pose.glow]) a.fill(0); this.own.still(); if (!this.open) return; this.stage.one.setSolo(key - LOW); this.stage.follow(this.metal ? this.pickup.anchor(key - LOW).sub(this.pickup.anchor(was - LOW)) : new THREE.Vector3(slot(key - LOW) - slot(was - LOW), 0, 0)); if (this.metal ? STRING : this.near) this.look(0.5); }
   setSlow(on: boolean) { this.slow = on; this.playing = false; this.compute(); this.clock = this.toClock(this.tr.contact * 0.45); this.pose.squash = 0; this.stage.wake(1); this.onchange?.(); }
   /** The part of the picture between the menu and the panel, in pixels from each edge. */
   private clear() { const c = this.stage.canvas.getBoundingClientRect(), menu = document.querySelector('header')!.getBoundingClientRect(), lab = document.getElementById('lab')!.getBoundingClientRect(); return { l: 10, r: 10, t: Math.max(0, menu.bottom - c.top) + 8, b: Math.max(0, c.bottom - lab.top) + 8 }; }
-  /** The whole action, or just the tuning fork. */
+  /** The whole action, just the tuning fork, or the metal in front of its pickup. */
   look(d?: number) {
+    if (this.metal) { const c = this.clear(), i = this.key - LOW, f = this.pickup.frame(i, c, this.stage.canvas.clientWidth, this.stage.canvas.clientHeight); this.stage.focus(i, f.pts, f.from, f.clear, d ?? 2); return; }
     const i = this.key - LOW, c = this.clear(), small = c.t > 90 || this.stage.canvas.clientWidth < 700, box = (xs: number[], zs: number[], ys: number[]) => xs.flatMap(x => zs.flatMap(z => ys.map(y => new THREE.Vector3(x, Y(y), Z(z))))), pts = KIT.view(i, this.near, box);
-    this.stage.focus(i, pts, new THREE.Vector3().fromArray(KIT.from[this.near ? 1 : small ? 2 : 0]), { l: small ? 12 : this.near ? 120 : 46, r: small ? 12 : 46, t: c.t + (small ? 60 : 44), b: c.b + (small ? 60 : 40) }, d);
+    this.stage.focus(i, pts, new THREE.Vector3().fromArray(KIT.from[this.near ? 1 : small ? 2 : 0]), { l: small ? 12 : this.near ? 120 : 46, r: small ? 12 : 46, t: c.t + (small ? 60 : 44), b: c.b + (small ? 60 : 40) }, d ?? 1.6);
   }
   strike() { const k = this.key; this.p.down(k, this.velocity); setTimeout(() => this.p.up(k), 1500); }
-  enter() { this.open = true; this.stage.piano.setSolo(this.key - LOW); this.look(); if (!this.clock) this.clock = this.toClock(this.tr.contact * 0.45); }
-  leave() { this.open = false; this.stage.piano.setSolo(-1); this.playing = false; }
+  enter(metal: boolean) { this.overlay.classList.add('moving'); const i = this.key - LOW; this.metal = metal; if (!this.open && !this.stage.apart && this.p.focus !== i && this.p.glow[this.p.focus] > 0.05) { this.key = this.p.focus + LOW; this.compute(); } this.focus = this.p.focus; this.open = true; this.stage.open(this.key - LOW); this.look(); if (!this.clock) this.clock = this.toClock(this.tr.contact * 0.45); }
+  leave() { this.open = this.metal = false; this.overlay.classList.add('moving'); this.next = 0; this.playing = false; }
   private area() { return { l: 54, r: this.graph.w - 16, t: 12, b: this.graph.h - 24 }; }
   update(dt: number) {
+    const s = this.stage, to = this.metal && s.apart > 0.7 ? 1 : 0, m = [this.p.motion, this.own]; if (this.close !== to) { this.close = to ? Math.min(1, this.close + dt / 1.7) : Math.max(0, this.close - dt / 1.3); s.wake(0.3); } this.pickup.place(this.key - LOW, this.close, m); if (!s.apart) return; if (this.next && s.apart === 1) this.show(this.next);
+    // Close to the pickup the picture goes with the music, as fast as an eye can follow.
+    this.wait -= dt; if (this.metal && !this.slow && this.p.focus !== this.focus && this.wait <= 0) { this.focus = this.p.focus; if (this.focus + LOW !== this.key && s.apart === 1) { this.wait = 0.22; this.show(this.focus + LOW); this.onchange?.(); } }
     if (!this.slow) { // live: whatever the engine and the keys are doing now
       const q = this.p, i = this.key - LOW, o = this.pose; o.motion = q.motion; o.pedal = q.pedal; o.press[i] = q.press[i]; o.hammer[i] = REED ? q.hammer[i] : Math.max(q.hammer[i], lift(q.press[i])); o.exact = false; o.damp[i] = Math.min(1, Math.max(o.hammer[i], q.pedal)); o.glow[i] = q.glow[i];
       const f = this.facts(), now = f.now + f.slow; if (now !== this.said) { this.said = now; this.onchange?.(); } return;
@@ -52,7 +57,7 @@ export class ActionView {
     if (this.playing) { this.clock += dt; this.stage.wake(); if (this.clock >= this.total) { this.clock = this.total; this.playing = false; this.onchange?.(); } }
     const i = this.key - LOW, { t } = this.toTime(this.clock), tr = this.tr, k = Math.max(0, Math.min(tr.tip.length - 1, Math.round(t / tr.dt))), at = (a: Float32Array) => t < 0 ? 0 : a[k];
     // Everything past the touch point uses one enlargement: the tine, the tone bar and the hammer that is pushing them.
-    const p = this.pose, size = 10 * ZOOM / (1 + ZOOM * tr.swing / ROOM), y = Array.from({ length: 8 }, (_, m) => t < 0 ? 0 : tr.modes[k * 8 + m]), met = tines[i].hit.reduce((s, q, m) => m === 4 && !STRING ? s : s + q * y[m], 0), dent = Math.max(0, at(tr.hammer) - met), touch = t >= 0 && t <= tr.contact && dent > 0;
+    const p = this.pose, size = enlarge(tr.swing, this.own.zoom, this.own.room), y = Array.from({ length: 8 }, (_, m) => t < 0 ? 0 : tr.modes[k * 8 + m]), met = tines[i].hit.reduce((s, q, m) => m === 4 && !STRING ? s : s + q * y[m], 0), dent = Math.max(0, at(tr.hammer) - met), touch = t >= 0 && t <= tr.contact && dent > 0;
     p.squash = touch ? 0.052 * (1 - Math.exp(-dent * size / 0.052)) : 0; let h = t < 0 ? Math.pow(Math.max(0, 1 + t / this.t0), 2) : touch ? 1 + (met * size + p.squash) / KIT.rise : 1 + (at(tr.hammer) * size) / KIT.rise; if (t > tr.contact) h = Math.max(KIT.caught, h);
     p.press[i] = Math.min(1, Math.pow(Math.max(0, 1 + (t + 0.004) / this.t0), 2) * 1.06); p.hammer[i] = h = Math.max(h, lift(p.press[i])); p.damp[i] = Math.min(1, h); p.motion.hold(i, y, size); p.glow[i] = t > 0 ? Math.min(1, 0.25 + Math.abs(at(tr.tip)) / tr.swing * 0.5) : 0;
   }
@@ -68,8 +73,9 @@ export class ActionView {
     this.marks.forEach(({ name, g }, n) => { const s = this.spots[n]; name.style.visibility = g.style.visibility = s ? '' : 'hidden'; if (s) { name.style.transform = `translate(${s.x}px,${s.y}px) translate(-50%,-50%)`; name.classList.toggle('over', s.over); } });
   }
   /** The hammer's height as drawn. */
-  private height(i: number) { return this.stage.piano.height?.(i) ?? this.pose.hammer[i]; }
+  private height(i: number) { return this.stage.one.height?.(i) ?? this.pose.hammer[i]; }
   drawLabels() {
+    if (this.metal || !this.open) return;
     const size = `${this.overlay.clientWidth}x${this.overlay.clientHeight}`; if (size !== this.fitted) { if (this.fitted && this.open) this.look(0.3); this.fitted = size; }
     const i = this.key - LOW, cam = this.stage.camera, c = this.clear(), look = [...cam.matrixWorld.elements].map((e, k) => (k === 12 ? e - slot(i) : e).toFixed(3)).join() + this.overlay.clientWidth + 'x' + this.overlay.clientHeight + [c.t, c.b, this.near].join(), want = look + this.key;
     this.steady = want === this.seen && !this.stage.gliding ? this.steady + 1 : 0; this.seen = want; if (!this.steady) this.job = null; else if (want !== this.laid && this.steady > 5) { // once the picture and the key have settled, a few milliseconds a frame
