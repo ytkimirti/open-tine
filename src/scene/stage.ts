@@ -37,15 +37,16 @@ export class Stage {
   private composer: EffectComposer; private bloom: UnrealBloomPass; private key: THREE.DirectionalLight; private fill: THREE.DirectionalLight; private rim: THREE.DirectionalLight; private cyc: THREE.ShaderMaterial; private wall!: THREE.Mesh; private paper = [new THREE.Color(0x21161a), new THREE.Color(0xd9c096), new THREE.Color(0.0065, 0.0038, 0.0045)];
   private move: Move | null = null; private rise: [THREE.Object3D, number][] = []; private left = -1;
   /** The one key that stays when the rest leaves: a second piano, of which only that key is ever drawn. `apart` is how far the way there has gone, `near` how close the picture is to the metal, 0 to 1. */
-  private lone: ReturnType<typeof build> | null = null; get one() { if (!this.lone) { this.lone = build(); this.lone.setSolo(0); this.lone.all.visible = false; this.scene.add(this.lone.all); } return this.lone; }
+  private lone: ReturnType<typeof build> | null = null; get one() { if (!this.lone) { this.lone = build(); if (STRING) this.gild(this.lone, this.gilt[0].envMap!); this.lone.setSolo(0); this.lone.all.visible = false; this.scene.add(this.lone.all); } return this.lone; }
   apart = 0; private goal = 0; near = 0; /** Moves the single key against what stays put, world units. */ nudge = new THREE.Vector3(); /** Groups of the single key moved out of the way, world units up. */ moved: Record<string, number> = {}; readonly fall = new Fall(this.piano.caps, isBlack);
   shape = [0, 0, 0]; view = 'hero'; zones = new Float32Array(5); lights = 0; private lit = 0; coverOff = false; awake = 0; lost = false;
-  fixedDpr = 0; private back = new THREE.Color(); private stale = true; private posed = '';
+  fixedDpr = 0; private gilt: THREE.MeshStandardMaterial[] = []; private back = new THREE.Color(); private stale = true; private posed = '';
 
   constructor(readonly canvas: HTMLCanvasElement) {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.setClearColor(0x120c10);
     this.envs = [this.studio(), this.studio(true)]; const e = this.envs[0].image as { width: number; height: number }; this.env = new THREE.WebGLRenderTarget(e.width, e.height, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); this.env.texture.mapping = this.envs[0].mapping; this.scene.environment = this.env.texture; this.scene.environmentIntensity = 0.62;
+    if (STRING) this.gild(this.piano, this.dome());
     this.key = new THREE.DirectionalLight(0xffe7c8, 2.6); this.key.position.set(-9, 17, 11); this.key.castShadow = true;
     const s = this.key.shadow; s.mapSize.set(2048, 2048); Object.assign(s.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 4, far: 46 }); s.bias = -0.0006; s.normalBias = 0.03; s.radius = 5;
     this.rim = new THREE.DirectionalLight(0x8fb6ff, 1.5); this.rim.position.set(10, 8, -12); this.fill = new THREE.DirectionalLight(0xff9a5a, 0.7); this.fill.position.set(12, 3, 9);
@@ -65,6 +66,13 @@ export class Stage {
   wake(s = 0.6) { this.awake = Math.max(this.awake, s); }
 
   private envs: THREE.Texture[] = [];
+  private gild(p: ReturnType<typeof build>, sky: THREE.Texture) { for (const m of (p as unknown as { gilt: THREE.MeshStandardMaterial[] }).gilt) { m.envMap = sky; this.gilt.push(m); } }
+  /** What only the bronze of the grand sees: a wide warm ceiling that falls off to a dark horizon, with a soft lamp behind each place people look from. Metal is nothing but what it reflects. */
+  private dome() {
+    const s = new THREE.Scene(), g = new THREE.SphereGeometry(10, 64, 40), p = g.attributes.position, c = new Float32Array(p.count * 3), d = new THREE.Vector3(), lamp = (x: number, y: number, z: number, k: number, n: number) => k * Math.max(0, d.dot(new THREE.Vector3(x, y, z).normalize())) ** n;
+    for (let i = 0; i < p.count; i++) { d.fromBufferAttribute(p, i).normalize(); const v = 0.07 + 0.55 * Math.max(0, d.y) ** 2.4 + lamp(-0.3, 1, -0.24, 0.62, 16) + lamp(-0.55, 0.62, 0.72, 0.35, 5) + lamp(-0.62, 0.55, 0.66, 1.7, 50) + lamp(0.3, 0.5, -0.85, 0.35, 5) + lamp(0.3, 0.42, -0.85, 0.9, 50) + lamp(0.1, 0.12, 1, 0.4, 8); c.set([v, v * 0.965, v * 0.89], i * 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); s.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide }))); const pm = new THREE.PMREMGenerator(this.renderer), t = pm.fromScene(s).texture; pm.dispose(); g.dispose(); return t;
+  }
   private studio(close = false) { // softboxes, baked into an environment map; the single key gets big ones on the viewer's side
     const s = new THREE.Scene(), pm = new THREE.PMREMGenerator(this.renderer); s.background = new THREE.Color(0x15100f);
     const panel = (c: number, i: number, w: number, h: number, x: number, y: number, z: number) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
@@ -170,7 +178,7 @@ export class Stage {
     if (this.awake <= 0) return false; this.awake -= dt;
     const d = this.lit, l = f.light, u = this.cyc.uniforms, mix = (a: number, b: number) => a + (b - a) * l; u.uDay.value = d; for (let i = 0; i < 5; i++) u.uE.value[i] += (this.zones[i] - u.uE.value[i]) * Math.min(1, dt * 9);
     this.relight(l); this.wall.visible = l < 1; this.back.copy(this.paper[2]).lerp(this.paper[0], l).lerp(this.paper[1], d); this.scene.background = this.back; u.uAway.value = l; u.uPaper.value.copy(this.back); one?.cloth.color.setHex(0x34262a).lerp(this.paper[1], d);
-    this.key.intensity = mix(2.5 + d * 1.1, 2.9 - d * 0.8); this.rim.intensity = mix(0.8 - d * 0.3, 1.1 - d * 0.5); this.fill.intensity = mix(0.8, 0.5); this.scene.environmentIntensity = mix(0.78 + d * 0.3, 0.8 + d * 0.12); if (REED) { this.key.intensity *= 1 - 0.72 * this.near; this.fill.intensity *= 1 - 0.6 * this.near; this.scene.environmentIntensity *= 1 - (0.62 - d * 0.3) * this.near; } /* the field in the slot shows against the dark */ this.bloom.strength = 0.3 - d * 0.2; this.renderer.toneMappingExposure = 1.14 - d * 0.1;
+    this.key.intensity = mix(2.5 + d * 1.1, 2.9 - d * 0.8); this.rim.intensity = mix(0.8 - d * 0.3, 1.1 - d * 0.5); this.fill.intensity = mix(0.8, 0.5); this.scene.environmentIntensity = mix(0.78 + d * 0.3, 0.8 + d * 0.12); if (REED) { this.key.intensity *= 1 - 0.72 * this.near; this.fill.intensity *= 1 - 0.6 * this.near; this.scene.environmentIntensity *= 1 - (0.62 - d * 0.3) * this.near; } /* the field in the slot shows against the dark */ this.bloom.strength = 0.3 - d * 0.2; for (const m of this.gilt) m.envMapIntensity = 0.8 + d * 0.2; this.renderer.toneMappingExposure = 1.14 - d * 0.1;
     for (const p of [this.piano, one]) if (p) { p.pixel.value = 2 * Math.tan(this.camera.fov * Math.PI / 360) / this.tall; p.fanMat.uniforms.uGain.value = (1 - d * 0.35) * (p === one ? 1 - 0.8 * this.near : 1); }
     if (this.stale) { this.renderer.shadowMap.needsUpdate = true; this.stale = false; } this.pace(dt); this.composer.render(dt); return true;
   }
