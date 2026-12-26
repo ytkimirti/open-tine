@@ -62,7 +62,8 @@ export function lid(): Part[] {
   add('Lid', 'paint', off(smooth(plan(sheet, 0, 20, { bevel: 4 })))); add('Folded front', 'paint', off(plan([[RIGHT + o, FLAP - 1], [RIGHT + o, FLAP - 424], [LEFT - o, FLAP - 424], [LEFT - o, FLAP - 1]], 22, 41, { bevel: 4 })));
   // Long hinge between the two, battens and rubber buttons underneath, hinge plates on the bass side.
   add('Lid hinges', 'brass', off(side(block(FLAP - 1, 10, FLAP + 1, 32), WIDE + 20, MID)), off(bar([LEFT - 8, 21, FLAP + 2], [RIGHT + 8, 21, FLAP + 2], 2.6, 8)), ...[-157, -1000, -1830].flatMap(z => [off(side(block(z - 26, -3, z + 26, 0), 36, LEFT + 19)), off(bar([LEFT + 1, -4, z - 26], [LEFT + 1, -4, z + 26], 4.5, 10)), off(side(block(z - 26, -10, z + 26, -7), 36, LEFT + 19))]));
-  add('Battens', 'paint', ...([[-330, 610], [-760, 210], [-1180, 130], [-1600, 80]] as const).map(([z, x]) => off(side(block(z - 17, -13, z + 17, 0.5), x + 560, (x - 560) / 2, { bevel: 2 })))); add('Buttons', 'black', ...([[RIGHT - 25, -60], [RIGHT - 60, -290], [250, -1000], [195, -1600], [-290, -2106], [340, -700]] as const).map(([x, z]) => off(rod(9, 7, 14).translate(X(x), Y(-3), Z(z)))));
+  add('Prop socket', 'brass', off(side(block(-119, -3, -73, 0.5), 46, LEFT + 1150)));
+  add('Battens', 'paint', ...([[-140, 640], [-670, 300], [-1190, 190], [-1710, 110]] as const).map(([z, x]) => off(side(block(z - 17, -13, z + 17, 0.5), x + 560, (x - 560) / 2, { bevel: 2 })))); add('Buttons', 'black', ...([[RIGHT - 25, -60], [RIGHT - 60, -290], [250, -1000], [195, -1600], [-290, -2106], [340, -700]] as const).map(([x, z]) => off(rod(9, 7, 14).translate(X(x), Y(-3), Z(z)))));
   return out;
 }
 /** The prop from the rim up to the lid, as two pieces of one stick. */
