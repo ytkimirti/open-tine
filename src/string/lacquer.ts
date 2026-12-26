@@ -1,0 +1,82 @@
+// What a piano case is finished in: black or coloured lacquer, polished or rubbed to satin, or walnut veneer under a clear coat. A dark
+// polished thing looks like what stands round it, so besides the room it mirrors the keys, the plate with its strings, and the floor.
+import * as THREE from 'three'; import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'; import { KEYS } from './engine.ts';
+import { EDGE, FALL, FLOOR, FRONT, K, NOSE, RIM, WHITE, X, Y, Z, isBlack, keyX } from './parts.ts'; import { GROUND } from '../scene/floor.ts'; import { ZONES } from '../palette.ts';
+
+const f = (v: number) => v < 0 ? `(${v.toFixed(5)})` : v.toFixed(5), STRIP = 1024, HALF = 26 * WHITE, SHARP = 10.5, INSIDE = { x0: X(EDGE[0]), x1: X(EDGE[1]), z0: Z(-2136), z1: Z(306), y: Y(206) };
+/** Everything the lacquer knows about its surroundings. One set for all the parts of a piano. */
+export function around() {
+  const strip = () => { const t = new THREE.DataTexture(new Uint8Array(STRIP * 4).fill(255), STRIP, 1); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+  const back = strip(), front = strip(), inside = new THREE.WebGLRenderTarget(1024, 1536, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4 }), grain = new THREE.WebGLRenderTarget(2048, 1024, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.MirroredRepeatWrapping, wrapT: THREE.MirroredRepeatWrapping, anisotropy: 8 });
+  const u = { uBack: { value: back }, uFront: { value: front }, uInside: { value: inside.texture }, uGrain: { value: grain.texture }, uWhole: { value: 1 }, uDay: { value: 0 }, uKeyLit: { value: 0.5 }, uE: { value: new Float32Array(5) }, uZone: { value: ZONES.map(c => new THREE.Color(c)) }, uFoot: { value: new THREE.Vector2(4.4, 7.8) } };
+  // Which key a place on the strip belongs to, along the front edge and further in between the black ones.
+  const over = Array.from({ length: STRIP }, (_, n) => { const x = (n + 0.5) / STRIP * 2 * HALF - HALF; let w = -1, b = -1, seam = 1; for (let i = 0; i < KEYS; i++) { const d = Math.abs(x - keyX(i)); if (isBlack(i)) { if (d < SHARP / 2 + 0.7) b = i; } else if (d <= WHITE / 2) { w = i; seam = Math.min(1, (WHITE / 2 - d) / 0.9); } } return [w, b, seam] as const; }), was = new Float32Array(KEYS).fill(-1), c = new THREE.Color();
+  return { u, inside, /** Colours of the keys, as the player sees them. */
+    keys(color: (i: number) => THREE.Color, press: (i: number) => number) {
+      let same = true; for (let i = 0; i < KEYS; i++) if (Math.abs(was[i] - press(i)) > 0.01) { was[i] = press(i); same = false; } if (same) return;
+      over.forEach(([w, b, seam], n) => { const put = (t: THREE.DataTexture, i: number, k: number) => { c.copy(color(i)).multiplyScalar(k).convertLinearToSRGB(); (t.image.data as Uint8Array).set([c.r * 255, c.g * 255, c.b * 255, 255], n * 4); }; if (w >= 0) put(front, w, 0.25 + 0.75 * seam); if (b >= 0) put(back, b, 0.5); else if (w >= 0) put(back, w, 0.25 + 0.75 * seam); }); back.needsUpdate = front.needsUpdate = true;
+    },
+    /** Takes the picture of the plate and strings from above that the lid mirrors. `show` hides the rest of the piano while it is taken. */
+    look(r: THREE.WebGLRenderer, scene: THREE.Scene, show: (on: boolean) => void) {
+      const cam = new THREE.OrthographicCamera(INSIDE.x0, INSIDE.x1, -INSIDE.z0, -INSIDE.z1, 0.1, 30), was = r.getRenderTarget(), bg = scene.background, a = r.getClearAlpha(), k = r.getClearColor(new THREE.Color()), auto = r.shadowMap.autoUpdate, need = r.shadowMap.needsUpdate; cam.position.set(0, 12, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+      show(true); scene.background = null; r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = false; r.setClearColor(0, 0); r.setRenderTarget(inside); r.clear(); r.render(scene, cam); r.setRenderTarget(was); r.setClearColor(k, a); scene.background = bg; r.shadowMap.autoUpdate = auto; r.shadowMap.needsUpdate = need; show(false);
+    },
+    /** Draws the veneer, once. */
+    veneer(r: THREE.WebGLRenderer) { const q = new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: VENEER })), was = r.getRenderTarget(); r.setRenderTarget(grain); q.render(r); r.setRenderTarget(was); (q.material as THREE.Material).dispose(); q.dispose(); } };
+}
+export type Around = ReturnType<typeof around>;
+
+/** A sheet of walnut, 2.4 m along the grain and 0.6 across. Red: how dark the figure is. Blue: how the fibres lean, which makes the light move. */
+const VENEER = `varying vec2 u; float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+  float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+  float fbm(vec2 p){ return n(p)*.5+n(p*2.03+7.)*.25+n(p*4.1+3.)*.125+n(p*8.3+11.)*.0625; }
+  void main(){ vec2 p=u*vec2(2.4,.6);
+    // A flat slice through a tree that is not quite straight: rings run along it, and close into long tongues where the slice leaves one.
+    float v=p.y+(fbm(vec2(p.x*.9,p.y*1.2))-.47)*.07+(fbm(vec2(p.x*3.,p.y*9.)+20.)-.47)*.012, heart=.30+(n(vec2(p.x*.8,4.))-.5)*.14, deep=.03+.17*pow(n(vec2(p.x*1.1+3.,9.)),1.3), r=sqrt((v-heart)*(v-heart)+deep*deep);
+    float k=r*52.+fbm(vec2(r*26.,2.))*5., f=fract(k), i=floor(k), dark=h(vec2(i,5.)); 
+    float ring=smoothstep(.1,.93,f)*(1.-smoothstep(.94,1.,f)), line=smoothstep(.72,.93,f)*(1.-smoothstep(.95,1.,f));
+    float cloud=fbm(vec2(p.x*2.2,p.y*16.)+40.)-.47, fibre=n(vec2(p.x*22.,p.y*900.))-.5, fine=n(vec2(p.x*60.,p.y*1700.)+9.)-.5, streak=n(vec2(p.x*2.6,p.y*130.)+60.);
+    float tone=.37+ring*(.05+.13*dark)+line*(.03+.24*dark*dark)+cloud*.62+fibre*.12+fine*.07+smoothstep(.62,.95,streak)*.16;
+    gl_FragColor=vec4(clamp(tone,0.,1.),0.,.5+.5*clamp((fbm(vec2(p.x*7.,p.y*5.)+80.)-.47)*2.6,-1.,1.),1.); }`;
+
+/** Adds the surroundings to what the material mirrors. `satin` smears a mirror image across the rubbing marks. */
+const MIRROR = `${GROUND}
+  uniform sampler2D uBack, uFront, uInside; uniform float uWhole, uKeyLit, uSatin; varying vec3 vAt;
+  float within(float v, float a, float b, float s){ return smoothstep(a-s,a+s,v)*(1.-smoothstep(b-s,b+s,v)); }
+  vec4 nearby(vec3 R, float rough){ if(R.y>-.002) return vec4(0.); vec4 o=vec4(0.); float fine=mix(rough,rough*.2,uSatin), wide=mix(rough,min(.6,rough*.9),uSatin);
+    float t=(${f(Y(52))}-vAt.y)/R.y; if(t>0.&&uWhole>.01){ vec3 H=vAt+R*t; float sx=fine*t+.002, sz=wide*t/max(.25,-R.y)+.004, on=within(H.x,${f(X(-HALF))},${f(X(HALF))},sx)*within(H.z,${f(Z(FALL - 8))},${f(Z(FRONT))},sz); float lod=max(0.,log2(sx*2.*${f(STRIP / (2 * HALF * K))})), x=(H.x-${f(X(-HALF))})*${f(1 / (2 * HALF * K))};
+      if(on>.001){ vec3 c=mix(textureLod(uFront,vec2(x,.5),lod).rgb,textureLod(uBack,vec2(x,.5),lod).rgb,1.-smoothstep(${f(Z(FRONT - 53))}-sz,${f(Z(FRONT - 53))}+sz,H.z)); float under=mix(.6,1.,smoothstep(${f(Z(FALL - 8))},${f(Z(FALL + 70))},H.z)); o=vec4(c*uKeyLit*under,1.)*on*uWhole; } }
+    t=(${f(INSIDE.y)}-vAt.y)/R.y; if(t>0.&&uWhole>.01){ vec3 H=vAt+R*t; vec2 q=vec2((H.x-${f(INSIDE.x0)})*${f(1 / (INSIDE.x1 - INSIDE.x0))},1.-(H.z-${f(INSIDE.z0)})*${f(1 / (INSIDE.z1 - INSIDE.z0))}); float s=(fine+wide)*.5*t+.004; if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){ vec4 c=textureLod(uInside,q,max(0.,log2(s*${f(1536 / (INSIDE.z1 - INSIDE.z0))}))); o+=(1.-o.a)*vec4(c.rgb,min(1.,c.a))*uWhole; } }
+    // A soft white screen stands to the right, out of the picture, as in a photographer's studio: it is what draws the side of a black piano.
+    if(R.x>.05&&o.a<.999){ t=(15.-vAt.x)/R.x; vec3 H=vAt+R*t; float s=1.5+(fine+wide)*.5*t, on=within(H.y,-7.,9.,s)*within(H.z,-13.,9.,s*1.6); o+=(1.-o.a)*on*vec4(vec3(.50,.49,.48)*mix(1.,.8,uDay)*(.35+.65*smoothstep(-6.,5.,H.y))*(.4+.6*smoothstep(-13.,3.,H.z)),1.); }
+    t=(${f(Y(FLOOR))}-vAt.y)/R.y; if(t>0.&&o.a<.999){ vec3 H=vAt+R*t; float near=1.-smoothstep(16.,46.,length(H.xz)); vec2 b=max(abs(H.xz)-uFoot,0.); float shade=min(smoothstep(0.,3.,length(b)),.35+.65*smoothstep(0.,3.,length(max(abs(H.xz-vec2(4.5,-4.5))-uFoot-1.,0.)))); near*=smoothstep(0.,.03+rough*1.1,-R.y); o+=(1.-o.a)*near*vec4(mix(.55,.4,uSatin)*ground(vec2(H.x,30.-H.z),H.xz,(fine+wide)*.5*t+.05,shade,0.,0.),1.); }
+    return o; }`;
+/** Grain runs along `uv.x`, in metres; `uv.y` goes across it. */
+export function lacquer(a: Around, wood: boolean) {
+  const m = new THREE.MeshPhysicalMaterial(), satin = { value: 0 }; m.customProgramCacheKey = () => wood ? 'veneer' : 'lacquer'; m.userData.satin = satin;
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, a.u, { uSatin: satin });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt; varying vec2 vGrain;').replace('#include <project_vertex>', '#include <project_vertex>\nvAt=(modelMatrix*vec4(transformed,1.)).xyz; vGrain=uv;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vGrain; uniform sampler2D uGrain; float figure, lean, pore;\n${MIRROR}
+      float hh(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); } float nn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y); }`)
+      .replace('#include <envmap_physical_pars_fragment>', THREE.ShaderChunk.envmap_physical_pars_fragment.replace('return envMapColor.rgb * envMapIntensity;', 'vec4 by=nearby(reflectVec,roughness); return mix(min(envMapColor.rgb*envMapIntensity,vec3(1.5)),by.rgb/max(by.a,1e-3),by.a);'))
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n{ vec2 r=vec2(vGrain.x*30.,vGrain.y*2600.); float d=length(fwidth(r)), rub=(nn(r)-.5)*clamp(1.5-d,0.,1.); roughnessFactor*=1.+rub*.5*uSatin; diffuseColor.rgb*=1.+rub*.5*uSatin; }`);
+    if (wood) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n{ vec4 g=texture2D(uGrain,vGrain/vec2(2.4,.6)); figure=g.r; lean=g.b-.5; vec2 a=vec2(vGrain.x*105.,vGrain.y*3300.), k=vec2(0.,floor(a.y)); a.x+=hh(k.yy)*7.; k.x=floor(a.x); float at=fract(a.x), len=.3+.65*hh(k+3.); /* open pores: hairlines a few millimetres long, only from close by */
+        pore=step(hh(k),.07+.17*figure)*smoothstep(0.,.1,at)*(1.-smoothstep(len-.12,len,at))*(1.-abs(fract(a.y)-.5)*1.2)*clamp(1.5-fwidth(a.y)*1.1,0.,1.); 
+        vec3 pale=vec3(.232,.103,.032), mid=vec3(.150,.0615,.0180), deep=vec3(.045,.0165,.0062); vec3 c=figure<.5?mix(pale,mid,figure*2.):mix(mid,deep,figure*2.-1.); c*=1.-.62*pore; diffuseColor.rgb*=c; }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n{ vec3 along=dFdx(vViewPosition)*dFdy(vGrain.y)-dFdy(vViewPosition)*dFdx(vGrain.y); float l=length(along); if(l>1e-9) normal=normalize(normal+along/l*lean*.34); }`); };
+  return m;
+}
+
+/** Which way the veneer runs on a part: round the rim, front to back, side to side, or upright. */
+export type Way = 'rim' | 'deep' | 'wide' | 'up';
+let walk: number[] | null = null;
+export function lay(g: THREE.BufferGeometry, way: Way, shift = 0) { // the sides of the arms go on from the rim without a break
+  const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2), m = 1 / K / 1000, seen = new Map<string, [number, number]>(); if (!walk) { walk = [0]; for (let k = 1; k < RIM.length; k++) walk[k] = walk[k - 1] + Math.hypot(RIM[k][0] - RIM[k - 1][0], RIM[k][1] - RIM[k - 1][1]); }
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), nx = Math.abs(n.getX(i)), ny = Math.abs(n.getY(i)); let u = 0, v = 0;
+    if (way === 'rim') { const a = x / K, b = z / K - 780; const id = `${x.toFixed(4)},${z.toFixed(4)}`, known = seen.get(id); let best = known?.[1] ?? 1e9; if (known) u = known[0]; else for (let k = 1; k < RIM.length; k++) { const [px, pz] = RIM[k - 1], dx = RIM[k][0] - px, dz = RIM[k][1] - pz, l = dx * dx + dz * dz; if (!l) continue; const t = Math.min(1, Math.max(0, ((a - px) * dx + (b - pz) * dz) / l)), d = Math.hypot(a - px - dx * t, b - pz - dz * t); if (d < best) { best = d; u = (walk[k - 1] + Math.sqrt(l) * t) / 1000; } } seen.set(id, [u, best]); v = y * m + (ny > 0.7 ? best / 1000 : 0); }
+    else if (way === 'deep') { u = nx > 0.7 && !shift ? (x > 0 ? NOSE / 1000 - (z * m - 0.78) : walk[walk.length - 1] / 1000 - NOSE / 1000 + (z * m - 0.78)) : (nx > 0.7 ? -z : y - z) * m; v = (nx > 0.7 ? y : x) * m; }
+    else if (way === 'wide') { u = x * m + 1.1; v = (ny > 0.7 ? z : y) * m; if (nx > 0.7) { u = z * m; v = y * m; } }
+    else { u = y * m; v = (nx > 0.7 ? z : x) * m; if (ny > 0.8) { u = z * m; v = x * m; } }
+    uv.set([u + shift * 0.37, v + shift], i * 2); }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
+}

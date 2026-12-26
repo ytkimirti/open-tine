@@ -24,6 +24,13 @@ const solid = (q: THREE.Vector2[], depth: number, { round = 0, bevel = 0, holes 
 export function side(pts: readonly P[], width: number, x = 0, o: Cut = {}) { const f = ([z, y]: P) => o.at ? new THREE.Vector2(-(z - o.at[0]) * K, (y - o.at[1]) * K) : new THREE.Vector2(-Z(z), Y(y)); return solid(pts.map(f), width, o, f).translate(0, 0, X(x - width / 2)).applyMatrix4(SIDE); }
 /** A plan [x, z] cut out of a board that reaches from y0 to y1. */
 export function plan(pts: readonly P[], y0: number, y1: number, o: Cut = {}) { const f = ([x, z]: P) => new THREE.Vector2(X(x), -Z(z)); return solid(pts.map(f), y1 - y0, o, f).rotateX(-Math.PI / 2).translate(0, Y(y0), 0); }
+/** Normals that keep the flats flat and roll over the small bevels between them: every face counts by its size, up to `most` radians apart. */
+export function soften(g: THREE.BufferGeometry, most = 0.88) {
+  const q = g.index ? g.toNonIndexed() : g, p = q.attributes.position, n = p.count, N = new Float32Array(n * 3), F = new Float32Array(n), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), at = new Map<string, number[]>(), limit = Math.cos(most), key: string[] = [];
+  for (let i = 0; i < n; i += 3) { a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1).sub(a); c.fromBufferAttribute(p, i + 2).sub(a); b.cross(c); const s = b.length(); if (s) b.divideScalar(s); F[i / 3 | 0] = s; for (let k = 0; k < 3; k++) { N.set([b.x, b.y, b.z], (i + k) * 3); const id = key[i + k] = [p.getX(i + k), p.getY(i + k), p.getZ(i + k)].map(v => Math.round(v * 2e4)).join(); let l = at.get(id); if (!l) at.set(id, l = []); l.push(i + k); } }
+  const out = new Float32Array(n * 3); for (let i = 0; i < n; i++) { let x = 0, y = 0, z = 0; const o = i * 3; for (const j of at.get(key[i])!) { const e = j * 3; if (N[o] * N[e] + N[o + 1] * N[e + 1] + N[o + 2] * N[e + 2] < limit) continue; const s = F[j / 3 | 0]; x += N[e] * s; y += N[e + 1] * s; z += N[e + 2] * s; } const l = Math.hypot(x, y, z) || 1; out.set([x / l, y / l, z / l], o); }
+  q.setAttribute('normal', new THREE.BufferAttribute(out, 3)); return q;
+}
 export const block = (z0: number, y0: number, z1: number, y1: number): P[] => [[z0, y0], [z1, y0], [z1, y1], [z0, y1]];
 export const rod = (r: number, len: number, n = 20, top = r) => new THREE.CylinderGeometry(top * K, r * K, len * K, n);
 /** A straight round bar between two points in millimetres. */
@@ -37,13 +44,21 @@ const NUDGE: Record<number, number> = { 1: -2.5, 3: 2.5, 6: -3, 8: 0, 10: 3 };
 export const keyX = (i: number) => (whites(i) - 26) * WHITE + (isBlack(i) ? NUDGE[(i + LOW) % 12] : WHITE / 2);
 export const FRONT = 554, FALL = 404, BALANCE: P = [265, 14];
 const SHARP = 10.5, GAP = 0.9;
+/** A black top: narrower above than below, its long edges rounded and its front sloping back, as it is on a Steinway. */
+function sharp() {
+  const rings = [[FRONT - 50.4, 50.4], [FRONT - 50.7, 52.2], [FRONT - 51.8, 54], [FRONT - 57.6, 59.4], [FRONT - 59.6, 60.7], [FRONT - 62.4, 61.4], [FRONT - 67, 61.6], [FALL - 6, 61.6]].map(([z, h]) => {
+    const w = SHARP / 2 + 0.2 - (h - 50) * 0.1, r = Math.min(2.2, h - 50.2), half: P[] = [[SHARP / 2 + 0.2, 38], [SHARP / 2 + 0.2, 50], ...[0, 0.25, 0.5, 0.75, 1].map((t): P => [w - r * (1 - Math.cos(t * Math.PI / 2)), h - r + r * Math.sin(t * Math.PI / 2)])]; return [...half, ...half.map(([u, y]): P => [-u, y]).reverse()].map(([u, y]) => [X(u), Y(y) - Y(BALANCE[1]), Z(z) - Z(BALANCE[0])]); }), pos: number[] = [], n = rings[0].length;
+  for (let k = 1; k < rings.length; k++) for (let j = 0; j < n; j++) { const a = rings[k - 1][j], b = rings[k - 1][(j + 1) % n], c = rings[k][j], d = rings[k][(j + 1) % n]; pos.push(...a, ...c, ...b, ...b, ...c, ...d); }
+  for (const [r, back] of [[rings[0], false], [rings[rings.length - 1], true]] as const) for (let j = 1; j < n - 1; j++) pos.push(...r[0], ...r[back ? j + 1 : j], ...r[back ? j : j + 1]);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); return soften(g);
+}
 /** The white or black top, relative to the balance pin. */
 export function keyTop(i: number) {
   const at = BALANCE, x = keyX(i), s = lane(i);
-  if (isBlack(i)) return side([[FRONT - 51, 50], [FRONT - 55, 61], [FALL - 6, 61.5], [FALL - 6, 38], [FRONT - 51, 38]], SHARP, x - s, { at, round: 2.5, bevel: 1.2 });
+  if (isBlack(i)) return sharp().translate(X(x - s), 0, 0);
   const l = i > 0 && isBlack(i - 1) ? keyX(i - 1) + SHARP / 2 + 1.4 : x - WHITE / 2 + GAP / 2, r = i < KEYS - 1 && isBlack(i + 1) ? keyX(i + 1) - SHARP / 2 - 1.4 : x + WHITE / 2 - GAP / 2, a = x - WHITE / 2 + GAP / 2, b = x + WHITE / 2 - GAP / 2;
   const q: P[] = [[a, FRONT], [b, FRONT], [b, FRONT - 49], ...(r < b ? [[r, FRONT - 49] as P] : []), [r, FALL - 6], [l, FALL - 6], ...(l > a ? [[l, FRONT - 49] as P] : []), [a, FRONT - 49]];
-  return plan(q.map(([u, z]) => [u - s, z] as P), 38.2, 50, { bevel: 0.9 }).translate(0, -Y(at[1]), -Z(at[0]));
+  return soften(plan(q.map(([u, z]) => [u - s, z] as P), 38.2, 50, { bevel: 0.9 })).translate(0, -Y(at[1]), -Z(at[0]));
 }
 /** The wooden lever under it, cranked across from the key you play to its own hammer. */
 export function keyBody(i: number) {
