@@ -11,7 +11,7 @@ export const keyX = (m: number) => X[m];
 /** Weights, found by tools/hands/tune.ts on filmed performances. */
 export const P = {
   stretch: 3, squeeze: 2, over: 40, pair: 1.5, tau: 0.5, old: 0.35, cross: 2.2, crossBlack: 2, tangle: 9, same: 7, sameTau: 0.25, move: 1.2, fast: 2.5, thumbBlack: 1.2, pinkyBlack: 0.6, weak4: 0.4, weak5: 0.3, weak3: 0.0,
-  quick45: 1, drop: 0.8, dropDry: 5, home: 0.6, reach: 1.5, share: 0.8, clash: 3, top: 1.0, bass: 1.0, lone: 0.2, double: 3, split: 1, near: 0.6, gapHand: 1.5, idle: 0.3, t1: 0, t2: 0, t3: 0, t4: 0, t5: 0, size: 1, slide: 2, trust: 1, rules: 1,
+  quick45: 1, drop: 0.8, dropDry: 5, home: 0.6, reach: 1.5, share: 0.8, clash: 3, top: 1.0, bass: 1.0, lone: 0.2, double: 3, split: 1, near: 0.6, gapHand: 1.5, idle: 0.3, t1: 0, t2: 0, t3: 0, t4: 0, t5: 0, size: 1, slide: 2, trust: 2, rules: 1,
 };
 export type Weights = typeof P;
 const OFF = [0, -50, -24, 0, 23, 46];
@@ -40,7 +40,7 @@ export function assign(notes: Note[], pedal: (t: number) => boolean, w: Weights 
     for (const o of ORDERS[n]) {
       let cost = 0, bad = false; const use: [number, number][] = [], cut: [number, number][] = [], fx = new Float64Array(6).fill(NaN);
       for (let k = 0; k < n; k++) { const f = o[k]; use.push([ns[k], f]); if (ban?.get(ns[k])?.has(side * 5 + f - 1)) cost += 30; if (prior) cost += w.trust * Math.min(7, -Math.log(prior[ns[k]][side * 5 + f - 1] + 1e-4));
-        if (k && o[k - 1] === f) { const d = Math.abs(x[k] - x[k - 1]); if (bl[k] !== bl[k - 1] || d > (bl[k] ? 29 : 24.5) || (bl[k] && f !== 1)) { bad = true; break; } cost += Math.max(4, w.double) * (f === 1 ? 0.6 : f === 5 || f === 2 ? 1.6 : 2.2); fx[f] = (x[k] + x[k - 1]) / 2; } else fx[f] = x[k];
+        if (k && o[k - 1] === f) { const d = Math.abs(x[k] - x[k - 1]); if (bl[k] !== bl[k - 1] || d > (bl[k] ? 29 : 24.5) || (bl[k] && f !== 1)) { bad = true; break; } cost += f === 1 ? (bl[k] ? 8 : 3) : 16; fx[f] = (x[k] + x[k - 1]) / 2; } else fx[f] = x[k];
         if (f === 1 && bl[k]) cost += w.thumbBlack * (n > 2 ? 0.5 : 1); if (f === 5 && bl[k]) cost += w.pinkyBlack * (n > 2 ? 0.5 : 1); if (n < 3) cost += f === 4 ? w.weak4 : f === 5 ? w.weak5 : f === 3 ? w.weak3 : 0; if (n === 1) cost += [0, w.t1, w.t2, w.t3, w.t4, w.t5][f]; }
       if (bad) continue;
       const taken = new Set(o), held: number[] = [];
@@ -56,7 +56,7 @@ export function assign(notes: Note[], pedal: (t: number) => boolean, w: Weights 
       // Coming from where each finger was last.
       let near = 0; for (let f = 1; f <= 5; f++) if (h.key[f] >= 0) near = Math.max(near, h.on[f]);
       for (let f = 1; f <= 5; f++) if (h.key[f] >= 0) { const ago = t - h.on[f]; if (ago > 2.5) continue; const last = h.on[f] > near - 0.05 ? 1 : w.old, fade = Math.exp(-Math.max(0, ago - 0.1) / w.tau) * last / Math.sqrt(n), y = m * X[h.key[f]], yb = black(h.key[f]);
-        for (const q of taken) { const d = fx[q] - y; if (q === f) { if (Math.abs(d) > 5) cost += (yb && Math.abs(d) < 16.5 && ago < 0.16 ? w.slide : w.same) * Math.exp(-Math.max(0, t - Math.min(t, Math.max(h.off[f], h.on[f] + 0.05))) / w.sameTau) * (0.5 + 0.5 * Math.min(1, Math.abs(d) / 60)) * last / Math.sqrt(n); else if (ago < 0.18) cost += w.quick45 * 0.7; continue; }
+        for (const q of taken) { const d = fx[q] - y; if (q === f) { if (Math.abs(d) > 5 && ago < (yb && Math.abs(d) < 16.5 ? 0.05 : 0.1)) cost += 20; if (Math.abs(d) > 5) cost += (yb && Math.abs(d) < 16.5 && ago < 0.16 ? w.slide : w.same) * Math.exp(-Math.max(0, t - Math.min(t, Math.max(h.off[f], h.on[f] + 0.05))) / w.sameTau) * (0.5 + 0.5 * Math.min(1, Math.abs(d) / 60)) * last / Math.sqrt(n); else if (ago < 0.18) cost += w.quick45 * 0.7; continue; }
           const s = Math.sign(q - f), e = d * s; if (Math.abs(d) < 3) { cost += ago < 0.3 ? 1.2 * fade : 0; continue; }
           if (e < 0) { if (q === 1 || f === 1) { const far = -e, other = q === 1 ? f : q; cost += fade * (w.cross * (other === 5 ? 3 : other === 2 ? 1.15 : 1) + (far > 50 ? (far - 50) / 20 : 0) + ((q === 1 ? black(notes[ns[o.indexOf(1)]].key) : yb) ? w.crossBlack : 0)); } else cost += fade * w.tangle * (0.6 + Math.min(1, -e / 40)); }
           else { const r = S[f][q], u = Math.max(0, e - r[2]) / 30, v = Math.max(0, r[1] - e) / 14; cost += fade * w.pair * (Math.min(4, u * u) + 0.6 * v * v); if (ago < 0.16 && q + f >= 7 && Math.abs(q - f) === 1) cost += w.quick45 * (q + f === 9 ? 1.3 : 1) * last; } } }

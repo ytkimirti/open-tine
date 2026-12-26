@@ -42,8 +42,25 @@ export class Skeleton {
 }
 const ORIGIN = new V();
 
+type Skin = { p: Float32Array; nr: Float32Array; uv: Float32Array; si: Float32Array; sw: Float32Array; ix: Uint16Array };
+/** Past the wrist the arm dissolves. Slices across it, laid between the rings of skin from wrist to elbow, keep it a soft solid: without them one would look into an empty skin. They are marked by a u above 2 and thin out seen from the side. Returns where the dissolving part starts. */
+function fill(s: Skin): [Skin, number] {
+  const p: number[] = [], nr: number[] = [], uv: number[] = [], si: number[] = [], sw: number[] = [], solid: number[] = [], base = s.p.length / 3, P = s.p, from = 16, to = 66, step = 1.25, rings: number[][] = Array.from({ length: Math.ceil((to - from) / step) }, () => []);
+  for (let t = 0; t < s.ix.length; t += 3) { const l = [s.ix[t], s.ix[t + 1], s.ix[t + 2]], z = Math.max(...l.map(i => P[i * 3 + 2])); if (z < from) solid.push(...l); else rings[Math.min(rings.length - 1, Math.floor((z - from) / step))].push(...l); }
+  const cuts = rings.map((_, n) => {
+    const z = from + n * step, rim: { x: number; y: number; a: number }[] = [], ix: number[] = [];
+    for (let t = 0; t < s.ix.length; t += 3) for (let e = 0; e < 3; e++) { const a = s.ix[t + e], b = s.ix[t + (e + 1) % 3], za = P[a * 3 + 2], zb = P[b * 3 + 2]; if (za < z && zb >= z) { const k = (z - za) / (zb - za); rim.push({ x: P[a * 3] + (P[b * 3] - P[a * 3]) * k, y: P[a * 3 + 1] + (P[b * 3 + 1] - P[a * 3 + 1]) * k, a }); } }
+    if (rim.length < 8) return ix; const cx = rim.reduce((a, r) => a + r.x, 0) / rim.length, cy = rim.reduce((a, r) => a + r.y, 0) / rim.length; rim.sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
+    const at = base + p.length / 3, put = (x: number, y: number, f: number, n: number[]) => { p.push(x, y, z); nr.push(...n); uv.push(s.uv[rim[0].a * 2] + 2, s.uv[rim[0].a * 2 + 1]); for (let i = 0; i < 4; i++) { si.push(s.si[f * 4 + i]); sw.push(s.sw[f * 4 + i]); } };
+    put(cx, cy, rim[0].a, [0, 0.8, 0.6]); for (const r of rim) put(r.x, r.y, r.a, [0, 1, 2].map(i => s.nr[r.a * 3 + i])); for (let i = 0; i < rim.length; i++) ix.push(at, at + 1 + i, at + 1 + (i + 1) % rim.length); return ix;
+  });
+  const join = (a: Float32Array, b: number[]) => { const o = new Float32Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
+  return [{ p: join(s.p, p), nr: join(s.nr, nr), uv: join(s.uv, uv), si: join(s.si, si), sw: join(s.sw, sw), ix: Uint16Array.from([...solid, ...rings.flatMap((r, n) => [...cuts[n], ...r])]) }, solid.length];
+}
+
 export class Hands {
   readonly group = new THREE.Group(); track: Track | null = null; shown = 0; want = true; private sk: Skeleton[] = []; private bones: THREE.Bone[][] = []; readonly skin = new THREE.MeshPhysicalMaterial({ roughness: 1, metalness: 0, clearcoat: 0.12, clearcoatRoughness: 0.42, transparent: true, sheen: 0.25, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xff9d80) });
+  private haze = this.skin; // the skin again, for the part of the arm that dissolves
   private q = new Float32Array(64); private last = -1; private loading: Promise<void> | null = null; private tracks = new Map<string, Promise<Track | null>>(); private seen = { value: 1 };
   constructor(private stamp = '') { this.group.visible = false; this.group.scale.setScalar(K); this.group.position.set(X(0), Y(0), Z(0)); }
 
@@ -52,23 +69,24 @@ export class Hands {
       const get = (f: string) => fetch(`hands/${f}${this.stamp}`), [j, b] = await Promise.all([get('hand.json').then(r => r.json() as Promise<Body>), get('hand.bin').then(r => r.arrayBuffer())]), n = j.verts; let o = 0;
       const take = <T extends { length: number }>(A: { new(b: ArrayBuffer, o: number, n: number): T; BYTES_PER_ELEMENT: number }, k: number) => { const a = new A(b, o, k); o += k * A.BYTES_PER_ELEMENT; return a; };
       const p = Float32Array.from(take(Int16Array, n * 3), x => x * 0.008), nr = take(Int8Array, n * 3).slice(); if (o % 2) o++; const uv = take(Uint16Array, n * 2), si = take(Uint8Array, n * 4), sw = take(Uint8Array, n * 4); if (o % 2) o++; const ix = take(Uint16Array, j.index), g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(nr, x => x / 127), 3)); g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(uv, x => x / 65535), 2)); g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(si), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(Float32Array.from(sw, x => x / 255), 4)); g.setIndex(new THREE.BufferAttribute(ix, 1));
-      const L = new THREE.TextureLoader(), tex = async (f: string, c = false) => { const t = await L.loadAsync(`hands/${f}.webp${this.stamp}`); if (c) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }; [this.skin.map, this.skin.normalMap, this.skin.roughnessMap] = await Promise.all([tex('skin', true), tex('bumps'), tex('shine')]); this.skin.normalScale.set(1, 1);
-      this.look();
+      const [all, cut] = fill({ p, nr: Float32Array.from(nr, x => x / 127), uv: Float32Array.from(uv, x => x / 65535), si: Float32Array.from(si), sw: Float32Array.from(sw, x => x / 255), ix }); for (const [name, a, k] of [['position', all.p, 3], ['normal', all.nr, 3], ['uv', all.uv, 2], ['skinWeight', all.sw, 4]] as const) g.setAttribute(name, new THREE.BufferAttribute(a, k)); g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(all.si), 4)); g.setIndex(new THREE.BufferAttribute(all.ix, 1)); g.addGroup(0, cut, 0); g.addGroup(cut, all.ix.length - cut, 1);
+      const L = new THREE.TextureLoader(), tex = async (f: string, c = false) => { const t = await L.loadAsync(`hands/${f}.webp${this.stamp}`); if (c) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = THREE.RepeatWrapping; return t; }; [this.skin.map, this.skin.normalMap, this.skin.roughnessMap] = await Promise.all([tex('skin', true), tex('bumps'), tex('shine')]); this.skin.normalScale.set(1, 1);
+      this.look(this.skin); this.look(this.haze = this.skin.clone()); this.haze.depthWrite = false;
       for (const side of [0, 1]) {
-        const bones = [...j.bones.map(b => b.name), 'arm'].map(name => { const b = new THREE.Bone(); b.name = name; b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; }), m = new THREE.SkinnedMesh(g, this.skin); m.bindMode = THREE.DetachedBindMode; m.bind(new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), new THREE.Matrix4());
+        const bones = [...j.bones.map(b => b.name), 'arm'].map(name => { const b = new THREE.Bone(); b.name = name; b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; }), m = new THREE.SkinnedMesh(g, [this.skin, this.haze]); m.bindMode = THREE.DetachedBindMode; m.bind(new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), new THREE.Matrix4());
         m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.renderOrder = 5; const h = new THREE.Group(); if (side) h.scale.x = -1; h.add(m); this.group.add(h); this.sk.push(new Skeleton(j)); this.bones.push(bones);
         const depthM = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); depthM.onBeforeCompile = s => { s.uniforms.uSeen = this.seen; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vArm;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvArm=position.z;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vArm; uniform float uSeen;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(vArm>44.||uSeen<.5) discard;'); }; m.customDepthMaterial = depthM;
       }
     })();
   }
   /** Skin: light goes a little way in and comes out redder, most where the light turns away. The arm fades out behind the wrist. */
-  private look() {
-    this.skin.customProgramCacheKey = () => 'skin'; this.skin.onBeforeCompile = s => { s.uniforms.uSeen = this.seen;
+  private look(skin: THREE.MeshPhysicalMaterial) {
+    skin.customProgramCacheKey = () => 'skin'; skin.onBeforeCompile = s => { s.uniforms.uSeen = this.seen;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vArm;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvArm=position.z;');
       const phys = THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;', 'vec3 soak=vec3(.34,.13,.07); vec3 irradiance=clamp((dot(geometryNormal,directLight.direction)+soak)/(1.+soak),0.,1.); irradiance*=mix(irradiance,vec3(1.),.35)*directLight.color;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vArm; uniform float uSeen;').replace('#include <lights_physical_pars_fragment>', phys)
-        .replace('#include <map_fragment>', '#include <map_fragment>\nfloat lum=dot(diffuseColor.rgb,vec3(.3,.59,.11)); diffuseColor.rgb=pow(diffuseColor.rgb,vec3(.66,.72,.74))*vec3(1.04,.98,.93); diffuseColor.a=uSeen*(1.-smoothstep(18.,66.,vArm)); if(diffuseColor.a<.004) discard;');
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(vMapUv.x>1.5) normal=normalize(nonPerturbedNormal+1.3*normalize(vViewPosition)); // a slice has no texture of its own, and never faces away')
+        .replace('#include <map_fragment>', '#include <map_fragment>\nfloat lum=dot(diffuseColor.rgb,vec3(.3,.59,.11)); diffuseColor.rgb=pow(diffuseColor.rgb,vec3(.66,.72,.74))*vec3(1.04,.98,.93); diffuseColor.a=uSeen*(1.-smoothstep(18.,66.,vArm)); if(vMapUv.x>1.5) diffuseColor.a*=smoothstep(.3,.85,abs(dot(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),normalize(vViewPosition)))); if(diffuseColor.a<.004) discard;');
     };
   }
   /** The hands for a piece, if they were worked out for it. */

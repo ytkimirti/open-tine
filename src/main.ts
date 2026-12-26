@@ -1,5 +1,5 @@
 import { FACTORY, KEYS, LOW, REED, STRING, type Ev, type Voicing } from './audio/engine.ts'; import { flat, type Rig } from './audio/fx.ts'; import { hosted } from './audio/host.ts'; import { Player } from './audio/player.ts'; import { events, parse } from './music/midi.ts'; import raw from './music/pieces.json';
-import { Stage, VIEWS } from './scene/stage.ts'; import { FINISHES as TINE_LIDS, type Finish } from './scene/piano.ts'; import { FINISHES as REED_LIDS } from './scene/reed/piano.ts'; import { PickupView } from './views/pickup.ts'; import { ActionView } from './views/action.ts'; import { setDay } from './views/canvas.ts'; import { noteName } from './palette.ts'; import { fetchSound, KINDS, SOUNDS, type Kind } from './match/sounds.ts'; import { Hands } from './scene/hands.ts';
+import { Stage, VIEWS } from './scene/stage.ts'; import { FINISHES as TINE_LIDS, type Finish } from './scene/piano.ts'; import { FINISHES as REED_LIDS } from './scene/reed/piano.ts'; import { PickupView } from './views/pickup.ts'; import { ActionView } from './views/action.ts'; import { setDay } from './views/canvas.ts'; import { noteName } from './palette.ts'; import { fetchSound, KINDS, SOUNDS, type Kind } from './match/sounds.ts'; import { Hands } from './scene/hands.ts'; import { FALL, Z } from './string/parts.ts';
 
 const FINISHES = REED ? REED_LIDS : TINE_LIDS;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T, body = document.body, q = new URLSearchParams(location.search);
@@ -11,7 +11,7 @@ const p = new Player(), stage = new Stage($<HTMLCanvasElement>('stage')), pickup
 const action = new ActionView(p, stage, $<HTMLCanvasElement>('graph'), $('labels'), document.querySelector<SVGSVGElement>('#labels svg')!); action.pickup = pickup;
 let view = 'piano', index = 0, toastTimer = 0;
 // Hands play the pieces they were worked out for (tools/hands). Only the grand has the keyboard they learned on.
-const hands = STRING ? new Hands(document.documentElement.dataset.v ?? '') : null; if (hands) { stage.scene.add(hands.group); hands.want = localStorage.getItem('hands') !== 'off'; p.hands = hands; VIEWS.hands = { name: 'Hands', p: [0.1, 4.3, 12.1], t: [0, -0.05, 6.95], lift: 1 }; }
+const hands = STRING ? new Hands(document.documentElement.dataset.v ?? '') : null; if (hands) { stage.scene.add(hands.group); hands.want = localStorage.getItem('hands') !== 'off'; p.hands = hands; stage.fall.line = Z(FALL + 17); VIEWS.hands = { name: 'Hands', p: [0.1, 4.3, 12.1], t: [0, -0.05, 6.95], lift: 1 }; }
 const showHands = () => { const b = document.getElementById('hands'); if (b) { b.hidden = !hands?.track; press('hands', !!hands?.want); } stage.wake(1); };
 const toast = (s: string, ms = 3200) => { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = window.setTimeout(() => { $('toast').hidden = true; }, ms); };
 const fill = (r: HTMLInputElement) => r.style.setProperty('--f', `${(+r.value - +r.min) / (+r.max - +r.min) * 100}%`);
@@ -143,7 +143,7 @@ action.onchange = facts; $('strike').onclick = () => action.strike(); $('slow').
 const still = q.has('still');
 new ResizeObserver(() => stage.resize()).observe(stage.canvas); let last = performance.now();
 function frame(now: number) {
-  if (!still) requestAnimationFrame(frame); const dt = still ? Math.min(0.5, (now - last) / 1000) : Math.min(0.1, (now - last) / 1000); last = now; p.update(dt); stage.zones = p.zones; action.update(dt); if (stage.fall.update(dt, p, body.classList.contains('day'), stage.camera.position)) stage.wake(0.1);
+  if (!still) requestAnimationFrame(frame); const dt = still ? Math.min(0.5, (now - last) / 1000) : Math.min(0.1, (now - last) / 1000); last = now; p.update(dt); stage.zones = p.zones; action.update(dt); if (hands) stage.fall.back = hands.shown; if (stage.fall.update(dt, p, body.classList.contains('day'), stage.camera.position)) stage.wake(0.1);
   if (hands?.update(dt, p.position, stage.apart ? 0 : Math.max(0, 1 - stage.shape[0] * 12))) stage.reshadow();
   stage.frame(dt, { press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow, pedal: p.pedal, motion: p.motion }, action.pose); pickup.draw(dt, action.pose.motion, !action.slow); if (view !== 'piano') { action.drawLabels(); action.drawGraph(); if (action.playing) facts(); }
   if (!seeking) { const t = p.position; slide('seek', p.length ? t / p.length * 1000 : 0); $('now').textContent = clock(t); }
