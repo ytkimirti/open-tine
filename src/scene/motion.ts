@@ -14,7 +14,7 @@ export const enlarge = (wide: number, zoom = ZOOM, room = ROOM) => 10 * zoom / (
 
 export class Motion {
   /** Share of real time, 1 is live speed. */
-  speed = 1 / 30;
+  speed = 1;
   /** Enlargement of small swings. Wide ones are held back so no part leaves its space. */
   zoom = ZOOM; /** The most any swing is let out to, metres. */ room = ROOM;
   /** Size of each mode in metres, and its angle at the start and end of the frame. */
@@ -50,5 +50,4 @@ export class Motion {
   /** Set one key by hand, for the action view. */
   hold(i: number, y: readonly number[], scale: number) { const o = i * N; for (let m = 0; m < N; m++) { this.size[o + m] = Math.abs(y[m] ?? 0); this.from[o + m] = this.to[o + m] = (y[m] ?? 0) < 0 ? Math.PI : 0; } this.scale[i] = scale; }
 }
-export const speedName = (s: number) => s > 0.98 ? 'Real time' : `1/${Math.round(1 / s)}`;
 export { LOW, N as PARTS };

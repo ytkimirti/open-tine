@@ -1,5 +1,5 @@
 import { FACTORY, KEYS, LOW, REED, STRING, type Ev, type Voicing } from './audio/engine.ts'; import { flat, type Rig } from './audio/fx.ts'; import { hosted } from './audio/host.ts'; import { Player } from './audio/player.ts'; import { events, parse } from './music/midi.ts'; import raw from './music/pieces.json';
-import { Stage, VIEWS } from './scene/stage.ts'; import { FINISHES as TINE_LIDS, type Finish } from './scene/piano.ts'; import { FINISHES as REED_LIDS } from './scene/reed/piano.ts'; import { PickupView } from './views/pickup.ts'; import { ActionView } from './views/action.ts'; import { setDay } from './views/canvas.ts'; import { noteName } from './palette.ts'; import { speedName } from './scene/motion.ts'; import { fetchSound, KINDS, SOUNDS, type Kind } from './match/sounds.ts';
+import { Stage, VIEWS } from './scene/stage.ts'; import { FINISHES as TINE_LIDS, type Finish } from './scene/piano.ts'; import { FINISHES as REED_LIDS } from './scene/reed/piano.ts'; import { PickupView } from './views/pickup.ts'; import { ActionView } from './views/action.ts'; import { setDay } from './views/canvas.ts'; import { noteName } from './palette.ts'; import { fetchSound, KINDS, SOUNDS, type Kind } from './match/sounds.ts';
 
 const FINISHES = REED ? REED_LIDS : TINE_LIDS;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T, body = document.body, q = new URLSearchParams(location.search);
@@ -27,8 +27,6 @@ function camera(name: string) { cam.value = name; stage.go(name); slide('explode
 cam.onchange = () => camera(cam.value); fin.onchange = () => { const off = fin.value === 'off'; if (!off) stage.piano.finish(fin.value as Finish); if (off !== stage.coverOff) stage.toggleCover(); stage.reshadow(); };
 $<HTMLInputElement>('explode').oninput = e => stage.setShape(0, +(e.target as HTMLInputElement).value / 100);
 $('lights').onclick = () => { const d = body.classList.toggle('day'); setDay(d); stage.setLights(d); press('lights', d); };
-// One slow clock for the piano and the single key: from real time down to 1/400.
-const vibs = [...document.querySelectorAll<HTMLInputElement>('.vib input')], pace = (u: number) => { p.motion.speed = Math.pow(400, u / 100 - 1); for (const r of vibs) { r.value = String(u); fill(r); r.nextElementSibling!.textContent = speedName(p.motion.speed); r.setAttribute('aria-valuetext', speedName(p.motion.speed)); } stage.wake(1); }; for (const r of vibs) r.addEventListener('input', () => pace(+r.value)); pace(q.has('speed') ? +q.get('speed')! : 100);
 
 // Playing by hand
 const pointers = new Map<number, number>(), el = stage.canvas; let glide = false;

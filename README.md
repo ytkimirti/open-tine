@@ -28,7 +28,7 @@ All of them are one 3D scene, and going from one to the next is one camera move.
 | **Action** | The piano comes apart around one key, left standing with the rails that carry it and cut open at its pins, following whatever you play in real time. *Slow motion* replays each strike with contact force, tine position and pickup voltage. *Close-up* moves in on the tine, the block that holds it and the tone bar. |
 | **Pickup** | On to the end of that key's tine in the magnet's field, at its true size, with the flux curve, the voltage and its harmonics beside it. Drag the tine to voice the piano. |
 
-The metal moves the way the sound engine says it is moving. Every mode of every tine, and of its tone bar, keeps its real frequency and size, and the **Vibration** slider runs that motion anywhere from real time, where it starts, down to 1/400. Anything still too fast for the screen is blurred by how long the wire spends at each point, as a camera would see it. Small swings are enlarged up to eight times.
+The metal moves the way the sound engine says it is moving. Every mode of every tine, and of its tone bar, keeps its real frequency and size, and is shown in real time. Anything too fast for the screen is blurred by how long the wire spends at each point, as a camera would see it. Small swings are enlarged up to eight times.
 
 Colours always mean the same thing: the five hardness zones of the hammer tips, from soft rubber in the bass to wrapped wood in the treble.
 

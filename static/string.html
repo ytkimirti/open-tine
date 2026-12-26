@@ -24,12 +24,11 @@
     <div class="facts"><h2 id="labNote">A3</h2><p id="labNow"></p><dl><div><dt>Peak force</dt><dd id="fPeak"></dd></div><div><dt>Contact</dt><dd id="fContact"></dd></div><div><dt>Hammer speed</dt><dd id="fSpeed"></dd></div><div><dt>String swing</dt><dd id="fSwing"></dd></div></dl><p id="tapText"></p></div>
     <canvas id="graph" aria-label="Contact force, string position and sound over time. Drag to scrub."></canvas>
     <div class="drive"><label>Key <span class="step"><button id="keyDown" aria-label="Lower key">−</button><output id="labKey">A3</output><button id="keyUp" aria-label="Higher key">+</button></span></label><label>Touch <input id="labTouch" type="range" min="5" max="100" value="62"></label><label>Felt hardness <input id="labHard" type="range" min="-100" max="100" value="0"></label><span class="pair"><button id="closer" aria-pressed="false">Close-up</button><button id="slow" aria-pressed="false" title="Replay each strike slowed down, with its force, movement and sound">Slow motion</button><button id="strike" class="main">Strike</button></span></div>
-    <div class="listen"><span class="cap">Listen at</span><div class="seg" id="taps" role="group" aria-label="Where to listen in the signal path"></div><label class="slide vib" title="How fast the strings are shown moving. The sound is always at full speed.">Vibration <input type="range" min="0" max="100" step="0.5" value="100" aria-label="Vibration speed"><output></output></label><button id="voicingReset">Reset piano</button></div>
+    <div class="listen"><span class="cap">Listen at</span><div class="seg" id="taps" role="group" aria-label="Where to listen in the signal path"></div><button id="voicingReset">Reset piano</button></div>
   </section>
   <div class="bar" id="pianoBar">
     <label class="pick"><span>Camera</span><select id="camera"></select></label><label class="pick"><span>Case</span><select id="finish"></select></label>
     <label class="slide">Take apart <input id="explode" type="range" min="0" max="100" value="0"></label>
-    <label class="slide vib" title="How fast the strings are shown moving. The sound is always at full speed.">Vibration <input type="range" min="0" max="100" step="0.5" value="100" aria-label="Vibration speed"><output></output></label>
     <button id="lights" aria-pressed="false">Studio lights</button>
   </div>
 </main>
