@@ -3,7 +3,7 @@ import json,sys,time,numpy as np,multiprocessing as mp
 from pathlib import Path; TAKES=str(Path(__file__).resolve().parents[2]/'static/takes')+'/'
 def job(a):
     import move; from move import play
-    N,t0,t1,st,move.HOME[:]=a; log=[]; r=play(N,t0,t1,rounds=2,style=st,log=lambda *x:log.append(' '.join(map(str,x)))); return t0,t1,r['qL'],r['qR'],log
+    N,t0,t1,st,move.HOME[:]=a; log=[]; r=play(N,t0,t1,rounds=1,style=st,log=lambda *x:log.append(' '.join(map(str,x)))); return t0,t1,r['qL'],r['qR'],log
 def fitted(T,q,t0):
     from fit import fit; o=[]
     for h in (0,1): l=[x for x in T if x['hand']==h]; fit(l,q[h],h==1,t0); o+=l

@@ -86,7 +86,7 @@ export class Hands {
       const phys = THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;', 'vec3 soak=vec3(.34,.13,.07); vec3 irradiance=clamp((dot(geometryNormal,directLight.direction)+soak)/(1.+soak),0.,1.); irradiance*=mix(irradiance,vec3(1.),.35)*directLight.color;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vArm; uniform float uSeen;').replace('#include <lights_physical_pars_fragment>', phys)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(vMapUv.x>1.5) normal=normalize(nonPerturbedNormal+1.3*normalize(vViewPosition)); // a slice has no texture of its own, and never faces away')
-        .replace('#include <map_fragment>', '#include <map_fragment>\nfloat lum=dot(diffuseColor.rgb,vec3(.3,.59,.11)); diffuseColor.rgb=pow(diffuseColor.rgb,vec3(.66,.72,.74))*vec3(1.04,.98,.93); diffuseColor.a=uSeen*(1.-smoothstep(18.,66.,vArm)); if(vMapUv.x>1.5) diffuseColor.a*=smoothstep(.3,.85,abs(dot(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),normalize(vViewPosition)))); if(diffuseColor.a<.004) discard;');
+        .replace('#include <map_fragment>', '#include <map_fragment>\nfloat lum=dot(diffuseColor.rgb,vec3(.3,.59,.11)); diffuseColor.rgb=pow(diffuseColor.rgb,vec3(.66,.72,.74))*vec3(1.04,.98,.93); diffuseColor.a=uSeen*(1.-smoothstep(18.,66.,vArm)); if(vMapUv.x>1.5) diffuseColor.a*=smoothstep(.5,.95,abs(dot(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),normalize(vViewPosition)))); if(diffuseColor.a<.004) discard;');
     };
   }
   /** The hands for a piece, if they were worked out for it. */
