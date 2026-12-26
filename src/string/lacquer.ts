@@ -50,7 +50,7 @@ const MIRROR = `${GROUND}
     // Soft white screens stand round it, out of the picture, as in a photographer's studio: one along each side and three in front, the middle one brightest. They are what draws a black piano: flat greys with a clean end to them.
     if(o.a<.999){ vec3 H; float on=0., k=0.; if(abs(R.x)>.04){ float way=sign(R.x); t=(way*12.5-vAt.x)/R.x; H=vAt+R*t; on=within(H.z,-27.,9.,.05+fine*t*.8)*within(H.y,${f(Y(FLOOR) + 0.1)},10.5,.05+wide*t*.8); k=mix(.55,1.,step(0.,way))*(.45+.55*smoothstep(-26.,6.,H.z))*(.72+.28*smoothstep(-4.,8.,H.y)); }
       if(R.z>.04&&on<.999){ t=(25.-vAt.z)/R.z; H=vAt+R*t; float at=within(H.x,-34.,16.,.05+fine*t*.8)*within(H.y,${f(Y(FLOOR) + 0.1)},9.,.05+wide*t*.8)*(1.-on); k=(k*on+at*mix(mix(.5,.74,smoothstep(-16.-.05-fine*t*.8,-16.+.05+fine*t*.8,H.x)),.36,smoothstep(-3.-.05-fine*t*.8,-3.+.05+fine*t*.8,H.x)))/max(1e-4,on+at); on+=at; }
-      o+=(1.-o.a)*on*vec4(mix(vec3(1.,.95,.91),vec3(1.,.93,.83),uDay)*uScreen*LIT*k,1.); }
+      o+=(1.-o.a)*on*vec4(mix(vec3(1.,.95,.91),vec3(1.,.93,.83),uDay)*uScreen*LIT*mix(1.75,1.,uSatin)*k,1.); }
     t=(${f(Y(FLOOR))}-vAt.y)/R.y; if(t>0.&&o.a<.999){ vec3 H=vAt+R*t; float near=1.-smoothstep(16.,46.,length(H.xz)); vec2 b=max(abs(H.xz)-uFoot,0.); float shade=min(smoothstep(0.,3.,length(b)),.35+.65*smoothstep(0.,3.,length(max(abs(H.xz-vec2(4.5,-4.5))-uFoot-1.,0.)))); near*=smoothstep(0.,.03+rough*1.1,-R.y); o+=(1.-o.a)*near*vec4(mix(1.,.8,uSatin)*ground(vec2(H.x,30.-H.z),H.xz,(fine+wide)*.5*t+.05,shade,0.,0.)+vec3(.28,.265,.25)*uScreen*(1.-.7*uDay)*smoothstep(1.,9.,length(b)),1.); }
     return o; }`;
 /** Grain runs along `uv.x`, in metres; `uv.y` goes across it. */
