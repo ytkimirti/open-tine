@@ -1,6 +1,6 @@
 // One tine in front of its magnet, or one reed in its slot, in close-up on the stage: the field between them in the scene itself, and beside it the curve it rides on and the voltage that comes out.
 import * as THREE from 'three'; import { hears, KEYS, LOW, MODES, REED, flux, middle, reeds, setting, tines, zoneOf } from '../audio/engine.ts'; import type { Player } from '../audio/player.ts'; import type { Stage } from '../scene/stage.ts'; import { ZOOM, type Motion } from '../scene/motion.ts'; import { smooth } from '../scene/flight.ts'; import { ZONES, noteName } from '../palette.ts';
-import * as tine from '../scene/parts.ts'; import * as reed from '../scene/reed/parts.ts'; import { SlotField, SLAB, solderTall } from './slot.ts'; import { Surface, ink, FONT, rgba, isDay } from './canvas.ts';
+import * as tine from '../scene/parts.ts'; import * as reed from '../scene/reed/parts.ts'; import { SlotField, SLAB, solderTall } from './slot.ts'; import { Surface, ink, FONT, rgba, tint, isDay } from './canvas.ts';
 export type Clear = { l: number; r: number; t: number; b: number };
 const SPAN = REED ? 4.2 : 5.6, WIDE = 13, MM = 0.01; // millimetres shown above and below the pole or slot, and across; world units in one
 export class PickupView {
@@ -32,12 +32,13 @@ export class PickupView {
   }
   /** Sets the scene for key i, `close` of the way to the close-up. Up close every swing has its true size, so that it fits the field. */
   place(i: number, close: number, motions: Motion[]) {
-    const k = smooth(0, 1, close), s = this.stage, o = this.p.voicing, a = this.anchor(i), key = `${i} ${close} ${o.offset} ${o.gap} ${isDay()}`; this.close = close; this.i = i; s.near = k; for (const m of motions) m.zoom = ZOOM ** (1 - k); this.field.visible = close > 0; if (!s.apart) return;
+    const k = smooth(0, 1, close), s = this.stage, o = this.p.voicing, a = this.anchor(i), inside = REED && close ? 1 - smooth(1.2, 3.4, s.camera.position.distanceTo(a)) : 0, key = `${i} ${close} ${close < 1 ? inside : 1} ${o.offset} ${o.gap} ${isDay()}`; this.close = close; this.i = i; s.near = k; for (const m of motions) m.zoom = ZOOM ** (1 - k); this.field.visible = close > 0; if (!s.apart) return;
     if (REED && !this.ready) this.open(); if (key === this.drawn) return; this.drawn = key; s.nudge.set(0, o.offset * MM * k, REED ? 0 : (o.gap - 1) * setting(i).gap * 10 * k); (this.field.material as THREE.MeshBasicMaterial).opacity = smooth(0.45, 1, close); this.field.position.copy(a);
     if (!REED) { this.field.position.z += WIDE * MM / 2 + 0.0005; for (const m of (s.one as { pickups?: THREE.Object3D[] }).pickups ?? []) m.position.copy(s.nudge).negate(); this.paint(); return; }
     // The plate is drawn here, so that its slot can be set and its far side cut away. Whatever else stands before the cut goes with it.
     this.field.position.z -= 0.0008; const far = reed.Z(reed.BACK[i < 32 ? 0 : 1]), edge = far + (a.z - far) * smooth(0, 0.8, close), r = reeds[i], w = (r.width / 2 + r.side * (1 + (o.gap - 1) * k)) * MM, x = reed.PITCH / 2 - 0.006, front = reed.Z(reed.combFront(i)), end = reed.Z(reed.tip(i) + reed.SLOT_END), P = this.plate!;
-    this.cut.constant = close ? -(-9 + (a.z + 0.03 + 9) * smooth(0, 0.75, close)) : 20; for (const [n, d] of [['dampers', 5], ['hammers', -0.35]] as const) s.moved[n] = d * smooth(0.05, 1, close);
+    // Nothing grows back in front of the camera while it is still among the parts.
+    this.cut.constant = close ? -(-9 + (a.z + 0.03 + 9) * Math.max(smooth(0, 0.75, close), inside)) : 20; for (const [n, d] of [['dampers', 5], ['hammers', -0.35]] as const) s.moved[n] = d * smooth(0.05, 1, close);
     P.visible = close > 0; for (const m of this.whole) m.visible = !close; if (!close) return; const g: THREE.BufferGeometry[] = [], solid = (v: number[][]) => { const c = new THREE.Shape(); v.forEach(([X, Z], n) => n ? c.lineTo(X, -Z) : c.moveTo(X, -Z)); c.closePath(); g.push(new THREE.ExtrudeGeometry(c, { depth: reed.PLATE, bevelEnabled: false }).rotateX(-Math.PI / 2)); };
     if (edge < end) solid([[-x, front], [-w, front], [-w, end], [w, end], [w, front], [x, front], [x, edge], [-x, edge]]); else for (const d of [-1, 1]) solid([[d * x, front], [d * w, front], [d * w, edge], [d * x, edge]]); P.geometry.dispose(); P.geometry = reed.merge(g); P.position.set(a.x, reed.PLATE_Y - reed.PLATE / 2, 0);
   }
@@ -51,13 +52,13 @@ export class PickupView {
   private painted = ''; private held = ''; private calm = 0;
   private paint() { // field strength in front of the chisel
     const day = isDay(), key = String(day); if (this.painted === key) return; this.painted = key; const W = this.c.width = 260, H = this.c.height = 224, x = this.c.getContext('2d')!, d = x.createImageData(W, H), a = day ? [48, 90, 150] : [111, 155, 232], b = day ? [216, 69, 47] : [242, 191, 74];
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const u = (H / 2 - j) / (H / 2) * SPAN * 1.05e-3, g = (1 - i / W) * WIDE * 1e-3 + 1e-4, f = Math.pow(flux(u, 0, g), 0.3), band = 0.8 + 0.2 * Math.cos(f * 60), o = (j * W + i) * 4, k = Math.min(1, f * 1.15), rim = smooth(0, 0.3, i / W) * smooth(0, 0.22, Math.min(j, H - j) / H); for (let q = 0; q < 3; q++) d.data[o + q] = a[q] + (b[q] - a[q]) * k; d.data[o + 3] = 255 * Math.min(1, k ** 2 * 1.3) * band * rim * (1 - smooth(0.35, 1, Math.hypot((W - i) / W * 0.75, (H / 2 - j) / H * 2))); }
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const u = (H / 2 - j) / (H / 2) * SPAN * 1.05e-3, g = (1 - i / W) * WIDE * 1e-3 + 1e-4, f = Math.pow(flux(u, 0, g), 0.3), band = 0.8 + 0.2 * Math.cos(f * 60), o = (j * W + i) * 4, k = Math.min(1, f * 1.15), rim = smooth(0, 0.3, i / W) * (1 - smooth(0.8, 1, i / W) * smooth(0.05, 0.3, Math.abs(1 - j / H * 2))) * smooth(0, 0.22, Math.min(j, H - j) / H); for (let q = 0; q < 3; q++) d.data[o + q] = a[q] + (b[q] - a[q]) * k; d.data[o + 3] = 255 * Math.min(1, k ** 2 * 1.3) * band * rim * (1 - smooth(0.35, 1, Math.hypot((W - i) / W * 0.75, (H / 2 - j) / H * 2))); }
     x.putImageData(d, 0, 0); this.art.needsUpdate = true;
   }
   /** `motion` is what the key on the stage is doing, `live` whether that is what is sounding. */
   draw(dt: number, motion: Motion, live: boolean) {
     const show = smooth(0.8, 1, this.close); if (!show) { if (!this.clean) { this.s.fit(); this.clean = true; } return; } if (!this.s.fit()) return; this.clean = false;
-    const { x, w, h } = this.s, p = this.p, i = this.i, z = ZONES[zoneOf(i + LOW)], t = tines[i], day = isDay(), c = this.box, tall = w < 760, at = this.scale(), mm = at.mm;
+    const { x, w, h } = this.s, p = this.p, i = this.i, z = tint(ZONES[zoneOf(i + LOW)]), t = tines[i], day = isDay(), c = this.box, tall = w < 760, at = this.scale(), mm = at.mm;
     const set = setting(i), off = set.offset + p.voicing.offset * 1e-3, gap = set.gap * p.voicing.gap, k = Math.min(1, dt * 18), glow = live ? p.glow[i] : 1; this.amp += (motion.size[i * MODES] - this.amp) * k; this.second += (motion.size[i * MODES + 1] - this.second) * k;
     const mid = middle(i), field = (u: number) => flux(u, 0, gap, i), U = (m: number) => at.y - (m - mid) * 1000 * mm, label = (s: string, X: number, Y: number, a = 0.6, sz = 13, al: CanvasTextAlign = 'left', wt = 500) => { x.fillStyle = ink(a); x.font = `${wt} ${sz}px ${FONT}`; x.textAlign = al; x.fillText(s, X, Y); };
     const sw = motion.tip(i, p.knock * hears(i)), now = off + sw, bottom = h - c.b, reach = Math.min(SPAN, (at.y - c.t - 34) / mm, tall ? 9 : (bottom - at.y - 12) / mm);

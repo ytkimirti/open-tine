@@ -46,7 +46,7 @@ export class ActionView {
   leave() { this.open = this.metal = false; this.overlay.classList.add('moving'); this.next = 0; this.playing = false; }
   private area() { return { l: 54, r: this.graph.w - 16, t: 12, b: this.graph.h - 24 }; }
   update(dt: number) {
-    const s = this.stage, to = this.metal && s.apart > 0.7 ? 1 : 0, m = [this.p.motion, this.own]; if (this.close !== to) { this.close = to ? Math.min(1, this.close + dt / 1.7) : Math.max(0, this.close - dt / 1.3); s.wake(0.3); } this.pickup.place(this.key - LOW, this.close, m); if (!s.apart) return; if (this.next && s.apart === 1) this.show(this.next);
+    const s = this.stage, to = this.metal && s.apart > 0.7 ? 1 : 0, m = [this.p.motion, this.own]; if (this.close !== to) { this.close = to ? Math.min(1, this.close + dt / 1.7) : Math.max(0, this.close - dt / (this.open ? 1.3 : 2.3)); s.wake(0.3); } this.pickup.place(this.key - LOW, this.close, m); if (!s.apart) return; if (this.next && s.apart === 1) this.show(this.next);
     // Close to the pickup the picture goes with the music, as fast as an eye can follow.
     this.wait -= dt; if (this.metal && !this.slow && this.p.focus !== this.focus && this.wait <= 0) { this.focus = this.p.focus; if (this.focus + LOW !== this.key && s.apart === 1) { this.wait = 0.22; this.show(this.focus + LOW); this.onchange?.(); } }
     if (!this.slow) { // live: whatever the engine and the keys are doing now

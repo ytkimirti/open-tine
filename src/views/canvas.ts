@@ -7,5 +7,7 @@ export class Surface {
 let day = false; export const setDay = (d: boolean) => { day = d; };
 export const ink = (a: number) => day ? `rgba(48,30,24,${a})` : `rgba(245,236,220,${a})`;
 export const isDay = () => day;
+/** A zone's colour, deep enough to draw a line with on the light paper. */
+export const tint = (hex: string) => day ? '#' + [1, 3, 5].map(k => Math.round(parseInt(hex.slice(k, k + 2), 16) * 0.66).toString(16).padStart(2, '0')).join('') : hex;
 export const FONT = 'Figtree, system-ui, sans-serif';
 export const rgba = (hex: string, a: number) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;

@@ -159,7 +159,7 @@ export class Stage {
     if (this.move) { const m = this.move; m.t = Math.min(1, m.t + dt / m.d); const k = along(m, this.camera.position, this.controls.target); this.camera.fov = m.fa + (m.fb - m.fa) * k; this.camera.updateProjectionMatrix(); this.shape = m.la.map((a, i) => a + (m.lb[i] - a) * k); if (m.t === 1) this.move = null; this.wake(); }
     if (this.apart !== this.goal) { const d = dt / FLIGHT; this.apart = this.goal ? Math.min(1, this.apart + d) : Math.max(0, this.apart - d); this.stale = true; this.wake(); } const s = this.apart, f = flight(s), one = this.lone; this.fall.gain = f.notes;
     this.controls.minDistance = s ? 0.2 : 2.2; this.controls.update(); this.lit += (this.lights - this.lit) * Math.min(1, dt * 4); if (Math.abs(this.lights - this.lit) > 0.002) this.wake();
-    let moved = false; if (this.piano.all.visible = s < 1) {
+    let moved = false; if (this.piano.all.visible = f.away < 1) {
       const [e, flip, off] = this.shape, stay = f.grow === 1 && one ? one.solo : -1; if (this.left >= 0 && this.left !== stay) this.piano.setSolo(-1); this.left = stay;
       this.piano.layout(e + (1 - e) * f.open, flip, off); this.rise.forEach(([g, y], n) => fling(g, y, n, f.away)); moved = this.piano.pose(pose, dt); if (stay >= 0) omit(this.piano.all, stay, KEYS);
     }
