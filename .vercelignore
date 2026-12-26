@@ -1,0 +1,8 @@
+# Same as .gitignore, except static/takes, which the site needs.
+node_modules
+dist
+.vercel
+.claude
+out
+.env*
+__pycache__

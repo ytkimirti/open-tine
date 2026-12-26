@@ -14,7 +14,7 @@ export class Player {
     if (hosted) { this.attach(); return; }
     if (this.starting) { await this.starting; if (this.ctx!.state === 'suspended') await this.ctx!.resume(); return; }
     return this.starting = (async () => {
-      const c = this.ctx = new AudioContext({ latencyHint: 'interactive' }); void c.resume();
+      const n = navigator as { audioSession?: { type: string } }; if (n.audioSession) n.audioSession.type = 'playback'; /* an iPhone set to silent would mute it */ const c = this.ctx = new AudioContext({ latencyHint: 'interactive' }); void c.resume();
       await c.audioWorklet.addModule('worklet.js' + (document.documentElement.dataset.v ?? ''));
       const n = new AudioWorkletNode(c, 'open-tine', { numberOfInputs: 0, outputChannelCount: [2] }); n.connect(c.destination); this.node = n;
       n.port.onmessage = ({ data }: MessageEvent<Float32Array>) => this.take(data);
