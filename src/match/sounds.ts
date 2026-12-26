@@ -11,6 +11,7 @@ export const KINDS: Record<Kind, { page: string; group: string; own: string; not
 export const SOUNDS: Pick[] = [
   { id: 'fml', kind: 'reed', name: 'For My Ladies', note: 'Matched to the Wurlitzer alone in “For My Ladies”, live in Copenhagen.' },
   { id: 'keepon', kind: 'tine', name: 'Keep On', note: 'Matched to the Rhodes alone at the start of Alfa Mist’s “Keep On”.' },
+  { id: 'crystal-silence', kind: 'tine', name: 'Chick Corea, Crystal Silence', note: 'Matched to the Rhodes alone in “Crystal Silence” from Return to Forever, 1972.' },
   { id: 'evans-alone', kind: 'string', name: 'Bill Evans, A Time for Love', note: 'Matched to “A Time for Love” from Alone, 1968.' },
   { id: 'evans-rainyday', kind: 'string', name: 'Bill Evans, Rainy Day', note: 'Matched to “Here’s That Rainy Day” from Alone, 1968.' },
   { id: 'evans-peacepiece', kind: 'string', name: 'Bill Evans, Peace Piece', note: 'Matched to “Peace Piece”, 1958.' },

@@ -25,6 +25,8 @@ export type Sound = {
   gain?: number;
   /** How alike the room is in both ears, 0 to 1. */
   alike?: number;
+  /** How much louder the room is in the second ear than its own direct sound asks for, dB: a piano to one side, its room all around. */
+  far?: number;
   /** Where the recording itself runs out of treble, Hz: above it everything falls away. */
   top?: number;
   /** The microphones' and tape's tone for each ear, dB: what the piano's body and its rods are heard through. */

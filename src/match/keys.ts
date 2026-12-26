@@ -1,6 +1,6 @@
 // A recorded electric piano: how its reeds or tines were set up, and the amplifier, room and tape it was heard through. Only numbers, no audio.
 import { FFT } from './fft.ts'; import { Line, Room, type Made } from './room.ts'; import { curve, under, type Sound } from './sound.ts';
-export type KeySound = Pick<Sound, 'name' | 'touch' | 'hz' | 'wide' | 'knock' | 'room' | 'floor' | 'grain' | 'top' | 'alike' | 'gain'> & {
+export type KeySound = Pick<Sound, 'name' | 'touch' | 'hz' | 'wide' | 'knock' | 'room' | 'floor' | 'grain' | 'top' | 'alike' | 'far' | 'gain'> & {
   /** How high the reeds or tines sit against their pickups, mm. Per key: tuning in cents, level in dB and how much faster it fades, in doublings. */
   offset: number; gap: number; hard: number; cents: number[]; level: number[]; fade: number[];
   /** Per key: how much further its reed or tine sits from its pickup's middle than on the measured piano, mm, and how much harder its hammer lands, in steps of strength. */
@@ -26,6 +26,8 @@ export class Chain {
   /** The bend the player on the record gives the whole instrument, cents, as it plays along; `bends` when a performance has any. */
   bend = 0; bends = false; private bow = 0; private slide = 0; private wide = 0; private turn = 0; private late = new Float64Array(1024); private pen = 0;
   constructor(readonly s: KeySound, private sr: number, made?: Made) { const small = new FFT(256), big = new FFT(4096), ear = (e: 0 | 1) => new Line(filter(f => curve(s.tone[e], s.hz, f) + 20 * Math.log10(under(s.top, f)), sr), small, big); this.tone = [ear(0), ear(1)]; this.room = new Room(s, sr, made); }
+  /** How far the player on the record turns the instrument up or down, dB, ahead of the room. */
+  swell = 0; private lift = 1;
   private bent = new Float64Array(128);
   /** One channel in, up to 128 samples, both ears out. */
   run(x: Float64Array, outL: Float32Array, outR: Float32Array, at: number, n: number, volume = 1) {
@@ -36,6 +38,7 @@ export class Chain {
       for (let j = 0; j < n; j++) { late[this.pen] = x[j]; this.turn = (this.turn + w) % (2 * Math.PI); if (this.bends) { if (!this.slide) this.slide = home; this.bow += (this.bend - this.bow) * soft; this.slide += (home - this.slide) * tie - this.bow * Math.LN2 / 1200; } const back = Math.min(1018, Math.max(0, this.slide) + 3 + (from + (to - from) * j / n) * deep * (1 + Math.sin(this.turn))), i = Math.floor(back), u = back - i, at = (q: number) => late[(this.pen - i - q + 2048) & 1023], p = at(-1), q = at(0), s = at(1), t = at(2); y[j] = q + 0.5 * u * (s - p + u * (2 * p - 5 * q + 4 * s - t + u * (3 * (q - s) + t - p))); this.pen = (this.pen + 1) & 1023; }
       x = y;
     }
+    if (this.swell || this.lift !== 1) { const to = 10 ** (this.swell / 20), soft = 1 - Math.exp(-1 / (this.sr * 0.01)); let y = x === this.bent ? x : this.bent; if (y.length < n) y = this.bent = new Float64Array(n); for (let j = 0; j < n; j++) y[j] = x[j] * (this.lift += (to - this.lift) * soft); if (!this.swell && Math.abs(this.lift - 1) < 1e-5) this.lift = 1; x = y; }
     for (let k = 0; k < n; k++) { l[k] = a[this.fill]; r[k] = b[this.fill]; const y = d > 1e-3 ? Math.tanh(x[k] * d + 0.08 * d) / d - Math.tanh(0.08 * d) / d : x[k]; L[this.fill] = R[this.fill] = y; if (++this.fill === 128) { this.fill = 0; a.set(L); b.set(R); this.tone[0].run(a); this.tone[1].run(b); } }
     this.room.run(l, r, outL, outR, at, n); let m = 0; for (let k = 0; k < n; k++) { outL[at + k] *= volume; outR[at + k] *= volume; m = Math.max(m, Math.abs(outL[at + k])); } this.level = Math.max(m, this.level * Math.exp(-n / 5760));
   }

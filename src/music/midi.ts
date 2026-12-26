@@ -42,6 +42,6 @@ export function events(notes: { t: number; d: number; key: number; v: number }[]
     const end = Math.min(n.t + n.d, (next.get(k) ?? Infinity) - 0.03); if (end <= n.t) continue; next.set(k, n.t);
     ev.push({ t: n.t, kind: 1, key: k, v: n.v }, { t: end, kind: 0, key: k, v: 0 });
   }
-  const order = { 0: 0, 2: 1, 3: 1, 1: 2 };
+  const order = { 0: 0, 2: 1, 3: 1, 4: 1, 1: 2 };
   return ev.sort((a, b) => a.t - b.t || order[a.kind] - order[b.kind]);
 }
