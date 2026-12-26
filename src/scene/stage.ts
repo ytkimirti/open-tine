@@ -47,6 +47,7 @@ export class Stage {
     this.key = new THREE.DirectionalLight(0xffe7c8, 2.6); this.key.position.set(-9, 17, 11); this.key.castShadow = true;
     const s = this.key.shadow; s.mapSize.set(2048, 2048); Object.assign(s.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 4, far: 46 }); s.bias = -0.0006; s.normalBias = 0.03; s.radius = 5;
     this.rim = new THREE.DirectionalLight(0x8fb6ff, 1.5); this.rim.position.set(10, 8, -12); this.fill = new THREE.DirectionalLight(0xff9a5a, 0.7); this.fill.position.set(12, 3, 9);
+    if (STRING) { this.key.color.setHex(0xfff1df); this.rim.color.setHex(0xcddcf4); this.fill.color.setHex(0xffe0c4); }
     this.scene.add(this.key, this.key.target, this.rim, this.fill, this.piano.all);
     this.cyc = this.backdrop();
     const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: new URLSearchParams(location.search).has('still') ? 0 : 4 });
@@ -64,7 +65,8 @@ export class Stage {
   private studio(close = false) { // softboxes, baked into an environment map; the single key gets big ones on the viewer's side
     const s = new THREE.Scene(), pm = new THREE.PMREMGenerator(this.renderer); s.background = new THREE.Color(0x15100f);
     const panel = (c: number, i: number, w: number, h: number, x: number, y: number, z: number) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
-    if (close) { s.background = new THREE.Color(0x24211f); panel(0xfff8f0, 1.5, 12, 9, 12, -1, 0); panel(0xfff8f0, 3.4, 8, 5, 10, 8, -4); panel(0xffffff, 5, 1, 8, 9, 4, 8); panel(0xfff6ea, 3.6, 9, 6, 1, 11, 1); panel(0xf0f3fb, 3.4, 10, 2.2, -11, 6, -2); panel(0xffffff, 6, 7, 0.5, -4, 9, 6); panel(0x5a5250, 1.2, 30, 30, 0, -9, 0); } else {
+    if (close) { s.background = new THREE.Color(0x24211f); panel(0xfff8f0, 1.5, 12, 9, 12, -1, 0); panel(0xfff8f0, 3.4, 8, 5, 10, 8, -4); panel(0xffffff, 5, 1, 8, 9, 4, 8); panel(0xfff6ea, 3.6, 9, 6, 1, 11, 1); panel(0xf0f3fb, 3.4, 10, 2.2, -11, 6, -2); panel(0xffffff, 6, 7, 0.5, -4, 9, 6); panel(0x5a5250, 1.2, 30, 30, 0, -9, 0); } else if (STRING) { // a grand is black and gold: plain white boxes, high ones for the lid and the plate, low ones for the sides
+    s.background = new THREE.Color(0x1a1a1b); panel(0xfff6ea, 8, 9, 3, -5, 9, 4); panel(0xffffff, 4, 1.4, 9, -11, 3, 3); panel(0xfff2e2, 3.6, 3, 8, 11, 2, 5); panel(0xe8f0ff, 4.4, 10, 1.8, 3, 7, -10); panel(0xf4f6fa, 3, 4, 6, 10, 1.5, -8); panel(0xfffaf4, 2.2, 12, 1.4, 0, 1.5, 13); panel(0x6a6663, 1.2, 30, 30, 0, -12, 0); panel(0xffffff, 6, 6, 1, 5, 10, 1); panel(0xfff8ee, 0.35, 16, 16, 0, 15, 0.1); } else {
     panel(0xfff0dc, 9, 9, 3, -5, 9, 4); panel(0xffffff, 5, 1.2, 9, -11, 3, 3); panel(0xffb27a, 4, 1.4, 8, 11, 2, 5); panel(0x9dbdff, 5, 10, 1.4, 3, 7, -10); panel(0xfff4e6, 2.2, 12, 1, 0, 1.5, 13); panel(0x5a3a2c, 1.4, 30, 30, 0, -12, 0); panel(0xffffff, 6, 5, 0.6, 5, 10, 1); }
     const t = pm.fromScene(s, 0.02).texture; pm.dispose(); return t;
   }
@@ -98,7 +100,7 @@ export class Stage {
   private close = false;
   /** The single key is lit from over the viewer's shoulder, with the shadow map drawn in tight around it. */
   private relight(solo: boolean) {
-    const x = solo ? slot(this.piano.solo) : 0, s = this.key.shadow, c = s.camera; this.close = solo; this.scene.environment = this.envs[solo ? 1 : 0]; for (const l of [this.key, this.rim, this.fill]) { l.target.position.set(x, solo ? 0.8 : 0, 0); l.target.updateMatrixWorld(); } this.key.position.set(...(solo ? [x + 7.5, 11, 5.5] : [-9, 17, 11]) as [number, number, number]); this.rim.position.set(...(solo ? [x - 7, 8, -8] : [10, 8, -12]) as [number, number, number]); this.fill.position.set(solo ? x + 9 : 12, solo ? 2 : 3, solo ? -6 : 9); this.rim.color.setHex(solo ? 0xe4eaff : 0x8fb6ff); this.fill.color.setHex(solo ? 0xffe2c4 : 0xff9a5a);
+    const x = solo ? slot(this.piano.solo) : 0, s = this.key.shadow, c = s.camera; this.close = solo; this.scene.environment = this.envs[solo ? 1 : 0]; for (const l of [this.key, this.rim, this.fill]) { l.target.position.set(x, solo ? 0.8 : 0, 0); l.target.updateMatrixWorld(); } this.key.position.set(...(solo ? [x + 7.5, 11, 5.5] : [-9, 17, 11]) as [number, number, number]); this.rim.position.set(...(solo ? [x - 7, 8, -8] : [10, 8, -12]) as [number, number, number]); this.fill.position.set(solo ? x + 9 : 12, solo ? 2 : 3, solo ? -6 : 9); this.rim.color.setHex(solo ? 0xe4eaff : STRING ? 0xcddcf4 : 0x8fb6ff); this.fill.color.setHex(solo ? 0xffe2c4 : STRING ? 0xffe0c4 : 0xff9a5a);
     Object.assign(c, solo ? { left: -3.3, right: 3.3, top: 2.4, bottom: -2.4, near: 4, far: 26 } : { left: -11, right: 11, top: 11, bottom: -11, near: 4, far: 46 }); c.updateProjectionMatrix(); s.bias = solo ? -0.0004 : -0.0006; s.normalBias = solo ? 0.008 : 0.03; s.radius = solo ? 4 : 5; this.stale = true;
   }
   setLights(day: boolean) { this.lights = day ? 1 : 0; this.wake(1.5); }

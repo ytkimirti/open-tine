@@ -1,19 +1,19 @@
 // All the strings from above, where they really lie. Each fans out by how far it is swinging and bends the way the engine says it bends.
 import { BASS, KEYS, LOW, MODES, STRING, strings, tines, zoneOf } from './engine.ts'; import type { Player } from '../audio/player.ts'; import { ZONES, noteName } from '../palette.ts';
-import { FONT, Surface, glowMode, ink, isDay, rgba } from '../views/canvas.ts'; import { SPACE, far, inset, isBlack, lane, near, thick } from './parts.ts';
-const N = 40, BACK = -1995, OPEN = 262, HALF = 760, sine = Array.from({ length: MODES }, (_, m) => Float32Array.from({ length: N + 1 }, (_, k) => Math.sin(Math.PI * (m + 1) * k / N)));
+import { FONT, Surface, glowMode, ink, isDay, rgba } from '../views/canvas.ts'; import { SPACE, count, far, inset, isBlack, lane, near, thick } from './parts.ts';
+const N = 40, BACK = -2134, OPEN = 303, MID = 20, HALF = 767, STEP = (lane(KEYS - 1) - lane(0)) / (KEYS - 1), sine = Array.from({ length: MODES }, (_, m) => Float32Array.from({ length: N + 1 }, (_, k) => Math.sin(Math.PI * (m + 1) * k / N)));
 export class Harp {
   s: Surface; hover = -1; private swing = new Float32Array(KEYS); private still: HTMLCanvasElement | null = null; private key = '';
   constructor(el: HTMLCanvasElement, readonly p: Player, readonly compact = false) { this.s = new Surface(el); void STRING; }
   /** The piano lies on its side: the keyboard at the left on wide screens would hide the names, so it stays at the bottom, stretched to fill the width. */
-  private map() { const { w, h } = this.s, pad = this.compact ? 10 : Math.max(14, w * 0.035), t = this.compact ? 10 : h * 0.05, b = h - (this.compact ? 10 : h * 0.14), kx = (w - 2 * pad) / (2 * HALF), ky = (b - t) / (OPEN - BACK); return { X: (x: number) => w / 2 + x * kx, Y: (z: number) => b - (OPEN - z) * ky, kx, ky, b, lw: kx * 13.95 }; }
-  keyAt(x: number) { const i = Math.round((x - this.s.w / 2) / this.map().kx / 13.95 + (KEYS - 1) / 2); return i >= 0 && i < KEYS ? i : -1; }
+  private map() { const { w, h } = this.s, pad = this.compact ? 10 : Math.max(14, w * 0.035), t = this.compact ? 10 : h * 0.05, b = h - (this.compact ? 10 : h * 0.14), kx = (w - 2 * pad) / (2 * HALF), ky = (b - t) / (OPEN - BACK); return { X: (x: number) => w / 2 + (x - MID) * kx, Y: (z: number) => b - (OPEN - z) * ky, kx, ky, b, lw: kx * STEP }; }
+  keyAt(x: number) { const at = (x - this.s.w / 2) / this.map().kx + MID; let i = 0; for (let k = 1; k < KEYS; k++) if (Math.abs(lane(k) - at) < Math.abs(lane(i) - at)) i = k; return Math.abs(lane(i) - at) < STEP ? i : -1; }
   private back(w: number, h: number) { // everything that never moves
     const key = `${w}x${h}${isDay()}`; if (this.still && this.key === key) return this.still; this.key = key; const c = this.still ??= document.createElement('canvas'), d = Math.min(2, devicePixelRatio || 1); c.width = w * d; c.height = h * d; const x = c.getContext('2d')!, { X, Y, kx } = this.map(); x.scale(d, d);
     const line = (pts: readonly (readonly [number, number])[], fill: string) => { x.beginPath(); for (const [a, z] of pts) x.lineTo(X(a), Y(z)); x.closePath(); x.fillStyle = fill; x.fill(); };
-    line(inset(46), ink(0.05)); line([...inset(46), ...inset(112).reverse()], ink(0.06)); line([[-690, 26], [690, 26], [690, 250], [-690, 250]], ink(0.06));
+    const shell = (d: number) => inset(d).map(([u, z]) => [u, Math.min(OPEN, z)] as const); line(shell(37), ink(0.05)); line([...shell(37), ...shell(100).reverse()], ink(0.06)); line([[-690, 40], [714, 30], [714, OPEN], [-690, OPEN]], ink(0.06));
     const bridge = (a: number, b: number) => { x.beginPath(); for (let i = a; i <= b; i++) { const f = far(i); x.lineTo(X(f[0]), Y(f[2])); } x.lineWidth = Math.max(4, 26 * kx); x.lineJoin = x.lineCap = 'round'; x.strokeStyle = ink(0.13); x.stroke(); }; bridge(BASS, KEYS - 1); bridge(0, BASS - 1);
-    for (let i = KEYS - 1; i >= 0; i--) for (let k = 0, n = strings[i].n; k < n; k++) { const o = (k - (n - 1) / 2) * SPACE, a = near(i), b = far(i); x.beginPath(); x.moveTo(X(a[0] + o), Y(a[2])); x.lineTo(X(b[0] + o), Y(b[2])); x.lineWidth = Math.max(0.5, thick(i) * kx * 1.1); x.strokeStyle = i < BASS ? (isDay() ? 'rgba(150,84,44,.6)' : 'rgba(226,150,98,.5)') : ink(0.3); x.stroke(); }
+    for (let i = KEYS - 1; i >= 0; i--) for (let k = 0, n = count(i); k < n; k++) { const o = (k - (n - 1) / 2) * SPACE, a = near(i), b = far(i); x.beginPath(); x.moveTo(X(a[0] + o), Y(a[2])); x.lineTo(X(b[0] + o), Y(b[2])); x.lineWidth = Math.max(0.5, thick(i) * kx * 1.1); x.strokeStyle = i < BASS ? (isDay() ? 'rgba(150,84,44,.6)' : 'rgba(226,150,98,.5)') : ink(0.3); x.stroke(); }
     return c;
   }
   draw(dt: number) {
@@ -36,7 +36,7 @@ export class Harp {
     }
     if (!this.compact && this.hover >= 0) {
       const i = this.hover, t = strings[i], a = near(i), f = far(i); x.beginPath(); x.moveTo(X(a[0]), Y(a[2])); x.lineTo(X(f[0]), Y(f[2])); x.lineWidth = 2.4; x.strokeStyle = ink(0.85); x.stroke();
-      const bx = Math.min(w - 222, Math.max(8, X(lane(i)) + 14)), y = 12, q = [`${noteName(i + LOW)}  ${t.f0.toFixed(1)} Hz`, `${['One string', 'Two strings', 'Three strings'][t.n - 1]}, ${(t.L * 100).toFixed(t.L < 0.2 ? 1 : 0)} cm`, `Pulled with ${Math.round(t.T * t.n / 9.81)} kg`, `Swing ${(this.p.amp[i] * 2000).toFixed(2)} mm`];
+      const bx = Math.min(w - 222, Math.max(8, X(lane(i)) + 14)), y = 12, q = [`${noteName(i + LOW)}  ${t.f0.toFixed(1)} Hz`, `${['One string', 'Two strings', 'Three strings'][count(i) - 1]}, ${(t.L * 100).toFixed(t.L < 0.2 ? 1 : 0)} cm`, `Pulled with ${Math.round(t.T * count(i) / 9.81)} kg`, `Swing ${(this.p.amp[i] * 2000).toFixed(2)} mm`];
       x.fillStyle = day ? 'rgba(255,248,235,.94)' : 'rgba(26,16,20,.92)'; x.beginPath(); x.roundRect(bx, y, 212, 90, 8); x.fill(); x.textAlign = 'left'; q.forEach((l, k) => { x.fillStyle = ink(k ? 0.75 : 1); x.font = `${k ? 500 : 700} ${k ? 12.5 : 14}px ${FONT}`; x.fillText(l, bx + 12, y + 22 + k * 19); });
     }
     void tines;
