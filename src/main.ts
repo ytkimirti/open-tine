@@ -1,5 +1,5 @@
 import { FACTORY, KEYS, LOW, REED, STRING, type Ev, type Voicing } from './audio/engine.ts'; import { flat, type Rig } from './audio/fx.ts'; import { hosted } from './audio/host.ts'; import { Player } from './audio/player.ts'; import { events, parse } from './music/midi.ts'; import raw from './music/pieces.json';
-import { Stage, VIEWS } from './scene/stage.ts'; import { FINISHES as TINE_LIDS, type Finish } from './scene/piano.ts'; import { FINISHES as REED_LIDS } from './scene/reed/piano.ts'; import { PickupView } from './views/pickup.ts'; import { ActionView } from './views/action.ts'; import { setDay } from './views/canvas.ts'; import { noteName } from './palette.ts'; import { fetchSound, KINDS, SOUNDS, type Kind } from './match/sounds.ts';
+import { Stage, VIEWS } from './scene/stage.ts'; import { FINISHES as TINE_LIDS, type Finish } from './scene/piano.ts'; import { FINISHES as REED_LIDS } from './scene/reed/piano.ts'; import { PickupView } from './views/pickup.ts'; import { ActionView } from './views/action.ts'; import { setDay } from './views/canvas.ts'; import { noteName } from './palette.ts'; import { fetchSound, KINDS, SOUNDS, type Kind } from './match/sounds.ts'; import { Hands } from './scene/hands.ts'; import { FALL, Z } from './string/parts.ts';
 
 const FINISHES = REED ? REED_LIDS : TINE_LIDS;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T, body = document.body, q = new URLSearchParams(location.search);
@@ -10,11 +10,20 @@ const pieces: Piece[] = raw.map(p => ({ ...p, rig: p.rig as Partial<Rig>, events
 const p = new Player(), stage = new Stage($<HTMLCanvasElement>('stage')), pickup = new PickupView($<HTMLCanvasElement>('pickup'), p, stage);
 const action = new ActionView(p, stage, $<HTMLCanvasElement>('graph'), $('labels'), document.querySelector<SVGSVGElement>('#labels svg')!); action.pickup = pickup;
 let view = 'piano', index = 0, toastTimer = 0;
+// Hands play the pieces they were worked out for (tools/hands). Only the grand has the keyboard they learned on.
+const hands = STRING ? new Hands(document.documentElement.dataset.v ?? '') : null; if (hands) { stage.scene.add(hands.group); hands.want = localStorage.getItem('hands') !== 'off'; p.hands = hands; stage.fall.line = Z(FALL + 17); VIEWS.hands = { name: 'Hands', p: [0.1, 4.3, 12.1], t: [0, -0.05, 6.95], tall: [0.1, 5.4, 10], lift: 1 }; }
+const showHands = () => { const b = document.getElementById('hands'); if (b) { b.hidden = !hands?.track; press('hands', !!hands?.want); } stage.wake(1); };
 const toast = (s: string, ms = 3200) => { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = window.setTimeout(() => { $('toast').hidden = true; }, ms); };
 const fill = (r: HTMLInputElement) => r.style.setProperty('--f', `${(+r.value - +r.min) / (+r.max - +r.min) * 100}%`);
 document.querySelectorAll<HTMLInputElement>('input[type=range]').forEach(r => { fill(r); r.addEventListener('input', () => fill(r)); });
 const slide = (id: string, v: number) => { const r = $<HTMLInputElement>(id); r.value = String(v); fill(r); };
 const press = (id: string, on: boolean) => $(id).setAttribute('aria-pressed', String(on));
+
+// An app's own browser can push the page down under its bar, which cuts as much off at the bottom. Keep the controls in the part that shows.
+const seen = window.visualViewport, cut = () => { if (!seen || seen.scale > 1.01) return; const low = document.querySelector('footer')!.getBoundingClientRect().bottom - seen.offsetTop - seen.height; document.documentElement.style.setProperty('--cut', `${Math.max(0, Math.round(low), -Math.round(scrollY))}px`); };
+// The two sizes change one after the other, so look again when things have settled.
+let later = 0; const recut = () => { cut(); clearTimeout(later); later = window.setTimeout(cut, 350); };
+recut(); for (const e of ['scroll', 'resize', 'load', 'pageshow']) { addEventListener(e, recut); seen?.addEventListener(e, recut); } new ResizeObserver(recut).observe(document.documentElement);
 
 // Views
 function go(v: string) {
@@ -26,6 +35,7 @@ const cam = $<HTMLSelectElement>('camera'), fin = $<HTMLSelectElement>('finish')
 function camera(name: string) { cam.value = name; stage.go(name); slide('explode', name === 'exploded' ? 100 : 0); }
 cam.onchange = () => camera(cam.value); fin.onchange = () => { const off = fin.value === 'off'; if (!off) stage.piano.finish(fin.value as Finish); if (off !== stage.coverOff) stage.toggleCover(); stage.reshadow(); };
 $<HTMLInputElement>('explode').oninput = e => stage.setShape(0, +(e.target as HTMLInputElement).value / 100);
+if (hands) $('hands').onclick = () => { hands.want = !hands.want; localStorage.setItem('hands', hands.want ? 'on' : 'off'); showHands(); };
 $('lights').onclick = () => { const d = body.classList.toggle('day'); setDay(d); stage.setLights(d); press('lights', d); };
 
 // Playing by hand
@@ -47,9 +57,11 @@ $('midi').onclick = async () => {
 
 // Setlist and transport
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-function choose(i: number, keepRig = hosted) { /* in a plugin the sound settings belong to the project */ index = (i + pieces.length) % pieces.length; const s = pieces[index]; p.load(s.events, s.length); $('title').textContent = s.title; $('by').textContent = s.by; $('end').textContent = clock(s.length); if (!keepRig) { rig(toneOf()); mark(''); } list(); }
+function choose(i: number, keepRig = hosted) { /* in a plugin the sound settings belong to the project */ index = (i + pieces.length) % pieces.length; const s = pieces[index]; p.load(s.events, s.length); $('title').textContent = s.title; $('by').textContent = s.by; $('end').textContent = clock(s.length); if (!keepRig) { rig(toneOf()); mark(''); } list(); void hands?.load(s.id.startsWith('take-') ? s.id.slice(5) : null, s.events.filter(e => e.kind === 1).length).then(showHands); }
 function list() { const o = document.querySelector('#pieces ol')!; o.replaceChildren(...pieces.map((s, i) => { const l = document.createElement('li'), b = document.createElement('button'); b.setAttribute('aria-current', String(i === index)); const t = document.createElement('b'), n = document.createElement('span'), d = document.createElement('time'); t.textContent = s.title; n.textContent = `${s.by}. ${s.note}`; d.textContent = clock(s.length); b.append(t, d, n); b.onclick = () => { choose(i); void play(true); $('pieces').hidden = true; expanded(); }; l.append(b); return l; })); }
-async function play(on: boolean) { body.classList.toggle('playing', on); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); await p.play(on); stage.wake(1); } const toggle = () => play(!p.playing);
+/** Browsers only run the sound engine on https pages and on this computer's own. */
+const able = () => { if (hosted || 'AudioWorkletNode' in window) return true; toast('This browser blocks sound on pages without https. Open open-tine.vercel.app instead.', 7000); return false; };
+async function play(on: boolean) { if (on && !able()) return; body.classList.toggle('playing', on); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); await p.play(on); stage.wake(1); } const toggle = () => play(!p.playing);
 $('play').onclick = toggle; $('prev').onclick = () => { const on = p.playing; if (p.position > 3) p.seek(0); else { choose(index - 1); if (on) void play(true); } }; $('next').onclick = () => { const on = p.playing; choose(index + 1); if (on) void play(true); };
 p.onend = () => { if (index < pieces.length - 1) { choose(index + 1); void play(true); } else void play(false); };
 let seeking = false; const seek = $<HTMLInputElement>('seek'); seek.oninput = () => { seeking = true; $('now').textContent = clock(+seek.value / 1000 * p.length); }; seek.onchange = () => { p.seek(+seek.value / 1000 * p.length); seeking = false; stage.wake(); };
@@ -139,7 +151,8 @@ action.onchange = facts; $('strike').onclick = () => action.strike(); $('slow').
 const still = q.has('still');
 new ResizeObserver(() => stage.resize()).observe(stage.canvas); let last = performance.now();
 function frame(now: number) {
-  if (!still) requestAnimationFrame(frame); const dt = still ? Math.min(0.5, (now - last) / 1000) : Math.min(0.1, (now - last) / 1000); last = now; p.update(dt); stage.zones = p.zones; action.update(dt); if (stage.fall.update(dt, p, body.classList.contains('day'), stage.camera.position)) stage.wake(0.1);
+  if (!still) requestAnimationFrame(frame); const dt = still ? Math.min(0.5, (now - last) / 1000) : Math.min(0.1, (now - last) / 1000); last = now; p.update(dt); stage.zones = p.zones; action.update(dt); if (hands) stage.fall.back = hands.shown; if (stage.fall.update(dt, p, body.classList.contains('day'), stage.camera.position)) stage.wake(0.1);
+  if (hands?.update(dt, p.position, stage.apart ? 0 : Math.max(0, 1 - stage.shape[0] * 12))) stage.reshadow();
   stage.frame(dt, { press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow, pedal: p.pedal, motion: p.motion }, action.pose); pickup.draw(dt, action.pose.motion, !action.slow); if (view !== 'piano') { action.drawLabels(); action.drawGraph(); if (action.playing) facts(); }
   if (!seeking) { const t = p.position; slide('seek', p.length ? t / p.length * 1000 : 0); $('now').textContent = clock(t); }
 }

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { tines, reeds, KEYS, LOW, zoneOf } from '../../audio/engine.ts'; import { ZONES } from '../../palette.ts';
-import { tolex, type Pose } from '../piano.ts'; import { extruded, felt as woollen, ply, wood } from '../materials.ts';
+import { tolex, type Pose } from '../piano.ts'; import { extruded, felt as woollen, ply, wood } from '../materials.ts'; import { hollow, sunk } from '../hollow.ts';
 import * as G from './parts.ts'; import * as C from './case.ts'; import { K, Y, Z, slot, PIVOT, HALF, root, across } from './parts.ts'; import { turns } from './linkage.ts'; import { floor, frames, lift, solids, type Part, type Rides } from './solo.ts';
 
 /** Lids of the 1970s, and white, a popular repaint. */
@@ -50,6 +50,7 @@ export function build() {
 
   // Keys.
   const caps = Array.from({ length: KEYS }, (_, i) => { const m = (G.isBlack(i) ? mat.ebony : mat.ivory).clone(); m.emissive = zoneColor[zoneOf(i + LOW)].clone(); m.emissiveIntensity = 0; const o = add(keysG, G.keyTop(i), m), p = G.pivotOf(i); o.position.set(slot(i), Y(p[1]), Z(p[0])); o.userData.key = i; return o; });
+  const box = caps.reduce((b, c) => b.expandByObject(c), new THREE.Box3()), deep = hollow({ x0: box.min.x - 0.3, x1: box.max.x + 0.3, z0: box.min.z - 0.4, z1: box.max.z + 0.3 }); for (const c of caps) sunk(c.material as THREE.MeshStandardMaterial, deep);
   const stick = batch(keysG, i => G.keyBody(i), mat.keyWood), pads = batch(keysG, G.keyPad, mat.cream), bushes = batch(keysG, G.bushing, mat.felt);
   const beds = [add(keysG, G.prof(G.frontRail, 9, { bevel: 0.004 }), mat.beech), add(keysG, G.prof(G.balanceRail, 9, { bevel: 0.004 }), mat.beech), add(keysG, G.prof(G.keyCloth, 9), mat.greenFelt), add(keysG, G.prof(G.whipStop, 9), mat.greenFelt)];
   const pins = add(keysG, G.merge(Array.from({ length: KEYS }, (_, i) => { const [x, z] = G.frontPin(i), b = G.pivotOf(i); return G.merge([G.pinAt(752, 806, z).translate(slot(i) + x, 0, 0), G.pinAt(G.isBlack(i) ? 729 : 726, 806, b[0]).translate(slot(i), 0, 0)]); })), mat.steel);
@@ -162,7 +163,7 @@ export function build() {
   function layout(explode: number, flip: number, off: number) {
     Object.assign(e, { explode, flip, lift: off }); for (const [k, g] of Object.entries(groups)) { const [a, b] = spread[k]; g.position.set(0, a * explode, b * explode); }
     q.set(0, Y(596), Z(1262)); const t = -flip * 1.32; dampersG.rotation.x = t; dampersG.position.add(q).sub(q.clone().applyMatrix4(m4.makeRotationX(t))); dampersG.position.y += flip * 2.2; dampersG.position.z -= flip * 1.6; ampG.position.y += flip * 4.5; ampG.position.z += flip * 1.5; ampG.visible = solo < 0 && flip < 0.98;
-    coverG.position.y += off * 5; coverG.position.z -= off * 3; coverG.rotation.x = -off * 0.35; coverG.visible = solo < 0 && off < 0.98;
+    coverG.position.y += off * 5; coverG.position.z -= off * 3; coverG.rotation.x = -off * 0.35; coverG.visible = solo < 0 && off < 0.98; harpG.visible = dampersG.visible = solo >= 0 || explode + Math.abs(flip) + off > 1e-4; // nothing shows under the closed lid
   }
   function setSolo(i: number) {
     solo = i; dirty = true; slabG.visible = i >= 0; caseG.visible = legsG.visible = ampG.visible = i < 0; for (const r of [...rails, ...beds, ...fixed, pins, punches, rail, pull, sustain]) r.visible = i < 0; for (const c of hammersG.children) if (c instanceof THREE.Mesh && !(c instanceof THREE.InstancedMesh)) c.visible = i < 0;
@@ -170,5 +171,5 @@ export function build() {
   }
   function finish(f: Finish) { mat.shell.color.setHex(PAINT[f]); mat.shell.roughness = f === 'black' ? 0.42 : 0.36; }
   still(); layout(0, 0, 0);
-  return { all, caps, cloth, pose, layout, setSolo, finish, groups, knobs, fanMat, pixel, floor: FLOOR, height: (i: number) => was[i * 3 + 1], get solo() { return solo; } };
+  return { all, caps, cloth, deep, pose, layout, setSolo, finish, groups, knobs, fanMat, pixel, floor: FLOOR, height: (i: number) => was[i * 3 + 1], get solo() { return solo; } };
 }

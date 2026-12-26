@@ -8,13 +8,14 @@ export class Player {
   modes = new Float32Array(STATE); motion = new Motion(); focus = 32; level = 0; pan = [1, 1];
   press = new Float32Array(KEYS); hammer = new Float32Array(KEYS); damp = new Float32Array(KEYS); amp = new Float32Array(KEYS); amp2 = new Float32Array(KEYS); glow = new Float32Array(KEYS); zones = new Float32Array(5); pedal = 0; time = 0;
   private pv = new Float32Array(KEYS); private hv = new Float32Array(KEYS); private dv = new Float32Array(KEYS); private want = new Uint8Array(KEYS); private live = new Uint8Array(KEYS); private pedalLive = 0; private pedalScore = 0; private pos = 0; private stamp = 0; private serial = 0; private seen = 0; private pre = 0; private hit = 0; private quiet = 0;
-  freeze = false; onend: (() => void) | null = null; onstrike: ((i: number) => void) | null = null;
+  freeze = false; onend: (() => void) | null = null; onstrike: ((i: number) => void) | null = null; /** While hands play the piece, keys go down and up exactly under their fingers. */ hands: { on: boolean; keys: (t: number, press: Float32Array, held: Uint8Array) => void } | null = null; private under = new Float32Array(KEYS); private led = false;
 
   async start() {
     if (hosted) { this.attach(); return; }
+    if (!('AudioWorkletNode' in globalThis)) return;
     if (this.starting) { await this.starting; if (this.ctx!.state === 'suspended') await this.ctx!.resume(); return; }
     return this.starting = (async () => {
-      const c = this.ctx = new AudioContext({ latencyHint: 'interactive' }); void c.resume();
+      const nav = navigator as { audioSession?: { type: string } }; if (nav.audioSession) nav.audioSession.type = 'playback'; /* an iPhone set to silent would mute it */ const c = this.ctx = new AudioContext({ latencyHint: 'interactive' }); void c.resume();
       await c.audioWorklet.addModule('worklet.js' + (document.documentElement.dataset.v ?? ''));
       const n = new AudioWorkletNode(c, 'open-tine', { numberOfInputs: 0, outputChannelCount: [2] }); n.connect(c.destination); this.node = n;
       n.port.onmessage = ({ data }: MessageEvent<Float32Array>) => this.take(data);
@@ -68,6 +69,7 @@ export class Player {
       while (this.hit < this.events.length && this.events[this.hit].t <= p) { const e = this.events[this.hit++]; if (e.kind === 1) this.blow(e.key - LOW); }
       if (p >= this.length - 0.02) { this.playing = false; this.send({ k: 'play', on: false }); this.want.fill(0); this.pedalScore = 0; this.onend?.(); }
     }
+    const led = this.hands?.on ? this.hands : null; if (led) led.keys(this.position, this.under, this.want); else if (this.led) this.want.fill(0); this.led = !!led;
     if ((this.quiet += dt) > 0.3 && !this.freeze) { this.modes.fill(0); this.motion.still(); }
     this.motion.update(dt);
     const pd = Math.max(this.pedalLive, this.pedalScore); this.pedal += (pd - this.pedal) * Math.min(1, dt * 16); this.zones.fill(0);
@@ -82,6 +84,7 @@ export class Player {
         this.dv[i] += (wd * wd * (drop - this.damp[i]) - 0.55 * wd * this.dv[i]) * h; this.damp[i] += this.dv[i] * h; if (this.damp[i] < 0) { this.damp[i] = 0; this.dv[i] *= -0.35; }
       }
       if (!on && this.press[i] < 1e-3 && this.hammer[i] < 2e-3 && Math.abs(this.hv[i]) < 0.05) this.press[i] = this.hammer[i] = this.pv[i] = this.hv[i] = 0; if (this.pedal < 1e-3 && !this.hammer[i] && this.damp[i] < 2e-3 && Math.abs(this.dv[i]) < 0.1) this.damp[i] = this.dv[i] = 0;
+      if (led && !this.live[i]) { this.press[i] = this.under[i]; this.pv[i] = 0; }
       const o = i * MODES, a = Math.hypot(this.modes[o], this.modes[M + o]), b = Math.hypot(this.modes[o + 1], this.modes[M + o + 1]); this.amp[i] = a; this.amp2[i] = b;
       const g = Math.min(1, 1.2 * Math.pow(a / ((STRING ? 0.0011 : 0.0055) * Math.exp((STRING ? -4.6 : -3.3) * i / (KEYS - 1))), 0.55)), s = g > this.glow[i] ? 1 : k(0.05); this.glow[i] += (g - this.glow[i]) * s; if (this.glow[i] < 2e-3) this.glow[i] = 0;
       const z = zoneOf(i + LOW); this.zones[z] = Math.min(1, this.zones[z] + this.glow[i] * 0.42);
