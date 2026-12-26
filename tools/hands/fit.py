@@ -4,10 +4,10 @@ from move import *
 def fit(tch,q,right,t0):
     sgn=-1. if right else 1.; F=len(q); t=t0+np.arange(F)/60; P=chain(torch.tensor(q),False)[0].numpy(); br=BR.numpy(); n_=0
     for n in tch:
-        f=n['finger']-1; b=black(n['key']); lim=5.6 if b else 11.9; kx=sgn*keyx(n['key']); zl,zh=(404,503) if b else (404,556)
+        f=n['finger']-1; b=black(n['key']); lim=5.6 if b else 11.9; kx=sgn*keyx(n['key']); zl,zh=(404,503+ZB) if b else (404,556)
         i0,i1=max(0,int((n['s']-.12-t0)*60)),min(F,int((n['u']+.1-t0)*60)+2)
         if i1-i0<4: continue
-        tt=np.linspace(t[i0],t[i1-1],(i1-i0-1)*4+1); c=np.stack([np.interp(tt,t[i0:i1],P[i0:i1,f,3,d]) for d in range(3)],-1); over=(np.abs(c[:,0]-kx)<lim)&(c[:,2]>zl)&(c[:,2]<zh); full=(c[:,2]-265)*DIP; top=61.5 if b else 50.; gap=c[:,1]-br[f]+.9-top # finger against the key at rest
+        tt=np.linspace(t[i0],t[i1-1],(i1-i0-1)*4+1); c=np.stack([np.interp(tt,t[i0:i1],P[i0:i1,f,3,d]) for d in range(3)],-1); over=(np.abs(c[:,0]-kx)<lim)&(c[:,2]>zl)&(c[:,2]<zh); full=(c[:,2]-bal(b))*dip(b); top=BT if b else 50.; gap=c[:,1]-br[f]+.9-top # finger against the key at rest
         ease=lambda x:x*x*(3-2*x); C=lambda *g:[x.reshape(-1,1) for x in np.broadcast_arrays(*g)]
         def err(s,b_,e,u): # each a column of candidates
             p=np.clip((tt-s)/(b_-s),0,1)**1.7*(1-ease(np.clip((tt-e)/(u-e),0,1))); d=gap+full*p; return np.where((tt>=s)&(tt<=e),np.maximum(np.abs(d),np.where(over,0,8.)),np.where(over,np.maximum(0,-d-.9),0))

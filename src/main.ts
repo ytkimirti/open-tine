@@ -1,5 +1,5 @@
 import { FACTORY, KEYS, LOW, REED, STRING, type Ev, type Voicing } from './audio/engine.ts'; import { flat, type Rig } from './audio/fx.ts'; import { hosted } from './audio/host.ts'; import { Player } from './audio/player.ts'; import { events, parse } from './music/midi.ts'; import raw from './music/pieces.json';
-import { Stage, VIEWS } from './scene/stage.ts'; import { FINISHES as TINE_LIDS, type Finish } from './scene/piano.ts'; import { FINISHES as REED_LIDS } from './scene/reed/piano.ts'; import { PickupView } from './views/pickup.ts'; import { ActionView } from './views/action.ts'; import { setDay } from './views/canvas.ts'; import { noteName } from './palette.ts'; import { fetchSound, KINDS, SOUNDS, type Kind } from './match/sounds.ts'; import { Hands } from './scene/hands.ts'; import { FALL, Z } from './string/parts.ts';
+import { Stage, VIEWS } from './scene/stage.ts'; import { FINISHES as TINE_LIDS, type Finish } from './scene/piano.ts'; import { FINISHES as REED_LIDS } from './scene/reed/piano.ts'; import { PickupView } from './views/pickup.ts'; import { ActionView } from './views/action.ts'; import { setDay } from './views/canvas.ts'; import { noteName } from './palette.ts'; import { fetchSound, KINDS, SOUNDS, type Kind } from './match/sounds.ts'; import { Hands } from './scene/hands.ts'; import { isBlack } from './scene/parts.ts';
 
 const FINISHES = REED ? REED_LIDS : TINE_LIDS;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T, body = document.body, q = new URLSearchParams(location.search);
@@ -10,9 +10,11 @@ const pieces: Piece[] = raw.map(p => ({ ...p, rig: p.rig as Partial<Rig>, events
 const p = new Player(), stage = new Stage($<HTMLCanvasElement>('stage')), pickup = new PickupView($<HTMLCanvasElement>('pickup'), p, stage);
 const action = new ActionView(p, stage, $<HTMLCanvasElement>('graph'), $('labels'), document.querySelector<SVGSVGElement>('#labels svg')!); action.pickup = pickup;
 let view = 'piano', index = 0, toastTimer = 0;
-// Hands play the pieces they were worked out for (tools/hands). Only the grand has the keyboard they learned on.
-const hands = STRING ? new Hands(document.documentElement.dataset.v ?? '') : null; if (hands) { stage.scene.add(hands.group); hands.want = localStorage.getItem('hands') !== 'off'; p.hands = hands; stage.fall.line = Z(FALL + 17); VIEWS.hands = { name: 'Hands', p: [0.1, 4.3, 12.1], t: [0, -0.05, 6.95], tall: [0.1, 5.4, 10], lift: 1 }; }
-const showHands = () => { const b = document.getElementById('hands'); if (b) { b.hidden = !hands?.track; press('hands', !!hands?.want); } stage.wake(1); };
+// Hands play every piece, as worked out for this keyboard (tools/hands).
+const hands = new Hands(document.documentElement.dataset.v ?? ''); stage.scene.add(hands.group); hands.want = localStorage.getItem('hands') !== 'off'; p.hands = hands;
+stage.piano.pose({ press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow, pedal: 0, motion: p.motion }, 0); hands.place(stage.piano.caps, isBlack);
+stage.fall.line = hands.spot(0, 50, 421)[2]; VIEWS.hands = { name: 'Hands', p: hands.spot(17, 801, 1306), t: hands.spot(0, 51, 418), tall: hands.spot(17, 991, 944), ...(STRING ? { lift: 1 } : {}) };
+const showHands = () => { $('hands').hidden = !hands.track; press('hands', hands.want); stage.wake(1); };
 const toast = (s: string, ms = 3200) => { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = window.setTimeout(() => { $('toast').hidden = true; }, ms); };
 const fill = (r: HTMLInputElement) => r.style.setProperty('--f', `${(+r.value - +r.min) / (+r.max - +r.min) * 100}%`);
 document.querySelectorAll<HTMLInputElement>('input[type=range]').forEach(r => { fill(r); r.addEventListener('input', () => fill(r)); });
@@ -35,7 +37,7 @@ const cam = $<HTMLSelectElement>('camera'), fin = $<HTMLSelectElement>('finish')
 function camera(name: string) { cam.value = name; stage.go(name); slide('explode', name === 'exploded' ? 100 : 0); }
 cam.onchange = () => camera(cam.value); fin.onchange = () => { const off = fin.value === 'off'; if (!off) stage.piano.finish(fin.value as Finish); if (off !== stage.coverOff) stage.toggleCover(); stage.reshadow(); };
 $<HTMLInputElement>('explode').oninput = e => stage.setShape(0, +(e.target as HTMLInputElement).value / 100);
-if (hands) $('hands').onclick = () => { hands.want = !hands.want; localStorage.setItem('hands', hands.want ? 'on' : 'off'); showHands(); };
+$('hands').onclick = () => { hands.want = !hands.want; localStorage.setItem('hands', hands.want ? 'on' : 'off'); showHands(); };
 $('lights').onclick = () => { const d = body.classList.toggle('day'); setDay(d); stage.setLights(d); press('lights', d); };
 
 // Playing by hand
@@ -57,7 +59,7 @@ $('midi').onclick = async () => {
 
 // Setlist and transport
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-function choose(i: number, keepRig = hosted) { /* in a plugin the sound settings belong to the project */ index = (i + pieces.length) % pieces.length; const s = pieces[index]; p.load(s.events, s.length); $('title').textContent = s.title; $('by').textContent = s.by; $('end').textContent = clock(s.length); if (!keepRig) { rig(toneOf()); mark(''); } list(); void hands?.load(s.id.startsWith('take-') ? s.id.slice(5) : null, s.events.filter(e => e.kind === 1).length).then(showHands); }
+function choose(i: number, keepRig = hosted) { /* in a plugin the sound settings belong to the project */ index = (i + pieces.length) % pieces.length; const s = pieces[index]; p.load(s.events, s.length); $('title').textContent = s.title; $('by').textContent = s.by; $('end').textContent = clock(s.length); if (!keepRig) { rig(toneOf()); mark(''); } list(); const own = s.id.startsWith('take-'), known = raw.some(r => r.id === s.id); void hands.load(own ? s.id.slice(5) : known ? `${s.id}.${KIND}` : null, s.events.filter(e => e.kind === 1).length, own ? 'takes' : 'hands').then(showHands); }
 function list() { const o = document.querySelector('#pieces ol')!; o.replaceChildren(...pieces.map((s, i) => { const l = document.createElement('li'), b = document.createElement('button'); b.setAttribute('aria-current', String(i === index)); const t = document.createElement('b'), n = document.createElement('span'), d = document.createElement('time'); t.textContent = s.title; n.textContent = `${s.by}. ${s.note}`; d.textContent = clock(s.length); b.append(t, d, n); b.onclick = () => { choose(i); void play(true); $('pieces').hidden = true; expanded(); }; l.append(b); return l; })); }
 /** Browsers only run the sound engine on https pages and on this computer's own. */
 const able = () => { if (hosted || 'AudioWorkletNode' in window) return true; toast('This browser blocks sound on pages without https. Open open-tine.vercel.app instead.', 7000); return false; };
@@ -151,8 +153,8 @@ action.onchange = facts; $('strike').onclick = () => action.strike(); $('slow').
 const still = q.has('still');
 new ResizeObserver(() => stage.resize()).observe(stage.canvas); let last = performance.now();
 function frame(now: number) {
-  if (!still) requestAnimationFrame(frame); const dt = still ? Math.min(0.5, (now - last) / 1000) : Math.min(0.1, (now - last) / 1000); last = now; p.update(dt); stage.zones = p.zones; action.update(dt); if (hands) stage.fall.back = hands.shown; if (stage.fall.update(dt, p, body.classList.contains('day'), stage.camera.position)) stage.wake(0.1);
-  if (hands?.update(dt, p.position, stage.apart ? 0 : Math.max(0, 1 - stage.shape[0] * 12))) stage.reshadow();
+  if (!still) requestAnimationFrame(frame); const dt = still ? Math.min(0.5, (now - last) / 1000) : Math.min(0.1, (now - last) / 1000); last = now; p.update(dt); stage.zones = p.zones; action.update(dt); stage.fall.back = hands.shown; if (stage.fall.update(dt, p, body.classList.contains('day'), stage.camera.position)) stage.wake(0.1);
+  if (hands.update(dt, p.position, stage.apart ? 0 : Math.max(0, 1 - stage.shape[0] * 12))) stage.reshadow();
   stage.frame(dt, { press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow, pedal: p.pedal, motion: p.motion }, action.pose); pickup.draw(dt, action.pose.motion, !action.slow); if (view !== 'piano') { action.drawLabels(); action.drawGraph(); if (action.playing) facts(); }
   if (!seeking) { const t = p.position; slide('seek', p.length ? t / p.length * 1000 : 0); $('now').textContent = clock(t); }
 }

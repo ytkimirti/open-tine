@@ -1,0 +1,3 @@
+// bun scores.ts <folder>: the setlist as each piano plays it, one file per piece and piano. Notes past its ends move in by an octave, as on the page.
+import raw from '../../src/music/pieces.json'; const [dir] = Bun.argv.slice(2);
+for (const [kind, low, keys] of [['string', 21, 88], ['tine', 28, 73], ['reed', 33, 64]] as const) for (const p of raw) { const fold = (k: number) => { while (k < low) k += 12; while (k >= low + keys) k -= 12; return k; }; await Bun.write(`${dir}/${p.id}.${kind}.score.json`, JSON.stringify({ title: p.title, length: p.length, ev: p.ev.map(([t, k, key, v]) => [t, k, k === 2 ? key : fold(key), v]) })); }

@@ -8,4 +8,4 @@ if __name__=='__main__':
     for h in (0,1): q[h][i:i+F]=q[h][i:i+F]*(1-u)+p[h]*u
     lo,hi=a+.3,b-.3; T=sorted([x for x in T if not lo<=x['on']<hi]+[x for x in t if lo<=x['on']<hi],key=lambda x:x['s']); assert len(T)==len(N),(len(T),len(N)); T=fitted(T,q,0.); np.savez(f'out/{n}.whole.npz',qL=q[0],qR=q[1],t0=0.); json.dump(T,open(f'out/{n}.whole.json','w'))
     for h in (0,1): print('LR'[h]); audit([x for x in T if x['hand']==h],q[h],h==1,0.)
-    print(pack(TAKES+n+'.hands',q,T))
+    print(pack(target(n),q,T))
