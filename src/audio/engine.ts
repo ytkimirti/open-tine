@@ -22,8 +22,8 @@ export const tines: TineSpec[] = (REED ? reedScale.map(asTine) : scale).map(asMe
 /** Height in mm, gap as a factor, hammer hardness, and how far the instrument has drifted since it was last serviced. */
 export type Voicing = { offset: number; gap: number; hardness: number; age: number };
 export const FACTORY: Voicing = { offset: 0, gap: 1, hardness: 0, age: 0.3 };
-/** kind 0 key up, 1 key down, 2 pedal, 3 pitch bend of a recorded sound, where v is cents over 127. Time in seconds. */
-export type Ev = { t: number; kind: 0 | 1 | 2 | 3; key: number; v: number };
+/** kind 0 key up, 1 key down, 2 pedal, 3 pitch bend of a recorded sound, where v is cents over 127, 4 the player's hand on its volume, dB over 127. Time in seconds. */
+export type Ev = { t: number; kind: 0 | 1 | 2 | 3 | 4; key: number; v: number };
 
 /** Hammer tip zones from the service manual, in 73-key numbering. For reeds, the five blanks they are cut from. */
 export const zoneOf = (midi: number) => { if (REED) return reedScale[midi - LOW]?.blank ?? 0; const k = midi - 20; return k <= 30 ? 0 : k <= 40 ? 1 : k <= 50 ? 2 : k <= 64 ? 3 : 4; };
@@ -255,7 +255,7 @@ export class Engine {
   get position() { return this.base + this.ran * this.rate / this.sr; }
   setRate(r: number) { this.base = this.position; this.ran = 0; this.rate = r; }
   play(on: boolean) { this.playing = on; if (!on) this.allOff(); }
-  allOff() { this.held.fill(0); this.pedal = 0; if (this.chain) this.chain.bend = 0; }
+  allOff() { this.held.fill(0); this.pedal = 0; if (this.chain) this.chain.bend = this.chain.swell = 0; }
   /** Silence everything at once, for a hard stop. */
   hush() { this.allOff(); this.q.fill(0); this.p.fill(0); this.hq.fill(0); this.hp.fill(0); this.frame.fill(0); this.thuds = []; this.rattle = 0; this.live.fill(0); this.shaking.fill(0); this.contact.fill(0); this.tug.fill(0); this.tugs = false; }
 
@@ -380,7 +380,7 @@ export class Engine {
       if (this.playing) {
         for (; this.next < this.events.length && this.events[this.next].t <= this.position + 1e-9; this.next++) {
           const e = this.events[this.next];
-          if (e.kind === 1) this.down(e.key, e.v); else if (e.kind === 0) this.up(e.key); else if (e.kind === 2) this.pedal = e.v; else if (this.chain) this.chain.bend = e.v * 127;
+          if (e.kind === 1) this.down(e.key, e.v); else if (e.kind === 0) this.up(e.key); else if (e.kind === 2) this.pedal = e.v; else if (this.chain) this.chain[e.kind === 3 ? 'bend' : 'swell'] = e.v * 127;
         }
         // Stop the block exactly where the next event falls.
         if (this.next < this.events.length) m = Math.max(1, Math.min(m, Math.ceil((this.events[this.next].t - this.position) * this.sr / this.rate - 1e-6)));
