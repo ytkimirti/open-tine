@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'; import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { build as tine, type Pose } from './piano.ts'; import { build as reed } from './reed/piano.ts';
-import { slot as tineSlot } from './parts.ts'; import { slot as reedSlot } from './reed/parts.ts'; import { KEYS, REED, STRING } from '../audio/engine.ts'; import * as piano from './piano.ts'; import type { Around } from '../string/lacquer.ts';
+import { slot as tineSlot } from './parts.ts'; import { slot as reedSlot } from './reed/parts.ts'; import { KEYS, REED, STRING } from '../audio/engine.ts'; import * as piano from './piano.ts'; import type { Around } from '../string/lacquer.ts'; import type { Hollow } from './hollow.ts';
 import { ZONES } from '../palette.ts'; import { FLIGHT, along, flight, fling, omit, type Move } from './flight.ts'; import { Fall } from './fall.ts'; import { GROUND } from './floor.ts'; import { isBlack } from './parts.ts';
 
 const slot = REED ? reedSlot : tineSlot, build = (REED ? reed : tine) as unknown as typeof tine;
@@ -49,7 +49,7 @@ export class Stage {
     if (STRING) this.gild(this.piano, this.dome());
     this.key = new THREE.DirectionalLight(0xffe7c8, 2.6); this.key.position.set(-9, 17, 11); this.key.castShadow = true;
     const s = this.key.shadow; s.mapSize.set(2048, 2048); Object.assign(s.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 4, far: 46 }); s.bias = -0.0006; s.normalBias = 0.03; s.radius = 5;
-    this.rim = new THREE.DirectionalLight(0x8fb6ff, 1.5); this.rim.position.set(10, 8, -12); this.fill = new THREE.DirectionalLight(0xff9a5a, 0.7); this.fill.position.set(12, 3, 9);
+    this.rim = new THREE.DirectionalLight(0xd0dcf2, 1.5); this.rim.position.set(10, 8, -12); this.fill = new THREE.DirectionalLight(0xffd6b8, 0.7); this.fill.position.set(12, 3, 9);
     if (STRING) this.key.color.setHex(0xfff1df);
     this.scene.add(this.key, this.key.target, this.rim, this.fill, this.piano.all, this.fall.group);
     this.piano.layout(1, 0, 0); this.rise = Object.values(this.piano.groups).map(g => [g, g.position.y]);
@@ -77,9 +77,9 @@ export class Stage {
     const s = new THREE.Scene(), pm = new THREE.PMREMGenerator(this.renderer); s.background = new THREE.Color(0x15100f);
     const panel = (c: number, i: number, w: number, h: number, x: number, y: number, z: number) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
     if (close) { s.background = new THREE.Color(0x24211f); panel(0xfff8f0, 1.5, 12, 9, 12, -1, 0); panel(0xfff8f0, 3.4, 8, 5, 10, 8, -4); panel(0xffffff, 5, 1, 8, 9, 4, 8); panel(0xfff6ea, 3.6, 9, 6, 1, 11, 1); panel(0xf0f3fb, 3.4, 10, 2.2, -11, 6, -2); panel(0xffffff, 6, 7, 0.5, -4, 9, 6); panel(0x5a5250, 1.2, 30, 30, 0, -9, 0); } else if (STRING) { // a grand is black and gold: plain white boxes, high ones for the lid and the plate, low ones for the sides
-    s.background = new THREE.Color(0x1a1a1b); panel(0xfff6ea, 8, 9, 3, -5, 9, 4); panel(0xffffff, 4, 1.4, 9, -11, 3, 3); panel(0xfff2e2, 3.6, 3, 8, 11, 2, 5); panel(0xe8f0ff, 4.4, 10, 1.8, 3, 7, -10); panel(0xf4f6fa, 3, 4, 6, 10, 1.5, -8); panel(0xfffaf4, 2.2, 12, 1.4, 0, 1.5, 13); panel(0x6a6663, 1.2, 30, 30, 0, -12, 0); panel(0xffffff, 6, 6, 1, 5, 10, 1); panel(0xfff8ee, 0.35, 16, 16, 0, 15, 0.1); } else {
-    panel(0xfff0dc, 9, 9, 3, -5, 9, 4); panel(0xffffff, 5, 1.2, 9, -11, 3, 3); panel(0xffb27a, 4, 1.4, 8, 11, 2, 5); panel(0x9dbdff, 5, 10, 1.4, 3, 7, -10); panel(0xfff4e6, 2.2, 12, 1, 0, 1.5, 13); panel(0x5a3a2c, 1.4, 30, 30, 0, -12, 0); panel(0xffffff, 6, 5, 0.6, 5, 10, 1); }
-    const t = pm.fromScene(s, 0.02).texture; pm.dispose(); return t;
+    s.background = new THREE.Color(0x1a1a1b); panel(0xfff6ea, 8, 9, 3, -5, 9, 4); panel(0xffffff, 4, 1.4, 9, -11, 3, 3); panel(0xfff2e2, 3.6, 3, 8, 11, 2, 5); panel(0xf6f7fb, 3.6, 13, 2.8, 1, 9.6, -10); panel(0xf4f6fa, 3, 4, 6, 10, 1.5, -8); panel(0xfffaf4, 2.2, 12, 1.4, 0, 1.5, 13); panel(0x6a6663, 1.2, 30, 30, 0, -12, 0); panel(0xffffff, 6, 6, 1, 5, 10, 1); panel(0xfff8ee, 0.35, 16, 16, 0, 15, 0.1); } else {
+    panel(0xfff0dc, 9, 9, 3, -5, 9, 4); panel(0xffffff, 5, 1.2, 9, -11, 3, 3); panel(0xffd6b4, 4, 1.4, 8, 11, 2, 5); panel(0xe2e9f6, 4, 10, 1.4, 3, 7, -10); panel(0xfff4e6, 2.2, 12, 1, 0, 1.5, 13); panel(0x5a3a2c, 1.4, 30, 30, 0, -12, 0); panel(0xffffff, 6, 5, 0.6, 5, 10, 1); }
+    const t = pm.fromScene(s, STRING ? 0.008 : 0.02, 0.1, 100, { size: STRING ? 512 : 256 }).texture; pm.dispose(); return t;
   }
   /** A cyclorama with the five zone stripes painted down the wall and across the floor. */
   private backdrop() {
@@ -103,7 +103,7 @@ export class Stage {
   /** The light the scene sees: a mix of the two rooms, made side by side and level by level, since a filtered environment is a cube with a blurrier copy of itself on every level. */
   private env!: THREE.WebGLCubeRenderTarget; private quad = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { a: { value: null }, b: { value: null }, k: { value: 0 }, face: { value: 0 }, lod: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u=position.xy; gl_Position=vec4(position.xy,0.,1.); }',
     fragmentShader: 'varying vec2 u; uniform samplerCube a, b; uniform float k, lod; uniform int face; void main(){ vec3 d=face==0?vec3(1.,-u.y,-u.x):face==1?vec3(-1.,-u.y,u.x):face==2?vec3(u.x,1.,u.y):face==3?vec3(u.x,-1.,-u.y):face==4?vec3(u.x,-u.y,1.):vec3(-u.x,-u.y,-1.); gl_FragColor=mix(textureLod(a,d,lod),textureLod(b,d,lod),k); }', depthTest: false, depthWrite: false }));
-  private blank() { const pm = new THREE.PMREMGenerator(this.renderer), t = pm.fromScene(new THREE.Scene()) as THREE.WebGLCubeRenderTarget; pm.dispose(); return t; }
+  private blank() { const pm = new THREE.PMREMGenerator(this.renderer), t = pm.fromScene(new THREE.Scene(), 0, 0.1, 100, { size: STRING ? 512 : 256 }) as THREE.WebGLCubeRenderTarget; pm.dispose(); return t; }
   private blend(k: number) { const u = (this.quad.material as THREE.ShaderMaterial).uniforms, r = this.renderer, was = r.getRenderTarget(), n = this.env.texture.mipmaps!.length; u.a.value = this.envs[0]; u.b.value = this.envs[1]; u.k.value = k; for (let l = 0; l < n; l++) for (let f = 0; f < 6; f++) { u.lod.value = l; u.face.value = f; r.setRenderTarget(this.env, f, l); this.quad.render(r); } r.setRenderTarget(was); }
   private lit0 = -1; private lit1 = '';
   /** The room at k = 0, and at 1 the light of the single key: from over the viewer's shoulder, with the shadow map drawn in tight around it. */
@@ -111,7 +111,7 @@ export class Stage {
     if (k !== this.lit0) { this.lit0 = k; this.blend(k); }
     const x = k && this.lone ? slot(this.lone.solo) : 0, n = this.near, was = this.lit1; if ((this.lit1 = [k, x, n].join()) === was) return; const m = (a: number, b: number) => a + (b - a) * k, s = this.key.shadow, c = s.camera, w = m(11, 3.3 - 2.2 * n), t = this.controls.target;
     this.key.target.position.set(x * k + (t.x - x) * n, m(0, 0.8) + (t.y - 0.8) * n, t.z * n); for (const l of [this.rim, this.fill]) l.target.position.set(x * k, m(0, 0.8), 0); for (const l of [this.key, this.rim, this.fill]) l.target.updateMatrixWorld();
-    this.key.position.set(m(-9, x + 7.5), m(17, 11), m(11, 5.5)); if (REED) this.key.position.lerp(this.eye.set(x + 5, 8, -9), n); this.rim.position.set(m(10, x - 7), 8, m(-12, -8)); this.fill.position.set(m(12, x + 9), m(3, 2), m(9, -6)); this.rim.color.setHex(STRING ? 0xcddcf4 : 0x8fb6ff).lerp(this.tint.setHex(0xe4eaff), k); this.fill.color.setHex(STRING ? 0xffe0c4 : 0xff9a5a).lerp(this.tint.setHex(0xffe2c4), k);
+    this.key.position.set(m(-9, x + 7.5), m(17, 11), m(11, 5.5)); if (REED) this.key.position.lerp(this.eye.set(x + 5, 8, -9), n); this.rim.position.set(m(10, x - 7), 8, m(-12, -8)); this.fill.position.set(m(12, x + 9), m(3, 2), m(9, -6)); this.rim.color.setHex(STRING ? 0xcddcf4 : 0xd0dcf2).lerp(this.tint.setHex(0xe4eaff), k); this.fill.color.setHex(STRING ? 0xffe0c4 : 0xffd6b8).lerp(this.tint.setHex(0xffe2c4), k);
     Object.assign(c, { left: -w, right: w, top: m(11, 2.4 - 1.3 * n), bottom: -m(11, 2.4 - 1.3 * n), near: 4, far: m(46, 26) }); c.updateProjectionMatrix(); s.bias = m(-0.0006, -0.0004); s.normalBias = m(0.03, 0.008); s.radius = m(5, 4); this.stale = true;
   }
   private tint = new THREE.Color(); private eye = new THREE.Vector3();
@@ -154,7 +154,7 @@ export class Stage {
     this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(dpr); this.composer.setSize(w, h); this.camera.aspect = w / h; this.tall = h * dpr; this.camera.updateProjectionMatrix(); if (this.untouched && !this.move && !this.apart) this.jump(this.view); this.wake();
   }
   private tall = 900;
-  private ray = new THREE.Raycaster(); private xy = new THREE.Vector2();
+  private ray = (() => { const r = new THREE.Raycaster(); r.layers.enableAll(); return r; })(); private xy = new THREE.Vector2();
   pick(e: { clientX: number; clientY: number }) {
     const b = this.canvas.getBoundingClientRect(); this.xy.set((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2); this.ray.setFromCamera(this.xy, this.camera);
     const h = this.ray.intersectObjects((this.apart > 0.5 ? this.one : this.piano).caps.filter(c => c.visible), false)[0]; if (!h) return null;
@@ -175,10 +175,17 @@ export class Stage {
     if (this.awake <= 0) return false; this.awake -= dt;
     const d = this.lit, l = f.light, u = this.cyc.uniforms, mix = (a: number, b: number) => a + (b - a) * l; u.uDay.value = d; for (let i = 0; i < 5; i++) u.uE.value[i] += (this.zones[i] - u.uE.value[i]) * Math.min(1, dt * 9);
     this.relight(l); this.wall.visible = l < 1; this.back.copy(this.paper[2]).lerp(this.paper[0], l).lerp(this.paper[1], d); this.scene.background = this.back; u.uAway.value = l; u.uPaper.value.copy(this.back); one?.cloth.color.setHex(0x34262a).lerp(this.paper[1], d);
-    this.key.intensity = mix(2.5 + d * 1.1, 2.9 - d * 0.8); this.rim.intensity = mix(0.8 - d * 0.3, 1.1 - d * 0.5); this.fill.intensity = mix(0.8, 0.5); this.scene.environmentIntensity = mix(0.78 + d * 0.3, 0.8 + d * 0.12); if (REED) { this.key.intensity *= 1 - 0.72 * this.near; this.fill.intensity *= 1 - 0.6 * this.near; this.scene.environmentIntensity *= 1 - (0.62 - d * 0.3) * this.near; } /* the field in the slot shows against the dark */ this.bloom.strength = 0.3 - d * 0.2; for (const m of this.gilt) m.envMapIntensity = 1 + d * 0.15; this.renderer.toneMappingExposure = 1.14 - d * 0.1;
-    if (STRING) { const m = (this.piano as unknown as { around: Around }).around.u; m.uDay.value = d; m.uE.value = u.uE.value; m.uWhole.value = Math.max(0, 1 - this.shape[0] * 12) * (s ? 0 : 1); m.uKeyLit.value = 1.4 + 0.3 * d; }
+    this.key.intensity = mix(2.5 + d * 1.1, 2.9 - d * 0.8); this.rim.intensity = mix(0.8 - d * 0.3, 1.1 - d * 0.5) * (STRING ? 1 : 0.8); this.fill.intensity = mix(0.8, 0.5) * (STRING ? 1 : 0.65); this.scene.environmentIntensity = mix(0.78 + d * 0.3, 0.8 + d * 0.12); if (REED) { this.key.intensity *= 1 - 0.72 * this.near; this.fill.intensity *= 1 - 0.6 * this.near; this.scene.environmentIntensity *= 1 - (0.62 - d * 0.3) * this.near; } /* the field in the slot shows against the dark */ this.bloom.strength = 0.3 - d * 0.2; for (const m of this.gilt) m.envMapIntensity = 1 + d * 0.15; this.renderer.toneMappingExposure = 1.14 - d * 0.1;
+    this.deep.u.uSunk.value = this.dug && !s ? Math.max(0, 1 - 12 * Math.max(this.shape[0], ...(STRING ? [] : this.shape))) : 0;
+    if (STRING) { const m = (this.piano as unknown as { around: Around }).around.u; m.uDay.value = d; m.uE.value = u.uE.value; m.uWhole.value = Math.max(0, 1 - this.shape[0] * 12) * (s ? 0 : 1); m.uKeyLit.value = 1.4 + 0.3 * d; m.uScreen.value = 1.4 + 0.4 * d; if ((this.piano as unknown as { seen(eye: THREE.Vector3): boolean }).seen(this.camera.position)) this.stale = true; }
     for (const p of [this.piano, one]) if (p) { p.pixel.value = 2 * Math.tan(this.camera.fov * Math.PI / 360) / this.tall; p.fanMat.uniforms.uGain.value = (1 - d * 0.35) * (p === one ? 1 - 0.8 * this.near : 1); }
-    if (this.stale) { this.renderer.shadowMap.needsUpdate = true; this.stale = false; } this.pace(dt); this.composer.render(dt); if (STRING) this.mirror(); return true;
+    if (this.stale) { this.renderer.shadowMap.needsUpdate = true; this.stale = false; } this.pace(dt); this.composer.render(dt); this.dig(); if (STRING) this.mirror(); return true;
+  }
+  private dug = false; private get deep() { return (this.piano as unknown as { deep: Hollow }).deep; }
+  /** Takes the heights of the piano from above, once, as soon as it stands there whole. Of the grand only what lies in the case. */
+  private dig() {
+    if (this.dug || this.apart || this.shape.some(v => v > 0.001)) return; this.dug = true; const low = new Set(['plate', 'board', 'dampers', 'keys', 'case']), off = [...(STRING ? Object.entries(this.piano.groups).filter(([k]) => !low.has(k)).map(([, g]) => g) : []), this.wall, this.fall.group, ...(this.lone ? [this.lone.all] : [])], was = off.map(o => o.visible);
+    this.deep.take(this.renderer, this.scene, on => off.forEach((o, n) => { o.visible = on ? false : was[n]; })); this.deep.u.uSunk.value = 1; this.wake(0.1);
   }
   /** Lacquer mirrors what stands round it. The plate and its strings are photographed from above whenever the light in the room has changed. */
   private mirror() {
