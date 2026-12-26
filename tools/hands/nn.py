@@ -28,7 +28,7 @@ def batch(ps,idx,N,aug):
 def predict(net,q,N=120):
     net.eval(); n=len(q['on']); out=np.zeros((n,10)); w=np.zeros(n)
     with torch.no_grad():
-        for i in range(0,max(1,n-64),N//2):
+        for i in range(0,max(1,n-N//2),N//2):
             p=torch.zeros(1)
             for m in (0,1):
                 qq=dict(q,y=np.zeros(n,int),ok=np.ones(n,bool)); 

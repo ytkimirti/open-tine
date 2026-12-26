@@ -14,7 +14,7 @@ def fit(tch,q,right,t0):
         def best(cost,now): i=int(cost.argmin()); return i if cost[i]<now-.05 else None
         one=C(n['s'],n['b'],n['e'],n['u']); a=err(*one)[0]; w=tt<=(n['b']+n['e'])/2; moved=False
         if w.any() and a[w].max()>.7:
-            s_,b_=[x.ravel() for x in np.meshgrid(n['s']+np.arange(-.07,.0301,.005),n['b']+np.arange(-.02,.0201,.005))]; g=(b_-s_>.011)&(b_<n['e']-.004); s_,b_=s_[g],b_[g]
+            s_,b_=[x.ravel() for x in np.meshgrid(n['s']+np.arange(-.07,.0301,.005),n['b']+np.arange(-.02,.0201,.005))]; g=(b_-s_>.011)&(b_<n['e']-.004)&(b_<=max(n['b'],n['on']+.055)); s_,b_=s_[g],b_[g]
             if len(s_):
                 i=best(err(*C(s_,b_,n['e'],n['u']))[:,w].max(1)+6*np.abs(b_-n['b'])+2*np.abs(s_-n['s']),a[w].max())
                 if i is not None: n['s'],n['b']=float(s_[i]),float(b_[i]); moved=True

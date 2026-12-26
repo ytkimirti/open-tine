@@ -26,7 +26,7 @@ def touches(notes):
             for a,b in zip(l,l[1:]):
                 d=abs(keyx(a['key'])-keyx(b['key']))
                 if a['key']==b['key'] or (abs(a['s']-b['s'])<.045 and black(a['key'])==black(b['key']) and d<30): continue
-                slide=black(a['key']) and not black(b['key']) and d<17; w=.004 if slide else min(.11,.04+d/2600); a['b']=min(a['b'],max(a['s']+.018,b['s']-w-.01)); a['e']=max(a['b']+.008,min(a['e'],b['s']-w)); a['u']=max(a['e']+.02,min(a['u'],a['e']+.05))
+                slide=black(a['key']) and not black(b['key']) and d<17; w=.004 if slide else min(.11,.04+d/2600); a['b']=min(a['b'],max(a['s']+.018,b['s']-w-.01,a['on']-.035)); a['e']=max(a['b']+.008,min(a['e'],b['s']-w)); a['u']=max(a['e']+.02,min(a['u'],a['e']+.05))
                 if a['e']>b['s']-.004: b['s']=min(b['on']-.014,a['e']+.004); b['b']=max(b['b'],b['s']+.018)
     return sorted(out,key=lambda n:n['s'])
 def level(n,t):
