@@ -9,7 +9,7 @@ export type Piece = { name: string; finish: Finish; geo: THREE.BufferGeometry };
 type Spine = readonly (readonly [x: number, z: number, top: number, low: number, wide?: number])[];
 const line = (pts: readonly P[]): P[] => curve(pts, pts.length * 5), at = (g: THREE.BufferGeometry, x: number, y: number, z: number) => g.translate(X(x), Y(y), Z(z));
 /** Half of what you see when a strut is cut across: a tall web with a rounded top that gets wider on the way down. Sideways as a part of the width, down from the top in millimetres. */
-const WALL: P[] = [[0.24, 0], [0.35, -0.7], [0.41, -2.2], [0.44, -4.6], [0.46, -22], [0.5, -58]], SOFT: P[] = [[0.12, 0], [0.3, -1], [0.44, -3], [0.5, -6]], FLATTOP: P[] = [[0.4, 0], [0.48, -0.8], [0.5, -2]];
+const WALL: P[] = [[0.3, 0], [0.4, -0.7], [0.45, -2.2], [0.47, -4.6], [0.46, -22], [0.5, -58]], SOFT: P[] = [[0.12, 0], [0.3, -1], [0.44, -3], [0.5, -6]], FLATTOP: P[] = [[0.4, 0], [0.48, -0.8], [0.5, -2]];
 /** A strut cast along a line. `smooth` bends it through its points; the ends are closed. */
 export function strut(spine: Spine, wide: number, smooth = true, shape = WALL): THREE.BufferGeometry {
   const pts = spine.map(p => new THREE.Vector3(p[0], p[1], p[2])), way = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), n = smooth ? (spine.length - 1) * 6 : spine.length - 1, ring: THREE.Vector3[][] = [], q = new THREE.Vector3(), t = new THREE.Vector3();

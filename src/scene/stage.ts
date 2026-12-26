@@ -66,7 +66,7 @@ export class Stage {
   /** What only the bronze of the grand sees: a wide warm ceiling that falls off to a dark horizon, with a soft lamp behind each place people look from. Metal is nothing but what it reflects. */
   private dome() {
     const s = new THREE.Scene(), g = new THREE.SphereGeometry(10, 64, 40), p = g.attributes.position, c = new Float32Array(p.count * 3), d = new THREE.Vector3(), lamp = (x: number, y: number, z: number, k: number, n: number) => k * Math.max(0, d.dot(new THREE.Vector3(x, y, z).normalize())) ** n;
-    for (let i = 0; i < p.count; i++) { d.fromBufferAttribute(p, i).normalize(); const v = 0.07 + 0.88 * Math.max(0, d.y) ** 3.2 + lamp(-0.55, 0.62, 0.72, 0.35, 5) + lamp(-0.62, 0.55, 0.66, 1.7, 50) + lamp(0.3, 0.5, -0.85, 0.35, 5) + lamp(0.3, 0.42, -0.85, 0.9, 50) + lamp(0.1, 0.12, 1, 0.4, 8); c.set([v, v * 0.965, v * 0.89], i * 3); }
+    for (let i = 0; i < p.count; i++) { d.fromBufferAttribute(p, i).normalize(); const v = 0.07 + 0.55 * Math.max(0, d.y) ** 2.4 + lamp(-0.3, 1, -0.24, 0.62, 16) + lamp(-0.55, 0.62, 0.72, 0.35, 5) + lamp(-0.62, 0.55, 0.66, 1.7, 50) + lamp(0.3, 0.5, -0.85, 0.35, 5) + lamp(0.3, 0.42, -0.85, 0.9, 50) + lamp(0.1, 0.12, 1, 0.4, 8); c.set([v, v * 0.965, v * 0.89], i * 3); }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); s.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide }))); const pm = new THREE.PMREMGenerator(this.renderer), t = pm.fromScene(s).texture; pm.dispose(); g.dispose(); return t;
   }
   private studio(close = false) { // softboxes, baked into an environment map; the single key gets big ones on the viewer's side
