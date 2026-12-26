@@ -49,6 +49,7 @@ export class Stage {
     this.key = new THREE.DirectionalLight(0xffe7c8, 2.6); this.key.position.set(-9, 17, 11); this.key.castShadow = true;
     const s = this.key.shadow; s.mapSize.set(2048, 2048); Object.assign(s.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 4, far: 46 }); s.bias = -0.0006; s.normalBias = 0.03; s.radius = 5;
     this.rim = new THREE.DirectionalLight(0x8fb6ff, 1.5); this.rim.position.set(10, 8, -12); this.fill = new THREE.DirectionalLight(0xff9a5a, 0.7); this.fill.position.set(12, 3, 9);
+    if (STRING) this.key.color.setHex(0xfff1df);
     this.scene.add(this.key, this.key.target, this.rim, this.fill, this.piano.all, this.fall.group);
     this.piano.layout(1, 0, 0); this.rise = Object.values(this.piano.groups).map(g => [g, g.position.y]);
     this.cyc = this.backdrop();
@@ -67,7 +68,8 @@ export class Stage {
   private studio(close = false) { // softboxes, baked into an environment map; the single key gets big ones on the viewer's side
     const s = new THREE.Scene(), pm = new THREE.PMREMGenerator(this.renderer); s.background = new THREE.Color(0x15100f);
     const panel = (c: number, i: number, w: number, h: number, x: number, y: number, z: number) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
-    if (close) { s.background = new THREE.Color(0x24211f); panel(0xfff8f0, 1.5, 12, 9, 12, -1, 0); panel(0xfff8f0, 3.4, 8, 5, 10, 8, -4); panel(0xffffff, 5, 1, 8, 9, 4, 8); panel(0xfff6ea, 3.6, 9, 6, 1, 11, 1); panel(0xf0f3fb, 3.4, 10, 2.2, -11, 6, -2); panel(0xffffff, 6, 7, 0.5, -4, 9, 6); panel(0x5a5250, 1.2, 30, 30, 0, -9, 0); } else {
+    if (close) { s.background = new THREE.Color(0x24211f); panel(0xfff8f0, 1.5, 12, 9, 12, -1, 0); panel(0xfff8f0, 3.4, 8, 5, 10, 8, -4); panel(0xffffff, 5, 1, 8, 9, 4, 8); panel(0xfff6ea, 3.6, 9, 6, 1, 11, 1); panel(0xf0f3fb, 3.4, 10, 2.2, -11, 6, -2); panel(0xffffff, 6, 7, 0.5, -4, 9, 6); panel(0x5a5250, 1.2, 30, 30, 0, -9, 0); } else if (STRING) { // a grand is black and gold: plain white boxes, high ones for the lid and the plate, low ones for the sides
+    s.background = new THREE.Color(0x1a1a1b); panel(0xfff6ea, 8, 9, 3, -5, 9, 4); panel(0xffffff, 4, 1.4, 9, -11, 3, 3); panel(0xfff2e2, 3.6, 3, 8, 11, 2, 5); panel(0xe8f0ff, 4.4, 10, 1.8, 3, 7, -10); panel(0xf4f6fa, 3, 4, 6, 10, 1.5, -8); panel(0xfffaf4, 2.2, 12, 1.4, 0, 1.5, 13); panel(0x6a6663, 1.2, 30, 30, 0, -12, 0); panel(0xffffff, 6, 6, 1, 5, 10, 1); panel(0xfff8ee, 0.35, 16, 16, 0, 15, 0.1); } else {
     panel(0xfff0dc, 9, 9, 3, -5, 9, 4); panel(0xffffff, 5, 1.2, 9, -11, 3, 3); panel(0xffb27a, 4, 1.4, 8, 11, 2, 5); panel(0x9dbdff, 5, 10, 1.4, 3, 7, -10); panel(0xfff4e6, 2.2, 12, 1, 0, 1.5, 13); panel(0x5a3a2c, 1.4, 30, 30, 0, -12, 0); panel(0xffffff, 6, 5, 0.6, 5, 10, 1); }
     const t = pm.fromScene(s, 0.02).texture; pm.dispose(); return t;
   }
@@ -104,7 +106,7 @@ export class Stage {
     if (k !== this.lit0) { this.lit0 = k; const u = (this.quad.material as THREE.ShaderMaterial).uniforms, r = this.renderer; u.a.value = this.envs[0]; u.b.value = this.envs[1]; u.k.value = k; r.setRenderTarget(this.env); this.quad.render(r); r.setRenderTarget(null); }
     const x = k && this.lone ? slot(this.lone.solo) : 0, n = this.near, was = this.lit1; if ((this.lit1 = [k, x, n].join()) === was) return; const m = (a: number, b: number) => a + (b - a) * k, s = this.key.shadow, c = s.camera, w = m(11, 3.3 - 2.2 * n), t = this.controls.target;
     this.key.target.position.set(x * k + (t.x - x) * n, m(0, 0.8) + (t.y - 0.8) * n, t.z * n); for (const l of [this.rim, this.fill]) l.target.position.set(x * k, m(0, 0.8), 0); for (const l of [this.key, this.rim, this.fill]) l.target.updateMatrixWorld();
-    this.key.position.set(m(-9, x + 7.5), m(17, 11), m(11, 5.5)); if (REED) this.key.position.lerp(this.eye.set(x + 5, 8, -9), n); this.rim.position.set(m(10, x - 7), 8, m(-12, -8)); this.fill.position.set(m(12, x + 9), m(3, 2), m(9, -6)); this.rim.color.setHex(0x8fb6ff).lerp(this.tint.setHex(0xe4eaff), k); this.fill.color.setHex(0xff9a5a).lerp(this.tint.setHex(0xffe2c4), k);
+    this.key.position.set(m(-9, x + 7.5), m(17, 11), m(11, 5.5)); if (REED) this.key.position.lerp(this.eye.set(x + 5, 8, -9), n); this.rim.position.set(m(10, x - 7), 8, m(-12, -8)); this.fill.position.set(m(12, x + 9), m(3, 2), m(9, -6)); this.rim.color.setHex(STRING ? 0xcddcf4 : 0x8fb6ff).lerp(this.tint.setHex(0xe4eaff), k); this.fill.color.setHex(STRING ? 0xffe0c4 : 0xff9a5a).lerp(this.tint.setHex(0xffe2c4), k);
     Object.assign(c, { left: -w, right: w, top: m(11, 2.4 - 1.3 * n), bottom: -m(11, 2.4 - 1.3 * n), near: 4, far: m(46, 26) }); c.updateProjectionMatrix(); s.bias = m(-0.0006, -0.0004); s.normalBias = m(0.03, 0.008); s.radius = m(5, 4); this.stale = true;
   }
   private tint = new THREE.Color(); private eye = new THREE.Vector3();

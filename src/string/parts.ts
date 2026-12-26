@@ -1,14 +1,14 @@
 // The shape of the grand piano, in millimetres. x runs along the keyboard, y is up from the keybed, z is towards the player
-// from the line where the hammers land. The case, the plate and the way the strings are laid out are this project's own.
+// from the line where the hammers land, 0 on x is the middle of the keyboard. It is a New York Steinway Model D, measured from
+// photographs: 274 cm by 156 over the lid, with 243 strings.
 import * as THREE from 'three'; import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BASS, KEYS, LOW, strings } from './engine.ts';
+import { BASS, KEYS, LOW, SECTIONS } from './engine.ts';
 
 /** World units per millimetre. */
 export const K = 0.0058;
-export const Y = (y: number) => (y - 60) * K, Z = (z: number) => (z + 640) * K, X = (x: number) => x * K;
-export const PITCH = 13.95, lane = (i: number) => (i - (KEYS - 1) / 2) * PITCH, slot = (i: number) => X(lane(i));
+export const Y = (y: number) => (y - 60) * K, Z = (z: number) => (z + 780) * K, X = (x: number) => x * K;
 export const isBlack = (i: number) => [1, 3, 6, 8, 10].includes((i + LOW) % 12);
-export const FLOOR = -650, WHITE = 23.5, DAMPED = 68;
+export const FLOOR = -680, WHITE = 23.56, DAMPED = 71;
 export type P = readonly [number, number];
 
 const SIDE = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0));
@@ -35,7 +35,7 @@ const whites = (i: number) => { let n = 0; for (let k = 0; k < i; k++) if (!isBl
 const NUDGE: Record<number, number> = { 1: -2.5, 3: 2.5, 6: -3, 8: 0, 10: 3 };
 /** Middle of the part of the key you play. */
 export const keyX = (i: number) => (whites(i) - 26) * WHITE + (isBlack(i) ? NUDGE[(i + LOW) % 12] : WHITE / 2);
-export const FRONT = 455, FALL = 305, BALANCE: P = [235, 14];
+export const FRONT = 554, FALL = 404, BALANCE: P = [265, 14];
 const SHARP = 10.5, GAP = 0.9;
 /** The white or black top, relative to the balance pin. */
 export function keyTop(i: number) {
@@ -48,29 +48,50 @@ export function keyTop(i: number) {
 /** The wooden lever under it, cranked across from the key you play to its own hammer. */
 export function keyBody(i: number) {
   const x = keyX(i) - lane(i), w = isBlack(i) ? 5 : 9.6, t = 5.6, f = isBlack(i) ? FRONT - 52 : FRONT - 1.5;
-  return plan([[x - w, f], [x + w, f], [x + w, FALL - 12], [t, 190], [t, TAIL], [-t, TAIL], [-t, 190], [x - w, FALL - 12]], BALANCE[1], 38.2, { bevel: 0.5 }).translate(0, -Y(BALANCE[1]), -Z(BALANCE[0]));
+  return plan([[x - w, f], [x + w, f], [x + w, FALL - 12], [t, 286], [t, TAIL], [-t, TAIL], [-t, 286], [x - w, FALL - 12]], BALANCE[1], 38.2, { bevel: 0.5 }).translate(0, -Y(BALANCE[1]), -Z(BALANCE[0]));
 }
 export const TAIL = -52;
 
-// The strings, from above. Bass strings cross over the others, so the longest ones reach the middle of the soundboard.
-const LEVEL = 211, rad = Math.PI / 180;
-const slant = (i: number) => (i < BASS ? 14.5 - 1.5 * i / BASS : -8.5 + 7 * Math.min(1, (i - BASS) / 34)) * rad;
+// The strings, from above, where they lie on the real plate. The first 20 cross over the others to a bridge of their own.
+const LEVEL = 211, HIGH = 246;
+/** Where each string leaves the front of the plate: x of the first note and the step to the next, then z note by note. The last two sections start under the capo bar. */
+const HEAD: [number, number, number[]][] = [[-654.6, 14.41, [201, 202, 202, 201, 200, 199, 197, 194, 191, 188, 184, 179, 174, 169, 164, 158, 152, 145, 138, 131]], [-279.8, 12.63, [195, 185, 176, 167, 158, 149, 141, 132, 124, 116, 109, 102, 95, 89, 84]], [-68.9, 13.22, [78, 73, 69, 65, 61, 57, 54, 51, 48, 46, 43, 41, 38, 36, 34, 31, 29, 27]], [190, 13.76, [12]], [457, 13.75, [10]]];
+/** Where it meets the front row of pins on its bridge, x and z for each note. */
+const MEET = [-340, -1788, -324, -1782, -309, -1775, -292, -1765, -275, -1752, -258, -1734, -241, -1710, -225, -1681, -209, -1649, -194, -1617, -181, -1582, -168, -1545, -156, -1504, -144, -1461, -133, -1416, -122, -1368, -112, -1320, -103, -1274, -94, -1232, -85, -1193, -469, -1618, -437, -1545, -407, -1473, -384, -1408, -363, -1347, -340, -1287, -316, -1225, -293, -1162, -269, -1101, -246, -1043, -223, -989, -201, -936, -180, -886, -158, -838, -136, -792, -115, -749, -97, -709, -79, -673, -62, -640, -45, -609, -28, -578, -11, -549, 5, -521, 22, -494, 38, -468, 54, -443, 70, -420, 85, -397, 100, -376, 115, -357, 129, -340, 145, -324, 161, -308, 195, -291, 209, -277, 224, -262, 238, -249, 251, -237, 265, -225, 279, -213, 292, -201, 306, -191, 320, -181, 333, -171, 347, -163, 361, -155, 374, -147, 388, -140, 402, -133, 416, -127, 429, -121, 459, -114, 472, -107, 486, -100, 500, -94, 514, -88, 527, -82, 541, -77, 555, -72, 569, -68, 583, -63, 596, -59, 610, -55, 624, -51, 638, -47, 651, -43, 665, -39, 679, -35];
+/** Which stretch of the plate a note belongs to, 0 to 4. */
+export const section = (i: number) => SECTIONS.findIndex(e => i < e);
+const head = (i: number) => { const s = section(i), j = i - (SECTIONS[s - 1] ?? 0), [x, step, z] = HEAD[s]; return [x + step * j, z[j] ?? z[0]]; }, slope = (i: number) => { const [x, z] = head(i); return (MEET[2 * i] - x) / (z - MEET[2 * i + 1]); };
 /** Ends of string i: where it leaves the front of the plate, and where it meets its bridge. Millimetres, x y z. */
-export const near = (i: number) => { const s = strings[i], d = Math.max(16, s.beta * s.L * 1000), a = slant(i); return [lane(i) - Math.sin(a) * d, LEVEL, Math.cos(a) * d] as const; };
-export const far = (i: number) => { const s = strings[i], d = (1 - s.beta) * s.L * 1000, a = slant(i); return [lane(i) + Math.sin(a) * d, i < BASS ? 246 : LEVEL, -Math.cos(a) * d] as const; };
-export const along = (i: number, d: number, y?: number) => { const f = far(i), a = slant(i); return [f[0] + Math.sin(a) * d, y ?? f[1], f[2] - Math.cos(a) * d] as const; };
-export const turned = slant;
-/** How far apart the two or three strings of a note are, and how thick they are drawn. */
-export const SPACE = 3.1, thick = (i: number) => i < BASS ? 2.6 - 1.2 * i / BASS : Math.max(0.55, strings[i].d * 0.62);
+export const near = (i: number) => { const [x, z] = head(i); return [x, LEVEL, z] as const; };
+export const far = (i: number) => [MEET[2 * i], i < BASS ? HIGH : LEVEL, MEET[2 * i + 1]] as const;
+/** A point of string i on the line from its front end through its bridge, at depth z. */
+export const onLine = (i: number, z: number) => { const [x, z0] = head(i); return x + slope(i) * (z0 - z); };
+export const turned = (i: number) => Math.atan(slope(i)), lane = (i: number) => onLine(i, 0), slot = (i: number) => X(lane(i));
+/** How many strings a note has on this piano, 243 in all, how far apart they are, and how thick they are drawn. */
+export const count = (i: number) => i < 8 ? 1 : i < 13 ? 2 : 3, SPACE = 4.2, thick = (i: number) => i < BASS ? 2.7 - 1.4 * i / BASS : 0.6 - 0.18 * (i - BASS) / (KEYS - BASS);
+const mix = (k: readonly (readonly number[])[], t: number) => { let n = 1; while (n < k.length - 1 && t > k[n][0]) n++; const a = k[n - 1], b = k[n], f = (t - a[0]) / (b[0] - a[0]); return a.map((v, q) => v + (b[q] - v) * f); };
+/** The steps of the back scale in the treble: note, how far behind the bridge its little bars stand. */
+const STEPS = [[[35, 165], [52, 97]], [[53, 90], [55, 88]], [[56, 111], [62, 86]], [[63, 110], [70, 82]], [[71, 100], [81, 69]], [[82, 83], [87, 71]]];
+export const aliquot = (i: number) => mix(STEPS.find(s => i <= s[1][0])!, i)[1];
+const BASS_PINS = [[0, -312, -1964], [1, -297, -1952], [2, -283, -1940], [3, -269, -1926], [4, -254, -1911], [5, -239, -1895], [6, -224, -1879], [7, -211, -1862], [8, -198, -1847], [11, -175, -1808], [13.5, -154, -1771], [17, -130, -1722], [20, -113, -1678], [23, -96, -1626], [26, -79, -1558], [28.5, -66, -1497], [30.3, -55, -1442], [38, -42, -1360]], OVAL = [[-511, -1936], [-500, -1948], [-486, -1940], [-467, -1942], [-455, -1956], [-443, -1946]];
+/** The pin at the back that string k of note i is hooked to. */
+export function hitch(i: number, k: number): readonly [number, number, number] {
+  const n = count(i), o = (k - (n - 1) / 2) * SPACE;
+  if (i < BASS) { const q = mix(BASS_PINS, i < 8 ? i : i < 13 ? 8 + (i - 8) * 2 + k : 18 + (i - 13) * 3 + k); return [q[1], 231, q[2]]; }
+  if (i < 22) { const [x, z] = OVAL[(i - 20) * 3 + k]; return [x, 203, z]; }
+  const [x, , z] = far(i), d = i < 35 ? 150 + 4.2 * (i - 22) : aliquot(i) + (i < 53 ? 26 - 0.6 * (i - 35) : 19); return [x + (i < 35 ? 24 - 1.4 * (i - 22) : Math.max(1, 10 - 0.5 * (i - 35))) + o * 1.05, 204, z - d - (k === 1 ? 7 : 0)];
+}
+/** The tuning pin of string k of note i, x and z. */
+export function tuner(i: number, k: number): P { const s = section(i), j = i - (SECTIONS[s - 1] ?? 0), row = 27 * k + 13 * (i % 2), z = i < 8 ? [252, 262, 275, 268, 280, 268, 280, 266][i] : s === 0 ? 236 - 3 * (i - 8) + (count(i) === 2 ? 20 * k * 1.3 + 13 * (i % 2) : row) : s === 1 ? 250 - 5.8 * j + row : s === 2 ? 158 - 2.4 * j + row : s === 3 ? 122 + row : 108 - 0.6 * j + row; return [onLine(i, z) + (k - (count(i) - 1) / 2) * SPACE * 1.5 + 3, z]; }
 
-// Outline of the case, from above. The curve is a smooth line through a few points.
-const curve = (pts: P[], n: number) => new THREE.SplineCurve(pts.map(p => new THREE.Vector2(...p))).getSpacedPoints(n).map(p => [p.x, p.y] as P);
-const WIDE = 742;
-const bend = curve([[WIDE, -120], [716, -330], [590, -560], [404, -790], [262, -1060], [196, -1340], [146, -1600], [10, -1850], [-230, -1985], [-500, -1960], [-690, -1800], [-WIDE, -1580]], 96);
-/** The outside of the rim from the right front corner round the tail to the left one. */
-export const RIM: P[] = [[WIDE, 160], ...bend, [-WIDE, 160]];
+// Outline of the case, from above: the treble corner, the bent side, the tail and the straight bass side.
+const RIGHT = 787, LEFT = -747, BEND: P[] = [[787, -190], [775, -289], [722, -371], [643, -432], [561, -488], [485, -553], [419, -628], [365, -712], [325, -803], [298, -899], [282, -997], [270, -1096], [257, -1195], [245, -1294], [234, -1393], [222, -1492], [210, -1591], [198, -1690], [185, -1789], [168, -1887], [132, -1980], [66, -2054], [-22, -2098], [-119, -2121], [-218, -2131], [-318, -2134], [-418, -2131], [-517, -2123], [-614, -2101], [-684, -2062], [-731, -1996], [-747, -1910]];
+export const curve = (pts: readonly P[], n: number) => new THREE.SplineCurve(pts.map(p => new THREE.Vector2(...p))).getSpacedPoints(n).map(p => [p.x, p.y] as P);
+/** The outside of the rim from its right front end round the tail to the left one. */
+export const NOSE = 406, RIM: P[] = [[RIGHT, NOSE], [RIGHT, 0], ...curve(BEND, 150), [LEFT, -900], [LEFT, NOSE]], EDGE = [LEFT, RIGHT] as const;
 /** The same line moved inwards by d. */
 export const inset = (d: number, line = RIM): P[] => line.map((p, i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] + (b[1] - a[1]) / l * d, p[1] - (b[0] - a[0]) / l * d]; });
 /** A band that follows the rim, between two distances inwards from it. */
-export const band = (d0: number, d1: number, y0: number, y1: number, bevel = 0) => plan([...inset(d0), ...inset(d1).reverse()], y0, y1, { bevel });
-export const TOP = 292, BOTTOM = -62, SKIN = 46;
+export const band = (d0: number, d1: number, y0: number, y1: number, bevel = 0, line = RIM) => plan([...inset(d0, line), ...inset(d1, line).reverse()], y0, y1, { bevel });
+/** Top and bottom of the rim, the underside of the keybed, and the thickness of the rim. */
+export const TOP = 342, BOTTOM = 36, BED = -40, SKIN = 37;
