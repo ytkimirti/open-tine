@@ -55,9 +55,13 @@ def joined(R,c,T0,T1):
     for (a,b),(lo,hi,l,r,_) in zip(zip(c,c[1:]),R):
         i=int(round((lo-T0)*60)); k=slice(i,i+len(l)); tt=t[k]; s=lambda x:np.clip(x,0,1)**2*(3-2*np.clip(x,0,1)); u=(1. if a==T0 else s((tt-a+.35)/.7))*(1. if b==T1 else 1-s((tt-b+.35)/.7)); q[0][k]+=l*np.reshape(u,(-1,1)); q[1][k]+=r*np.reshape(u,(-1,1)); w[k]+=u
     return [x/w[:,None] for x in q]
+def notes(n,a=0.,b=1e9):
+    """A take's notes with their fingers, choices made by hand put in, let go early where the hand has to leap."""
+    d=json.load(open(TAKES+n+'.json')); N=json.load(open(f'out/{n}.fing.json')); fix=json.load(open(Path(__file__).with_name('fixes.json'))).get(n,{})
+    for i,(h,f) in fix.items(): N[int(i)].update(hand=h,finger=f)
+    N=[x for x in N if a<=x['on']<=b-.3 and x['hand']>=0]; k=leaps(N,[(e[0]/1000,e[3]) for e in d['ev'] if e[1]==2]); print('let go early before leaps',k); return N,d
 if __name__=='__main__':
     from move import touches; from audit import audit; from pack import pack
-    n=sys.argv[1]; W=int(sys.argv[2]) if len(sys.argv)>2 else 8; d=json.load(open(TAKES+n+'.json')); a=float(sys.argv[3]) if len(sys.argv)>3 else 0.; b=float(sys.argv[4]) if len(sys.argv)>4 else np.ceil(d['length'])
-    N=[x for x in json.load(open(f'out/{n}.fing.json')) if a<=x['on']<=b-.3]; print('let go early before leaps',leaps(N,[(e[0]/1000,e[3]) for e in d['ev'] if e[1]==2])); t=time.time(); q,T,parts=whole(N,a,b,W,style=styles(N,b) if '--plain' not in sys.argv else None); print(n,'solved in',round(time.time()-t),'s',parts,'parts'); np.savez(f'out/{n}.whole.npz',qL=q[0],qR=q[1],t0=a); json.dump(T,open(f'out/{n}.whole.json','w'))
+    n=sys.argv[1]; W=int(sys.argv[2]) if len(sys.argv)>2 else 8; a=float(sys.argv[3]) if len(sys.argv)>3 else 0.; b=float(sys.argv[4]) if len(sys.argv)>4 else float(np.ceil(json.load(open(TAKES+n+'.json'))['length'])); N,d=notes(n,a,b); t=time.time(); q,T,parts=whole(N,a,b,W,style=styles(N,b)); print(n,'solved in',round(time.time()-t),'s',parts,'parts'); np.savez(f'out/{n}.whole.npz',qL=q[0],qR=q[1],t0=a); json.dump(T,open(f'out/{n}.whole.json','w'))
     for h in (0,1): print('LR'[h]); audit([x for x in T if x['hand']==h],q[h],h==1,a)
     k=int(round(a*60)); q=[np.concatenate([np.repeat(x[:1],k,0),x]) for x in q]; print(pack(TAKES+n+'.hands',q,T))
