@@ -7,7 +7,7 @@ import * as G from './parts.ts';
 import { K, Y, Z, slot, PIVOT, HALF, root, tip } from './parts.ts';
 import type { Motion } from './motion.ts'; import { extruded, felt as woollen, ply, wood } from './materials.ts'; import { hollow, sunk } from './hollow.ts'; import { armWidth, shelf, solids, strap as strapAt, type Part } from './solo.ts';
 
-export type Pose = { press: Float32Array; hammer: Float32Array; damp: Float32Array; glow: Float32Array; pedal: number; motion: Motion; /** How far the solo key's hammer tip is squeezed, world units. */ squash?: number; /** The hammer's height is already the real one, not the player's 0 to 1. */ exact?: boolean };
+export type Pose = { press: Float32Array; hammer: Float32Array; damp: Float32Array; glow: Float32Array; pedal: number; motion: Motion; /** How far the solo key's hammer tip is squeezed, world units. */ squash?: number; /** The hammer's height is already the real one, not the player's 0 to 1. */ exact?: boolean; /** How much a key that goes down takes on the colour of its zone, 1 if not given. */ dye?: number };
 export const FINISHES = { smoke: 'Smoked acrylic', black: 'Black vinyl', champagne: 'Champagne sparkle', red: 'Red sparkle', blue: 'Blue sparkle', green: 'Green sparkle' } as const;
 export type Finish = keyof typeof FINISHES;
 const SPARK: Record<string, [number, number]> = { champagne: [0xb8955a, 0xffe6a8], red: [0x8e1220, 0xff8a7a], blue: [0x123a78, 0x9cc8ff], green: [0x0f5a48, 0xa6ffd8] };
@@ -245,7 +245,7 @@ export function build() {
       // The mounting springs stretch and shorten between the bar and the rail.
       for (let j = 0; j < 2; j++) { const u = lean(atMount[i][j]); put(springs, i + j * KEYS, slot(i), Y(G.COIL_Y) + u / 2, Z(root(i) + G.MOUNTS[j]), 0, 1, Math.max(0.3, 1 + u / G.COIL), 1); }
       caps[i].visible = solo < 0 || solo === i;
-      const mt = caps[i].material as THREE.MeshStandardMaterial; mt.emissiveIntensity = p.press[i] * (solo >= 0 ? 0 : G.isBlack(i) ? 0.5 : 0.16); mt.color.copy(G.isBlack(i) ? mat.ebony.color : mat.ivory.color); if (solo < 0) mt.color.lerp(col.copy(zoneColor[zoneOf(i + LOW)]).multiplyScalar(0.62), p.press[i] * 0.94);
+      const mt = caps[i].material as THREE.MeshStandardMaterial; const dye = p.press[i] * (p.dye ?? 1); mt.emissiveIntensity = dye * (solo >= 0 ? 0 : G.isBlack(i) ? 0.5 : 0.16); mt.color.copy(G.isBlack(i) ? mat.ebony.color : mat.ivory.color); if (solo < 0) mt.color.lerp(col.copy(zoneColor[zoneOf(i + LOW)]).multiplyScalar(0.62), dye * 0.94);
       if (solo < 0 || solo === i) winding.setColorAt(spot(winding, i), col.set(0xb8622e).lerp(zoneColor[zoneOf(i + LOW)], Math.min(0.8, p.glow[i])).multiplyScalar(1 + p.glow[i] * 1.6));
     }
     for (const m of [pedestal, pedFelt, hammer, tipM, arm, felt, strap, spring, springs]) m.instanceMatrix.needsUpdate = true;

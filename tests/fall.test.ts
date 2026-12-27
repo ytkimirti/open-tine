@@ -1,5 +1,5 @@
 // The falling notes: over their own keys, and down exactly when the key is struck.
-import { describe, expect, test } from 'bun:test'; import * as THREE from 'three'; import { KEYS, LOW } from '../src/audio/engine.ts'; import { AHEAD, SPEED, height, landing, notesOf, seen } from '../src/scene/fall.ts'; import { FLIGHT, along, flight, steps } from '../src/scene/flight.ts';
+import { describe, expect, test } from 'bun:test'; import * as THREE from 'three'; import { KEYS, LOW, type Ev } from '../src/audio/engine.ts'; import { AHEAD, Fall, HOVER, SPEED, height, landing, notesOf, seen, yieldTo } from '../src/scene/fall.ts'; import { Hands, Skeleton, balls, pose, unpack } from '../src/scene/hands.ts'; import { readdirSync } from 'node:fs'; import { FLIGHT, along, flight, steps } from '../src/scene/flight.ts';
 import * as tine from '../src/scene/parts.ts'; import * as grand from '../src/string/parts.ts';
 const on = (t: number, key: number, v = 0.5) => ({ t, kind: 1 as const, key, v }), off = (t: number, key: number) => ({ t, kind: 0 as const, key, v: 0 });
 describe('falling notes', () => {
@@ -10,6 +10,31 @@ describe('falling notes', () => {
   test('each is over the key that plays it, and on its top', () => {
     for (const [G, n] of [[tine, KEYS], [grand, 88]] as const) for (let i = 0; i < n; i++) { const g = G.keyTop(i), l = landing(g, G.isBlack(i)), b = g.boundingBox!; expect(l.w).toBeCloseTo(b.max.x - b.min.x, 6); expect(l.at.x).toBeCloseTo((b.min.x + b.max.x) / 2, 6); expect(l.at.z).toBeLessThan(b.max.z); expect(l.at.z).toBeGreaterThan(b.min.z); expect(b.max.y - l.at.y).toBeLessThan((b.max.y - b.min.y) * 0.4); }
   });
+});
+/** The keys of the tine piano as they stand, a way to press them, and the rods over them. */
+function stand() {
+  const { PIVOT, REST, DIP, Y, Z, slot, isBlack } = tine, keys = Array.from({ length: KEYS }, (_, i) => { const m = new THREE.Mesh(tine.keyTop(i)); m.position.set(slot(i), Y(PIVOT.key[1]), Z(PIVOT.key[0])); m.rotation.x = REST; m.updateMatrixWorld(); return m; }), hands = new Hands(); hands.place(keys as unknown as THREE.Mesh[], isBlack);
+  const fall = new Fall(keys, isBlack), press = (i: number, v: number) => { keys[i].rotation.x = REST + DIP * v; keys[i].updateMatrixWorld(); }; fall.stand(hands.spot(0, 50, 421)[2]); return { keys, hands, fall, press };
+}
+const eye = new THREE.Vector3(-14, 10, 20), playing = (ev: Ev[]) => ({ playing: true, events: ev, position: 0 });
+describe('rods', () => {
+  test('making way never turns a rod over and leaves what is high up alone', () => { for (const over of [0, 0.1, 0.5, 1.2]) { let was = -1; for (let h = 0; h < 7; h += 0.05) { const y = yieldTo(h, over); expect(y).toBeGreaterThan(was); was = y; } expect(yieldTo(0, over)).toBeCloseTo(over, 9); expect(yieldTo(7, over) - 7).toBeLessThan(0.05); } });
+  test('no rod touches a key or another rod, with hands or without, or on the way between', () => {
+    const { keys, fall, press } = stand(), p = playing(Array.from({ length: KEYS }, (_, i) => [on(1, i + LOW), { ...off(2, i + LOW) }]).flat()), tri = keys.map(k => { const g = k.geometry.index ? k.geometry.toNonIndexed() : k.geometry; return g.attributes.position; }), a = new THREE.Vector3(), t = new THREE.Triangle(), q = new THREE.Vector3(), c = new THREE.Vector3(); fall.of = p as never; fall.update(9, 0, eye);
+    let near = 1; for (const back of [0, 0.06, 0.12, 0.2, 0.3, 0.5, 0.75, 1]) for (const down of [0, 1]) { keys.forEach((_, i) => press(i, i % 2 ? down : 0)); fall.back = back; p.position = 1.2; fall.update(0.1, 0, eye); expect(fall.rods.length).toBe(KEYS);
+      const l = [...fall.rods].sort((m, n) => m.i - n.i); for (let i = 1; i < l.length; i++) expect(Math.hypot(l[i].x - l[i - 1].x, l[i].z - l[i - 1].z)).toBeGreaterThan(l[i].r + l[i - 1].r);
+      for (const r of l) for (let k = Math.max(0, r.i - 2); k <= Math.min(KEYS - 1, r.i + 2); k++) for (let n = 0; n < tri[k].count; n += 3) { t.a.fromBufferAttribute(tri[k], n).applyMatrix4(keys[k].matrixWorld); t.b.fromBufferAttribute(tri[k], n + 1).applyMatrix4(keys[k].matrixWorld); t.c.fromBufferAttribute(tri[k], n + 2).applyMatrix4(keys[k].matrixWorld); for (let y = r.low + r.r; y < r.low + 0.4; y += r.r / 2) { t.closestPointToPoint(c.set(r.x, y, r.z), q); near = Math.min(near, a.subVectors(c, q).length() - r.r); } } }
+    expect(near).toBeGreaterThan(HOVER * 0.5);
+  });
+  test('no rod goes through a finger in any piece', async () => {
+    const top = `${import.meta.dir}/../static/hands/`, body = await Bun.file(top + 'hand.json').json(), bin = await Bun.file(top + 'hand.bin').arrayBuffer(), n = body.verts, at = Float32Array.from(new Int16Array(bin, 0, n * 3), x => x * 0.008); let o = n * 9; o += o % 2; o += n * 4; const bone = new Uint8Array(bin, o, n * 4), part = new Uint8Array(bin, o + n * 4, n * 4), { fall, hands } = stand(), u = hands.group.scale.x;
+    const sk = [new Skeleton(body), new Skeleton(body)], q = new Float32Array(64), v = new THREE.Vector3(), w = new THREE.Vector3(), own = hands as unknown as { sk: Skeleton[]; balls: unknown; ball(s: number): void }; own.sk = sk; own.balls = balls(body); hands.group.visible = true; hands.shown = 1; fall.over = (x, z, r) => hands.over(x, z, r); fall.back = 1;
+    let through = 0, met = 0, worst = 1; for (const f of readdirSync(top).filter(f => f.endsWith('.tine.hands'))) { const tr = await unpack(await Bun.file(top + f).arrayBuffer()), ev: Ev[] = tr.touches.flatMap(k => [on(k.b, k.i + 21), off(k.e, k.i + 21)]).sort((a, b) => a.t - b.t), p = playing(ev), T = tr.frames / tr.fps; fall.of = p as never; fall.update(9, 0, eye);
+      for (let t = 0.2; t < T; t += Math.max(0.2, T / 400)) { p.position = t; for (const s of [0, 1] as const) { pose(tr, s, t, q); sk[s].set(q); own.ball(s); } fall.update(0.1, 0, eye); const low = fall.rods.filter(r => r.low < fall.level + 1.2);
+        for (const s of [0, 1]) for (let i = 0; i < n; i += 3) { if (at[i * 3 + 2] > 40) continue; const M = sk[s].M; v.set(0, 0, 0); for (let k = 0; k < 4; k++) { const g = part[i * 4 + k]; if (g) v.addScaledVector(w.set(at[i * 3], at[i * 3 + 1], at[i * 3 + 2]).applyMatrix4(M[bone[i * 4 + k]]), g / 255); } if (v.z > 440) continue; if (s) v.x = -v.x; v.applyMatrix4(hands.group.matrixWorld);
+          for (const r of low) { const d = Math.hypot(v.x - r.x, v.z - r.z); if (d > r.r * 2) continue; met++; const y = Math.min(Math.max(v.y, r.low + r.r), Math.max(r.low + r.r, r.high - r.r)), gap = Math.hypot(d, v.y - y) - r.r; worst = Math.min(worst, gap / u); if (gap < 0) through++; } } } }
+    expect(met).toBeGreaterThan(100); expect(through).toBe(0); expect(worst).toBeGreaterThan(0.5);
+  }, 90000);
 });
 describe('taking the piano apart', () => {
   test('starts whole, ends with one key, and is the same film backwards', () => { expect(flight(0)).toEqual({ grow: 0, open: 0, away: 0, light: 0, notes: 1 }); expect(flight(1)).toEqual({ grow: 1, open: 1, away: 1, light: 1, notes: 0 }); for (let t = 0; t <= 1; t += 0.1) steps(t, 1).forEach((v, k) => expect(v).toBeCloseTo(1 - steps(1 - t, -1)[k], 9)); });
