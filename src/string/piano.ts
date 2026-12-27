@@ -3,7 +3,7 @@ import * as THREE from 'three'; import { KEYS, LOW, MODES, BASS, strings, zoneOf
 import { DAMPED, EDGE, FALL, FLOOR, K, SPACE, TOP, X, Y, Z, count, far, isBlack, keyBody, keyTop, merge, near, slot, soften, thick } from './parts.ts';
 import { PIN, damper, flanges, frameOf, lift, rails, solids, shared, type Finish as Stuff, type Part, type Rides } from './solo.ts'; import * as C from './case.ts'; import { inlay } from './letters.ts'; import { around, lacquer, lay, type Around, type Way } from './lacquer.ts'; import { ends as tails, plate } from './plate.ts'; import { hollow, sunk } from '../scene/hollow.ts';
 
-export type Pose = { press: Float32Array; hammer: Float32Array; damp: Float32Array; glow: Float32Array; pedal: number; motion: Motion; squash?: number; exact?: boolean };
+export type Pose = { press: Float32Array; hammer: Float32Array; damp: Float32Array; glow: Float32Array; pedal: number; motion: Motion; squash?: number; exact?: boolean; dye?: number };
 export const FINISHES = { ebony: 'Satin ebony', black: 'Polished ebony', walnut: 'Walnut', cream: 'Cream lacquer', tomato: 'Tomato lacquer', teal: 'Teal lacquer' } as const;
 export type Finish = keyof typeof FINISHES;
 /** Colour, roughness, how much clear coat and how rough, and whether it is rubbed to satin. */
@@ -103,7 +103,7 @@ export function build() {
         if (i === solo) for (const o of lone) { o.mesh.matrix.makeTranslation(x, 0, 0).multiply(frameOf(o.on, press, h, damp)); if (p.squash && o.name === 'Hammer felt') { const [z, y] = [-PIN.hammer[0] * K, (176 - PIN.hammer[1]) * K]; o.mesh.matrix.multiply(HOLD.makeTranslation(0, y, z)).multiply(HOLD.makeScale(1, 1 - p.squash / (34 * K), 1)).multiply(HOLD.makeTranslation(0, -y, -z)); } o.mesh.matrixWorldNeedsUpdate = true; }
       }
       const k = v.scale[i], g = p.glow[i]; uGlow.value[i] = g; for (let m = 0, o = i * MODES * 4; m < MODES; m++, o += 4) { T[o] = v.mean(i, m) * k; T[o + 1] = v.smear(i, m) * k; } if (g > 0.003) moving = true;
-      const mt = caps[i].material as THREE.MeshStandardMaterial, bl = isBlack(i); mt.emissiveIntensity = press * (solo >= 0 ? 0 : bl ? 0.5 : 0.16); mt.color.copy(base[bl ? 0 : 1]); if (solo < 0) mt.color.lerp(white.copy(zoneColor[zoneOf(i + LOW)]).multiplyScalar(0.62), press * 0.94); if (solo < 0 && down[i] !== press) { down[i] = press; tops.setColorAt(i, hue4.set(mt.color.r, mt.color.g, mt.color.b, press)); }
+      const mt = caps[i].material as THREE.MeshStandardMaterial, bl = isBlack(i); const dye = press * (p.dye ?? 1); mt.emissiveIntensity = dye * (solo >= 0 ? 0 : bl ? 0.5 : 0.16); mt.color.copy(base[bl ? 0 : 1]); if (solo < 0) mt.color.lerp(white.copy(zoneColor[zoneOf(i + LOW)]).multiplyScalar(0.62), dye * 0.94); if (solo < 0 && down[i] !== dye) { down[i] = dye; tops.setColorAt(i, hue4.set(mt.color.r, mt.color.g, mt.color.b, dye)); }
     }
     table.needsUpdate = true; if (solo < 0) round.keys(i => (caps[i].material as THREE.MeshStandardMaterial).color, i => p.press[i]); pedals[2].rotation.x = p.pedal * 0.1; dirty = false; return moving;
   }

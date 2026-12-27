@@ -13,7 +13,7 @@ let view = 'piano', index = 0, toastTimer = 0;
 // Hands play every piece, as worked out for this keyboard (tools/hands).
 const hands = new Hands(document.documentElement.dataset.v ?? ''); stage.scene.add(hands.group); hands.want = localStorage.getItem('hands') !== 'off'; p.hands = hands;
 stage.piano.pose({ press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow, pedal: 0, motion: p.motion }, 0); hands.place(stage.piano.caps, isBlack);
-stage.fall.line = hands.spot(0, 50, 421)[2]; VIEWS.hands = { name: 'Hands', p: hands.spot(17, 801, 1306), t: hands.spot(0, 51, 418), tall: hands.spot(17, 991, 944), ...(STRING ? { lift: 1 } : {}) };
+stage.piano.layout(0, 0, 0); stage.fall.stand(hands.spot(0, 50, 421)[2]); stage.fall.of = p; stage.fall.over = (x, z, r) => hands.over(x, z, r); stage.fall.shine(stage.piano.all, stage.piano.deep, hands.skin); VIEWS.hands = { name: 'Hands', p: hands.spot(17, 801, 1306), t: hands.spot(0, 51, 418), tall: hands.spot(17, 991, 944), ...(STRING ? { lift: 1 } : {}) };
 // And the man they belong to, on a bench at this piano, his right foot at its pedal.
 const man = new Pianist(hands, document.documentElement.dataset.v ?? ''); stage.scene.add(man.group); man.want = localStorage.getItem('pianist') !== 'off'; man.place(stage.piano.floor, STRING ? [58, 302, 71, 61] : REED ? [-50, 512, 38, 28] : [90, 462, 24, 15]);
 { VIEWS.bill = { name: 'Bill Evans', p: STRING ? man.spot(1180, 640, 300) : man.spot(-1330, 470, 250), t: man.spot(0, 170, 640), tall: STRING ? man.spot(1330, 900, 230) : man.spot(-1500, 560, 60), fov: 34, ...(STRING ? { lift: 1 } : {}) }; }
@@ -160,10 +160,10 @@ action.onchange = facts; $('strike').onclick = () => action.strike(); $('slow').
 const still = q.has('still');
 new ResizeObserver(() => stage.resize()).observe(stage.canvas); let last = performance.now();
 function frame(now: number) {
-  if (!still) requestAnimationFrame(frame); const dt = still ? Math.min(0.5, (now - last) / 1000) : Math.min(0.1, (now - last) / 1000); last = now; p.update(dt); stage.zones = p.zones; action.update(dt); stage.fall.back = hands.shown; if (stage.fall.update(dt, p, body.classList.contains('day'), stage.camera.position)) stage.wake(0.1);
+  if (!still) requestAnimationFrame(frame); const dt = still ? Math.min(0.5, (now - last) / 1000) : Math.min(0.1, (now - last) / 1000); last = now; p.update(dt); stage.zones = p.zones; action.update(dt);
   if (man.update(dt, p.position, p.pedal, stage.lights, stage.camera.position, stage.controls.target)) stage.reshadow();
-  if (hands.update(dt, p.position, stage.apart ? 0 : Math.max(0, 1 - stage.shape[0] * 12))) stage.reshadow();
-  stage.frame(dt, { press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow, pedal: p.pedal, motion: p.motion }, action.pose); pickup.draw(dt, action.pose.motion, !action.slow); if (view !== 'piano') { action.drawLabels(); action.drawGraph(); if (action.playing) facts(); }
+  if (hands.update(dt, p.position, stage.apart ? 0 : Math.max(0, 1 - stage.shape[0] * 12))) stage.reshadow(); stage.fall.back = hands.shown;
+  stage.frame(dt, { press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow, pedal: p.pedal, motion: p.motion, dye: stage.fall.dye }, action.pose); pickup.draw(dt, action.pose.motion, !action.slow); if (view !== 'piano') { action.drawLabels(); action.drawGraph(); if (action.playing) facts(); }
   if (!seeking) { const t = p.position; slide('seek', p.length ? t / p.length * 1000 : 0); $('now').textContent = clock(t); }
 }
 // The single key is built once the page has come to rest, or when it is first asked for.
