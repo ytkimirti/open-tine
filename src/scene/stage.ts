@@ -150,6 +150,9 @@ export class Stage {
   jump(name: string) { this.view = name; const v = this.target(name); this.camera.position.copy(v.p); this.controls?.target.copy(v.t); this.camera.fov = v.f; this.shape = v.l; this.camera.lookAt(v.t); this.camera.updateProjectionMatrix(); this.wake(); }
   /** To one of the cameras. From a single key, the piano comes together on the way. */
   go(name: string, d = 1.9) { this.view = name; this.untouched = true; const v = this.target(name), back = this.apart > 0; this.goal = 0; this.glide(v.p, v.t, v.f, v.l, back ? Math.max(1.2, this.apart * FLIGHT) : d, back ? -1 : undefined); }
+  /** Where the camera is, to come back to later: one of the cameras, or wherever it was moved to by hand. */
+  get spot() { return { view: this.view, untouched: this.untouched, p: this.camera.position.clone(), t: this.controls.target.clone(), f: this.camera.fov, l: [...this.shape] }; }
+  restore(s: Stage['spot']) { if (s.untouched) return this.go(s.view); this.view = s.view; this.untouched = false; this.glide(s.p, s.t, s.f, s.l, 1.9); }
   /** Bring out key i. The camera is sent along with `focus`. */
   open(i: number) { if (this.one.solo !== i) this.one.setSolo(i); this.goal = 1; this.reshadow(); }
   private glide(p: THREE.Vector3, t: THREE.Vector3, f: number, l: number[], d: number, way?: number) { this.move = { a: this.camera.position.clone(), b: p, ta: this.controls.target.clone(), tb: t, fa: this.camera.fov, fb: f, la: [...this.shape], lb: l, t: 0, d, way }; this.wake(d + 1); }

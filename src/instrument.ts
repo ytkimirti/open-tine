@@ -17,6 +17,8 @@ export function* make(at: Room, ctx: AudioContext | null, stamp: string) {
   // And the man they belong to, on a bench at this piano, his right foot at its pedal.
   const man = new Pianist(hands, stamp); stage.scene.add(man.group); man.place(stage.piano.floor, STRING ? [58, 302, 71, 61] : REED ? [-50, 512, 38, 28] : [90, 462, 24, 15]);
   VIEWS.bill = { name: 'Bill Evans', p: STRING ? man.spot(1180, 640, 300) : man.spot(-1330, 470, 250), t: man.spot(0, 170, 640), tall: STRING ? man.spot(1330, 900, 230) : man.spot(-1500, 560, 60), fov: 34, ...(STRING ? { lift: 1 } : {}) };
+  // The keys from above and a little in front, to see which ones are played, and the works with the lid out of the way.
+  const far = 480 + 12.8 * KEYS, tilt = 59 * Math.PI / 180; VIEWS.top = { name: 'Top view', p: hands.spot(0, 50 + far * Math.sin(tilt), 385 + far * Math.cos(tilt)), t: hands.spot(0, 50, 385) }; VIEWS.inside = VIEWS[STRING ? 'bent' : REED ? 'reeds' : 'harp'];
   if (!new URLSearchParams(location.search).has('still')) hands.prepare = man.prepare = o => stage.ready(o);
   return { p, stage, pickup, action, hands, man, at, /** The middle of the keys' front edge, and the size of a millimetre there. */ edge: { p: [...hands.spot(0, 50, 554)], u: hands.group.scale.x }, /** The id of the record it is tuned to, or nothing. */ tuned: '', /** Its sound was changed by hand, or belongs to a project in a music program. */ mine: false, preset: '', tap: -1, finish: Object.keys(FINISHES)[0] };
 }
