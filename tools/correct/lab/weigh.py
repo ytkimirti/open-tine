@@ -1,0 +1,20 @@
+"""Evidence for or against single notes: what the transcriber thought, what is around the note, and how much better the recording is explained with it than without."""
+import numpy as np, hear; from hear import *
+G=np.arange(-18,13,3.); NAMES='key vel dur std aug best gain0 gainb per open openw rmean r1 r2 r3 x1 x2 x3 late flux fluxe fluxmax fluxup fluxdn since until ring chord lag o12 o19 o24 u12 s12 s19 s24 top dtop dense same loss level rank stdup augup'.split()
+def fl2(o,f,t): # rise of energy at given frequencies around a moment, dB
+    b=np.round(f*N2/SR).astype(int); ok=(b>1)&(b<o.S2.shape[1]-2); b=np.where(ok,b,2); q=lambda u:np.clip((np.asarray(u)*SR/H2).round().astype(int),0,len(o.S2)-1); a=q(t+np.array([-.045,-.035,-.025])); z=q(t+np.array([.012,.02,.03,.04])); P=lambda i:o.S2[i[:,None],b]+o.S2[i[:,None],b+1]*.7+o.S2[i[:,None],b-1]*.7
+    return np.where(ok,10*np.log10((P(z).max(0)+1e-11)/(P(a).mean(0)+1e-11)),0.)
+def weigh(o,cands,notes,own=False):
+    """cands: [key, blow, damper down, strength, score, other score]; notes: the present ones (same first four). own: the candidates are among the notes, so judge them against the picture without them"""
+    S=o.S; M=o.M; sm=lambda Z:Z; nt=np.array([n[1] for n in notes]); nk=np.array([n[0] for n in notes]); ne=np.array([n[2] for n in notes]); nv=np.array([n[3] for n in notes]); od=np.argsort(nt); nt,nk,ne,nv=nt[od],nk[od],ne[od],nv[od]; ct=np.array([c[1] for c in cands]); cs=np.array([max(c[4],c[5]) for c in cands]); ck=np.array([c[0] for c in cands]); lp=10*np.log10(S.sum(1)+1e-12); X=np.zeros((len(cands),len(NAMES)),np.float32); med=np.quantile(lp,.9)
+    corder=np.argsort(ct); cts=ct[corder]
+    for q,c in enumerate(cands):
+        k,t,e,v,s0,s1=c[:6]; I,g3=o.tracks([(k,t,min(e,t+.6) if e>t+.6 else e,64)],span=.6)
+        if not len(I[0]): continue
+        E=o.eval(I,k,v); nj=len(np.unique(I[1])); nf=len(I[1])//nj; fr=I[2][:nf]; b0=I[3][::nf]; B=b0[:,None]+np.arange(-1,2); Ob=S[fr][:,B].sum(-1).T+1e-12; Mb=M[fr][:,B].sum(-1).T+1e-12; D=(E.reshape(nj,nf)*g3.sum(1).reshape(nj,nf)); U=np.maximum(Mb-D,Mb*.02) if own else Mb
+        tau=I[4][:nf]; w=np.clip(np.log(np.maximum(np.maximum(Ob,U+D)/o.env[fr],1e-9))/2.3/1.+4.5,0,3)/3; w=w*np.clip(D/(U+D)*3,0,1); rho=lambda r:np.sqrt(r*r+.09)-.3; lo=np.log(Ob); base=rho(lo-np.log(U)+.25); gg=np.array([(w*(base-rho(lo-np.log(U+D*10**(z/10))+.25))).sum() for z in G]); b=int(gg.argmax()); wa=w.sum()+1e-6; early=(tau>.0)&(tau<.25); R=lo-np.log(U); Xp=np.log((U+D)/U)
+        if not early.any(): early[:]=True
+        f=o.fq[k-21][I[1][::nf]]; F=fl2(o,f[:10],t); DD=D[:10].max(1)/(U[:10].mean(1)+1e-12); wf=np.clip(DD,0,1)*(f[:10]>60); up,dn=fl2(o,f[:4]*2**(1/12),t),fl2(o,f[:4]*2**(-1/12),t); mr=lambda Z,j:float(Z[j,early].mean()) if j<nj else 0.
+        i0,i1=np.searchsorted(nt,[t-.045,t+.045]); near=[i for i in range(i0,i1) if not(own and nk[i]==k and abs(nt[i]-t)<1e-3)]; sk=np.where(nk==k)[0]; sk=sk[np.abs(nt[sk]-t)>1e-3] if own else sk; pr=sk[nt[sk]<t]; nx=sk[nt[sk]>=t]; j0,j1=np.searchsorted(nt,[t-.5,t+.5]); snd=lambda h:float(((nk[max(0,i0-60):i1]==k-h)&(ne[max(0,i0-60):i1]>t+.03)).any()); on=lambda h:float(any(nk[i]==k-h for i in near)); c0,c1=np.searchsorted(cts,[t-.05,t+.05]); riv=cs[corder[c0:c1]]; fi=min(int(t*SR/HOP),len(lp)-1)
+        X[q]=[k,v,min(e-t,3),s0,s1,G[b],gg[np.where(G==0)[0][0]],gg[b],gg[b]/wa,(D>.5*U)[:,early].any(1).sum(),wa,(R[:,early]*w[:,early]).sum()/(w[:,early].sum()+1e-6),mr(R,0),mr(R,1),mr(R,2),mr(Xp,0),mr(Xp,1),mr(Xp,2),(R[:,~early]*w[:,~early]).sum()/(w[:,~early].sum()+1e-6) if (~early).any() else 0,(F*wf).sum()/(wf.sum()+1e-3),wf.sum(),F[:6].max() if len(F) else 0,up.mean() if len(up) else 0,dn.mean() if len(dn) else 0,min(t-nt[pr].max(),9) if len(pr) else 9,min(nt[nx].min()-t,9) if len(nx) else 9,float(len(pr) and ne[pr[-1]]>t+.02),len(near),min([abs(nt[i]-t) for i in near] or [.1]),on(12),on(19),on(24),on(-12),snd(12),snd(19),snd(24),max([nv[i] for i in near] or [0]),v-max([nv[i] for i in near] or [v]),j1-j0,((nk[j0:j1]==k).sum()),o.loss,lp[fi]-med,(riv>max(s0,s1)).sum(),max(s0-0,-12),max(s1,-12)]
+    return X
