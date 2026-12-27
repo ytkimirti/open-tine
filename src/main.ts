@@ -52,12 +52,12 @@ const PAINT: Record<Kind, Record<string, string>> = { tine: { smoke: 'linear-gra
 const button = (text: string, onclick: () => void) => { const b = document.createElement('button'); b.textContent = text; b.onclick = onclick; return b; }, only = (box: string, on: (b: HTMLElement) => boolean) => $(box).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(on(b))));
 function camera(name: string) { if (view === 'piano') stage.go(name); else { stage.view = name; go('piano'); } slide('explode', name === 'exploded' ? 100 : 0); }
 /** The two buttons for reading a song, the keys from above and the roll: a second press goes back to where the camera was. */
-let before: { n: Piano; spot: Piano['stage']['spot'] } | null = null; const special = (v?: string) => v === 'top' || v === 'learn', turn = (to: 'top' | 'learn') => {
+let before: { n: Piano; spot: Piano['stage']['spot'] } | null = null; const special = (v?: string) => v === 'top' || v === 'learn' || v === 'film', turn = (to: 'top' | 'learn' | 'film') => {
   if (aim() !== to) { if (!special(aim())) before = view === 'piano' ? { n: now, spot: stage.spot } : null; return camera(to); }
   const b = before; before = null; if (b?.n === now) stage.restore(b.spot); else camera(b?.spot.untouched && b.spot.view in VIEWS && !special(b.spot.view) ? b.spot.view : 'hero'); slide('explode', (b?.n === now ? b.spot.l[0] : 0) * 100);
-}, topView = () => turn('top'); $('topView').onclick = topView; $('learn').onclick = () => turn('learn'); $('learn').hidden = hosted;
+}, topView = () => turn('top'), cinema = () => turn('film'); $('topView').onclick = topView; $('learn').onclick = () => turn('learn'); $('learn').hidden = hosted; $('cinema').onclick = cinema;
 /** The camera in use, or nothing once it was moved by hand. */
-const aim = () => view === 'piano' && stage.untouched ? stage.view : ''; let aimed: string | null = null; const showAim = () => { const a = aim(); if (a === aimed) return; aimed = a; press('topView', a === 'top'); press('learn', a === 'learn'); for (const box of ['cameras', 'closeups']) only(box, b => b.dataset.camera === a); };
+const aim = () => view === 'piano' && stage.untouched ? stage.view : ''; let aimed: string | null = null; const showAim = () => { const a = aim(); if (a === aimed) return; aimed = a; press('topView', a === 'top'); press('learn', a === 'learn'); press('cinema', a === 'film'); body.classList.toggle('cinema', a === 'film'); for (const box of ['cameras', 'closeups']) only(box, b => b.dataset.camera === a); };
 /** The few worth a button. The others are still there for a link: ?camera= and a name from VIEWS. */
 const CAMERAS = { hero: 'Whole', hands: 'Hands', inside: 'Inside', bill: 'Pianist' };
 /** The cameras and covers this piano has. */
@@ -99,7 +99,7 @@ window.addEventListener('pointerdown', e => { const o = opened(), t = e.target a
 let moved = performance.now(), holding = false, listened = 0; const at = [0, 0], wakeUp = () => { moved = performance.now(); body.classList.remove('idle'); };
 window.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - at[0], e.clientY - at[1]) < 3) return; at[0] = e.clientX; at[1] = e.clientY; wakeUp(); }, { capture: true }); window.addEventListener('pointerdown', () => { holding = true; wakeUp(); }, { capture: true }); for (const e of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(e, () => { holding = false; moved = performance.now(); }, { capture: true }); window.addEventListener('wheel', wakeUp, { capture: true, passive: true });
 window.addEventListener('mousedown', e => { if ((e.target as HTMLElement).closest?.('button,.knob')) e.preventDefault(); });
-const idle = (now: number) => { if (p.playing || p.heldLive.includes(1)) listened = now; const calm = !busy && now - listened < 4000 && !holding && !opened() && !$<HTMLDialogElement>('info').open; if (!calm) { if (body.classList.contains('idle')) wakeUp(); } else if (now - moved > 2600) body.classList.add('idle'); };
+const idle = (now: number) => { if (p.playing || p.heldLive.includes(1)) listened = now; const calm = !busy && now - listened < 4000 && !holding && !opened() && !$<HTMLDialogElement>('info').open; if (!calm) { if (body.classList.contains('idle')) wakeUp(); } else if (now - moved > (stage.filming ? 1300 : 2600)) body.classList.add('idle'); };
 
 // Playing by hand
 function wire(n: Piano) {
@@ -109,7 +109,7 @@ function wire(n: Piano) {
 }
 // The computer's keys, and a real piano
 const slower = $<HTMLButtonElement>('speed'), tempo = (v: number, say = false) => { p.setRate(v); for (const k of knobs) k.draw!(); slower.hidden = v === 1; slower.textContent = `${Math.round(v * 100)}%`; if (!hosted) localStorage.setItem('rate', String(v)); if (say) toast(`Speed ${slower.textContent}`, 1200); }; slower.onclick = () => tempo(1);
-shortcuts({ player: () => p, toggle: () => { wakeUp(); void toggle(); }, speed: v => tempo(v, true), escape: () => { if (!opened() && view !== 'piano') go('piano'); panel(null); }, top: topView, notes: () => { if (hosted) return; setNotes(!stage.fall.want); toast(`Falling notes ${stage.fall.want ? 'on' : 'off'}`, 1200); }, light: () => { const all = Object.keys(LOOKS); lit(all[(all.indexOf(light) + 1) % all.length]); toast(LOOKS[light].name, 1200); }, find: panel, busy: () => $<HTMLDialogElement>('info').open, log });
+shortcuts({ player: () => p, toggle: () => { wakeUp(); void toggle(); }, speed: v => tempo(v, true), escape: () => { if (!opened() && view !== 'piano') go('piano'); panel(null); }, top: topView, film: cinema, notes: () => { if (hosted) return; if (stage.filming) { stage.notes = !stage.notes; stage.wake(1); toast(`Falling notes ${stage.notes ? 'on' : 'off'}`, 1200); return; } setNotes(!stage.fall.want); toast(`Falling notes ${stage.fall.want ? 'on' : 'off'}`, 1200); }, light: () => { const all = Object.keys(LOOKS); lit(all[(all.indexOf(light) + 1) % all.length]); toast(LOOKS[light].name, 1200); }, find: panel, busy: () => $<HTMLDialogElement>('info').open, log });
 window.addEventListener('keydown', e => { if (e.code === 'Tab') wakeUp(); });
 /** Where the pedal of your own piano is. */
 let foot = 0;
@@ -284,13 +284,16 @@ async function sound(id: string) {
 function facts() { const f = action.facts(); $('labNote').textContent = f.name; $('labKey').textContent = f.name; $('labNow').textContent = `${f.now}. ${f.slow}`; $('fPeak').textContent = f.peak; $('fContact').textContent = f.contact; $('fSpeed').textContent = f.speed; $('fSwing').textContent = f.swing; }
 $('strike').onclick = () => action.strike(); $('slow').onclick = () => { const on = !action.slow; $('lab').classList.toggle('slow', on); press('slow', on); action.setSlow(on); action.look(0.6); }; $('closer').onclick = () => { action.near = !action.near; press('closer', action.near); action.look(); }; $('keyDown').onclick = () => action.set({ key: action.key - 1 }); $('keyUp').onclick = () => action.set({ key: action.key + 1 }); $<HTMLInputElement>('labTouch').oninput = e => action.set({ velocity: +(e.target as HTMLInputElement).value / 100 }); $<HTMLInputElement>('labHard').oninput = e => { p.setVoicing({ hardness: +(e.target as HTMLInputElement).value / 100 + base() }); action.set({}); for (const k of knobs) k.draw!(); };
 
+/** The name of the song, as at the start of a film: when the film begins, and when the next song does. */
+let shown = '', lasted = 0; const film = (dt: number) => { const on = stage.filming && !waiting, s = pieces[index], card = $('card'); if (!on) { if (shown) { shown = ''; card.classList.remove('on'); } return; } body.style.setProperty('--bars', `${(stage.bars * 100).toFixed(2)}%`); if (shown !== s.id) { shown = s.id; lasted = 0; card.classList.remove('on'); card.querySelector('b')!.textContent = s.title; card.querySelector('span')!.textContent = s.by; } if (lasted < 9) { lasted += dt; card.classList.toggle('on', lasted > 1.1 && lasted < 6.6); } };
+
 // Frame loop. ?still draws only when asked, for screenshots on machines without a GPU.
 let last = performance.now();
 function frame(time: number, extra = false) {
   if (!still && !extra) requestAnimationFrame(t => frame(t)); const dt = Math.max(0, Math.min(still ? 0.5 : 0.1, (time - last) / 1000)); last = time; p.update(dt); stage.zones = p.zones; action.update(dt);
-  man.bare = stage.arms; if (man.update(dt, p.position, p.pedal, stage.lights, stage.camera.position, stage.controls.target)) stage.reshadow();
+  stage.man = man.want && hands.want && man.here > 0.5 || stage.man && man.want && hands.want; stage.running = p.playing; stage.lead(dt, p.position); man.bare = stage.arms; man.posed = stage.filming; if (man.update(dt, p.position, p.pedal, stage.lights, stage.camera.position, stage.controls.target)) stage.reshadow();
   if (hands.update(dt, p.position, stage.apart ? 0 : Math.max(0, 1 - stage.shape[0] * 12))) stage.reshadow(); stage.fall.hands = hands.shown;
-  stage.frame(dt, { press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow, pedal: p.pedal, motion: p.motion, sung: stage.fall.keys(p.press) }, action.pose, p.position); pickup.draw(dt, action.pose.motion, !action.slow); if (view !== 'piano') { action.drawLabels(); action.drawGraph(); if (action.playing) facts(); }
+  stage.frame(dt, { press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow, pedal: p.pedal, motion: p.motion, sung: stage.fall.keys(p.press) }, action.pose); film(dt); pickup.draw(dt, action.pose.motion, !action.slow); if (view !== 'piano') { action.drawLabels(); action.drawGraph(); if (action.playing) facts(); }
   body.classList.add('ready'); tell(); if (!still) idle(time); if (!seeking) { const t = waiting ? 0 : p.position; slide('seek', p.length ? t / p.length * 1000 : 0); $('now').textContent = clock(t); }
 }
 /** Everything a piano needs to be drawn, made before it is first shown: its shaders, and one picture nobody sees. */

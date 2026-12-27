@@ -18,7 +18,7 @@ export function* make(at: Room, ctx: AudioContext | null, stamp: string) {
   // And the man they belong to, on a bench at this piano, his right foot at its pedal.
   const man = new Pianist(hands, stamp); stage.scene.add(man.group); man.place(stage.piano.floor, UPRIGHT ? [58, 281, 71, 61] : STRING ? [58, 302, 71, 61] : REED ? [-50, 512, 38, 28] : [90, 462, 24, 15]);
   VIEWS.bill = { name: 'Bill Evans', p: GRAND ? man.spot(1180, 640, 300) : UPRIGHT ? man.spot(-1330, 520, 430) : man.spot(-1330, 470, 250), t: man.spot(0, 170, 640), tall: GRAND ? man.spot(1330, 900, 230) : UPRIGHT ? man.spot(-1500, 620, 330) : man.spot(-1500, 560, 60), fov: 34, ...(GRAND ? { lift: 1 } : {}) };
-  stage.meet(hands); stage.oncut = () => { man.bare = stage.arms; man.update(1, p.position, p.pedal, stage.lights, stage.camera.position, stage.controls.target); };
+  stage.who = man; stage.meet(hands); stage.oncut = () => { man.bare = stage.arms; man.posed = stage.filming; man.update(1, p.position, p.pedal, stage.lights, stage.camera.position, stage.controls.target); };
   // The keys from above and a little in front, to see which ones are played, and the works with the lid out of the way.
   const far = 480 + 12.8 * KEYS, tilt = 59 * Math.PI / 180; VIEWS.top = { name: 'Top view', p: hands.spot(0, 50 + far * Math.sin(tilt), 385 + far * Math.cos(tilt)), t: hands.spot(0, 50, 385) }; VIEWS.learn = { name: 'Learn', p: VIEWS.top.p, t: VIEWS.top.t }; VIEWS.inside = VIEWS[STRING ? 'bent' : REED ? 'reeds' : 'harp'];
   if (!new URLSearchParams(location.search).has('still')) hands.prepare = man.prepare = o => stage.ready(o);

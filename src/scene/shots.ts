@@ -22,12 +22,3 @@ export const along = (p: Path, k: 0 | 1 | 2 | 3, t: number) => { const a = p.x[k
 export function stand(s: Shot, p: Path | null, t: number, tall = false): { eye: [number, number, number]; look: [number, number, number] } {
   const x = p ? along(p, s.hand === undefined ? 0 : s.hand ? 2 : 1, t) : 0, far = s.hand === undefined && p ? Math.min(1.7, Math.max(1, (along(p, 3, t) + 215) / 465)) : 1, e = tall && s.tall || s.eye; return { eye: [x + e[0] * far, 50 + e[1] * (1 + (far - 1) * 0.85), 484 + e[2] * far], look: [x + s.look[0], 50 + s.look[1], 484 + s.look[2]] };
 }
-/** The cuts of a filmed performance: which shot from when on. A cut waits for a note that begins something, and never comes back to where it just was. */
-export function film(t: Track, p: Path): { at: number; shot: string; push: number }[] {
-  const end = t.frames / t.fps, on = t.touches.map(k => k.b).sort((a, b) => a - b), out: { at: number; shot: string; push: number }[] = [], rnd = (() => { let s = 1 + t.touches.length * 7919 % 2147483646; return () => (s = s * 16807 % 2147483647) / 2147483647; })(); rnd(); let at = 0, last = '', before = '';
-  while (at < end) {
-    const wide = along(p, 3, at + 3), left = along(p, 0, at + 3) < 0, side = left ? 'treble' : 'bass', pool = [side, side, left ? 'bass' : 'treble', 'eyes', 'eyes', ...(wide < 330 ? ['level'] : []), 'tips', 'left'].filter(k => k !== last && k !== before), shot = out.length ? pool[Math.floor(rnd() * pool.length)] : 'treble'; out.push({ at, shot, push: rnd() < 0.5 ? -1 : 1 }); before = last; last = shot;
-    const a = at + (shot === 'tips' || shot === 'left' ? 5 : 8), b = a + 7; let best = a + 3, gap = 0; for (let i = 1; i < on.length; i++) if (on[i] > a && on[i] < b && on[i] - on[i - 1] > gap) { gap = on[i] - on[i - 1]; best = on[i]; } at = best - 0.05;
-  }
-  return out;
-}
