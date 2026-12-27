@@ -42,12 +42,18 @@ export class Player {
   sustain(v: number) { this.pedalLive = v; this.send({ k: 'pedal', v }); }
   setRig(r: Partial<Rig>) { Object.assign(this.rig, r); this.send({ k: 'rig', r }); }
   setVoicing(v: Partial<Voicing>) { Object.assign(this.voicing, v); this.send({ k: 'voicing', v }); }
+  private rooms = new Map<AnySound, { sr: number; made: Promise<Made> }>(); private rung = 0;
   /** Become a recorded instrument, or the measured one again with null. Its room is worked out on another thread first. */
   async setSound(s: AnySound | null) {
     this.sound = s; const ask = ++this.asked; this.voicing.hardness = s && 'hard' in s ? s.hard : FACTORY.hardness; if (!this.node || !this.ctx) return; if (!s) { this.send({ k: 'sound', s: null }); this.again(); return; }
-    this.maker ??= new Worker(HOME + 'room-worker.js' + (document.documentElement.dataset.v ?? ''), { type: 'module' }); const w = this.maker, sr = this.ctx.sampleRate;
-    const made = await new Promise<Made>((done, fail) => { const hear = ({ data }: MessageEvent<{ ask: number; made: Made }>) => { if (data.ask !== ask) return; w.removeEventListener('message', hear); done(data.made); }; w.addEventListener('message', hear); w.addEventListener('error', () => fail(new Error('The room could not be worked out.')), { once: true }); w.postMessage({ ask, s, sr }); });
+    const made = await this.room(s, this.ctx.sampleRate);
     if (ask === this.asked) { this.send({ k: 'sound', s, made }); this.again(); }
+  }
+  /** The room of a recorded instrument. The last few are kept, so it can be asked for ahead of time. */
+  room(s: AnySound, sr: number) {
+    const had = this.rooms.get(s); if (had?.sr === sr) return had.made; this.maker ??= new Worker(HOME + 'room-worker.js' + (document.documentElement.dataset.v ?? ''), { type: 'module' }); const w = this.maker, ask = ++this.rung;
+    const made = new Promise<Made>((done, fail) => { const hear = ({ data }: MessageEvent<{ ask: number; made: Made }>) => { if (data.ask !== ask) return; w.removeEventListener('message', hear); done(data.made); }; w.addEventListener('message', hear); w.addEventListener('error', () => fail(new Error('The room could not be worked out.')), { once: true }); w.postMessage({ ask, s, sr }); });
+    this.rooms.set(s, { sr, made }); made.catch(() => this.rooms.delete(s)); if (this.rooms.size > 6) this.rooms.delete(this.rooms.keys().next().value!); return made;
   }
   /** The engine forgets what was held and its rig when it changes: say it again. */
   private again() { this.send({ k: 'voicing', v: this.voicing }); this.live.fill(0); if (this.playing) this.send({ k: 'seek', t: this.position }); }

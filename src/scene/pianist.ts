@@ -39,6 +39,7 @@ export class Pianist {
   }
   spot(x: number, y: number, z: number): V3 { return new V(x, y, z).applyMatrix4(this.group.matrixWorld).toArray() as V3; }
 
+  /** Sit where the one at another piano sat, without coming in again. */ take(o: { here: number }) { this.here = this.man ? o.here : 0; this.last = ''; }
   /** Asked to make a thing ready to be drawn before it is shown. */ prepare: ((o: THREE.Object3D) => Promise<void>) | null = null;
   ready() {
     return this.loading ??= (async () => {

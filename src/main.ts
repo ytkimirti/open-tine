@@ -59,8 +59,12 @@ const stripes = (on: boolean) => { stage.rainbow = on; press('rainbow', on); sta
 const daylight = (d: boolean) => { body.classList.toggle('day', d); for (const n of here.values()) n.of.setDay(d); stage.setLights(d); press('lights', d); }; $('lights').onclick = () => daylight(!body.classList.contains('day'));
 
 // The panels: one at a time. All but the sound and the view close when something else is touched.
-const PANELS = { pieces: 'library', instruments: 'instrument', look: 'lookButton', rig: 'rigButton', more: 'moreButton' }, panel = (id: string | null) => { for (const [k, b] of Object.entries(PANELS)) { $(k).hidden = k !== id; $(b).setAttribute('aria-expanded', String(k === id)); } wakeUp(); if (id) $(id).querySelector('[aria-current=true]')?.scrollIntoView({ block: 'center' }); }, opened = () => Object.keys(PANELS).find(k => !$(k).hidden);
-for (const [k, b] of Object.entries(PANELS)) $(b).onclick = () => { if (k === 'instruments') instruments(); panel($(k).hidden ? k : null); };
+const PANELS = { pieces: 'library', instruments: 'instrument', look: 'lookButton', rig: 'rigButton', more: 'moreButton' }, panel = (id: string | null) => { for (const [k, b] of Object.entries(PANELS)) { $(k).hidden = k !== id; $(b).setAttribute('aria-expanded', String(k === id)); } wakeUp(); if (!id) return (document.activeElement as HTMLElement | null)?.blur(); const o = $(id), find = o.querySelector<HTMLInputElement>('.find'); if (!find) return; find.value = ''; if (id === 'pieces') list(); else instruments();
+  o.style.setProperty('--at', `${Math.max(14, Math.min($(PANELS[id as keyof typeof PANELS]).getBoundingClientRect().left, innerWidth - o.offsetWidth - 14))}px`); o.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'center' }); if (!matchMedia('(pointer:coarse)').matches) find.focus({ preventScroll: true }); }, opened = () => Object.keys(PANELS).find(k => !$(k).hidden);
+for (const [k, b] of Object.entries(PANELS)) $(b).onclick = () => panel($(k).hidden ? k : null);
+/** Whether every word looked for is in there somewhere, whatever its accents and apostrophes. */
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f'’‘“”"]/g, '').toLowerCase(), sought = (id: string) => plain($(id).querySelector<HTMLInputElement>('.find')!.value).split(/[\s,]+/).filter(Boolean), fits = (words: string[], ...text: string[]) => { const t = plain(text.join(' ')); return words.every(w => t.includes(w)); };
+for (const id of ['pieces', 'instruments']) { const f = $(id).querySelector<HTMLInputElement>('.find')!; const show = () => { if (id === 'pieces') list(); else instruments(); $(id).querySelector('.list')!.scrollTop = 0; clearTimeout(soon); if (f.value.trim()) soon = setTimeout(() => $(id).querySelector('.list button')?.dispatchEvent(new PointerEvent('pointerenter')), 120); /* the first one found is likely the one */ }; let soon: ReturnType<typeof setTimeout> | undefined; f.oninput = show; f.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); if (f.value) { f.value = ''; show(); } else panel(null); } else if (e.key === 'Enter' && f.value.trim()) $(id).querySelector<HTMLElement>('.list button')?.click(); }; }
 window.addEventListener('pointerdown', e => { const o = opened(), t = e.target as HTMLElement; if (o && !t.closest(`.pop,#${PANELS[o as keyof typeof PANELS]}`) && !((o === 'rig' || o === 'look') && t.closest('main'))) panel(null); }, { capture: true });
 // While a song plays and the mouse rests, there is only the piano. The mouse never leaves a button focused, so keys always play notes and Space always plays or pauses.
 let moved = performance.now(), holding = false, listened = 0; const at = [0, 0], wakeUp = () => { moved = performance.now(); body.classList.remove('idle'); };
@@ -80,7 +84,7 @@ function wire(n: Piano) {
 }
 const MAP = 'awsedftgyhujk', held = new Map<string, number>(); let octave = 60;
 window.addEventListener('keydown', e => {
-  const t = e.target as HTMLElement; if (e.metaKey || e.ctrlKey || e.altKey || t.matches?.('select,input[type=text]') || $<HTMLDialogElement>('info').open) return; const k = e.key.toLowerCase();
+  const t = e.target as HTMLElement; if (e.metaKey || e.ctrlKey || e.altKey || t.matches?.('select,input[type=text],input[type=search]') || $<HTMLDialogElement>('info').open) return; const k = e.key.toLowerCase();
   if (e.code === 'Tab') wakeUp(); if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { wakeUp(); void toggle(); } return; } if (e.repeat) return; if (k === 'shift') p.sustain(1); if (k === 'z') octave = Math.max(36, octave - 12); if (k === 'x') octave = Math.min(84, octave + 12); if (k === 'escape') { if (!opened() && view !== 'piano') go('piano'); panel(null); }
   const i = MAP.indexOf(k); if (i >= 0 && k.length === 1 && !held.has(k)) { held.set(k, octave + i); p.down(octave + i, 0.68); }
 });
@@ -98,20 +102,24 @@ const score = (s: Piece, n = now) => { const { LOW, KEYS } = n.of, fold = (k: nu
 const track = (s: Piece, n = now) => { const k = n.of.KIND; return n.hands.load(!s.hands?.includes(k) ? null : s.own ? s.own + (SOUNDS.find(x => x.id === s.own)!.kind === k ? '' : `.${k}`) : `${s.id}.${k}`, s.events!.filter(e => e.kind === 1).length, s.own ? 'takes' : 'hands'); };
 /** The address always says which song and instrument this is. */
 const address = (id: string) => { const u = new URL(location.href), s = pieces[index]; if (KIND === 'tine') u.searchParams.delete('piano'); else u.searchParams.set('piano', WORDS[KIND]); if (id) u.searchParams.set('sound', id); else u.searchParams.delete('sound'); if (id || index) u.searchParams.set('piece', s.id); else u.searchParams.delete('piece'); for (const k of ['t', 'play']) u.searchParams.delete(k); history.replaceState(null, '', u); };
-let asked = 0, wanted = false; // `wanted`: play was pressed before the notes were here
-/** Put song i on. The instrument stays what it is, and so does its sound once anything about it was changed by hand. */
-async function choose(i: number, on = false, from = 0) {
-  index = (i + pieces.length) % pieces.length; const s = pieces[index], me = ++asked; $('title').textContent = s.title; $('by').textContent = s.by; $('end').textContent = clock(s.length); address(now.tuned); list(); if (!s.events && p.playing) void p.play(false); if (on && able()) void p.start();
-  if (!s.events) { body.classList.add('loading'); try { s.events = await notes(s.own!); } catch { if (me === asked) { void play(false); toast('That song could not be loaded.'); } return; } finally { if (me === asked) body.classList.remove('loading'); } if (me !== asked) return; }
-  p.load(score(s), s.length); if (from) p.seek(from); if (!now.mine) { rig(toneOf()); mark(''); }
-  void track(s).then(showHands); if (on || wanted) await play(true);
+let asked = 0, wanted = false, waiting = false; // `wanted`: it plays as soon as it can. `waiting`: the notes or the piano of the song are not here yet
+/** Put song i on. A song from a record brings the piano that was tuned to it, unless `keep`; any other leaves the instrument as it is. The sound stays too once anything about it was changed by hand. */
+async function choose(i: number, on = false, from = 0, keep = false) {
+  index = (i + pieces.length) % pieces.length; const s = pieces[index], me = ++asked, fit = keep || !s.own ? undefined : SOUNDS.find(x => x.id === s.own), move = !!fit && (fit.kind !== KIND || fit.id !== now.tuned || picking);
+  $('title').textContent = s.title; $('by').textContent = s.by; $('end').textContent = clock(s.length); address(now.tuned); list(); wanted ||= on; waiting = move || !s.events; if (waiting && p.playing) void p.play(false); if (on && able() && fit?.kind === KIND) void p.start();
+  if (waiting) { const moved = move ? pick(fit!.kind, fit!.id) : null; body.classList.add('loading'); if (on) body.classList.add('playing'); try { [s.events] = await Promise.all([s.events ?? notes(s.own!), moved]); } catch { if (me === asked) { waiting = false; void play(false); toast('That song could not be loaded.'); } return; } finally { if (me === asked) body.classList.remove('loading'); } if (me !== asked) return; waiting = false; }
+  p.load(score(s), s.length); if (from) p.seek(from); if (!now.mine) { rig(toneOf()); mark(''); } if (!picking) label();
+  void track(s).then(showHands); if (wanted) await play(true); setTimeout(() => { if (me === asked && p.playing) ahead(pieces[index + 1]); }, 1500);
 }
 const line = (name: string, by: string, time: string, now: boolean, pick: () => void) => { const b = button('', pick), n = document.createElement('b'), d = document.createElement('span'), t = document.createElement('time'); b.setAttribute('aria-current', String(now)); n.textContent = name; d.textContent = by; t.textContent = time; b.append(n, d, t); return b; }, heading = (s: string) => { const h = document.createElement('h3'); h.textContent = s; return h; };
-function list() { const o = $('pieces').querySelector('.list')!, had = o.scrollTop; let was = ''; o.replaceChildren(...pieces.flatMap((s, i) => { const b = line(s.title, s.group.startsWith(s.by) ? '' : s.by, clock(s.length), i === index, () => { panel(null); void choose(i, true); }); if (s.group === was) return [b]; was = s.group; return [heading(s.group), b]; })); o.scrollTop = had; }
+function list() { const o = $('pieces').querySelector('.list')!, had = o.scrollTop, words = sought('pieces'); let was = ''; o.replaceChildren(...pieces.flatMap((s, i) => { if (!fits(words, s.title, s.by, s.group)) return []; const b = line(s.title, s.group.startsWith(s.by) ? '' : s.by, clock(s.length), i === index, () => { panel(null); void choose(i, true); }); b.onpointerenter = () => ahead(s); if (s.group === was) return [b]; was = s.group; return [heading(s.group), b]; })); if (!o.firstChild) o.append(nothing()); o.scrollTop = had; }
+const nothing = () => { const d = document.createElement('p'); d.textContent = 'Nothing found'; return d; };
+/** Get what a recorded sound, and the song it came with, need before they are asked for. */
+const tuneAhead = (id: string) => { const k = SOUNDS.find(x => x.id === id)?.kind, sr = p.ctx?.sampleRate; void fetchSound(id, stampV).then(s => { if (k && sr) return here.get(k)?.p.room(s, sr); }).catch(() => {}); }, ahead = (s?: Piece) => { if (!s?.own) return; tuneAhead(s.own); if (!s.events) void notes(s.own).catch(() => {}); };
 /** Browsers only run the sound engine on https pages and on this computer's own. */
 const able = () => { if (hosted || 'AudioWorkletNode' in window) return true; toast('This browser blocks sound on pages without https. Open open-tine.vercel.app instead.', 7000); return false; };
-async function play(on: boolean) { if (on && !able()) return; body.classList.toggle('playing', on); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); wanted = on && !pieces[index].events; if (wanted) return; await p.play(on); stage.wake(1); } const toggle = () => play(!p.playing);
-$('play').onclick = toggle; $('prev').onclick = () => { const on = p.playing; if (p.position > 3) p.seek(0); else void choose(index - 1, on); }; $('next').onclick = () => { void choose(index + 1, p.playing); };
+async function play(on: boolean) { if (on && !able()) return; body.classList.toggle('playing', on); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); wanted = on && waiting; if (wanted) return; await p.play(on); stage.wake(1); } const toggle = () => play(!(p.playing || wanted));
+$('play').onclick = toggle; $('prev').onclick = () => { const on = p.playing || wanted; if (p.position > 3) p.seek(0); else void choose(index - 1, on); }; $('next').onclick = () => { void choose(index + 1, p.playing || wanted); };
 function over() { if (index < pieces.length - 1) void choose(index + 1, true); else void play(false); }
 let seeking = false; const seek = $<HTMLInputElement>('seek'); seek.oninput = () => { seeking = true; $('now').textContent = clock(+seek.value / 1000 * p.length); }; seek.onchange = () => { p.seek(+seek.value / 1000 * p.length); seeking = false; stage.wake(); };
 const info = $<HTMLDialogElement>('info'); $('about').onclick = () => { panel(null); info.showModal(); }; info.onclick = e => { if (e.target === info) info.close(); }; info.querySelector<HTMLElement>('[data-close]')!.onclick = () => info.close();
@@ -181,34 +189,38 @@ $('export').onclick = () => { const s = pieces[index]; if (!s.events) return; co
 
 // Which instrument: one of three pianos as it was measured, or tuned until it sounded like the one on a record. Any song plays on any of them.
 /** The notes of a transcribed song. */
-async function notes(id: string): Promise<Ev[]> {
+const scores = new Map<string, Promise<Ev[]>>(), notes = (id: string) => { let f = scores.get(id); if (!f) { scores.set(id, f = read(id)); f.catch(() => scores.delete(id)); } return f; };
+async function read(id: string): Promise<Ev[]> {
   const r = await fetch(`takes/${id}.json${stampV}`); if (!r.ok) throw new Error('missing'); const t = await r.json() as { ev: [number, number, number, number, number?, number?, number[]?][] };
   return t.ev.map(([m, kind, key, v, lean, end, shape]) => kind === 5 ? { t: 0, kind, key: 0, v: v / 1000, curve: shape!.map(x => x / 1000) } : ({ t: m / 1000, kind: kind as Ev['kind'], key, v: v / 127, ...(end === undefined ? {} : { lean, end: end / 1000, shape }) }));
 }
 /** The settings a piece is heard with. A matched sound is left as its record had it. */
 const toneOf = () => ({ ...flat, ...(STRING || p.sound ? {} : pieces[index].rig), volume: p.rig.volume });
 function instruments(k = KIND) {
-  only('kinds', b => b.dataset.kind === k); if (k !== KIND) return; const o = $('instruments').querySelector('.list')!, fits = SOUNDS.find(s => s.id === pieces[index].own && s.kind === k), item = (s: Pick | null, by = '') => line(s ? s.name : 'Standard', by, '', now.tuned === (s?.id ?? ''), () => { panel(null); void pick(k, s?.id ?? ''); }), rows: HTMLElement[] = [item(null)]; let was = '';
-  if (fits) rows.push(heading('Tuned to this song'), item(fits)); for (const s of SOUNDS) if (s.kind === k && s !== fits) { const g = s.album ? `Tuned to ${s.album}` : 'Tuned to a record'; if (g !== was) rows.push(heading(was = g)); rows.push(item(s)); } o.replaceChildren(...rows); o.scrollTop = 0;
+  only('kinds', b => b.dataset.kind === k); const words = sought('instruments'), all = words.length > 0; $('kinds').hidden = all; if (k !== KIND && !all) return;
+  const o = $('instruments').querySelector('.list')!, own = SOUNDS.find(s => s.id === pieces[index].own), item = (s: Pick | null, k: Kind, by = '') => { const b = line(s ? s.name : all ? NAMES[k] : 'Standard', by, '', k === KIND && now.tuned === (s?.id ?? ''), () => { panel(null); void pick(k, s?.id ?? ''); }); if (s) b.onpointerenter = () => tuneAhead(s.id); return b; }, rows: HTMLElement[] = []; let was = '';
+  if (all) for (const k of KINDS) { const got = SOUNDS.filter(s => s.kind === k && fits(words, NAMES[k], s.name, s.album ?? '', s.note)); if (fits(words, NAMES[k], 'standard')) rows.push(item(null, k, 'Standard')); rows.push(...got.map(s => item(s, k, s.album ? `${NAMES[k]}, ${s.album}` : NAMES[k]))); }
+  else { rows.push(item(null, k)); if (own?.kind === k) rows.push(heading('Tuned to this song'), item(own, k)); for (const s of SOUNDS) if (s.kind === k && s !== own) { const g = s.album ? `Tuned to ${s.album}` : 'Tuned to a record'; if (g !== was) rows.push(heading(was = g)); rows.push(item(s, k)); } }
+  o.replaceChildren(...rows.length ? rows : [nothing()]); o.scrollTop = 0;
 }
-for (const k of Object.keys(NAMES) as Kind[]) if (!hosted || k !== 'string') { /* the plugin has no grand */ const b = button(NAMES[k], () => { void pick(k); }); b.dataset.kind = k; $('kinds').append(b); }
-const label = (k = KIND, id = now.tuned) => { const s = SOUNDS.find(x => x.id === id); $('kind').textContent = NAMES[k]; $('tuning').textContent = s ? `Tuned to ${s.name}` : 'Standard'; };
-let picks = 0;
+const KINDS = (Object.keys(NAMES) as Kind[]).filter(k => !hosted || k !== 'string'); /* the plugin has no grand */ for (const k of KINDS) { const b = button(NAMES[k], () => { void pick(k); }); b.dataset.kind = k; $('kinds').append(b); }
+const label = (k = KIND, id = now.tuned) => { const s = SOUNDS.find(x => x.id === id); $('kind').textContent = NAMES[k]; $('tuning').textContent = s ? s.id === pieces[index].own ? 'Tuned to this song' : `Tuned to ${s.name}` : 'Standard'; };
+let picks = 0, picking = false; // `picking`: another piano is on its way
 /** Change instrument. The song, the camera, the view and everything else about the page stay as they are; each piano keeps its own sound. */
 async function pick(k: Kind, id = here.get(k)?.tuned ?? '') {
-  const me = ++picks; label(k, id); if (k === KIND) { instruments(); return sound(id); } instruments(k); hurry = true; body.classList.add('loading');
+  const me = ++picks; label(k, id); if (k === KIND) { picking = hurry = false; body.classList.remove('loading'); instruments(); if (id !== now.tuned) await sound(id); return; } instruments(k); picking = hurry = true; body.classList.add('loading');
   // A page may only start to sound in a click, so that is done now, before the piano is there.
   const old = here.get(k)?.p.ctx, ctx = old ?? (hosted || !('AudioWorkletNode' in window) ? null : new AudioContext({ latencyHint: 'interactive' })); void ctx?.resume();
   try {
-    const [n, tuned] = await Promise.all([bring(k), id ? fetchSound(id, stampV) : null]), song = pieces[index]; if (ctx && !n.p.ctx) n.p.ctx = ctx; else if (ctx && n.p.ctx !== ctx) void ctx.close(); await warm(n); if (me !== picks) return;
-    n.tuned = id; if (!hosted) { if (song.events) n.p.load(score(song, n), song.length); if (p.node) await n.p.start(); } if (n.p.sound !== tuned) await n.p.setSound(tuned); if (song.events) await Promise.race([track(song, n), new Promise(r => setTimeout(r, 500))]);
-    if (me !== picks) return; if (song !== pieces[index] && pieces[index].events) n.p.load(score(pieces[index], n), pieces[index].length); swap(n);
-  } catch (e) { if (me === picks) { label(); instruments(); toast((e as Error).message || 'That piano could not be loaded.'); } } finally { if (me === picks) { hurry = false; body.classList.remove('loading'); } }
+    const [n, tuned] = await Promise.all([bring(k), id ? fetchSound(id, stampV) : null]), song = pieces[index]; if (ctx && !n.p.ctx) n.p.ctx = ctx; else if (ctx && n.p.ctx !== ctx) void ctx.close(); await warm(n); if (!song.events && song.own) song.events = await notes(song.own).catch(() => null); if (me !== picks) return;
+    n.tuned = id; if (!hosted) { if (song.events) n.p.load(score(song, n), song.length); if (p.node) await n.p.start(); } await Promise.all([n.p.sound === tuned ? null : n.p.setSound(tuned), song.events && Promise.race([track(song, n), new Promise(r => setTimeout(r, 500))])]);
+    if (me !== picks) return; picking = false; if (song !== pieces[index] && pieces[index].events) n.p.load(score(pieces[index], n), pieces[index].length); swap(n);
+  } catch (e) { if (me === picks) { picking = false; label(); instruments(); toast((e as Error).message || 'That piano could not be loaded.'); } } finally { if (me === picks) { picking = hurry = false; body.classList.remove('loading'); } }
 }
 /** Put a finished piano where the old one stands, and let it carry on from the same moment. */
 function swap(n: Piano) {
-  const o = now, on = o.p.playing, t = o.p.position, song = pieces[index]; letGo(); now = n; ({ p, stage, pickup, action, hands, man } = n); ({ FACTORY, FINISHES, HOME, KEYS, KIND, LOW, REED, STRING, VIEWS, flat } = n.of); body.dataset.piano = KIND;
-  n.at.room.className = 'room on'; o.at.room.className = 'room out'; n.at.graph.hidden = false; o.at.graph.hidden = true; n.of.setDay(body.classList.contains('day')); hands.want = o.hands.want; man.want = o.man.want; hands.shown = o.hands.shown;
+  const o = now, on = o.p.playing, t = waiting ? 0 : o.p.position, song = pieces[index]; letGo(); now = n; ({ p, stage, pickup, action, hands, man } = n); ({ FACTORY, FINISHES, HOME, KEYS, KIND, LOW, REED, STRING, VIEWS, flat } = n.of); body.dataset.piano = KIND;
+  n.at.room.className = 'room on'; o.at.room.className = 'room out'; n.at.graph.hidden = false; o.at.graph.hidden = true; n.of.setDay(body.classList.contains('day')); hands.want = o.hands.want; man.want = o.man.want; hands.shown = o.hands.shown; man.take(o.man);
   stage.resize(); stage.take(o.stage, n.edge, o.edge); action.velocity = o.action.velocity; action.near = o.action.near; action.key = Math.max(LOW, Math.min(LOW + KEYS - 1, o.action.key)); action.close = 0; o.action.leave(); if (action.slow !== o.action.slow) action.setSlow(o.action.slow);
   if (view === 'piano') { action.leave(); if (stage.untouched) stage.go(stage.view, 1.6); } else { action.enter(view === 'pickup'); stage.settle(); if (view === 'pickup') action.close = 1; }
   if (hosted) { void o.p.play(false); p.attach(); if (song.events) p.load(score(song), song.length); } else { p.rig.volume = o.p.rig.volume; p.setRig(now.mine ? { volume: p.rig.volume } : toneOf()); }
@@ -254,9 +266,9 @@ if (q.has('camera') && VIEWS[q.get('camera')!]) { stage.jump(q.get('camera')!); 
 // The songs: the setlist is built in, the transcribed ones are listed in a file beside it, and one of your own may have come along from another piano.
 void (async () => {
   const want = q.get('piece') ?? (q.get('sound') ? `take-${q.get('sound')}` : ''), here = () => pieces.findIndex(s => s.id === want), from = Math.max(0, +(q.get('t') ?? 0) || 0), first = Math.max(0, here()); if (want === 'file') try { const [name, data] = JSON.parse(sessionStorage.getItem('file')!) as [string, string]; own(Uint8Array.from(atob(data), c => c.charCodeAt(0)).buffer, name); } catch { /* it was not kept */ }
-  const ready = here() >= 0 || !want ? choose(here() < 0 ? first : here(), false, from) : null, tuned = sound(q.get('sound') ?? '');
+  const ready = here() >= 0 || !want ? choose(here() < 0 ? first : here(), false, from, true) : null, tuned = sound(q.get('sound') ?? '');
   if (!hosted) { const r = await fetch(`takes/index.json${stampV}`).catch(() => null), got = r?.ok ? await r.json() as { id: string; title: string; by: string; length: number; hands: string[] }[] : []; pieces.splice(raw.length, 0, ...got.map(t => ({ ...t, id: `take-${t.id}`, own: t.id, group: SOUNDS.find(s => s.id === t.id)?.album ?? 'More records', rig: {}, events: null })).sort((a, b) => +(a.group === 'More records') - +(b.group === 'More records'))); if (index >= raw.length) index += got.length; }
-  await tuned; if (ready) { await ready; list(); } else await choose(Math.max(0, here()), false, from);
+  await tuned; if (ready) { await ready; list(); } else await choose(Math.max(0, here()), false, from, true);
   if (q.has('play') && !still) { await Promise.race([p.start(), new Promise(r => setTimeout(r, 1500))]); for (let n = 0; n < 10 && p.ctx?.state !== 'running'; n++) await new Promise(r => setTimeout(r, 100)); if (p.ctx?.state === 'running') await play(true); else toast('Press play to carry on.'); }
 })();
 /** Pose a chord without audio and draw one frame. */
