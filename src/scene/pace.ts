@@ -3,7 +3,7 @@
 const STEP = 0.88, SOME = 24, LATE = 1.2, NOW_AND_THEN = 1.05;
 export class Pace {
   /** Points of the picture for one of the screen, each way. */ scale = 1; /** The least that is still worth looking at. */ least = 0.55; /** What the screen leaves for one picture, seconds. */ beat = 1 / 60;
-  /** 2 when a picture for every second beat is all this machine can do: better sharp than hopelessly late. */ every = 1; private hope = 0; private rest = 20; /** What size did for every second one. */ private half = 1;
+  /** 2 when a picture for every second beat is all this machine can do: better sharp than hopelessly late. */ every = 1; private hope = 0; private rest = 8; /** What size did for every second one. */ private half = 1;
   private seen: number[] = []; private slower = 0; private took: number[] = []; private long: number[] = []; private skip = 0; private fine = 0; private wait = 2; private grown = 0; private top = 0;
   /** While nothing has to be drawn, the screen's own beat shows. */
   idle(dt: number) { this.learn(dt, true); this.took = []; }
