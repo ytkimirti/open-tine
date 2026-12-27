@@ -9,7 +9,7 @@ export type Finish = keyof typeof FINISHES;
 const PAINT: Record<Exclude<Finish, 'dark'>, [number, number]> = { black: [0x050506, 0.1], walnut: [0x5e3519, 0.3], cream: [0xe9dcc0, 0.22], tomato: [0xa92f1d, 0.22], teal: [0x1b615a, 0.22] };
 export const VIEWS = {
   hero: { name: 'Three-quarter', p: [13.5, 6.6, 20.5], t: [0, -0.55, 0] }, player: { name: 'Player', p: [0, 6.4, 13.5], t: [0, 0.75, 0] }, bent: { name: 'Hammers', p: [-3.9, 3.1, 5.4], t: [-1.15, 0.95, -0.45], fov: 30 }, ringing: { name: 'Ringing strings', p: [2.7, 3.1, 3.2], t: [1.1, 1.75, -0.75], fov: 27, lift: 1 },
-  level: { name: 'Along the action', p: [6.6, 2.3, 4.6], t: [0.4, 0.9, -0.4], fov: 24 }, above: { name: 'From above', p: [0, 27, 5], t: [0, 0, 0], lift: 1 }, closed: { name: 'Lid closed', p: [13.5, 6.6, 20.5], t: [0, -0.55, 0], flip: 1 }, exploded: { name: 'Exploded', p: [-20, 9.6, 23.8], t: [0.2, 1, 0.8], explode: 1 },
+  level: { name: 'Along the action', p: [6.6, 2.3, 4.6], t: [0.4, 0.9, -0.4], fov: 24 }, above: { name: 'From above', p: [0, 27, 5], t: [0, 0, 0], lift: 1 }, closed: { name: 'Lid closed', p: [13.5, 6.6, 20.5], t: [0, -0.55, 0], flip: 1 }, exploded: { name: 'Exploded', p: [-21.8, 10.2, 26], t: [0.2, 1.45, 0.8], explode: 1 },
 } as const;
 const zoneColor = ZONES.map(c => new THREE.Color(c)), KEY_TOP = /^(white|return|black)$/, HINGE = [591, -3];
 type Stuff = 'wood' | 'felt' | 'metal' | 'paint'; const stuffOf = (c: { finish: string; group?: string }): Stuff => c.group === 'case' || c.group === 'lid' ? /^(agedGold|iron|bracket)$/.test(c.finish) ? 'metal' : 'paint' : /^(ash|maple|beech|walnut|dowel)/.test(c.finish) ? 'wood' : /felt|leather|tab|lining/i.test(c.finish) ? 'felt' : 'metal';

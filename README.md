@@ -9,9 +9,9 @@ Two electric pianos, a grand and an upright you can play, pull apart while they 
 
 Play them in the browser, or **[download the plugin](https://github.com/ytkimirti/open-tine/releases/latest)** (VST3, Audio Unit and a standalone app, for macOS, Windows and Linux). It holds the two electric pianos and shows the same live 3D view.
 
-| Rhodes | Wurlitzer | Grand piano |
-| --- | --- | --- |
-| ![The tine piano](static/open-tine.jpg) | ![The reed piano](static/wurlitzer.jpg) | ![The grand piano](static/grand.jpg) |
+| Rhodes | Wurlitzer | Grand piano | Upright piano |
+| --- | --- | --- | --- |
+| ![The tine piano](static/open-tine.jpg) | ![The reed piano](static/wurlitzer.jpg) | ![The grand piano](static/grand.jpg) | ![The upright piano](static/upright.jpg) |
 
 Inspired by [Open Grand](https://github.com/o-zhu/open_grand), which does this for a concert grand.
 
