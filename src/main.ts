@@ -48,15 +48,18 @@ document.querySelectorAll<HTMLElement>('nav [data-go]').forEach(b => { b.onclick
 const PAINT: Record<Kind, Record<string, string>> = { tine: { smoke: 'linear-gradient(135deg,#8d8a90,#3a383c)', black: '#1b1a1d', champagne: '#c9a566', red: '#96182a', blue: '#1c4a92', green: '#14705a' }, reed: { black: '#1b1a1d', beige: '#c9b48c', red: '#a3161a', green: '#1d4a33', white: '#dcd9d0' }, string: { ebony: '#262426', black: 'linear-gradient(135deg,#7b7980,#09090a 45%)', walnut: '#70432a', cream: '#e6d9bd', tomato: '#b8321f', teal: '#1b6a66' } };
 const button = (text: string, onclick: () => void) => { const b = document.createElement('button'); b.textContent = text; b.onclick = onclick; return b; }, only = (box: string, on: (b: HTMLElement) => boolean) => $(box).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(on(b))));
 function camera(name: string) { if (view === 'piano') stage.go(name); else { stage.view = name; go('piano'); } slide('explode', name === 'exploded' ? 100 : 0); }
-/** The one button for learning a song: the keys from above, and a second press goes back to where the camera was. */
-let before: { n: Piano; spot: Piano['stage']['spot'] } | null = null; const topView = () => { if (aim() !== 'top') { before = view === 'piano' ? { n: now, spot: stage.spot } : null; return camera('top'); } if (before?.n === now) stage.restore(before.spot); else camera(before?.spot.untouched && before.spot.view in VIEWS ? before.spot.view : 'hero'); slide('explode', (before?.n === now ? before.spot.l[0] : 0) * 100); before = null; }; $('topView').onclick = topView;
+/** The two buttons for reading a song, the keys from above and the roll: a second press goes back to where the camera was. */
+let before: { n: Piano; spot: Piano['stage']['spot'] } | null = null; const special = (v?: string) => v === 'top' || v === 'learn', turn = (to: 'top' | 'learn') => {
+  if (aim() !== to) { if (!special(aim())) before = view === 'piano' ? { n: now, spot: stage.spot } : null; return camera(to); }
+  const b = before; before = null; if (b?.n === now) stage.restore(b.spot); else camera(b?.spot.untouched && b.spot.view in VIEWS && !special(b.spot.view) ? b.spot.view : 'hero'); slide('explode', (b?.n === now ? b.spot.l[0] : 0) * 100);
+}, topView = () => turn('top'); $('topView').onclick = topView; $('learn').onclick = () => turn('learn'); $('learn').hidden = hosted;
 /** The camera in use, or nothing once it was moved by hand. */
-const aim = () => view === 'piano' && stage.untouched ? stage.view : ''; let aimed: string | null = null; const showAim = () => { const a = aim(); if (a === aimed) return; aimed = a; press('topView', a === 'top'); only('cameras', b => b.dataset.camera === a); };
+const aim = () => view === 'piano' && stage.untouched ? stage.view : ''; let aimed: string | null = null; const showAim = () => { const a = aim(); if (a === aimed) return; aimed = a; press('topView', a === 'top'); press('learn', a === 'learn'); for (const box of ['cameras', 'closeups']) only(box, b => b.dataset.camera === a); };
 /** The few worth a button. The others are still there for a link: ?camera= and a name from VIEWS. */
 const CAMERAS = { hero: 'Whole', hands: 'Hands', inside: 'Inside', bill: 'Pianist' };
 /** The cameras and covers this piano has. */
 function looks() {
-  $('cameras').replaceChildren(...Object.entries(CAMERAS).map(([k, name]) => { const b = button(name, () => camera(k)); b.dataset.camera = k; return b; })); aimed = null; showAim(); slide('explode', stage.shape[0] * 100);
+  for (const [box, all] of [['cameras', Object.entries(CAMERAS)], ['closeups', Object.entries(VIEWS).filter(([, v]) => v.shot).map(([k, v]) => [k, v.name])]] as const) $(box).replaceChildren(...all.map(([k, name]) => { const b = button(name, () => camera(k)); b.dataset.camera = k; return b; })); aimed = null; showAim(); slide('explode', stage.shape[0] * 100);
   const off = button(STRING || REED ? 'Lid off' : 'Cover off', () => { off.setAttribute('aria-pressed', String(stage.toggleCover())); stage.reshadow(); }); off.setAttribute('aria-pressed', String(stage.coverOff));
   $('finishes').replaceChildren(...Object.entries(FINISHES).map(([k, v]) => { const b = button('', () => { stage.piano.finish(now.finish = k as Finish); only('finishes', x => x === b || x === off && stage.coverOff); stage.reshadow(); }); b.className = 'dot'; b.title = v; b.setAttribute('aria-label', v); b.setAttribute('aria-pressed', String(k === now.finish)); b.style.setProperty('--paint', PAINT[KIND][k]); return b; }), off);
 }
@@ -94,27 +97,25 @@ window.addEventListener('mousedown', e => { if ((e.target as HTMLElement).closes
 const idle = (now: number) => { if (p.playing || p.heldLive.includes(1)) listened = now; const calm = !busy && now - listened < 4000 && !holding && !opened() && !$<HTMLDialogElement>('info').open; if (!calm) { if (body.classList.contains('idle')) wakeUp(); } else if (now - moved > 2600) body.classList.add('idle'); };
 
 // Playing by hand
-const pointers = new Map<number, number>(); let glide = false;
-/** Its keys can be played with the pointer. */
 function wire(n: Piano) {
-  const { stage, pickup, p, action, of: { LOW, REED } } = n, el = stage.canvas; new ResizeObserver(() => { if (n === now) stage.resize(); }).observe(el);
-  el.addEventListener('pointerdown', e => { if (e.button) return; const k = stage.pick(e); if (!k) return; stage.controls.enabled = false; glide = true; el.setPointerCapture(e.pointerId); pointers.set(e.pointerId, k.key); p.down(k.key + LOW, k.v); log('note', { n: k.key + LOW, v: Math.round(k.v * 127), via: 'mouse' }); stage.wake(1); }, { capture: true });
-  el.addEventListener('pointermove', e => { if (!glide) { if (!e.buttons && !pickup.over) el.style.cursor = stage.pick(e) ? 'pointer' : 'grab'; return; } if (!pointers.has(e.pointerId)) return; const k = stage.pick(e), was = pointers.get(e.pointerId)!; if (k && k.key !== was) { p.up(was + LOW); p.down(k.key + LOW, k.v); pointers.set(e.pointerId, k.key); } });
-  const lift = (e: PointerEvent) => { const k = pointers.get(e.pointerId); if (k === undefined) return; p.up(k + LOW); pointers.delete(e.pointerId); if (!pointers.size) { glide = false; stage.controls.enabled = true; } }; el.addEventListener('pointerup', lift); el.addEventListener('pointercancel', lift);
+  const { stage, pickup, p, action, of: { REED } } = n, el = stage.canvas; new ResizeObserver(() => { if (n === now) stage.resize(); }).observe(el);
+  el.addEventListener('pointermove', e => { if (!e.buttons && !pickup.over) el.style.cursor = ''; });
   pickup.onvoice = () => { for (const k of knobs) k.draw!(); }; action.onchange = facts; p.onend = over; p.onsettings = () => redraw(); p.onother = () => { void pick(REED ? 'tine' : 'reed'); };
 }
 // The computer's keys, and a real piano
 const slower = $<HTMLButtonElement>('speed'), tempo = (v: number, say = false) => { p.setRate(v); for (const k of knobs) k.draw!(); slower.hidden = v === 1; slower.textContent = `${Math.round(v * 100)}%`; if (!hosted) localStorage.setItem('rate', String(v)); if (say) toast(`Speed ${slower.textContent}`, 1200); }; slower.onclick = () => tempo(1);
 shortcuts({ player: () => p, toggle: () => { wakeUp(); void toggle(); }, speed: v => tempo(v, true), escape: () => { if (!opened() && view !== 'piano') go('piano'); panel(null); }, top: topView, find: panel, busy: () => $<HTMLDialogElement>('info').open, log });
 window.addEventListener('keydown', e => { if (e.code === 'Tab') wakeUp(); });
-const keyboard = new Keyboard({ down: (k, v) => { p.down(k, v); if (p.ctx?.state === 'suspended' && !navigator.userActivation?.hasBeenActive) toast('Click anywhere once so the browser lets the piano sound.'); }, up: k => p.up(k), pedal: v => p.sustain(v), wheel: v => { if (p.sound && !STRING) { p.setSpace(p.wet, p.hiss, v * 60); for (const k of knobs) k.draw!(); } }, names: n => { $('midi').textContent = n.length ? `MIDI: ${n[0]}` : 'Connect a MIDI keyboard'; }, log });
+/** Where the pedal of your own piano is. */
+let foot = 0;
+const keyboard = new Keyboard({ down: (k, v) => { p.down(k, v); if (p.ctx?.state === 'suspended' && !navigator.userActivation?.hasBeenActive) toast('Click anywhere once so the browser lets the piano sound.'); }, up: k => p.up(k), pedal: v => { foot = v; p.sustain(v); }, wheel: v => { if (p.sound && !STRING) { p.setSpace(p.wet, p.hiss, v * 60); for (const k of knobs) k.draw!(); } }, names: n => { $('midi').textContent = n.length ? `MIDI: ${n[0]}` : 'Connect a MIDI keyboard'; }, log });
 $('midi').onclick = async () => {
   if (!keyboard.possible) return toast('This browser has no MIDI support. Chrome, Edge and Firefox do.');
   try { void p.start(); const n = await keyboard.connect(); toast(n.length ? `Listening to ${n.join(', ')}` : 'No MIDI keyboard found. Plug one in and it will connect.'); } catch { toast('MIDI access was blocked. Allow it in the browser’s site settings.'); }
 };
 // Browsers keep a page silent until it is clicked or a key is pressed. A piano that connected by itself may have been there before that.
 for (const e of ['pointerdown', 'keydown']) window.addEventListener(e, () => { if (p.ctx?.state === 'suspended') void p.start(); }, { capture: true });
-const letGo = () => { p.heldLive.forEach((on, i) => { if (on) p.up(i + LOW); }); pointers.clear(); if (glide) { glide = false; stage.controls.enabled = true; } p.sustain(0); };
+const letGo = () => { p.heldLive.forEach((on, i) => { if (on) p.up(i + LOW); }); p.sustain(0); };
 
 // Setlist and transport
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -256,8 +257,8 @@ async function pick(k: Kind, id = here.get(k)?.tuned ?? '') {
 }
 /** Put a finished piano where the old one stands, and let it carry on from the same moment. */
 function swap(n: Piano) {
-  const o = now, on = o.p.playing, t = waiting ? 0 : o.p.position, song = pieces[index]; letGo(); now = n; ({ p, stage, pickup, action, hands, man } = n); ({ FACTORY, FINISHES, HOME, KEYS, KIND, LOW, REED, STRING, VIEWS, flat } = n.of); body.dataset.piano = KIND;
-  n.at.room.className = 'room on'; o.at.room.className = 'room out'; n.at.graph.hidden = false; o.at.graph.hidden = true; n.of.setDay(body.classList.contains('day')); hands.want = o.hands.want; man.want = o.man.want; hands.shown = o.hands.shown; man.take(o.man);
+  const o = now, on = o.p.playing, t = waiting ? 0 : o.p.position, song = pieces[index]; letGo(); now = n; ({ p, stage, pickup, action, hands, man } = n); ({ FACTORY, FINISHES, HOME, KEYS, KIND, LOW, REED, STRING, VIEWS, flat } = n.of); body.dataset.piano = KIND; if (foot) p.sustain(foot);
+  n.at.room.className = 'room on'; o.at.room.className = 'room out'; n.at.graph.hidden = false; o.at.graph.hidden = true; n.of.setDay(body.classList.contains('day')); hands.want = o.hands.want; man.want = o.man.want; hands.shown = o.hands.shown; stage.fall.aid.value = o.stage.fall.aid.value; man.take(o.man);
   stage.resize(); stage.take(o.stage, n.edge, o.edge); action.velocity = o.action.velocity; action.near = o.action.near; action.key = Math.max(LOW, Math.min(LOW + KEYS - 1, o.action.key)); action.close = 0; o.action.leave(); if (action.slow !== o.action.slow) action.setSlow(o.action.slow);
   if (view === 'piano') { action.leave(); if (stage.untouched) stage.jump(stage.view); /* one picture dissolves into the other: gliding there would go right through whoever plays */ } else { action.enter(view === 'pickup'); stage.settle(); if (view === 'pickup') action.close = 1; }
   if (hosted) { void o.p.play(false); p.attach(); if (song.events) put(song); } else { p.rig.volume = o.p.rig.volume; p.setRig(now.mine ? { volume: p.rig.volume } : toneOf()); }
@@ -280,9 +281,9 @@ $('strike').onclick = () => action.strike(); $('slow').onclick = () => { const o
 let last = performance.now();
 function frame(time: number, extra = false) {
   if (!still && !extra) requestAnimationFrame(t => frame(t)); const dt = Math.max(0, Math.min(still ? 0.5 : 0.1, (time - last) / 1000)); last = time; p.update(dt); stage.zones = p.zones; action.update(dt);
-  if (man.update(dt, p.position, p.pedal, stage.lights, stage.camera.position, stage.controls.target)) stage.reshadow();
+  man.bare = stage.arms; if (man.update(dt, p.position, p.pedal, stage.lights, stage.camera.position, stage.controls.target)) stage.reshadow();
   if (hands.update(dt, p.position, stage.apart ? 0 : Math.max(0, 1 - stage.shape[0] * 12))) stage.reshadow(); stage.fall.hands = hands.shown;
-  stage.frame(dt, { press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow, pedal: p.pedal, motion: p.motion, sung: stage.fall.keys(p.press) }, action.pose); pickup.draw(dt, action.pose.motion, !action.slow); if (view !== 'piano') { action.drawLabels(); action.drawGraph(); if (action.playing) facts(); }
+  stage.frame(dt, { press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow, pedal: p.pedal, motion: p.motion, sung: stage.fall.keys(p.press) }, action.pose, p.position); pickup.draw(dt, action.pose.motion, !action.slow); if (view !== 'piano') { action.drawLabels(); action.drawGraph(); if (action.playing) facts(); }
   body.classList.add('ready'); tell(); if (!still) idle(time); if (!seeking) { const t = waiting ? 0 : p.position; slide('seek', p.length ? t / p.length * 1000 : 0); $('now').textContent = clock(t); }
 }
 /** Everything a piano needs to be drawn, made before it is first shown: its shaders, and one picture nobody sees. */

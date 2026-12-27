@@ -1,6 +1,7 @@
 // Two hands that play the piece. Their whole movement was worked out beforehand (tools/hands), one set of joint angles every 1/60 s,
 // together with when each key goes down and up under which finger. Here they are only posed and drawn.
-import * as THREE from 'three'; import { LOW } from '../audio/engine.ts'; import { sleeve } from './sleeve.ts'; import { dyed, fingers, point } from './playing.ts';
+import * as THREE from 'three'; import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'; import { LOW } from '../audio/engine.ts'; import { sleeve } from './sleeve.ts'; import { dyed, fingers, point } from './playing.ts';
+import { hair, mapSkin, skin, type SkinLight } from './skin.ts'; import { SHEEN } from './mirror.ts'; import { tidy } from './coarse.ts';
 type Bone = { name: string; parent: number; at: number[]; axes: number[][] };
 type Body = { verts: number; index: number; bones: Bone[]; arm: number[]; dof: string[]; balls: number[][] };
 /** key 0 to 87, hand 0 left 1 right, finger 1 to 5; seconds: starts down, lands, starts up, is up. */
@@ -52,11 +53,16 @@ const FINGERS = ['thumb', 'index', 'middle', 'ring', 'little'], PER = 24;
 /** How much of the light from all around still reaches a point, with the hands' balls in the way. World space. */
 const SHADE = `uniform vec4 uBalls[${PER * 2}]; uniform vec4 uReach[2];
   float handShade(vec3 p, vec3 n){ float a=1.; for(int h=0;h<2;h++){ vec3 e=uReach[h].xyz-p; if(dot(e,e)>uReach[h].w*uReach[h].w) continue;
-    for(int i=0;i<${PER};i++){ vec4 b=uBalls[h*${PER}+i]; vec3 d=b.xyz-p; float l=length(d), q=l/b.w, c=dot(n,d)/l; if(q<1.02||q>7.) continue; float o=q*c>1.?c/(q*q):pow(clamp(.5*(q*c+1.),0.,1.),1.5)*max(0.,c+.35)/(1.35*q*q); a*=1.-.8*clamp(o,0.,1.); } } return a; }
-  vec3 worldOf(vec3 v){ return cameraPosition-(vec4(v,0.)*viewMatrix).xyz; }`;
+    for(int i=0;i<${PER};i++){ vec4 b=uBalls[h*${PER}+i]; vec3 d=b.xyz-p; float l=length(d), q=l/b.w, c=dot(n,d)/l; if(q<1.02||q>7.) continue; float o=q*c>1.?c/(q*q):pow(clamp(.5*(q*c+1.),0.,1.),1.5)*max(0.,c+.35)/(1.35*q*q); a*=1.-.8*clamp(o,0.,1.); } } return a; }`;
+/** The part of the keyboard's frame that `cast` covers, millimetres. */
+const BED = { x: 640, z0: 396, z1: 566 }, LOWER = 48, UPPER = 61;
 /** After the lights are summed up: less of all of it where a hand is close. What is left is tinted by the skin it came past. */
-const APPLY = (warm: string) => `#include <aomap_fragment>
-  { float a=handShade(worldOf(vViewPosition),inverseTransformDirection(nonPerturbedNormal,viewMatrix)); vec3 t=pow(vec3(a),${warm}); reflectedLight.indirectDiffuse*=t; reflectedLight.indirectSpecular*=a; reflectedLight.directDiffuse*=mix(vec3(1.),t,.55); reflectedLight.directSpecular*=mix(1.,a,.7); }`;
+const APPLY = (from: string, warm: string) => `#include <aomap_fragment>
+  { float a=${from}; vec3 t=pow(vec3(a),${warm}); reflectedLight.indirectDiffuse*=t; reflectedLight.indirectSpecular*=a; reflectedLight.directDiffuse*=mix(vec3(1.),t,.55); reflectedLight.directSpecular*=mix(1.,a,.7);
+  #ifdef USE_CLEARCOAT
+  clearcoatSpecularIndirect*=a;
+  #endif
+  }`;
 
 /** Light that lands on skin goes a little way in and comes out redder, most where the surface turns away from it; the shine stays on top. */
 export const SOAK = THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;', 'vec3 soak=vec3(.36,.12,.06); vec3 irradiance=clamp((dot(geometryNormal,directLight.direction)+soak)/(1.+soak),0.,1.); irradiance*=mix(irradiance,vec3(1.),.3)*directLight.color;').replace('reflectedLight.directSpecular += irradiance *', 'reflectedLight.directSpecular += dotNL * directLight.color *');
@@ -64,11 +70,18 @@ export const SOAK = THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec
 export class Hands {
   readonly group = new THREE.Group(); track: Track | null = null; shown = 0; want = true; private sk: Skeleton[] = []; private bones: THREE.Bone[][] = []; private arms: THREE.Mesh[][] = []; private balls: ReturnType<typeof balls> = [];
   readonly skin = new THREE.MeshPhysicalMaterial({ roughness: 1, metalness: 0, transparent: true, specularIntensity: 0.8, ior: 1.42, envMapIntensity: 0.85 });
+  /** Once they are all there, hands are as solid as anything: what lies behind them need not be drawn. The shaders stay the same. */
+  private solid(on: boolean) { if (this.skin.transparent === !on) return; for (const m of [this.skin, ...(this.arms[0] ?? []).filter((_, i) => i !== 1).map(a => a.material as THREE.Material)]) { m.transparent = !on; m.blending = on ? THREE.NoBlending : THREE.NormalBlending; } }
   private q = new Float32Array(64); private last = -1; private loading: Promise<void> | null = null; private tracks = new Map<string, Promise<Track | null>>(); private seen = { value: 1 }; private uBalls = { value: Array.from({ length: PER * 2 }, () => new THREE.Vector4(0, -1e3, 0, 1)) }; private uReach = { value: [0, 1].map(() => new THREE.Vector4(0, -1e3, 0, 0)) }; private v = new V();
   /** Whoever the hands belong to. He is asked, with both hands set for the moment, where the forearms come from. */
   player: { here: number; seat(t: number, sk: Skeleton[], tr: Track): void } | null = null; private alone = { value: 1 };
+  /** What the skin has to know of the lamp and of how close the camera is. */ readonly light: SkinLight = { uLampDeep: { value: 42 }, uLampWide: { value: 22 }, uLampTall: { value: 1 }, uMm: { value: 0.0058 }, uSkinNear: { value: 0 } }; /** Height of the picture in pixels, for hair. */ private tall = { value: 1080 }; private fuzz: THREE.SkinnedMesh[] = [];
+  /** Tells the hands how the picture is being taken. */
+  watch(near: number, lamp: THREE.OrthographicCamera, tall: number) { this.light.uSkinNear.value = near; this.light.uLampDeep.value = lamp.far - lamp.near; this.light.uLampWide.value = lamp.right - lamp.left; this.light.uLampTall.value = (lamp.right - lamp.left) / (lamp.top - lamp.bottom); this.tall.value = tall; for (const f of this.fuzz) f.visible = near > 0.02; }
+  /** Where the middle of a hand is, in the room: the knuckle of its middle finger. */
+  palm(s: 0 | 1, out: THREE.Vector3) { const k = this.sk[s]; if (!k) return out.set(0, -1e3, 0); out.copy(k.P[k.body.bones.findIndex(b => b.name === 'middle0')]); if (s) out.x = -out.x; return out.applyMatrix4(this.group.matrixWorld); }
   constructor(private stamp = '') { this.group.visible = false; }
-  /** Which of the 88 keys are black. */ black: (i: number) => boolean = () => false; private play = fingers();
+  /** Which of the 88 keys are black. */ black: (i: number) => boolean = () => false; readonly play = fingers();
   /** Draw again even if the moment is the same. */
   stir() { this.last = -1; }
 
@@ -76,12 +89,24 @@ export class Hands {
   place(caps: THREE.Mesh[], isBlack: (i: number) => boolean) {
     const box = (c: THREE.Mesh) => { c.geometry.computeBoundingBox(); return c.geometry.boundingBox!; }, white = caps.filter((_, i) => !isBlack(i)), a = white[0], b = white[white.length - 1], x = (c: THREE.Mesh) => box(c).getCenter(new V()).applyMatrix4(c.matrix).x;
     for (const c of caps) if (c.matrixAutoUpdate) c.updateMatrix(); const u = (x(b) - x(a)) / (white.length - 1) / 23.56, k = box(a);
-    a.matrix.decompose(this.group.position, this.group.quaternion, this.group.scale); this.group.scale.setScalar(u); this.group.position.add(this.v.set(0, k.max.y - 50 * u, k.max.z - 554 * u).applyQuaternion(this.group.quaternion)); this.group.position.x = (x(a) + x(b)) / 2; this.group.updateMatrixWorld(true);
-    for (const c of caps) { const m = c.material as THREE.MeshStandardMaterial; m.customProgramCacheKey = () => 'key'; m.onBeforeCompile = s => { this.shade(s, 'vec3(.92,1.,1.06)'); }; m.needsUpdate = true; }
+    a.matrix.decompose(this.group.position, this.group.quaternion, this.group.scale); this.group.scale.setScalar(u); this.group.position.add(this.v.set(0, k.max.y - 50 * u, k.max.z - 554 * u).applyQuaternion(this.group.quaternion)); this.group.position.x = (x(a) + x(b)) / 2; this.group.updateMatrixWorld(true); this.light.uMm.value = u;
+  }
+  /** What the hands stand over gets less light under them. */
+  under(m: THREE.MeshStandardMaterial) { const before = m.onBeforeCompile, id = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey() : ''; m.customProgramCacheKey = () => `under-${id}`; m.onBeforeCompile = (s, r) => { before.call(m, s, r); Object.assign(s.uniforms, { uCast: this.uCast, uBed: this.uBed }); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uCast; uniform mat4 uBed;
+      float kept(vec3 p, vec3 n){ p=(uBed*vec4(p,1.)).xyz; vec4 c=texture2D(uCast,vec2(p.x/${(2 * BED.x).toFixed(1)}+.5,(p.z-${BED.z0.toFixed(1)})/${(BED.z1 - BED.z0).toFixed(1)})); vec3 w=n*n; return mix(c.r,c.g,clamp((p.y-${LOWER.toFixed(1)})/${(UPPER - LOWER).toFixed(1)},0.,1.))*w.y+c.b*w.z+c.a*w.x; }`).replace('#include <aomap_fragment>', APPLY('kept(cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz,inverseTransformDirection(nonPerturbedNormal,viewMatrix))', 'vec3(.92,1.,1.06)')); }; m.needsUpdate = true; }
+  private bed = new THREE.WebGLRenderTarget(448, 60, { type: THREE.HalfFloatType, depthBuffer: false }); private uCast = { value: this.bed.texture }; private uBed = { value: new THREE.Matrix4() }; private quad: FullScreenQuad | null = null; private empty = false;
+  /** Draws what `under` needs, seen from above the keyboard: how much light the hands leave the white keys, the black ones, fronts and sides. Worked out there and not by every point of every key. */
+  cast(r: THREE.WebGLRenderer) {
+    const gone = !this.group.visible || !this.uReach.value.some(v => v.w > 0); if (gone && this.empty) return; this.empty = gone; this.uBed.value.copy(this.group.matrixWorld).invert();
+    this.quad ??= new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { uBalls: this.uBalls, uReach: this.uReach, uOut: { value: this.group.matrixWorld } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: `varying vec2 u; uniform mat4 uOut; ${SHADE}
+      float at(float y, vec3 n){ return handShade((uOut*vec4(mix(-${BED.x.toFixed(1)},${BED.x.toFixed(1)},u.x),y,mix(${BED.z0.toFixed(1)},${BED.z1.toFixed(1)},u.y),1.)).xyz,normalize(mat3(uOut)*n)); } void main(){ vec3 up=vec3(0.,1.,0.); gl_FragColor=vec4(at(${LOWER.toFixed(1)},up),at(${UPPER.toFixed(1)},up),at(44.,vec3(0.,0.,1.)),.5*(at(52.,vec3(1.,0.,0.))+at(52.,vec3(-1.,0.,0.)))); }` })); const was = r.getRenderTarget(); r.setRenderTarget(this.bed); this.quad.render(r); r.setRenderTarget(was);
   }
   /** A place in the hands' own millimetres, in the room. */
   spot(x: number, y: number, z: number): [number, number, number] { const p = this.v.set(x, y, z).applyMatrix4(this.group.matrixWorld); return [p.x, p.y, p.z]; }
-  private shade(s: { uniforms: Record<string, THREE.IUniform>; fragmentShader: string }, warm: string) { s.uniforms.uBalls = this.uBalls; s.uniforms.uReach = this.uReach; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + SHADE).replace('#include <aomap_fragment>', APPLY(warm)); }
+  /** Skin has points enough to work it out at each of them, and not in between. */
+  private shade(s: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }, warm: string) {
+    s.uniforms.uBalls = this.uBalls; s.uniforms.uReach = this.uReach; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying float vHand; ${SHADE}`).replace('#include <project_vertex>', '#include <project_vertex>\nvHand=handShade((modelMatrix*vec4(transformed,1.)).xyz,normalize(mat3(modelMatrix)*objectNormal));');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHand;').replace('#include <aomap_fragment>', APPLY('vHand', warm)); }
 
   /** Asked to make a thing ready to be drawn before it is shown. */ prepare: ((o: THREE.Object3D) => Promise<void>) | null = null;
   private ready() {
@@ -89,30 +114,17 @@ export class Hands {
       const get = (f: string) => fetch(`hands/${f}${this.stamp}`, { priority: 'low' }), [j, b] = await Promise.all([get('hand.json').then(r => r.json() as Promise<Body>), get('hand.bin').then(r => r.arrayBuffer())]), n = j.verts; let o = 0;
       const take = <T extends { length: number }>(A: { new(b: ArrayBuffer, o: number, n: number): T; BYTES_PER_ELEMENT: number }, k: number) => { const a = new A(b, o, k); o += k * A.BYTES_PER_ELEMENT; return a; };
       const p = Float32Array.from(take(Int16Array, n * 3), x => x * 0.008), nr = take(Int8Array, n * 3).slice(); if (o % 2) o++; const uv = take(Uint16Array, n * 2), si = take(Uint8Array, n * 4), sw = take(Uint8Array, n * 4); if (o % 2) o++; const ix = take(Uint16Array, j.index), g = new THREE.BufferGeometry();
-      for (const [name, a, k] of [['position', p, 3], ['normal', Float32Array.from(nr, x => x / 127), 3], ['uv', Float32Array.from(uv, x => x / 65535), 2], ['skinWeight', Float32Array.from(sw, x => x / 255), 4], ['skinIndex', Uint16Array.from(si), 4]] as const) g.setAttribute(name, new THREE.BufferAttribute(a, k));
-      const keep: number[] = []; for (let t = 0; t < ix.length; t += 3) if (Math.min(p[ix[t] * 3 + 2], p[ix[t + 1] * 3 + 2], p[ix[t + 2] * 3 + 2]) < 42) keep.push(ix[t], ix[t + 1], ix[t + 2]); g.setIndex(keep); // the rest of the arm is inside the sleeve
-      const L = new THREE.TextureLoader(), tex = async (f: string, c = false) => { const t = await L.loadAsync(`hands/${f}.webp${this.stamp}`); if (c) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = THREE.RepeatWrapping; return t; }; [this.skin.map, this.skin.normalMap, this.skin.roughnessMap] = await Promise.all([tex('skin', true), tex('bumps'), tex('shine')]); this.skin.normalScale.set(1.35, 1.35);
-      this.look(this.skin); dyed(this.skin, this.play); this.balls = balls(j); const parts = sleeve(this.seen, this.alone);
+      const n3 = Float32Array.from(nr, x => x / 127); g.setAttribute('aSkin', new THREE.BufferAttribute(mapSkin(p, n3, si, sw, j.bones, j.balls), 4)); for (const [name, a, k] of [['position', p, 3], ['normal', n3, 3], ['uv', Float32Array.from(uv, x => x / 65535), 2], ['skinWeight', Float32Array.from(sw, x => x / 255), 4], ['skinIndex', Uint16Array.from(si), 4]] as const) g.setAttribute(name, new THREE.BufferAttribute(a, k));
+      const keep: number[] = []; for (let t = 0; t < ix.length; t += 3) if (Math.min(p[ix[t] * 3 + 2], p[ix[t + 1] * 3 + 2], p[ix[t + 2] * 3 + 2]) < 42) keep.push(ix[t], ix[t + 1], ix[t + 2]); g.setIndex(new THREE.BufferAttribute(tidy(keep, n), 1)); // the rest of the arm is inside the sleeve
+      const L = new THREE.TextureLoader(), tex = async (f: string, c = false) => { const t = await L.loadAsync(`hands/${f}.webp${this.stamp}`); if (c) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2; t.wrapS = THREE.RepeatWrapping; return t; }; [this.skin.map, this.skin.normalMap, this.skin.roughnessMap] = await Promise.all([tex('skin', true), tex('bumps'), tex('shine')]); this.skin.normalScale.set(1.35, 1.35);
+      skin(this.skin, this.seen, this.light, s => this.shade(s, 'vec3(.62,.86,.95)')); dyed(this.skin, this.play); const [fuzz, fine] = hair(g, this.seen, this.light); this.tall = (fine as THREE.ShaderMaterial).uniforms.uTall; this.balls = balls(j); const parts = sleeve(this.seen, this.alone, this.light.uMm);
       for (const side of [0, 1]) {
         const bones = [...j.bones.map(b => b.name), 'arm'].map(name => { const b = new THREE.Bone(); b.name = name; b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; }), rig = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), h = new THREE.Group(); if (side) h.scale.x = -1; this.group.add(h); this.sk.push(new Skeleton(j)); this.bones.push(bones);
-        const m = new THREE.SkinnedMesh(g, this.skin); m.bindMode = THREE.DetachedBindMode; m.bind(rig, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.renderOrder = 5; h.add(m);
-        this.arms.push(parts.map(([geo, mat]) => { const a = new THREE.Mesh(geo, mat); a.matrixAutoUpdate = false; a.castShadow = a.receiveShadow = true; a.frustumCulled = false; a.renderOrder = 9; h.add(a); return a; })); // after the light on the keys, which would otherwise shine over the part that fades
+        const m = new THREE.SkinnedMesh(g, this.skin); m.bindMode = THREE.DetachedBindMode; m.bind(rig, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.renderOrder = 5; m.userData.front = 0; h.add(m); const f = new THREE.SkinnedMesh(fuzz, fine); f.bindMode = THREE.DetachedBindMode; f.bind(rig, new THREE.Matrix4()); f.frustumCulled = false; f.renderOrder = 6; h.add(f); this.fuzz.push(f);
+        this.arms.push(parts.map(([geo, mat]) => { const a = new THREE.Mesh(geo, mat); a.matrixAutoUpdate = false; a.castShadow = a.receiveShadow = true; a.frustumCulled = false; a.renderOrder = 9; a.userData.front = 0; h.add(a); return a; })); // after the light on the keys, which would otherwise shine over the part that fades
       }
-      this.group.updateMatrixWorld(true); await this.prepare?.(this.group);
+      this.group.updateMatrixWorld(true); this.group.traverse(o => { if (!this.fuzz.includes(o as THREE.SkinnedMesh)) o.layers.enable(SHEEN); }); await this.prepare?.(this.group);
     })();
-  }
-  /** Skin: light goes a little way in and comes out redder, most where the light turns away. The scan's own colours are quiet; here knuckles, veins and nails come forward again. */
-  private look(skin: THREE.MeshPhysicalMaterial) {
-    skin.customProgramCacheKey = () => 'skin'; skin.onBeforeCompile = s => { s.uniforms.uSeen = this.seen; this.shade(s, 'vec3(.62,.86,.95)');
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vArm;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvArm=position.z;');
-      const pores = THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy*=normalScale; vec2 pq=vMapUv*vec2(430.,390.); float fine=1.-smoothstep(.25,.9,fwidth(pq.x)+fwidth(pq.y)); if(fine>0.) mapN.xy+=fine*.16*(vec2(grain(pq+vec2(.35,0.)),grain(pq+vec2(0.,.35)))-grain(pq));');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vArm; uniform float uSeen; float nail;\nfloat hash2(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); } float grain(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash2(i),hash2(i+vec2(1.,0.)),f.x),mix(hash2(i+vec2(0.,1.)),hash2(i+vec2(1.,1.)),f.x),f.y)*2.; }')
-        .replace('#include <lights_physical_pars_fragment>', SOAK).replace('#include <normal_fragment_maps>', pores)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(clamp(roughnessFactor*1.22,.42,.8),.24,nail);')
-        .replace('#include <map_fragment>', `#include <map_fragment>
-          nail=smoothstep(.62,.8,diffuseColor.b/max(diffuseColor.r,.01)); vec3 own=diffuseColor.rgb/vec3(.285,.118,.072);
-          diffuseColor.rgb=mix(vec3(.46,.235,.152)*pow(own,vec3(1.2,1.34,1.32)),vec3(.62,.36,.29)*pow(own,vec3(.35)),nail); diffuseColor.rgb*=1.-.55*smoothstep(3.,19.,vArm); diffuseColor.a=uSeen; if(uSeen<.004) discard;`);
-    };
   }
   /** The hands for a piece, if they were worked out for it. If its notes have changed since, they would play the wrong keys, so they stay away. */
   /** Fetch how a song is played, also ahead of time. */
@@ -135,7 +147,7 @@ export class Hands {
       for (let k = 0; k < steps; k++) { const f = k / steps, q = prev ?? b, w = b.w + (q.w - b.w) * f + r + 4 * u, d = Math.hypot(b.x + (q.x - b.x) * f - x, b.z + (q.z - b.z) * f - z), y = b.y + (q.y - b.y) * f; top = Math.max(top, d < w ? y + Math.sqrt(w * w - d * d) : y - (d - w) * 4); } } } return top;
   }
   update(dt: number, t: number, room: number) {
-    const goal = this.on && this.sk.length ? room : 0, was = this.shown; this.shown += (goal - this.shown) * Math.min(1, dt * 7); if (Math.abs(goal - this.shown) < 0.004) this.shown = goal; this.seen.value = this.shown; this.group.visible = this.shown > 0; if (!this.group.visible || !this.track) { for (const r of this.uReach.value) r.w = 0; return was !== this.shown; }
+    const goal = this.on && this.sk.length ? room : 0, was = this.shown; this.shown += (goal - this.shown) * Math.min(1, dt * 7); if (Math.abs(goal - this.shown) < 0.004) this.shown = goal; this.seen.value = this.shown; this.solid(this.shown === 1); this.group.visible = this.shown > 0; if (!this.group.visible || !this.track) { for (const r of this.uReach.value) r.w = 0; return was !== this.shown; }
     if (t === this.last && was === this.shown) return false; this.last = t;
     for (const s of [0, 1] as const) { pose(this.track, s, t, this.q); this.q[1] += (1 - ease(this.shown)) * 60; this.sk[s].set(this.q); }
     point(this.play, this.sk[0].body.bones, this.track.touches, t, depth, this.black); this.player?.seat(t, this.sk, this.track); this.alone.value = 1 - (this.player?.here ?? 0);

@@ -1,6 +1,6 @@
 // The case of a New York Model D: rim, arms, fallboard, legs, lyre, lid and music desk. Millimetres, as in parts.ts.
 import * as THREE from 'three'; import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BED, BOTTOM, EDGE, FALL, FLOOR, FRONT, K, NOSE, RIM, SKIN, TOP, X, Y, Z, band, bar, block, curve, inset, merge, plan, rod, side, soften, type P } from './parts.ts';
+import { BED, BOTTOM, EDGE, FALL, FLOOR, FRONT, K, NOSE, RIM, SKIN, SLIP, TOP, X, Y, Z, band, bar, block, curve, inset, merge, plan, rod, side, soften, type P } from './parts.ts';
 import type { Finish } from './solo.ts';
 
 /** `paint` is whatever the case is finished in. */
@@ -24,8 +24,8 @@ export function body(): Part[] {
   add('Arms', 'paint', ...[RIGHT - ARM / 2, LEFT + ARM / 2].map(x => smooth(side(arm, ARM, x, { bevel: 1.6 }))), ...[RIGHT - SKIN / 2, LEFT + SKIN / 2].map(x => side([[NOSE - 6, 30.5], [NOSE + 1, 30.5], [NOSE + 1, 284], [NOSE - 6, 284]], SKIN, x)));
   // The keybed with its two stepped mouldings, and the slip and blocks round the keys.
   const wall = (x: number, s: number) => side([[-222, 8], [-218, -14], [-206, -40], [566, -40], [570, -14], [574, -12], [574, 37], [-222, 37]], 30, x - s * 15, { bevel: 1.2 });
-  add('Keybed moulding', 'paint', wall(RIGHT - 1, 1), wall(LEFT + 1, -1), side([[544, -40], [567, -40], [570, -14], [574, -12], [574, 31], [571, 34], [544, 34]], WIDE - 40, MID, { round: 1, bevel: 1 }), side(block(-222, -36, -206, 31), WIDE - 40, MID), side(block(-206, -39, 548, -35), WIDE - 40, MID));
-  add('Key slip', 'paint', side([[FRONT + 3, 20], [571, 20], [571, 39], [568, 43], [FRONT + 6, 44], [FRONT + 3, 42]], WIDE - 2 * ARM - 1, MID, { bevel: 0.8 })); add('Key blocks', 'paint', ...[[617, RIGHT - ARM - 1], [LEFT + ARM + 1, -617]].map(([a, b]) => side([[FALL - 30, 0], [FRONT + 1, 0], [FRONT + 1, 58], [FRONT - 4, 63], [FALL - 30, 63]], b - a, (a + b) / 2, { bevel: 1.6 })));
+  add('Keybed moulding', 'paint', wall(RIGHT - 1, 1), wall(LEFT + 1, -1), side([[544, -40], [567, -40], [570, -14], [574, -12], [574, SLIP - 13], [571, SLIP - 10], [FRONT + 3, SLIP - 10], [FRONT + 3, 0], [544, 0]], WIDE - 40, MID, { round: 1, bevel: 1 }), ...[RIGHT - ARM / 2 - 10, LEFT + ARM / 2 + 10].map(x => side([[544, -10], [574, -10], [574, 31], [571, 34], [544, 34]], ARM - 20, x, { round: 1, bevel: 1 })), side(block(-222, -36, -206, 31), WIDE - 40, MID), side(block(-206, -39, 548, -35), WIDE - 40, MID));
+  add('Key slip', 'paint', side([[FRONT + 3, 7], [571, 7], [571, SLIP - 5], [568, SLIP - 1], [FRONT + 6, SLIP], [FRONT + 3, SLIP - 2]], WIDE - 2 * ARM - 1, MID, { bevel: 0.8 })); add('Key blocks', 'paint', ...[[617, RIGHT - ARM - 1], [LEFT + ARM + 1, -617]].map(([a, b]) => side([[FALL - 30, 0], [FRONT + 1, 0], [FRONT + 1, 58], [FRONT - 4, 63], [FALL - 30, 63]], b - a, (a + b) / 2, { bevel: 1.6 })));
   // The fallboard stands open: a tall curved board with the name on it, and the rail behind it.
   add('Fallboard', 'paint', smooth(side([...curve([[FALL + 4, 59], [FALL + 3, 90], [FALL - 5, 150], [FALL - 18, 214], [FALL - 34, 262]], 12), [FALL - 38, 266], [FALL - 58, 266], ...curve([[FALL - 56, 258], [FALL - 40, 210], [FALL - 26, 150], [FALL - 18, 90], [FALL - 18, 59]], 12)], WIDE - 2 * ARM - 6, MID, { bevel: 1.2 })));
   add('Fallboard rail', 'paint', side([[FALL - 34, 268], [FALL - 30, 284], [FALL - 36, 292], [FALL - 74, 292], [FALL - 74, 268]], WIDE - 2 * SKIN - 2, MID, { bevel: 1.4 }), side(block(308, 60, 330, 280), WIDE - 2 * SKIN - 2, MID)); add('Key cloth', 'red', side([[FALL - 1, 53], [FALL - 1, 61], [FALL - 14, 61], [FALL - 14, 53]], 1228));

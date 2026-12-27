@@ -1,0 +1,39 @@
+// What polished keys show: the hands above them, upside down. They are drawn once more, from under the keyboard, and every key looks its own reflection up in that picture.
+import * as THREE from 'three'; import { GOLD, LATTICE, VALUE } from './noise.ts';
+/** Whatever is on this layer is seen in the keys. */
+export const SHEEN = 3;
+const BLANK = new THREE.DataTexture(new Uint8Array(4), 1, 1); BLANK.needsUpdate = true;
+export class Mirror {
+  readonly u = { uMirror: { value: BLANK as THREE.Texture }, uMirrorAt: { value: new THREE.Matrix4() }, uPolish: { value: 0 }, uUnit: { value: 0.0058 } };
+  private map = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter }); private eye = new THREE.PerspectiveCamera(); private n = new THREE.Vector3(0, 1, 0); private at = new THREE.Vector3(); private plane = new THREE.Plane(); private clip = new THREE.Vector4(); private q = new THREE.Vector4(); private a = new THREE.Vector3(); private b = new THREE.Vector3(); private back = new THREE.Color();
+  constructor() { this.eye.layers.set(SHEEN); this.map.texture.name = 'keys mirror'; }
+  /** The tops of the white keys: a point on them and which way is up from there. */
+  lie(at: [number, number, number], up: THREE.Vector3, unit: number) { this.at.set(...at); this.n.copy(up).normalize(); this.u.uUnit.value = unit; }
+  size(w: number, h: number) { this.map.setSize(Math.max(4, Math.ceil(w / 4)), Math.max(4, Math.ceil(h / 4))); }
+  draw(r: THREE.WebGLRenderer, scene: THREE.Scene, c: THREE.PerspectiveCamera, near: number) {
+    const { eye, n, at, a, b } = this; this.u.uPolish.value = 0; if (near < 0.004) return; c.updateMatrixWorld(); a.setFromMatrixPosition(c.matrixWorld); if (a.clone().sub(at).dot(n) <= 0) return;
+    const e = a.clone(), ahead = new THREE.Vector3(0, 0, -1).transformDirection(c.matrixWorld).add(e); eye.position.copy(at.clone().sub(e).reflect(n).negate().add(at)); eye.up.set(0, 1, 0).transformDirection(c.matrixWorld).reflect(n); eye.lookAt(b.copy(at).sub(ahead).reflect(n).negate().add(at)); eye.near = c.near; eye.far = c.far; eye.updateMatrixWorld(); eye.matrixWorldInverse.copy(eye.matrixWorld).invert(); eye.projectionMatrix.copy(c.projectionMatrix);
+    this.u.uMirrorAt.value.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse);
+    // Nothing below the keys may be seen: the nearest thing the camera can see becomes their surface.
+    this.plane.setFromNormalAndCoplanarPoint(n, at).applyMatrix4(eye.matrixWorldInverse); const { clip, q } = this, P = eye.projectionMatrix, m = P.elements; clip.set(this.plane.normal.x, this.plane.normal.y, this.plane.normal.z, this.plane.constant); q.set((Math.sign(clip.x) + m[8]) / m[0], (Math.sign(clip.y) + m[9]) / m[5], -1, (1 + m[10]) / m[14]); clip.multiplyScalar(2 / clip.dot(q)); m[2] = clip.x; m[6] = clip.y; m[10] = clip.z + 1; m[14] = clip.w; eye.projectionMatrixInverse.copy(P).invert();
+    const back = scene.background, was = r.getRenderTarget(), need = r.shadowMap.needsUpdate, alpha = r.getClearAlpha(); r.getClearColor(this.back); this.u.uMirror.value = BLANK; scene.background = null; r.shadowMap.needsUpdate = false; r.setClearColor(0, 0); r.setRenderTarget(this.map); r.clear(); r.render(scene, eye);
+    r.setRenderTarget(was); r.setClearColor(this.back, alpha); scene.background = back; r.shadowMap.needsUpdate = need; this.u.uMirror.value = this.map.texture; this.u.uPolish.value = near;
+  }
+}
+const VN = VALUE + GOLD + 'float kh(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }';
+/** A key that has been played: no two whites quite the same, hair scratches along it, the dullness fingers leave behind, and what stands over it mirrored in its top. */
+export function polish<T extends THREE.MeshStandardMaterial>(m: T, mirror: Mirror): T {
+  const before = m.onBeforeCompile, id = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey() : ''; m.customProgramCacheKey = () => `polish-${id}`;
+  m.onBeforeCompile = (s, r) => { before.call(m, s, r); Object.assign(s.uniforms, mirror.u, LATTICE);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKeyAt; varying vec3 vKeyIn; varying float vKeyId;').replace('#include <project_vertex>', `#include <project_vertex>\n{ vec4 at=vec4(transformed,1.); mat4 M=modelMatrix;
+      #ifdef USE_BATCHING\n M=M*batchingMatrix;\n #endif\n vKeyIn=position; vKeyAt=(M*at).xyz; vKeyId=M[3].x; }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vKeyAt; varying vec3 vKeyIn; varying float vKeyId; uniform sampler2D uMirror; uniform mat4 uMirrorAt; uniform float uPolish, uUnit; float ebony, worn; ${VN}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n{ ebony=1.-smoothstep(.02,.07,diffuseColor.g); vec2 q=vKeyIn.xz/uUnit; float id=kh(vec2(floor(vKeyId*40.),3.)), fine=1.-smoothstep(.5,1.6,fwidth(q.x)*3.); worn=flatNoise(q*vec2(.11,.05)+id*70.)*.6+flatNoise(q*vec2(.5,.31)+id*31.)*.4;
+        vec3 ivory=vec3(1.)+(id-.5)*vec3(.03,.045,.08)-vec3(.0,.012,.04)*worn+(flatNoise(q*vec2(1.6,.09)+id*9.)-.5)*fine*vec3(.012,.018,.03); diffuseColor.rgb*=mix(vec3(1.),mix(ivory,vec3(1.+.5*(worn-.5)),ebony),uPolish); }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,mix(.15+.2*worn,.24+.2*worn,ebony),uPolish);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n{ vec2 q=vKeyIn.xz/uUnit; float fine=(1.-smoothstep(.3,1.1,fwidth(q.x)*4.))*uPolish, a=flatNoise(q*vec2(5.2,.13)), b=flatNoise(q*vec2(5.2,.13)+vec2(.5,0.)); normal=normalize(normal+(viewMatrix*vec4((a-b)*fine*mix(.016,.05,ebony),0.,0.,0.)).xyz); }`)
+      .replace('#include <opaque_fragment>', `{ vec3 up=inverseTransformDirection(normal,viewMatrix), see=normalize(vKeyAt-cameraPosition), back=reflect(see,up); float flat_=smoothstep(.86,.97,inverseTransformDirection(nonPerturbedNormal,viewMatrix).y)*uPolish;
+        if(flat_>0.){ vec4 g=uMirrorAt*vec4(vKeyAt+back*uUnit*mix(4.,38.,ebony),1.); vec2 at=g.xy/g.w*.5+.5; float edge=smoothstep(0.,.03,min(min(at.x,1.-at.x),min(at.y,1.-at.y))); vec4 m=vec4(0.); float turn=kh(gl_FragCoord.xy)*6.2831853, wide=mix(1.3,2.1,ebony)*(1.+worn); vec2 px=wide/vec2(textureSize(uMirror,0)); vec2 o=vec2(cos(turn),sin(turn)); for(int i=0;i<8;i++){ m+=textureLod(uMirror,at+o*sqrt((float(i)+.5)/8.)*px,0.)*.125; o=GOLD*o; } m*=edge; float f=.045+.8*pow(1.-max(0.,dot(up,-see)),4.6); outgoingLight+=flat_*(m.rgb*f*mix(1.15,1.7,ebony)-min(m.a,1.)*reflectedLight.indirectSpecular); } }
+        #include <opaque_fragment>`); };
+  return m;
+}

@@ -10,7 +10,7 @@ class Piano extends AudioWorkletProcessor {
     super();
     this.port.onmessage = ({ data: m }: MessageEvent<Msg>) => {
       const e = this.e;
-      if (m.k === 'down') e.down(m.key, m.v); else if (m.k === 'up') e.up(m.key); else if (m.k === 'pedal') e.pedal = m.v; else if (m.k === 'load') { e.load(m.ev); this.serial++; } else if (m.k === 'seek') { e.seek(m.t); this.serial++; }
+      if (m.k === 'down') e.down(m.key, m.v); else if (m.k === 'up') e.up(m.key); else if (m.k === 'pedal') e.foot(m.v); else if (m.k === 'load') { e.load(m.ev); this.serial++; } else if (m.k === 'seek') { e.seek(m.t); this.serial++; }
       else if (m.k === 'play') e.play(m.on); else if (m.k === 'rate') e.setRate(m.v); else if (m.k === 'rig') e.setRig(m.r); else if (m.k === 'voicing') e.setVoicing(m.v); else if (m.k === 'tap') e.tap = m.v; else if (m.k === 'noise') e.noise = m.v; else if (m.k === 'knock') e.knock = m.v; else if (m.k === 'sound') { e.setSound(m.s as never, m.made); this.space(); e.space?.tape(e.playing, true); } else if (m.k === 'space') { this.wet = m.wet; this.hiss = m.noise; this.sway = m.vibrato; this.space(); } else if (m.k === 'extras') { this.extras = m.x; this.space(); } else if (m.k === 'heard') (e as { setHeard?: (f: ArrayBuffer | null) => void }).setHeard?.(m.file); else if (m.k === 'instant') { if ('instant' in e) e.instant = m.on; } else e.hush();
     };
   }

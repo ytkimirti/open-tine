@@ -44,6 +44,8 @@ const NUDGE: Record<number, number> = { 1: -2.5, 3: 2.5, 6: -3, 8: 0, 10: 3 };
 export const keyX = (i: number) => (whites(i) - 26) * WHITE + (isBlack(i) ? NUDGE[(i + LOW) % 12] : WHITE / 2);
 export const FRONT = 554, FALL = 404, BALANCE: P = [265, 14];
 const SHARP = 10.5, GAP = 0.9;
+/** Down to where the white front of a key reaches. The slip before it leaves 19 mm of that in sight, and a key held down still stands above it. */
+const LIP = 15; export const SLIP = 31;
 /** A black top: narrower above than below, its long edges rounded and its front sloping back, as it is on a Steinway. */
 function sharp() {
   const rings = [[FRONT - 50.4, 50.4], [FRONT - 50.7, 52.2], [FRONT - 51.8, 54], [FRONT - 57.6, 59.4], [FRONT - 59.6, 60.7], [FRONT - 62.4, 61.4], [FRONT - 67, 61.6], [FALL - 6, 61.6]].map(([z, h]) => {
@@ -58,11 +60,12 @@ export function keyTop(i: number) {
   if (isBlack(i)) return sharp().translate(X(x - s), 0, 0);
   const l = i > 0 && isBlack(i - 1) ? keyX(i - 1) + SHARP / 2 + 1.4 : x - WHITE / 2 + GAP / 2, r = i < KEYS - 1 && isBlack(i + 1) ? keyX(i + 1) - SHARP / 2 - 1.4 : x + WHITE / 2 - GAP / 2, a = x - WHITE / 2 + GAP / 2, b = x + WHITE / 2 - GAP / 2;
   const q: P[] = [[a, FRONT], [b, FRONT], [b, FRONT - 49], ...(r < b ? [[r, FRONT - 49] as P] : []), [r, FALL - 6], [l, FALL - 6], ...(l > a ? [[l, FRONT - 49] as P] : []), [a, FRONT - 49]];
-  return soften(plan(q.map(([u, z]) => [u - s, z] as P), 38.2, 50, { bevel: 0.9 })).translate(0, -Y(at[1]), -Z(at[0]));
+  /* the front is a plate that hangs down before the wood, a hair ahead of the top so that no seam shows */ const g = merge([plan(q.map(([u, z]) => [u - s, z === FRONT ? z - 0.05 : z] as P), 38.2, 50, { bevel: 0.9 }), plan([[a - s, FRONT], [b - s, FRONT], [b - s, FRONT - 6], [a - s, FRONT - 6]], LIP, 49, { bevel: 0.6 })]);
+  return soften(g).translate(0, -Y(at[1]), -Z(at[0]));
 }
 /** The wooden lever under it, cranked across from the key you play to its own hammer. */
 export function keyBody(i: number) {
-  const x = keyX(i) - lane(i), w = isBlack(i) ? 5 : 9.6, t = 5.6, f = isBlack(i) ? FRONT - 52 : FRONT - 1.5;
+  const x = keyX(i) - lane(i), w = isBlack(i) ? 5 : 9.6, t = 5.6, f = isBlack(i) ? FRONT - 52 : FRONT - 6.5;
   return plan([[x - w, f], [x + w, f], [x + w, FALL - 12], [t, 286], [t, TAIL], [-t, TAIL], [-t, 286], [x - w, FALL - 12]], BALANCE[1], 38.2, { bevel: 0.5 }).translate(0, -Y(BALANCE[1]), -Z(BALANCE[0]));
 }
 export const TAIL = -52;

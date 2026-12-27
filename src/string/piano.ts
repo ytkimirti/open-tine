@@ -23,7 +23,7 @@ export function* building() {
     key: wood('spruce', 0xeed9b0, 0xb98a55, 0.0175), frame: wood('pine', 0xdfc294, 0xa87a48, 0.034, 'x', 0.6), beech: wood('beech', 0xd9b083, 0xae7a4b, 0.021, 'x', 0.55), maple: wood('maple', 0xd2b27a, 0xab8650, 0.0165, 'z', 0.42), walnut: wood('walnut', 0x8a5836, 0x4b2a19, 0.024, 'x', 0.5), ply: ply(),
     ivory: new S({ color: 0xe4ddce, roughness: 0.2, envMapIntensity: 0.6 }), ebony: new S({ color: 0x0b0b0c, roughness: 0.34 }), steel: new S({ color: 0xc6c8cc, roughness: 0.22, metalness: 1 }), brass: new S({ color: 0xdfb25c, roughness: 0.24, metalness: 1 }), wire: new S({ color: 0xb9bbbd, roughness: 0.3, metalness: 1 }),
     felt: woollen(0xe9e2d2), red: woollen(0x94161b), green: woollen(0x2a6b4f), leather: new S({ color: 0xc9a877, roughness: 0.9 }), black: new S({ color: 0x17151a, roughness: 0.28 }), graphite: new S({ color: 0x141518, roughness: 0.8 }), pin: new S({ color: 0xb4b6ba, roughness: 0.17, metalness: 1 }),
-    gold: solid(new THREE.MeshPhysicalMaterial({ color: 0xc69b4a, roughness: 0.27, metalness: 1, clearcoat: 0.1, clearcoatRoughness: 0.12 }), 'bronze', 'vec3 a=vObj*420.; float s=(vn(a)-.5)*far(a); diffuseColor.rgb*=1.+s*.12; rough=1.+s*.24;', // a casting is never quite flat, and that is what makes its light wander
+    gold: solid(new THREE.MeshPhysicalMaterial({ color: 0xc69b4a, roughness: 0.27, metalness: 1, clearcoat: 0.1, clearcoatRoughness: 0.12 }), 'bronze', 'vec3 a=vObj*420.; float s=(solidNoise(a)-.5)*far(a); diffuseColor.rgb*=1.+s*.12; rough=1.+s*.24;', // a casting is never quite flat, and that is what makes its light wander
       'vec3 q=vObj; normal=normalize(normal+(viewMatrix*vec4(sin(q.x*1.7+q.z*.6)+.6*sin(q.z*2.3-q.x),0.,sin(q.z*1.3-q.x*.8)+.6*sin(q.x*2.9+q.z*.7),0.)).xyz*.075);'), // bronze powder under lacquer
   };
   yield;
@@ -141,6 +141,6 @@ export function* building() {
   }
   function finish(f: Finish) { if (f !== 'walnut') { const [c, r, k, q, w] = PAINT[f]; paint.color.setHex(c); Object.assign(paint, { roughness: r, clearcoat: k, clearcoatRoughness: q, specularIntensity: k ? 0.15 : 0.7, ior: k ? 1.5 : 1.62 }); paint.userData.satin.value = w; } for (const o of coated) o.material = f === 'walnut' ? grain : paint; for (const o of signs) o.visible = f !== 'ebony'; } // satin ones of the seventies have no name on the side
   finish('ebony'); setSolo(-1); layout(0, 0, 0);
-  return { all, caps, cloth, around: round, deep, seen, pose, layout, setSolo, finish, groups, fanMat, pixel, floor: Y(FLOOR), /** Half the size of the shadow under it. */ foot: [4.4, 7.8], gilt: [mat.gold, mat.brass] as THREE.MeshStandardMaterial[], height: undefined as ((i: number) => number) | undefined, get solo() { return solo; } };
+  return { all, caps, /** What the tops of the keys are drawn with. */ ivories: [board] as THREE.MeshStandardMaterial[], cloth, around: round, deep, seen, pose, layout, setSolo, finish, groups, fanMat, pixel, floor: Y(FLOOR), /** Half the size of the shadow under it. */ foot: [4.4, 7.8], gilt: [mat.gold, mat.brass] as THREE.MeshStandardMaterial[], height: undefined as ((i: number) => number) | undefined, get solo() { return solo; } };
 }
 export const build = () => whole(building());
