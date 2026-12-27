@@ -20,5 +20,6 @@ const SOFT = `${DEEP}
     float wide=max(shadowRadius*gap,1.1/max(shadowMapSize.x,shadowMapSize.y)), lit=0.; int n=close&&wide*max(shadowMapSize.x,shadowMapSize.y)>4.?36:14; for(int i=0;i<n;i++){ vec2 o=vogelDiskSample(i,n,phi+1.7)*wide; lit+=textureLod(shadowMap,vec3(q.xy+o,q.z+slant(tilt,o)),0.); }
     return mix(1.,lit/float(n),min(1.,shadowIntensity)); }
 `;
+// Every kind of piano has its own copy of this file, but three.js is there once.
 const was = THREE.ShaderChunk.shadowmap_pars_fragment, from = was.indexOf('float getShadow( sampler2DShadow'), to = was.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', from);
-if (from < 0 || to < 0) throw new Error('three.js has changed its shadows'); (THREE.ShaderChunk as Record<string, string>).shadowmap_pars_fragment = was.slice(0, from) + SOFT + was.slice(to);
+if (from < 0 || to < 0) throw new Error('three.js has changed its shadows'); if (!was.includes('shadowGap')) (THREE.ShaderChunk as Record<string, string>).shadowmap_pars_fragment = was.slice(0, from) + SOFT + was.slice(to);

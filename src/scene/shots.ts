@@ -2,7 +2,7 @@
 import type { Track } from './hands.ts';
 export type Shot = { name: string; /** From the middle between the hands, on the keys: across, up, towards the player. */ eye: [number, number, number]; look: [number, number, number]; fov: number; /** On an upright screen. */ tall?: [number, number, number]; /** Stays with one hand: 0 left, 1 right. */ hand?: 0 | 1; /** How strongly things off the hands blur. */ open: number };
 export const SHOTS: Record<string, Shot> = {
-  hands: { name: 'Pianist’s eyes', eye: [26, 520, 375], look: [0, 0, -34], fov: 33, tall: [20, 640, 330], open: 9 },
+  eyes: { name: 'Pianist’s eyes', eye: [26, 520, 375], look: [0, 0, -34], fov: 33, tall: [20, 640, 330], open: 9 },
   treble: { name: 'From the treble', eye: [505, 190, 285], look: [34, 8, 6], fov: 26, open: 17 },
   bass: { name: 'From the bass', eye: [-505, 190, 285], look: [-34, 8, 6], fov: 26, open: 17 },
   level: { name: 'Along the keys', eye: [610, 74, 105], look: [0, 26, 6], fov: 22, open: 19 },
@@ -26,7 +26,7 @@ export function stand(s: Shot, p: Path | null, t: number, tall = false): { eye: 
 export function film(t: Track, p: Path): { at: number; shot: string; push: number }[] {
   const end = t.frames / t.fps, on = t.touches.map(k => k.b).sort((a, b) => a - b), out: { at: number; shot: string; push: number }[] = [], rnd = (() => { let s = 1 + t.touches.length * 7919 % 2147483646; return () => (s = s * 16807 % 2147483647) / 2147483647; })(); rnd(); let at = 0, last = '', before = '';
   while (at < end) {
-    const wide = along(p, 3, at + 3), left = along(p, 0, at + 3) < 0, side = left ? 'treble' : 'bass', pool = [side, side, left ? 'bass' : 'treble', 'hands', 'hands', ...(wide < 330 ? ['level'] : []), 'tips', 'left'].filter(k => k !== last && k !== before), shot = out.length ? pool[Math.floor(rnd() * pool.length)] : 'treble'; out.push({ at, shot, push: rnd() < 0.5 ? -1 : 1 }); before = last; last = shot;
+    const wide = along(p, 3, at + 3), left = along(p, 0, at + 3) < 0, side = left ? 'treble' : 'bass', pool = [side, side, left ? 'bass' : 'treble', 'eyes', 'eyes', ...(wide < 330 ? ['level'] : []), 'tips', 'left'].filter(k => k !== last && k !== before), shot = out.length ? pool[Math.floor(rnd() * pool.length)] : 'treble'; out.push({ at, shot, push: rnd() < 0.5 ? -1 : 1 }); before = last; last = shot;
     const a = at + (shot === 'tips' || shot === 'left' ? 5 : 8), b = a + 7; let best = a + 3, gap = 0; for (let i = 1; i < on.length; i++) if (on[i] > a && on[i] < b && on[i] - on[i - 1] > gap) { gap = on[i] - on[i - 1]; best = on[i]; } at = best - 0.05;
   }
   return out;

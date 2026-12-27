@@ -1,5 +1,5 @@
 // Builds src/music/pieces.json: three originals written here, three public-domain scores with a performance shaped on top.
-import { parse, events, type Note } from '../src/music/midi.ts';
+import { KEYS, LOW } from '../src/audio/engine.ts'; import { parse, events, type Note } from '../src/music/midi.ts';
 import type { Rig } from '../src/audio/fx.ts';
 type N = { t: number; d: number; key: number; v: number };
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 * 2 - 1;
@@ -132,7 +132,7 @@ function playable(notes: N[]) {
 }
 const out = [];
 for (const { make, ...p } of list) {
-  const { notes: all, pedal } = await make(), notes = playable(all), ev = events(notes, pedal), end = Math.max(...ev.map(e => e.t)) + 3;
+  const { notes: all, pedal } = await make(), notes = playable(all), ev = events(notes, pedal, LOW, KEYS), end = Math.max(...ev.map(e => e.t)) + 3;
   out.push({ ...p, length: +end.toFixed(2), ev: ev.map(e => [Math.round(e.t * 1000), e.kind, e.key, Math.round(e.v * 127)]) });
   console.log(p.title.padEnd(20), notes.length, 'notes', end.toFixed(0) + ' s', 'velocity', Math.min(...notes.map(n => n.v)).toFixed(2), Math.max(...notes.map(n => n.v)).toFixed(2));
 }

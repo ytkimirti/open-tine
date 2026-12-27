@@ -23,7 +23,7 @@ test('a strike trace has one short contact', () => { const t = trace(57, 0.6, { 
 test('pieces are playable', () => { for (const p of pieces) { const on = new Set<number>(); let last = 0; for (const [t, kind, key] of p.ev) { expect(t).toBeGreaterThanOrEqual(last); last = t; if (kind === 1) { expect(key >= LOW && key < LOW + KEYS).toBe(true); expect(on.has(key)).toBe(false); on.add(key); } else if (kind === 0) on.delete(key); } expect(on.size).toBe(0); } });
 test('MIDI import folds notes into range and rejects other files', () => {
   const b = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0, 96, 0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, 19, 0, 0x90, 60, 100, 96, 60, 0, 0, 0x90, 21, 80, 96, 0x80, 21, 0, 0, 0xff, 0x2f, 0], a = new Uint8Array(b); a[21] = b.length - 22;
-  const m = parse(a.buffer), e = events(m.notes); expect(m.notes.length).toBe(2); expect(m.notes[0].d).toBeCloseTo(0.5, 3); expect(e.filter(x => x.kind === 1).map(x => x.key)).toEqual([60, 33]); expect(() => parse(new ArrayBuffer(40))).toThrow('not a standard MIDI');
+  const m = parse(a.buffer), e = events(m.notes, [], LOW, KEYS); expect(m.notes.length).toBe(2); expect(m.notes[0].d).toBeCloseTo(0.5, 3); expect(e.filter(x => x.kind === 1).map(x => x.key)).toEqual([60, 33]); expect(() => parse(new ArrayBuffer(40))).toThrow('not a standard MIDI');
 });
 test('WAV header matches its data', () => { const d = new DataView(wav(new Float32Array(100), new Float32Array(100), 48000, 24)); expect(d.byteLength).toBe(644); expect(d.getUint32(40, true)).toBe(600); });
 

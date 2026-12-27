@@ -2,21 +2,21 @@
 
 Two electric pianos and a grand you can play, pull apart while they play, and watch from the inside. Every sound comes from a physical model running live. There are no samples.
 
-- **[Open Tine](https://open-tine.vercel.app)**: 73 keys, after the Rhodes. A rubber tip strikes a steel tine in front of a magnetic pickup.
-- **[Open Reed](https://open-tine.vercel.app/reed/)**: 64 keys, after the Wurlitzer 200. A felt hammer strikes a steel reed that swings through a slot in a charged plate.
-- **[Open String](https://open-tine.vercel.app/string/)**: 88 keys, after a concert-size grand. A felt hammer strikes one, two or three steel strings over a wooden soundboard. In the browser only for now.
+- **[Rhodes](https://open-tine.vercel.app/?piano=rhodes)**: 73 keys. A rubber tip strikes a steel tine in front of a magnetic pickup.
+- **[Wurlitzer](https://open-tine.vercel.app/?piano=wurlitzer)**: 64 keys, after the 200 series. A felt hammer strikes a steel reed that swings through a slot in a charged plate.
+- **[Grand piano](https://open-tine.vercel.app/?piano=grand)**: 88 keys, after a concert-size grand. A felt hammer strikes one, two or three steel strings over a wooden soundboard. In the browser only for now.
 
 Play them in the browser, or **[download the plugin](https://github.com/ytkimirti/open-tine/releases/latest)** (VST3, Audio Unit and a standalone app, for macOS, Windows and Linux). It holds the two electric pianos and shows the same live 3D view.
 
-| Open Tine | Open Reed | Open String |
+| Rhodes | Wurlitzer | Grand piano |
 | --- | --- | --- |
-| ![The tine piano](static/open-tine.jpg) | ![The reed piano](static/open-reed.jpg) | ![The grand piano](static/open-string.jpg) |
+| ![The tine piano](static/open-tine.jpg) | ![The reed piano](static/wurlitzer.jpg) | ![The grand piano](static/grand.jpg) |
 
 Inspired by [Open Grand](https://github.com/o-zhu/open_grand), which does this for a concert grand.
 
 ## Instruments
 
-Any song plays on any instrument. Pick the song at the bottom left and the piano at the bottom right: a grand, a Rhodes or a Wurlitzer, as it was measured or tuned to a record. The grand comes tuned to Bill Evans’s solo records and to Keith Jarrett, the reed piano to the electric piano in “For My Ladies”, and the tine piano to the Rhodes in Alfa Mist’s “Keep On” and Chick Corea’s “Crystal Silence”. A matched sound is a small file of numbers in `static/sounds` (tuning, the level and fade of every overtone, hammer, room, tape) that the same physical model plays with. It holds no audio.
+Any song plays on any instrument. Pick the song and the piano next to each other at the bottom left; both lists can be searched. A song from a record brings the piano that was tuned to it, and you can change it after that: a grand, a Rhodes or a Wurlitzer, as it was measured or tuned to a record. The piano changes in place: the song plays on and the camera stays where it is. The grand comes tuned to Bill Evans’s solo records and to Keith Jarrett, the reed piano to the electric piano in “For My Ladies”, and the tine piano to the Rhodes in Alfa Mist’s “Keep On” and Chick Corea’s “Crystal Silence”. A matched sound is a small file of numbers in `static/sounds` (tuning, the level and fade of every overtone, hammer, room, tape) that the same physical model plays with. It holds no audio.
 
 ## Views
 
@@ -24,7 +24,7 @@ All of them are one 3D scene, and going from one to the next is one camera move.
 
 | View | What it shows |
 | --- | --- |
-| **Piano** | The whole instrument in 3D, playable with the mouse. Eight cameras, including one beside the ringing tines, an exploded view and the harp tilted up to its service position. When a piece plays, its notes come down from above as glass rods, light up as they land and shine on the keys and the lacquer around them. |
+| **Piano** | The whole instrument in 3D, playable with the mouse. Eight cameras, including one beside the ringing tines, an exploded view and the harp tilted up to its service position. When a piece plays, its notes come down from above as slabs of coloured glass as wide as their keys, light up as they land and shine on the keys and the lacquer around them. |
 | **Close up** | Six cameras that follow the hands, and Film, which cuts between them with the music. Near the keys the lamp comes down beside them, shadows are sharp where a finger touches and soft further away, the keys mirror the hands, light shines through the edges of the skin, and only the hands are in focus. |
 | **Action** | The piano comes apart around one key, left standing with the rails that carry it and cut open at its pins, following whatever you play in real time. *Slow motion* replays each strike with contact force, tine position and pickup voltage. *Close-up* moves in on the tine, the block that holds it and the tone bar. |
 | **Pickup** | On to the end of that key's tine in the magnet's field, at its true size, with the flux curve, the voltage and its harmonics beside it. Drag the tine to voice the piano. |
@@ -33,7 +33,7 @@ The metal moves the way the sound engine says it is moving. Every mode of every 
 
 Colours always mean the same thing: the five hardness zones of the hammer tips, from soft rubber in the bass to wrapped wood in the treble.
 
-Keys: `A` to `K` play, `Z` and `X` change octave, `Shift` is the pedal, `Space` plays or pauses. MIDI keyboards work, and you can drop a MIDI file on the page. While a song plays and the mouse rests, the controls fade away.
+Keys: `Space` plays or pauses, `Z` and `X` go back and forward 2.5 seconds (hold them to run through the song), `Q` and `W` slow it down and speed it up. The notes stay in sight while it is stopped. MIDI keyboards work, and connect by themselves once you have allowed it; the keys you hold glow green, even under the hands. You can drop a MIDI file on the page. While a song plays and the mouse rests, the controls fade away.
 
 ## Run it
 
@@ -43,7 +43,7 @@ Needs [Bun](https://bun.sh).
 bun install
 bun run dev      # http://localhost:4873
 bun run test
-bun run build    # static site in dist/, the others in dist/reed/ and dist/string/
+bun run build    # static site in dist/. One page; src/kinds/ gives each piano its own copy of the shared code
 ```
 
 ## Build the plugin
@@ -113,6 +113,7 @@ The hammers' speed and weight, the grommets' stiffness, the rails' mass and the 
 | `bun run scale` | `src/model/scale.json`, the 73 tine and tone bar pairs, and `reeds.json`, the 64 reeds |
 | `bun tools/plugin-data.ts` | `plugin/src/Data.h`, everything the C++ engine needs |
 | `bun tools/music.ts` | `src/music/pieces.json`, the setlist |
+| `bun tools/log.ts` | `usage/events.jsonl`, what the owner of the site played and pressed (`src/usage.ts`); nobody else is recorded |
 | `bun tools/render.ts out` | Every piece as a WAV |
 | `tools/hands` | `static/hands/*.hands`, how two hands play each piece on each of the three pianos, and the same for the takes; see its README |
 | `tools/pianist` | `static/pianist/`, the man on the bench; see its README |
