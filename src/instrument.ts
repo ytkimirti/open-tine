@@ -1,6 +1,6 @@
 // One of the three pianos with all that belongs to it: its sound, its body, its views and whoever plays it.
 // tools/build.ts makes a copy of this file and of everything it uses for each kind, and the page keeps one of each once it has been asked for.
-import { FACTORY, KEYS, LOW, REED, STRING } from './audio/engine.ts'; import { flat } from './audio/fx.ts'; import { Player } from './audio/player.ts'; import { building, Stage, VIEWS } from './scene/stage.ts'; import { FINISHES as TINE_LIDS } from './scene/piano.ts'; import { FINISHES as REED_LIDS } from './scene/reed/piano.ts';
+import { hosted } from './audio/hosted.ts'; import { FACTORY, KEYS, LOW, REED, STRING } from './audio/engine.ts'; import { flat } from './audio/fx.ts'; import { Player } from './audio/player.ts'; import { building, Stage, VIEWS } from './scene/stage.ts'; import { FINISHES as TINE_LIDS } from './scene/piano.ts'; import { FINISHES as REED_LIDS } from './scene/reed/piano.ts';
 import { PickupView } from './views/pickup.ts'; import { ActionView } from './views/action.ts'; import { setDay } from './views/canvas.ts'; import type { Kind } from './match/sounds.ts'; import { Hands } from './scene/hands.ts'; import { Pianist } from './scene/pianist.ts'; import { isBlack } from './scene/parts.ts';
 export { FACTORY, KEYS, LOW, REED, STRING, VIEWS, flat, setDay, building };
 export const KIND: Kind = STRING ? 'string' : REED ? 'reed' : 'tine', FINISHES: Record<string, string> = REED ? REED_LIDS : TINE_LIDS, /** Where this kind's own files are. */ HOME = STRING ? 'string/' : REED ? 'reed/' : '';
@@ -13,7 +13,7 @@ export function* make(at: Room, ctx: AudioContext | null, stamp: string) {
   // Hands play every piece, as worked out for this keyboard (tools/hands).
   const hands = new Hands(stamp); stage.scene.add(hands.group); p.hands = hands;
   stage.piano.pose({ press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow, pedal: 0, motion: p.motion }, 0); hands.place(stage.piano.caps, isBlack);
-  stage.piano.layout(0, 0, 0); stage.fall.stand(hands.spot(0, 50, 421)[2]); stage.fall.of = p; stage.fall.over = (x, z, r) => hands.over(x, z, r); stage.fall.shine(stage.piano.all, stage.piano.deep, hands.skin); VIEWS.hands = { name: 'Hands', p: hands.spot(17, 801, 1306), t: hands.spot(0, 51, 418), tall: hands.spot(17, 991, 944), ...(STRING ? { lift: 1 } : {}) };
+  stage.piano.layout(0, 0, 0); /* clear of the grand's lid when it is shut */ stage.fall.stand(hands.spot(0, 50, STRING ? 430 : 421)[2]); stage.fall.of = p; stage.fall.stay = stage.mine = !hosted; stage.fall.over = (x, z, r) => hands.over(x, z, r); stage.fall.shine(stage.piano.all, stage.piano.deep, hands.skin); VIEWS.hands = { name: 'Hands', p: hands.spot(17, 801, 1306), t: hands.spot(0, 51, 418), tall: hands.spot(17, 991, 944), ...(STRING ? { lift: 1 } : {}) };
   // And the man they belong to, on a bench at this piano, his right foot at its pedal.
   const man = new Pianist(hands, stamp); stage.scene.add(man.group); man.place(stage.piano.floor, STRING ? [58, 302, 71, 61] : REED ? [-50, 512, 38, 28] : [90, 462, 24, 15]);
   VIEWS.bill = { name: 'Bill Evans', p: STRING ? man.spot(1180, 640, 300) : man.spot(-1330, 470, 250), t: man.spot(0, 170, 640), tall: STRING ? man.spot(1330, 900, 230) : man.spot(-1500, 560, 60), fov: 34, ...(STRING ? { lift: 1 } : {}) };

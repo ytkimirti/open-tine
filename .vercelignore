@@ -6,3 +6,4 @@ dist
 out
 .env*
 __pycache__
+usage

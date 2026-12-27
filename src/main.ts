@@ -1,6 +1,6 @@
 // The page: one set of controls for three pianos. The one you see is `now`; the others are built while nothing else goes on, and wait.
 import { EXTRAS, type Extras } from './audio/extras.ts'; import type { Ev, Voicing } from './audio/engine.ts'; import type { Rig } from './audio/fx.ts'; import { hosted } from './audio/hosted.ts'; import { events, parse } from './music/midi.ts'; import raw from './music/pieces.json';
-import type * as Instrument from './instrument.ts'; import type { Finish } from './scene/piano.ts'; import { noteName } from './palette.ts'; import { fetchSound, SOUNDS, type Kind, type Pick } from './match/sounds.ts'; import { pieces as inPieces } from './scene/slices.ts';
+import type * as Instrument from './instrument.ts'; import type { Finish } from './scene/piano.ts'; import { noteName } from './palette.ts'; import { fetchSound, SOUNDS, type Kind, type Pick } from './match/sounds.ts'; import { pieces as inPieces } from './scene/slices.ts'; import { FASTEST, known, shortcuts, SLOWEST } from './shortcuts.ts'; import { Keyboard } from './keyboard.ts'; import { log, record } from './usage.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T, body = document.body, q = new URLSearchParams(location.search);
 /** `own`: the sound that was matched to this very performance. `events` are fetched when a transcribed song is chosen. */
@@ -59,14 +59,16 @@ const stripes = (on: boolean) => { stage.rainbow = on; press('rainbow', on); sta
 const daylight = (d: boolean) => { body.classList.toggle('day', d); for (const n of here.values()) n.of.setDay(d); stage.setLights(d); press('lights', d); }; $('lights').onclick = () => daylight(!body.classList.contains('day'));
 
 // The panels: one at a time. All but the sound and the view close when something else is touched.
-const PANELS = { pieces: 'library', instruments: 'instrument', look: 'lookButton', rig: 'rigButton', more: 'moreButton' }, panel = (id: string | null) => { for (const [k, b] of Object.entries(PANELS)) { $(k).hidden = k !== id; $(b).setAttribute('aria-expanded', String(k === id)); } wakeUp(); if (!id) return (document.activeElement as HTMLElement | null)?.blur(); const o = $(id), find = o.querySelector<HTMLInputElement>('.find'); if (!find) return; find.value = ''; if (id === 'pieces') list(); else instruments();
+/** Whether notes played by hand skip the slow start some recorded rooms give them. Only offered where there is one. */
+const instant = (on = localStorage.getItem('instant') !== 'off') => { if (p.instant !== on) p.setInstant(on); press('instant', on); $('instant').hidden = hosted || !(p.sound && 'bloom' in p.sound && p.sound.bloom); }; $('instant').onclick = () => { localStorage.setItem('instant', p.instant ? 'off' : 'on'); instant(); };
+const PANELS = { pieces: 'library', instruments: 'instrument', look: 'lookButton', rig: 'rigButton', more: 'moreButton' }, panel = (id: string | null) => { for (const [k, b] of Object.entries(PANELS)) { $(k).hidden = k !== id; $(b).setAttribute('aria-expanded', String(k === id)); } wakeUp(); if (id === 'more') instant(); if (!id) return (document.activeElement as HTMLElement | null)?.blur(); const o = $(id), find = o.querySelector<HTMLInputElement>('.find'); if (!find) return; find.value = ''; if (id === 'pieces') list(); else instruments();
   o.style.setProperty('--at', `${Math.max(14, Math.min($(PANELS[id as keyof typeof PANELS]).getBoundingClientRect().left, innerWidth - o.offsetWidth - 14))}px`); o.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'center' }); if (!matchMedia('(pointer:coarse)').matches) find.focus({ preventScroll: true }); }, opened = () => Object.keys(PANELS).find(k => !$(k).hidden);
 for (const [k, b] of Object.entries(PANELS)) $(b).onclick = () => panel($(k).hidden ? k : null);
 /** Whether every word looked for is in there somewhere, whatever its accents and apostrophes. */
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f'’‘“”"]/g, '').toLowerCase(), sought = (id: string) => plain($(id).querySelector<HTMLInputElement>('.find')!.value).split(/[\s,]+/).filter(Boolean), fits = (words: string[], ...text: string[]) => { const t = plain(text.join(' ')); return words.every(w => t.includes(w)); };
 for (const id of ['pieces', 'instruments']) { const f = $(id).querySelector<HTMLInputElement>('.find')!; const show = () => { if (id === 'pieces') list(); else instruments(); $(id).querySelector('.list')!.scrollTop = 0; clearTimeout(soon); if (f.value.trim()) soon = setTimeout(() => $(id).querySelector('.list button')?.dispatchEvent(new PointerEvent('pointerenter')), 120); /* the first one found is likely the one */ }; let soon: ReturnType<typeof setTimeout> | undefined; f.oninput = show; f.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); if (f.value) { f.value = ''; show(); } else panel(null); } else if (e.key === 'Enter' && f.value.trim()) $(id).querySelector<HTMLElement>('.list button')?.click(); }; }
 window.addEventListener('pointerdown', e => { const o = opened(), t = e.target as HTMLElement; if (o && !t.closest(`.pop,#${PANELS[o as keyof typeof PANELS]}`) && !((o === 'rig' || o === 'look') && t.closest('main'))) panel(null); }, { capture: true });
-// While a song plays and the mouse rests, there is only the piano. The mouse never leaves a button focused, so keys always play notes and Space always plays or pauses.
+// While a song plays and the mouse rests, there is only the piano. The mouse never leaves a button focused, so Space always plays or pauses.
 let moved = performance.now(), holding = false, listened = 0; const at = [0, 0], wakeUp = () => { moved = performance.now(); body.classList.remove('idle'); };
 window.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - at[0], e.clientY - at[1]) < 3) return; at[0] = e.clientX; at[1] = e.clientY; wakeUp(); }, { capture: true }); window.addEventListener('pointerdown', () => { holding = true; wakeUp(); }, { capture: true }); for (const e of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(e, () => { holding = false; moved = performance.now(); }, { capture: true }); window.addEventListener('wheel', wakeUp, { capture: true, passive: true });
 window.addEventListener('mousedown', e => { if ((e.target as HTMLElement).closest?.('button,.knob')) e.preventDefault(); });
@@ -77,22 +79,23 @@ const pointers = new Map<number, number>(); let glide = false;
 /** Its keys can be played with the pointer. */
 function wire(n: Piano) {
   const { stage, pickup, p, action, of: { LOW, REED } } = n, el = stage.canvas; new ResizeObserver(() => { if (n === now) stage.resize(); }).observe(el);
-  el.addEventListener('pointerdown', e => { if (e.button) return; const k = stage.pick(e); if (!k) return; stage.controls.enabled = false; glide = true; el.setPointerCapture(e.pointerId); pointers.set(e.pointerId, k.key); p.down(k.key + LOW, k.v); stage.wake(1); }, { capture: true });
+  el.addEventListener('pointerdown', e => { if (e.button) return; const k = stage.pick(e); if (!k) return; stage.controls.enabled = false; glide = true; el.setPointerCapture(e.pointerId); pointers.set(e.pointerId, k.key); p.down(k.key + LOW, k.v); log('note', { n: k.key + LOW, v: Math.round(k.v * 127), via: 'mouse' }); stage.wake(1); }, { capture: true });
   el.addEventListener('pointermove', e => { if (!glide) { if (!e.buttons && !pickup.over) el.style.cursor = stage.pick(e) ? 'pointer' : 'grab'; return; } if (!pointers.has(e.pointerId)) return; const k = stage.pick(e), was = pointers.get(e.pointerId)!; if (k && k.key !== was) { p.up(was + LOW); p.down(k.key + LOW, k.v); pointers.set(e.pointerId, k.key); } });
   const lift = (e: PointerEvent) => { const k = pointers.get(e.pointerId); if (k === undefined) return; p.up(k + LOW); pointers.delete(e.pointerId); if (!pointers.size) { glide = false; stage.controls.enabled = true; } }; el.addEventListener('pointerup', lift); el.addEventListener('pointercancel', lift);
   pickup.onvoice = () => { for (const k of knobs) k.draw!(); }; action.onchange = facts; p.onend = over; p.onsettings = () => redraw(); p.onother = () => { void pick(REED ? 'tine' : 'reed'); };
 }
-const MAP = 'awsedftgyhujk', held = new Map<string, number>(); let octave = 60;
-window.addEventListener('keydown', e => {
-  const t = e.target as HTMLElement; if (e.metaKey || e.ctrlKey || e.altKey || t.matches?.('select,input[type=text],input[type=search]') || $<HTMLDialogElement>('info').open) return; const k = e.key.toLowerCase();
-  if (e.code === 'Tab') wakeUp(); if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { wakeUp(); void toggle(); } return; } if (e.repeat) return; if (k === 'shift') p.sustain(1); if (k === 'z') octave = Math.max(36, octave - 12); if (k === 'x') octave = Math.min(84, octave + 12); if (k === 'escape') { if (!opened() && view !== 'piano') go('piano'); panel(null); }
-  const i = MAP.indexOf(k); if (i >= 0 && k.length === 1 && !held.has(k)) { held.set(k, octave + i); p.down(octave + i, 0.68); }
-});
-window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (k === 'shift') p.sustain(0); const n = held.get(k); if (n !== undefined) { held.delete(k); p.up(n); } }); const letGo = () => { for (const n of [...held.values(), ...[...pointers.values()].map(k => k + LOW)]) p.up(n); held.clear(); pointers.clear(); if (glide) { glide = false; stage.controls.enabled = true; } p.sustain(0); }; window.addEventListener('blur', letGo);
+// The computer's keys, and a real piano
+const slower = $<HTMLButtonElement>('speed'), tempo = (v: number, say = false) => { p.setRate(v); for (const k of knobs) k.draw!(); slower.hidden = v === 1; slower.textContent = `${Math.round(v * 100)}%`; if (!hosted) localStorage.setItem('rate', String(v)); if (say) toast(`Speed ${slower.textContent}`, 1200); }; slower.onclick = () => tempo(1);
+shortcuts({ player: () => p, toggle: () => { wakeUp(); void toggle(); }, speed: v => tempo(v, true), escape: () => { if (!opened() && view !== 'piano') go('piano'); panel(null); }, busy: () => $<HTMLDialogElement>('info').open, log });
+window.addEventListener('keydown', e => { if (e.code === 'Tab') wakeUp(); });
+const keyboard = new Keyboard({ down: (k, v) => { p.down(k, v); if (p.ctx?.state === 'suspended' && !navigator.userActivation?.hasBeenActive) toast('Click anywhere once so the browser lets the piano sound.'); }, up: k => p.up(k), pedal: v => p.sustain(v), wheel: v => { if (p.sound && !STRING) { p.setSpace(p.wet, p.hiss, v * 60); for (const k of knobs) k.draw!(); } }, names: n => { $('midi').textContent = n.length ? `MIDI: ${n[0]}` : 'Connect a MIDI keyboard'; }, log });
 $('midi').onclick = async () => {
-  const nav = navigator as Navigator & { requestMIDIAccess?: () => Promise<MIDIAccess> }; if (!nav.requestMIDIAccess) return toast('This browser has no MIDI support. Chrome, Edge and Firefox do.');
-  try { await p.start(); const m = await nav.requestMIDIAccess(); const bind = () => { const names: string[] = []; m.inputs.forEach(i => { names.push(i.name ?? 'keyboard'); i.onmidimessage = e => { const [s, a, b] = e.data!; const c = s >> 4; if (c === 9 && b) p.down(a, b / 127); else if (c === 8 || c === 9) p.up(a); else if (c === 11 && a === 64) p.sustain(b / 127); else if (c === 11 && a === 1 && p.sound && !STRING) { p.setSpace(p.wet, p.hiss, b / 127 * 60); for (const k of knobs) k.draw!(); } }; }); $('midi').textContent = names.length ? `MIDI: ${names[0]}` : 'Connect a MIDI keyboard'; return names; }; m.onstatechange = bind; const n = bind(); toast(n.length ? `Listening to ${n.join(', ')}` : 'No MIDI keyboard found. Plug one in and it will connect.'); } catch { toast('MIDI access was blocked. Allow it in the browser’s site settings.'); }
+  if (!keyboard.possible) return toast('This browser has no MIDI support. Chrome, Edge and Firefox do.');
+  try { void p.start(); const n = await keyboard.connect(); toast(n.length ? `Listening to ${n.join(', ')}` : 'No MIDI keyboard found. Plug one in and it will connect.'); } catch { toast('MIDI access was blocked. Allow it in the browser’s site settings.'); }
 };
+// Browsers keep a page silent until it is clicked or a key is pressed. A piano that connected by itself may have been there before that.
+for (const e of ['pointerdown', 'keydown']) window.addEventListener(e, () => { if (p.ctx?.state === 'suspended') void p.start(); }, { capture: true });
+const letGo = () => { p.heldLive.forEach((on, i) => { if (on) p.up(i + LOW); }); pointers.clear(); if (glide) { glide = false; stage.controls.enabled = true; } p.sustain(0); };
 
 // Setlist and transport
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -145,7 +148,7 @@ const R = (k: keyof Rig, lo = 0, hi = 1, show = pct, zero?: number): Knob => ({ 
 /** The hammers a recorded sound starts from. */
 const base = () => p.sound && 'hard' in p.sound ? p.sound.hard : 0;
 const FELT = (): [string, Knob] => [REED || STRING ? 'Hammer felt' : 'Hammer tips', { get: () => p.voicing.hardness - base(), set: v => { p.setVoicing({ hardness: v + base() }); slide('labHard', v * 100); }, lo: -1, hi: 1, zero: 0, show: v => Math.abs(v) < 0.03 ? p.sound ? 'As recorded' : 'Factory' : v > 0 ? `${Math.round(v * 100)} harder` : `${Math.round(-v * 100)} softer` }];
-const KNOCK: Knob = { get: () => p.knock, set: v => { p.setKnock(v); action.set({}); }, lo: 0, hi: 3, zero: 1, show: pct }, NOISE: Knob = { get: () => p.noise, set: v => p.setNoise(v), lo: 0, hi: 1, show: pct }, TEMPO: [string, [string, Knob][]] = ['Performance', [['Tempo', { get: () => p.rate, set: v => p.setRate(v), lo: 0.4, hi: 1.6, zero: 1, show: pct }]]];
+const KNOCK: Knob = { get: () => p.knock, set: v => { p.setKnock(v); action.set({}); }, lo: 0, hi: 3, zero: 1, show: pct }, NOISE: Knob = { get: () => p.noise, set: v => p.setNoise(v), lo: 0, hi: 1, show: pct }, TEMPO: [string, [string, Knob][]] = ['Performance', [['Tempo', { get: () => p.rate, set: v => tempo(v), lo: SLOWEST, hi: FASTEST, zero: 1, show: pct }]]];
 /** What is heard besides the notes. */
 const X = (k: keyof Extras): Knob => ({ get: () => p.extras[k], set: v => p.setExtras({ [k]: v }), lo: 0, hi: 2, zero: 1, show: v => v < 0.005 ? 'Off' : pct(v) }), MECHANISM: [string, Knob][] = [['Keys', X('keys')], ['Pedal', X('pedal')], ['Strings ringing along', X('ring')]];
 const groups = (): [string, [string, Knob][]][] => STRING ? [
@@ -190,7 +193,7 @@ function boards() {
   $('presets').replaceChildren(...Object.entries(PRESETS()).map(([n, [r, v]]) => button(n, () => { now.mine = true; p.setVoicing(v); rig({ ...flat, volume: p.rig.volume, ...r }); mark(n); }))); mark(now.preset);
   $('taps').replaceChildren(...TAPS().map(([n], i) => button(n, () => tap(i)))); tap(now.tap < 0 ? LAST() : now.tap); redraw();
 }
-$('reset').onclick = () => { p.setVoicing({ ...FACTORY, hardness: FACTORY.hardness + base() }); p.setSpace(1, 1, 0); p.setNoise(0.35); p.setKnock(1); p.setExtras(EXTRAS); p.setRate(1); tap(LAST()); now.mine = hosted; rig(toneOf()); mark(''); };
+$('reset').onclick = () => { p.setVoicing({ ...FACTORY, hardness: FACTORY.hardness + base() }); p.setSpace(1, 1, 0); p.setNoise(0.35); p.setKnock(1); p.setExtras(EXTRAS); tempo(1); tap(LAST()); now.mine = hosted; rig(toneOf()); mark(''); };
 const TAPS = () => STRING ? [['Microphones', 'The two microphones over the strings, with nothing added.'], ['Tape', 'The full signal: tone, tape, echo and room.']] as const : REED ? [['Reed', 'The bare steel, as if you put your ear to the reed bar with the amp off.'], ['Pickup', 'The changing charge on the pickup plate, before any electronics.'], ['Preamp', 'After the preamp’s drive, before the tone controls and effects.'], ['Speaker', 'The full signal, through the two speakers in the lid and the room.']] as const : [['Tine', 'The bare steel, as if you put your ear to the harp with the amp off.'], ['Pickup', 'From the coils, with the preamp’s tone but none of its drive.'], ['Preamp', 'After the preamp’s drive, before the tone controls and effects.'], ['Speaker', 'The full signal, through the cabinet and the room.']] as const;
 const LAST = () => TAPS().length - 1;
 function tap(i: number) { now.tap = i; p.setTap(STRING ? [1, 3][i] : i); $('taps').querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', String(k === i))); $('tapText').textContent = TAPS()[i][1]; }
@@ -234,13 +237,13 @@ function swap(n: Piano) {
   const o = now, on = o.p.playing, t = waiting ? 0 : o.p.position, song = pieces[index]; letGo(); now = n; ({ p, stage, pickup, action, hands, man } = n); ({ FACTORY, FINISHES, HOME, KEYS, KIND, LOW, REED, STRING, VIEWS, flat } = n.of); body.dataset.piano = KIND;
   n.at.room.className = 'room on'; o.at.room.className = 'room out'; n.at.graph.hidden = false; o.at.graph.hidden = true; n.of.setDay(body.classList.contains('day')); hands.want = o.hands.want; man.want = o.man.want; hands.shown = o.hands.shown; man.take(o.man);
   stage.resize(); stage.take(o.stage, n.edge, o.edge); action.velocity = o.action.velocity; action.near = o.action.near; action.key = Math.max(LOW, Math.min(LOW + KEYS - 1, o.action.key)); action.close = 0; o.action.leave(); if (action.slow !== o.action.slow) action.setSlow(o.action.slow);
-  if (view === 'piano') { action.leave(); if (stage.untouched) stage.go(stage.view, 1.6); } else { action.enter(view === 'pickup'); stage.settle(); if (view === 'pickup') action.close = 1; }
+  if (view === 'piano') { action.leave(); if (stage.untouched) stage.jump(stage.view); /* one picture dissolves into the other: gliding there would go right through whoever plays */ } else { action.enter(view === 'pickup'); stage.settle(); if (view === 'pickup') action.close = 1; }
   if (hosted) { void o.p.play(false); p.attach(); if (song.events) p.load(score(song), song.length); } else { p.rig.volume = o.p.rig.volume; p.setRig(now.mine ? { volume: p.rig.volume } : toneOf()); }
   p.setRate(o.p.rate); p.setExtras(o.p.extras); if (song.events) p.seek(t); if (on) void play(true); if (!hosted) void o.p.play(false); if (view !== 'piano') action.compute();
   looks(); boards(); dress(); instruments(); showHands(); address(now.tuned); frame(performance.now(), true); setTimeout(() => { if (o !== now) { o.at.room.className = 'room'; o.stage.park(); } }, 600); setTimeout(() => { if (o !== now) void o.p.ctx?.suspend(); }, 6000);
 }
 /** What the sound panel says about the sound. */
-const dress = () => { const s = SOUNDS.find(x => x.id === now.tuned); label(); $('presets').hidden = $('knobs').hidden = !!s; $('knobs2').hidden = !s; $('soundNote').hidden = !s; $('soundNote').textContent = s?.note ?? ''; };
+const dress = () => { const s = SOUNDS.find(x => x.id === now.tuned); label(); $('presets').hidden = $('knobs').hidden = !!s; $('knobs2').hidden = !s; $('soundNote').hidden = !s; $('soundNote').textContent = s?.note ?? ''; instant(); };
 async function sound(id: string) {
   const s = SOUNDS.find(x => x.id === id && x.kind === KIND), was = now.tuned, me = now; now.tuned = s ? id : ''; dress();
   try { tuning++; await p.setSound(s ? await fetchSound(id, stampV) : null); } catch (e) { toast((e as Error).message); if (s) return sound(''); } finally { tuning--; }
@@ -256,7 +259,7 @@ let last = performance.now();
 function frame(time: number, extra = false) {
   if (!still && !extra) requestAnimationFrame(t => frame(t)); const dt = Math.max(0, Math.min(still ? 0.5 : 0.1, (time - last) / 1000)); last = time; p.update(dt); stage.zones = p.zones; action.update(dt);
   if (man.update(dt, p.position, p.pedal, stage.lights, stage.camera.position, stage.controls.target)) stage.reshadow();
-  if (hands.update(dt, p.position, stage.apart ? 0 : Math.max(0, 1 - stage.shape[0] * 12))) stage.reshadow(); stage.fall.back = hands.shown;
+  if (hands.update(dt, p.position, stage.apart ? 0 : Math.max(0, 1 - stage.shape[0] * 12))) stage.reshadow(); stage.fall.hands = hands.shown;
   stage.frame(dt, { press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow, pedal: p.pedal, motion: p.motion, dye: stage.fall.dye }, action.pose); pickup.draw(dt, action.pose.motion, !action.slow); if (view !== 'piano') { action.drawLabels(); action.drawGraph(); if (action.playing) facts(); }
   body.classList.add('ready'); tell(); if (!still) idle(time); if (!seeking) { const t = waiting ? 0 : p.position; slide('seek', p.length ? t / p.length * 1000 : 0); $('now').textContent = clock(t); }
 }
@@ -292,3 +295,4 @@ Object.assign(window, { tine: { get p() { return p; }, get stage() { return stag
 if (still) setInterval(tell, 100); // no frames to do it
 // In the plugin, the host brings the MIDI and keeps the settings.
 if (hosted) { body.classList.add('hosted'); $('midi').hidden = $('export').hidden = true; p.attach(); }
+else { const v = parseFloat(localStorage.getItem('rate') ?? ''); if (v >= SLOWEST && v <= FASTEST) tempo(v); void keyboard.again(() => void p.start()); record(() => ({ track: pieces[index].title, trackId: pieces[index].id, sound: `${KIND}:${now.tuned || 'standard'}`, pos: p.position, playing: p.playing, rate: p.rate }), known); }
