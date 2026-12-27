@@ -29,7 +29,7 @@ main{position:fixed;inset:0}
 /* The piano that leaves lies on top of the new one and fades. */
 .room.out{visibility:visible;z-index:1;pointer-events:none;animation:leave .45s ease forwards}.room.out .labels,.room.out .pickup{display:none}@keyframes leave{to{opacity:0}}
 /* Words that only fit some of the pianos. */
-body[data-piano=tine] [data-for]:not([data-for~=tine]),body[data-piano=reed] [data-for]:not([data-for~=reed]),body[data-piano=string] [data-for]:not([data-for~=string]){display:none}
+body[data-piano=tine] [data-for]:not([data-for~=tine]),body[data-piano=reed] [data-for]:not([data-for~=reed]),body[data-piano=string] [data-for]:not([data-for~=string]):not([data-for~=grand]),body[data-piano=upright] [data-for]:not([data-for~=string]):not([data-for~=upright]){display:none}
 /* Nobody is touching anything: only the piano. */
 header,footer{transition:opacity .18s}.idle :is(header,footer),body:not(.ready) :is(header,footer){opacity:0;pointer-events:none;transition:opacity .9s}.idle,.idle .stage{cursor:none!important}
 .slide,.seg{background:var(--panel);border-radius:10px;min-height:40px}

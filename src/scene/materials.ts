@@ -15,7 +15,7 @@ export function solid<T extends THREE.MeshStandardMaterial>(m: T, id: string, co
 }
 const v3 = (c: number) => { const k = new THREE.Color(c); return `vec3(${k.r.toFixed(4)},${k.g.toFixed(4)},${k.b.toFixed(4)})`; };
 /** Growth rings about a distant heart: fine straight lines along the grain, arcs on the ends. `along` is the grain's axis. */
-const GRAIN = `vec3 board(vec3 p, vec3 n, float seed, float gap, vec3 pale, vec3 late, out float ring){
+export const GRAIN = `vec3 board(vec3 p, vec3 n, float seed, float gap, vec3 pale, vec3 late, out float ring){
     vec3 q=p+vec3(fract(seed*3.71)*2.3,fract(seed*7.13)*1.9,seed*5.); float drift=solidNoise(vec3(q.xy*.9,q.z*.22))*.16+solidNoise(vec3(q.xy*4.,q.z*.7))*.012, r=length(q.xy-vec2(3.4,-3.9))+drift, k=r/gap+solidNoise(vec3(r*11.,seed,2.))*2.2, w=fwidth(k), f=fract(k);
     ring=mix(smoothstep(.25,.9,f)*(1.-smoothstep(.93,1.,f)),.32,clamp(w*1.7-.25,0.,1.)); float end=smoothstep(.55,.9,abs(n.z)); vec3 a=vec3(q.xy*88.,q.z*4.5), b=vec3(q.xy*150.,q.z*20.);
     float fibre=(solidNoise(a)-.5)*far(a), pore=(solidNoise(b)-.5)*far(b), tone=solidNoise(vec3(q.xy*1.7,q.z*.35))-.5;
