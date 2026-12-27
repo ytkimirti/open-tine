@@ -81,13 +81,13 @@ export class Fall {
   update(dt: number, day: number, eye: THREE.Vector3) {
     const p = this.of; if (!p) return false; this.read(p);
     const goal = p.playing || this.stay && this.notes.length ? 1 : 0; this.on += (goal - this.on) * Math.min(1, dt * 7); if (Math.abs(goal - this.on) < 0.01) this.on = goal; const aid = this.aid, want = +this.help; aid.value += (want - aid.value) * Math.min(1, dt * 9); if (Math.abs(want - aid.value) < 0.01) aid.value = want;
-    const gain = this.u.uGain.value = this.on * this.gain, L = this.light; this.u.uDay.value = day; if (!(this.group.visible = gain > 0.004)) { this.shown = []; this.bars = []; L.uBars.value = 0; this.was = ''; return false; }
+    const gain = this.u.uGain.value = this.on * this.gain, L = this.light; this.u.uDay.value = day; this.u.uTop.value = this.top; if (!(this.group.visible = gain > 0.004)) { this.shown = []; this.bars = []; L.uBars.value = 0; this.was = ''; return false; }
     // When the piano is opened up its keyboard moves, and the notes with it.
     this.caps[0].updateWorldMatrix(true, false); const { y: up, z: out } = this.v.setFromMatrixPosition(this.caps[0].matrixWorld).sub(this.rest), level = this.level + up;
     const now = p.position, foot = new Map<number, { x: number; y: number; z: number; w: number; over: number }>(), flat = aid.value, d = this.deep * (1 - 0.9 * flat), S = this.speed; this.shown = seen(this.notes, now, this.top / S).slice(0, MOST); this.bars = [];
     for (const i of new Set(this.shown.map(n => n.i))) {
       const c = this.caps[i], b = this.black(i), w = this.lands[i].w * (b ? WIDE_BLACK - 0.07 * flat : WIDE); c.updateWorldMatrix(true, false); const x = this.v.copy(this.lands[i].at).applyMatrix4(c.matrixWorld).x, z = this.lines[b ? 1 : 0] * (1 - flat) + ((this.frame?.z ?? 0) + this.deep * (b ? 0.3 : 0.2)) * flat + out, /* on the board, so that notes struck together are level */ f = { x, y: level, z, w, over: 0 }; foot.set(i, f);
-      if (this.hands && this.over) for (let k = -2; k <= 2; k++) f.over = Math.max(f.over, (this.over(x + w * k / 2, z, Math.max(d, w / 4)) - level) * ease(0, 0.6, this.hands));
+      if (this.hands && this.over) for (let k = -2; k <= 2; k++) f.over = Math.max(f.over, (this.over(x + w * k / 2, z, Math.max(d, w / 4)) - level) * ease(0, 0.6, this.hands) * (1 - flat)); /* on the board they land on time, whatever the hand is doing */
     } this.board?.mesh.position.set(0, up, out); this.board?.show(gain * flat, day);
     for (const n of this.shown) {
       const f = foot.get(n.i)!;
