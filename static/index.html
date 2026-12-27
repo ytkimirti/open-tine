@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="style.css?v=dev">
 </head>
 <body data-view="piano">
+<div id="cover" class="wait" role="status">Loading piano…</div>
 <header>
   <button id="brand" aria-label="Open Tine, back to the piano"><svg viewBox="0 0 40 30" aria-hidden="true"><path d="M2 5h36" stroke="#d8452f"/><path d="M2 10h31" stroke="#f0842f"/><path d="M2 15h25" stroke="#f2bf4a"/><path d="M2 20h18" stroke="#45b3a2"/><path d="M2 25h11" stroke="#6f9be8"/></svg><span>Open Tine</span></button>
   <nav id="views" aria-label="Views"><button data-go="piano" aria-pressed="true">Piano</button><button data-go="action">Action</button><button data-go="pickup"><span data-for="tine reed">Pickup</span><span data-for="string">Overtones</span></button></nav>
@@ -27,7 +28,7 @@
 <template id="room"><div class="room"><canvas class="stage"></canvas><div class="labels" aria-hidden="true"><svg></svg></div><canvas class="pickup" aria-hidden="true"></canvas></div></template>
 <footer>
   <div class="time"><time id="now">0:00</time><input id="seek" type="range" min="0" max="1000" value="0" step="0.1" aria-label="Position"><time id="end">0:00</time></div>
-  <div class="chosen"><button id="library" class="what" aria-label="Songs" aria-expanded="false" aria-controls="pieces"><b id="title"></b><span id="by"></span></button><button id="instrument" class="what" aria-label="Piano" aria-expanded="false" aria-controls="instruments"><b id="kind"></b><span id="tuning"></span></button></div>
+  <div class="chosen"><button id="library" class="what" aria-label="Songs" aria-expanded="false" aria-controls="pieces"><b id="title"></b><span id="by"></span><span class="wait">Loading song…</span></button><button id="instrument" class="what" aria-label="Piano" aria-expanded="false" aria-controls="instruments"><b id="kind"></b><span id="tuning"></span><span class="wait">Loading piano…</span></button></div>
   <div class="transport"><button id="prev" aria-label="Previous piece"><svg viewBox="0 0 24 24"><path d="M7 5v14M19 5v14l-9-7z"/></svg></button><button id="play" aria-label="Play"><svg viewBox="0 0 24 24"><path class="tri" d="M8 4.5v15l12-7.5z"/><path class="two" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg></button><button id="next" aria-label="Next piece"><svg viewBox="0 0 24 24"><path d="M17 5v14M5 5v14l9-7z"/></svg></button></div>
   <div class="side"><button id="lookButton" class="icon" aria-label="View" aria-expanded="false" aria-controls="look"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5V6a2 2 0 0 1 2-2h2.5M16.5 4H19a2 2 0 0 1 2 2v2.5M21 15.5V18a2 2 0 0 1-2 2h-2.5M7.5 20H5a2 2 0 0 1-2-2v-2.5"/><circle cx="12" cy="12" r="3.2"/></svg></button><button id="rigButton" class="icon" aria-label="Sound" aria-expanded="false" aria-controls="rig"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v6M6 14v6M12 4v2M12 10v10M18 4v9M18 17v3"/><circle cx="6" cy="12" r="2"/><circle cx="12" cy="8" r="2"/><circle cx="18" cy="15" r="2"/></svg></button><div id="volume"></div></div>
 </footer>

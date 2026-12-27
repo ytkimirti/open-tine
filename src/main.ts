@@ -22,7 +22,7 @@ function bring(k: Kind, ctx: AudioContext | null = null, first = false) {
   })()); w.catch(() => built.delete(k)); return w;
 }
 const isKind = (w: string | null) => (Object.keys(WORDS) as Kind[]).find(k => WORDS[k] === w || k === w), KIND0 = isKind(q.get('piano')) ?? SOUNDS.find(s => s.id === q.get('sound'))?.kind ?? 'tine';
-let now = await bring(KIND0, null, true), { p, stage, pickup, action, hands, man } = now, { FACTORY, FINISHES, HOME, KEYS, KIND, LOW, REED, STRING, VIEWS, flat } = now.of, view = 'piano', index = 0, toastTimer = 0;
+let now = await bring(KIND0, null, true).catch(e => { $('cover').textContent = /webgl/i.test(String(e)) ? 'This browser could not start 3D graphics, which the piano needs.' : 'The piano could not be loaded. Check your connection, then reload the page.'; $('cover').classList.add('failed'); throw e; }), { p, stage, pickup, action, hands, man } = now, { FACTORY, FINISHES, HOME, KEYS, KIND, LOW, REED, STRING, VIEWS, flat } = now.of, view = 'piano', index = 0, toastTimer = 0;
 now.at.room.classList.add('on'); now.at.graph.hidden = false; body.dataset.piano = KIND; hands.want = localStorage.getItem('hands') !== 'off'; man.want = localStorage.getItem('pianist') !== 'off';
 const showHands = () => { $('players').hidden = !hands.track; const who = !hands.want ? 'none' : man.want ? 'man' : 'hands'; document.querySelectorAll<HTMLElement>('[data-who]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.who === who))); stage.wake(1); };
 document.querySelectorAll<HTMLElement>('[data-who]').forEach(b => { b.onclick = () => { const who = b.dataset.who; hands.want = who !== 'none'; if (hands.want) man.want = who === 'man'; localStorage.setItem('hands', hands.want ? 'on' : 'off'); localStorage.setItem('pianist', man.want ? 'on' : 'off'); showHands(); }; });
@@ -70,7 +70,7 @@ window.addEventListener('pointerdown', e => { const o = opened(), t = e.target a
 let moved = performance.now(), holding = false, listened = 0; const at = [0, 0], wakeUp = () => { moved = performance.now(); body.classList.remove('idle'); };
 window.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - at[0], e.clientY - at[1]) < 3) return; at[0] = e.clientX; at[1] = e.clientY; wakeUp(); }, { capture: true }); window.addEventListener('pointerdown', () => { holding = true; wakeUp(); }, { capture: true }); for (const e of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(e, () => { holding = false; moved = performance.now(); }, { capture: true }); window.addEventListener('wheel', wakeUp, { capture: true, passive: true });
 window.addEventListener('mousedown', e => { if ((e.target as HTMLElement).closest?.('button,.knob')) e.preventDefault(); });
-const idle = (now: number) => { if (p.playing || p.heldLive.includes(1)) listened = now; const calm = now - listened < 4000 && !holding && !opened() && !$<HTMLDialogElement>('info').open; if (!calm) { if (body.classList.contains('idle')) wakeUp(); } else if (now - moved > 2600) body.classList.add('idle'); };
+const idle = (now: number) => { if (p.playing || p.heldLive.includes(1)) listened = now; const calm = !busy && now - listened < 4000 && !holding && !opened() && !$<HTMLDialogElement>('info').open; if (!calm) { if (body.classList.contains('idle')) wakeUp(); } else if (now - moved > 2600) body.classList.add('idle'); };
 
 // Playing by hand
 const pointers = new Map<number, number>(); let glide = false;
@@ -103,11 +103,20 @@ const track = (s: Piece, n = now) => { const k = n.of.KIND; return n.hands.load(
 /** The address always says which song and instrument this is. */
 const address = (id: string) => { const u = new URL(location.href), s = pieces[index]; if (KIND === 'tine') u.searchParams.delete('piano'); else u.searchParams.set('piano', WORDS[KIND]); if (id) u.searchParams.set('sound', id); else u.searchParams.delete('sound'); if (id || index) u.searchParams.set('piece', s.id); else u.searchParams.delete('piece'); for (const k of ['t', 'play']) u.searchParams.delete(k); history.replaceState(null, '', u); };
 let asked = 0, wanted = false, waiting = false; // `wanted`: it plays as soon as it can. `waiting`: the notes or the piano of the song are not here yet
+/** Since when each thing has been on its way. What takes less than a moment is not worth a word. */
+const since: Record<string, number> = {}, slow = (what: string, on: boolean) => { if (!on) { delete since[what]; return false; } return performance.now() - (since[what] ??= performance.now()) > 200; }; let busy = false, tuning = 0;
+/** Say what is on its way, on the very thing it belongs to: the song, the piano or its sound. The ring around the play button means it was pressed and will sound as soon as it can. */
+function tell() {
+  const song = slow('song', waiting && !pieces[index]?.events), piano = slow('piano', picking), sound = slow('sound', !picking && (tuning > 0 || p.waking)), start = slow('start', body.classList.contains('playing') && !p.playing); busy = song || piano || sound || start;
+  if (piano || sound) { const w = piano ? 'Loading piano…' : 'Loading sound…', o = $('instrument').querySelector('.wait')!; if (o.textContent !== w) o.textContent = w; }
+  for (const [id, on] of [['library', song], ['instrument', piano || sound], ['play', start]] as const) { const o = $(id); if (o.classList.contains('busy') !== on) { o.classList.toggle('busy', on); o.setAttribute('aria-busy', String(on)); } }
+  body.classList.toggle('changing', piano); seek.disabled = waiting;
+}
 /** Put song i on. A song from a record brings the piano that was tuned to it, unless `keep`; any other leaves the instrument as it is. The sound stays too once anything about it was changed by hand. */
 async function choose(i: number, on = false, from = 0, keep = false) {
   index = (i + pieces.length) % pieces.length; const s = pieces[index], me = ++asked, fit = keep || !s.own ? undefined : SOUNDS.find(x => x.id === s.own), move = !!fit && (fit.kind !== KIND || fit.id !== now.tuned || picking);
   $('title').textContent = s.title; $('by').textContent = s.by; $('end').textContent = clock(s.length); address(now.tuned); list(); wanted ||= on; waiting = move || !s.events; if (waiting && p.playing) void p.play(false); if (on && able() && fit?.kind === KIND) void p.start();
-  if (waiting) { const moved = move ? pick(fit!.kind, fit!.id) : null; body.classList.add('loading'); if (on) body.classList.add('playing'); try { [s.events] = await Promise.all([s.events ?? notes(s.own!), moved]); } catch { if (me === asked) { waiting = false; void play(false); toast('That song could not be loaded.'); } return; } finally { if (me === asked) body.classList.remove('loading'); } if (me !== asked) return; waiting = false; }
+  if (waiting) { const moved = move ? pick(fit!.kind, fit!.id) : null; if (on) body.classList.add('playing'); try { [s.events] = await Promise.all([s.events ?? notes(s.own!), moved]); } catch { if (me === asked) { waiting = false; void play(false); toast('That song could not be loaded.'); } return; } if (me !== asked) return; waiting = false; }
   p.load(score(s), s.length); if (from) p.seek(from); if (!now.mine) { rig(toneOf()); mark(''); } if (!picking) label();
   void track(s).then(showHands); if (wanted) await play(true); setTimeout(() => { if (me === asked && p.playing) ahead(pieces[index + 1]); }, 1500);
 }
@@ -119,7 +128,7 @@ let hertz = 0; /** How many samples a second this computer plays, known before a
 const tuneAhead = (id: string) => { const k = SOUNDS.find(x => x.id === id)?.kind; return fetchSound(id, stampV).then(s => { if (k && 'AudioWorkletNode' in window) void here.get(k)?.p.room(s, speed()).catch(() => {}); }).catch(() => {}); }, ahead = (s?: Piece) => { if (!s?.own) return; const id = s.own; void Promise.all([tuneAhead(id), s.events ?? notes(id).catch(() => {})]).then(() => here.get(SOUNDS.find(x => x.id === id)!.kind)?.hands.ask(id)); /* the hands are the biggest file and can come last */ };
 /** Browsers only run the sound engine on https pages and on this computer's own. */
 const able = () => { if (hosted || 'AudioWorkletNode' in window) return true; toast('This browser blocks sound on pages without https. Open open-tine.vercel.app instead.', 7000); return false; };
-async function play(on: boolean) { if (on && !able()) return; body.classList.toggle('playing', on); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); wanted = on && waiting; if (wanted) return; await p.play(on); stage.wake(1); } const toggle = () => play(!(p.playing || wanted));
+async function play(on: boolean): Promise<void> { if (on && !able()) return; if (on && !waiting && !pieces[index].events) return choose(index, true); /* it could not be loaded before */ body.classList.toggle('playing', on); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); wanted = on && waiting; if (wanted) return; const me = p; try { await p.play(on); } catch { if (me === p) { body.classList.remove('playing'); $('play').setAttribute('aria-label', 'Play'); toast('The sound could not be loaded. Check your connection, then press play again.'); } } stage.wake(1); } const toggle = () => play(!(p.playing || wanted));
 $('play').onclick = toggle; $('prev').onclick = () => { const on = p.playing || wanted; if (p.position > 3) p.seek(0); else void choose(index - 1, on); }; $('next').onclick = () => { void choose(index + 1, p.playing || wanted); };
 function over() { if (index < pieces.length - 1) void choose(index + 1, true); else void play(false); }
 let seeking = false; const seek = $<HTMLInputElement>('seek'); seek.oninput = () => { seeking = true; $('now').textContent = clock(+seek.value / 1000 * p.length); }; seek.onchange = () => { p.seek(+seek.value / 1000 * p.length); seeking = false; stage.wake(); };
@@ -197,19 +206,19 @@ async function read(id: string): Promise<Ev[]> {
 }
 /** The settings a piece is heard with. A matched sound is left as its record had it. */
 const toneOf = () => ({ ...flat, ...(STRING || p.sound ? {} : pieces[index].rig), volume: p.rig.volume });
-function instruments(k = KIND) {
-  only('kinds', b => b.dataset.kind === k); const words = sought('instruments'), all = words.length > 0; $('kinds').hidden = all; if (k !== KIND && !all) return;
-  const o = $('instruments').querySelector('.list')!, own = SOUNDS.find(s => s.id === pieces[index].own), item = (s: Pick | null, k: Kind, by = '') => { const b = line(s ? s.name : all ? NAMES[k] : 'Standard', by, '', k === KIND && now.tuned === (s?.id ?? ''), () => { panel(null); void pick(k, s?.id ?? ''); }); if (s) b.onpointerenter = () => void tuneAhead(s.id); return b; }, rows: HTMLElement[] = []; let was = '';
+function instruments(k = coming?.k ?? KIND) {
+  only('kinds', b => b.dataset.kind === k); const words = sought('instruments'), all = words.length > 0; $('kinds').hidden = all; const at = coming ?? { k: KIND, id: now.tuned };
+  const o = $('instruments').querySelector('.list')!, own = SOUNDS.find(s => s.id === pieces[index].own), item = (s: Pick | null, k: Kind, by = '') => { const b = line(s ? s.name : all ? NAMES[k] : 'Standard', by, '', k === at.k && at.id === (s?.id ?? ''), () => { panel(null); void pick(k, s?.id ?? ''); }); if (s) b.onpointerenter = () => void tuneAhead(s.id); return b; }, rows: HTMLElement[] = []; let was = '';
   if (all) for (const k of KINDS) { const got = SOUNDS.filter(s => s.kind === k && fits(words, NAMES[k], s.name, s.album ?? '', s.note)); if (fits(words, NAMES[k], 'standard')) rows.push(item(null, k, 'Standard')); rows.push(...got.map(s => item(s, k, s.album ? `${NAMES[k]}, ${s.album}` : NAMES[k]))); }
   else { rows.push(item(null, k)); if (own?.kind === k) rows.push(heading('Tuned to this song'), item(own, k)); for (const s of SOUNDS) if (s.kind === k && s !== own) { const g = s.album ? `Tuned to ${s.album}` : 'Tuned to a record'; if (g !== was) rows.push(heading(was = g)); rows.push(item(s, k)); } }
   o.replaceChildren(...rows.length ? rows : [nothing()]); o.scrollTop = 0;
 }
 const KINDS = (Object.keys(NAMES) as Kind[]).filter(k => !hosted || k !== 'string'); /* the plugin has no grand */ for (const k of KINDS) { const b = button(NAMES[k], () => { void pick(k); }); b.dataset.kind = k; $('kinds').append(b); }
 const label = (k = KIND, id = now.tuned) => { const s = SOUNDS.find(x => x.id === id); $('kind').textContent = NAMES[k]; $('tuning').textContent = s ? s.id === pieces[index].own ? 'Tuned to this song' : `Tuned to ${s.name}` : 'Standard'; };
-let picks = 0, picking = false; // `picking`: another piano is on its way
+let picks = 0, picking = false, coming: { k: Kind; id: string } | null = null; // `picking`: another piano is on its way, and `coming` says which
 /** Change instrument. The song, the camera, the view and everything else about the page stay as they are; each piano keeps its own sound. */
 async function pick(k: Kind, id = here.get(k)?.tuned ?? '') {
-  const me = ++picks; label(k, id); if (k === KIND) { picking = hurry = false; body.classList.remove('loading'); instruments(); if (id !== now.tuned) await sound(id); return; } instruments(k); picking = hurry = true; body.classList.add('loading');
+  const me = ++picks; label(k, id); coming = k === KIND ? null : { k, id }; if (!coming) { picking = hurry = false; instruments(); if (id !== now.tuned) await sound(id); return; } instruments(); picking = hurry = true;
   // A page may only start to sound in a click, so that is done now, before the piano is there.
   const old = here.get(k)?.p.ctx, ctx = old ?? (hosted || !('AudioWorkletNode' in window) ? null : new AudioContext({ latencyHint: 'interactive' })); void ctx?.resume();
   try {
@@ -217,8 +226,8 @@ async function pick(k: Kind, id = here.get(k)?.tuned ?? '') {
     // All that takes time goes on at once: the sound engine, the room, the hands and the pictures.
     const engine = !hosted && (p.node || wanted) ? n.p.start() : null, room = tuned && ctx ? n.p.room(tuned, ctx.sampleRate) : null; engine?.catch(() => {}); room?.catch(() => {}); const tune = song.events ?? (song.own ? notes(song.own).catch(() => null) : null); if (song.own && song.own === id) void Promise.all([engine, room, tune]).then(() => n.hands.ask(id)).catch(() => {}); await warm(n); song.events ??= await tune; if (me !== picks) return;
     n.tuned = id; if (!hosted) { if (song.events) n.p.load(score(song, n), song.length); await engine; } await Promise.all([n.p.sound === tuned ? null : n.p.setSound(tuned), song.events && Promise.race([track(song, n), new Promise(r => setTimeout(r, 200))])]);
-    if (me !== picks) return; picking = false; if (song !== pieces[index] && pieces[index].events) n.p.load(score(pieces[index], n), pieces[index].length); swap(n);
-  } catch (e) { if (me === picks) { picking = false; label(); instruments(); toast((e as Error).message || 'That piano could not be loaded.'); } } finally { if (me === picks) { picking = hurry = false; body.classList.remove('loading'); } }
+    if (me !== picks) return; picking = false; coming = null; if (song !== pieces[index] && pieces[index].events) n.p.load(score(pieces[index], n), pieces[index].length); swap(n);
+  } catch (e) { if (me === picks) { picking = false; coming = null; label(); instruments(); toast((e as Error).message || 'That piano could not be loaded.'); } } finally { if (me === picks) picking = hurry = false; }
 }
 /** Put a finished piano where the old one stands, and let it carry on from the same moment. */
 function swap(n: Piano) {
@@ -227,14 +236,14 @@ function swap(n: Piano) {
   stage.resize(); stage.take(o.stage, n.edge, o.edge); action.velocity = o.action.velocity; action.near = o.action.near; action.key = Math.max(LOW, Math.min(LOW + KEYS - 1, o.action.key)); action.close = 0; o.action.leave(); if (action.slow !== o.action.slow) action.setSlow(o.action.slow);
   if (view === 'piano') { action.leave(); if (stage.untouched) stage.go(stage.view, 1.6); } else { action.enter(view === 'pickup'); stage.settle(); if (view === 'pickup') action.close = 1; }
   if (hosted) { void o.p.play(false); p.attach(); if (song.events) p.load(score(song), song.length); } else { p.rig.volume = o.p.rig.volume; p.setRig(now.mine ? { volume: p.rig.volume } : toneOf()); }
-  p.setRate(o.p.rate); p.setExtras(o.p.extras); if (song.events) p.seek(t); if (on) void p.play(true); if (!hosted) void o.p.play(false); if (view !== 'piano') action.compute();
+  p.setRate(o.p.rate); p.setExtras(o.p.extras); if (song.events) p.seek(t); if (on) void play(true); if (!hosted) void o.p.play(false); if (view !== 'piano') action.compute();
   looks(); boards(); dress(); instruments(); showHands(); address(now.tuned); frame(performance.now(), true); setTimeout(() => { if (o !== now) { o.at.room.className = 'room'; o.stage.park(); } }, 600); setTimeout(() => { if (o !== now) void o.p.ctx?.suspend(); }, 6000);
 }
 /** What the sound panel says about the sound. */
 const dress = () => { const s = SOUNDS.find(x => x.id === now.tuned); label(); $('presets').hidden = $('knobs').hidden = !!s; $('knobs2').hidden = !s; $('soundNote').hidden = !s; $('soundNote').textContent = s?.note ?? ''; };
 async function sound(id: string) {
   const s = SOUNDS.find(x => x.id === id && x.kind === KIND), was = now.tuned, me = now; now.tuned = s ? id : ''; dress();
-  try { body.classList.add('loading'); await p.setSound(s ? await fetchSound(id, stampV) : null); } catch (e) { toast((e as Error).message); if (s) return sound(''); } finally { body.classList.remove('loading'); }
+  try { tuning++; await p.setSound(s ? await fetchSound(id, stampV) : null); } catch (e) { toast((e as Error).message); if (s) return sound(''); } finally { tuning--; }
   if (me !== now || now.tuned !== (s ? id : '')) return; address(now.tuned); if (!now.mine) rig(toneOf()); redraw(); const song = pieces[index]; if (song.own && song.events && was !== now.tuned && [was, now.tuned].includes(song.own)) { const t = p.position; p.load(score(song), song.length); p.seek(t); }
 }
 
@@ -249,7 +258,7 @@ function frame(time: number, extra = false) {
   if (man.update(dt, p.position, p.pedal, stage.lights, stage.camera.position, stage.controls.target)) stage.reshadow();
   if (hands.update(dt, p.position, stage.apart ? 0 : Math.max(0, 1 - stage.shape[0] * 12))) stage.reshadow(); stage.fall.back = hands.shown;
   stage.frame(dt, { press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow, pedal: p.pedal, motion: p.motion, dye: stage.fall.dye }, action.pose); pickup.draw(dt, action.pose.motion, !action.slow); if (view !== 'piano') { action.drawLabels(); action.drawGraph(); if (action.playing) facts(); }
-  body.classList.add('ready'); if (!still) idle(time); if (!seeking) { const t = p.position; slide('seek', p.length ? t / p.length * 1000 : 0); $('now').textContent = clock(t); }
+  body.classList.add('ready'); tell(); if (!still) idle(time); if (!seeking) { const t = waiting ? 0 : p.position; slide('seek', p.length ? t / p.length * 1000 : 0); $('now').textContent = clock(t); }
 }
 /** Everything a piano needs to be drawn, made before it is first shown: its shaders, and one picture nobody sees. */
 const warmed = new Map<Piano, Promise<void>>();
@@ -271,13 +280,15 @@ if (q.has('camera') && VIEWS[q.get('camera')!]) { stage.jump(q.get('camera')!); 
 // The songs: the setlist is built in, the transcribed ones are listed in a file beside it, and one of your own may have come along from another piano.
 void (async () => {
   const want = q.get('piece') ?? (q.get('sound') ? `take-${q.get('sound')}` : ''), here = () => pieces.findIndex(s => s.id === want), from = Math.max(0, +(q.get('t') ?? 0) || 0), first = Math.max(0, here()); if (want === 'file') try { const [name, data] = JSON.parse(sessionStorage.getItem('file')!) as [string, string]; own(Uint8Array.from(atob(data), c => c.charCodeAt(0)).buffer, name); } catch { /* it was not kept */ }
+  if (here() < 0 && want) { waiting = true; $('title').textContent = SOUNDS.find(s => `take-${s.id}` === want)?.name ?? 'Song'; }
   const ready = here() >= 0 || !want ? choose(here() < 0 ? first : here(), false, from, true) : null, tuned = sound(q.get('sound') ?? '');
   if (!hosted) { const r = await fetch(`takes/index.json${stampV}`).catch(() => null), got = r?.ok ? await r.json() as { id: string; title: string; by: string; length: number; hands: string[] }[] : []; pieces.splice(raw.length, 0, ...got.map(t => ({ ...t, id: `take-${t.id}`, own: t.id, group: SOUNDS.find(s => s.id === t.id)?.album ?? 'More records', rig: {}, events: null })).sort((a, b) => +(a.group === 'More records') - +(b.group === 'More records'))); if (index >= raw.length) index += got.length; }
-  await tuned; if (ready) { await ready; list(); } else await choose(Math.max(0, here()), false, from, true);
+  await tuned; if (ready) { await ready; list(); } else if (!asked) await choose(Math.max(0, here()), false, from, true);
   if (q.has('play') && !still) { await Promise.race([p.start(), new Promise(r => setTimeout(r, 1500))]); for (let n = 0; n < 10 && p.ctx?.state !== 'running'; n++) await new Promise(r => setTimeout(r, 100)); if (p.ctx?.state === 'running') await play(true); else toast('Press play to carry on.'); }
 })();
 /** Pose a chord without audio and draw one frame. */
 const snap = (notes: [number, number][] = [], steps = 1) => { p.modes.fill(0); for (const [k, a] of notes) { const i = k - LOW; p.modes[i * 8] = a * (STRING ? 0.002 : REED ? 0.004 : 0.006) * Math.exp((STRING ? -4.6 : -3.3) * i / (KEYS - 1)); p.modes[i * 8 + 1] = p.modes[i * 8] * 0.05; p.focus = i; p.heldLive[i] = 1; p.light(i); } p.modes.fill(1e3, KEYS * 16); p.motion.read(p.modes); p.freeze = true; for (let n = 0; n < 30; n++) p.update(1 / 60); stage.wake(9); stage.settle(); for (let n = 0; n < steps; n++) frame(last + 16); const g = stage.renderer.getContext(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4)); return 'ok'; };
 Object.assign(window, { tine: { get p() { return p; }, get stage() { return stage; }, get action() { return action; }, get pickup() { return pickup; }, get now() { return now; }, here, noteName, play, snap, go, camera, pick, frame: (dt: number) => { frame(last + dt * 1000); } } }); void (still ? Promise.resolve() : stage.ready()).then(() => requestAnimationFrame(t => { frame(t); setTimeout(() => body.classList.add('settled'), 800); }));
+if (still) setInterval(tell, 100); // no frames to do it
 // In the plugin, the host brings the MIDI and keeps the settings.
 if (hosted) { body.classList.add('hosted'); $('midi').hidden = $('export').hidden = true; p.attach(); }

@@ -116,7 +116,7 @@ export class Hands {
   /** The hands for a piece, if they were worked out for it. If its notes have changed since, they would play the wrong keys, so they stay away. */
   /** Fetch how a song is played, also ahead of time. */
   ask(id: string, folder = 'takes') { let w = this.tracks.get(id); if (!w) this.tracks.set(id, w = fetch(`${folder}/${id}.hands${this.stamp}`, { priority: 'low' }).then(async r => r.ok && !(r.headers.get('content-type') ?? '').includes('html') ? unpack(await r.arrayBuffer()) : null).catch(() => null)); return w; }
-  async load(id: string | null, notes?: number, folder = 'takes') { const a = this.asked = id; let tr: Track | null = null; if (id) { tr = await this.ask(id, folder); if (tr && notes && notes !== tr.touches.length) tr = null; if (tr) await this.ready(); } if (a === this.asked) { this.track = tr; this.last = -1; } return !!tr; }
+  async load(id: string | null, notes?: number, folder = 'takes') { if (this.asked !== id) this.track = null; /* they do not play one song to the notes of another */ const a = this.asked = id; let tr: Track | null = null; if (id) { tr = await this.ask(id, folder); if (tr && notes && notes !== tr.touches.length) tr = null; if (tr) await this.ready(); } if (a === this.asked) { this.track = tr; this.last = -1; } return !!tr; }
   private asked: string | null = null;
   get on() { return this.want && !!this.track; }
   /** How far each key is down under the hands, 0 to 1, and which keys are being held. */

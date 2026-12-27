@@ -25,7 +25,7 @@ main{position:fixed;inset:0}
 .room{position:absolute;inset:0;visibility:hidden}.room.on{visibility:visible}
 .room>canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .room>.pickup{pointer-events:none}
-.room .stage{opacity:0}.ready .room .stage{opacity:1}body:not(.settled) .stage{transition:opacity .5s}
+.room .stage{opacity:0}.ready .room .stage{opacity:1}.room .stage{transition:opacity .5s}/* The piano that is about to be replaced. */.ready.changing .room.on .stage{opacity:.4}
 /* The piano that leaves lies on top of the new one and fades. */
 .room.out{visibility:visible;z-index:1;pointer-events:none;animation:leave .45s ease forwards}.room.out .labels,.room.out .pickup{display:none}@keyframes leave{to{opacity:0}}
 /* Words that only fit some of the pianos. */
@@ -69,7 +69,12 @@ footer:before{content:"";position:absolute;inset:-70px 0 0;z-index:-1;pointer-ev
 .chosen{display:flex;gap:6px;min-width:0;padding-right:12px}.chosen .what{flex:0 1 auto}#instrument{position:relative;margin-left:7px}#instrument:before{content:"";position:absolute;left:-7px;top:10px;bottom:10px;width:1px;background:var(--line)}
 .transport{display:flex;align-items:center;gap:6px}.transport button{padding:0;width:40px;height:40px;display:grid;place-items:center;border-radius:50%}.transport svg{width:19px;height:19px;fill:currentColor}
 #play{width:44px;height:44px;background:var(--ink);color:var(--bg)}#play:hover{filter:brightness(1.08)}
-#play svg{stroke:none;width:22px;height:22px}.two{display:none}.playing #play .two{display:block}.playing #play .tri{display:none}.loading #play{animation:wait 1s infinite alternate}@keyframes wait{to{opacity:.45}}
+#play svg{stroke:none;width:22px;height:22px}.two{display:none}.playing #play .two{display:block}.playing #play .tri{display:none}
+/* Something is on its way: a small turning ring with a word on what it is, and one around the play button once it was pressed. */
+.wait:before,#play.busy:after{content:"";border:2px solid color-mix(in srgb,currentColor 28%,transparent);border-top-color:var(--hot);border-radius:50%;animation:turn .8s linear infinite}@keyframes turn{to{transform:rotate(1turn)}}
+.wait:before{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px}.what:not(.busy) .wait,.what.busy span:not(.wait){display:none}
+#play{position:relative}#play.busy:after{position:absolute;inset:-5px;border-width:2.5px;border-color:var(--line);border-top-color:var(--hot)}#seek:disabled{opacity:.45;cursor:default}
+#cover{position:fixed;inset:0;display:grid;grid-auto-flow:column;place-content:center;align-items:center;padding:24px;color:var(--soft);font-size:15px;text-align:center;pointer-events:none;animation:come .3s .25s backwards}#cover:before{width:16px;height:16px;margin-right:10px}#cover.failed:before{display:none}.ready #cover{display:none}@keyframes come{from{opacity:0}}
 .time{grid-column:1/4;display:flex;gap:12px;align-items:center;font-size:12px;font-variant-numeric:tabular-nums;color:var(--soft);padding:0 10px}#seek{flex:1;width:0;height:24px}
 #seek::-webkit-slider-runnable-track{height:3px}#seek::-moz-range-track,#seek::-moz-range-progress{height:3px}#seek::-webkit-slider-thumb{width:11px;height:11px;margin-top:-4px;transform:scale(0);transition:transform .15s}#seek:is(:hover,:active)::-webkit-slider-thumb{transform:none}#seek::-moz-range-thumb{width:11px;height:11px}
 .side{justify-self:end;display:flex;align-items:center;gap:2px;max-width:100%}

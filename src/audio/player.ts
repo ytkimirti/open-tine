@@ -4,7 +4,7 @@ const HEAD = 6, HOME = STRING ? 'string/' : REED ? 'reed/' : ''; // where this p
 export class Player {
   /** `ctx` can be made beforehand: a browser only lets it sound if that happened in a click. */
   constructor(public ctx: AudioContext | null = null) {}
-  node: { port: { postMessage: (m: Msg) => void } } | null = null; private host: Host | null = null; onsettings: ((s: Settings) => void) | null = null; private ages = new Float32Array(KEYS).fill(1e3); private queue: Msg[] = []; private starting: Promise<void> | null = null;
+  node: { port: { postMessage: (m: Msg) => void } } | null = null; private host: Host | null = null; onsettings: ((s: Settings) => void) | null = null; private ages = new Float32Array(KEYS).fill(1e3); private queue: Msg[] = []; private starting: Promise<void> | null = null; /** The sound engine, or the sound it starts with, is on its way. */ waking = false;
   rig: Rig = { ...flat }; voicing: Voicing = { ...FACTORY }; tap = 3; noise = 0.35; knock = 1; rate = 1; sound: AnySound | null = null; wet = 1; hiss = 1; vibrato = 0; extras: Extras = { ...EXTRAS }; private maker: Worker | null = null; private asked = 0; playing = false; events: Ev[] = []; length = 0;
   /** Modal state from the engine: every mode's position, then velocity, in metres. */
   modes = new Float32Array(STATE); motion = new Motion(); focus = 32; level = 0; pan = [1, 1];
@@ -16,13 +16,13 @@ export class Player {
     if (hosted) { if (!this.host) this.attach(); return; }
     if (!('AudioWorkletNode' in globalThis)) return;
     if (this.starting) { await this.starting; if (this.ctx!.state === 'suspended') await this.ctx!.resume(); return; }
-    return this.starting = (async () => {
-      const nav = navigator as { audioSession?: { type: string } }; if (nav.audioSession) nav.audioSession.type = 'playback'; /* an iPhone set to silent would mute it */ const c = this.ctx ??= new AudioContext({ latencyHint: 'interactive' }); void c.resume();
+    this.waking = true; return this.starting = (async () => {
+      const nav = navigator as { audioSession?: { type: string } }; if (nav.audioSession) nav.audioSession.type = 'playback'; /* an iPhone set to silent would mute it */ const c = this.ctx ??= new AudioContext({ latencyHint: 'interactive' }); void c.resume(); if (this.node) { if (this.sound) await this.setSound(this.sound); return; }
       await c.audioWorklet.addModule(HOME + 'worklet.js' + (document.documentElement.dataset.v ?? ''));
       const n = new AudioWorkletNode(c, 'open-tine', { numberOfInputs: 0, outputChannelCount: [2] }); n.connect(c.destination); this.node = n;
       n.port.onmessage = ({ data }: MessageEvent<Float32Array>) => this.take(data);
       const init: Msg[] = [{ k: 'rig', r: this.rig }, { k: 'voicing', v: this.voicing }, { k: 'tap', v: this.tap }, { k: 'noise', v: this.noise }, { k: 'knock', v: this.knock }, { k: 'rate', v: this.rate }, { k: 'space', wet: this.wet, noise: this.hiss, vibrato: this.vibrato }, { k: 'extras', x: this.extras }]; for (const m of init) n.port.postMessage(m); this.flush(); if (this.sound) await this.setSound(this.sound);
-    })();
+    })().catch(e => { this.starting = null; if (!this.node) { void this.ctx?.close(); this.ctx = null; } /* so that it can be tried again: a context remembers a file it could not get */ throw e; }).finally(() => { this.waking = false; });
   }
   private take(f: Float32Array) { if (f[5] >= this.serial) { this.pos = f[0]; this.stamp = performance.now(); this.seen = f[5]; } this.pan = [f[1], f[2]]; this.level = f[3]; this.focus = f[4]; this.modes.set(f.subarray(HEAD)); this.motion.read(this.modes); for (let i = 0; i < KEYS; i++) if (!this.struck[i]) this.motion.mute(i); this.quiet = 0; }
   /** Inside the plugin: the host plays too, so keys follow what the plugin says is held. */
@@ -34,7 +34,7 @@ export class Player {
   /** Hand over what was asked for before there was sound. Of several pieces only the last is still waiting, and both sides must count the same. */
   private flush() { this.serial = this.queue.filter(m => m.k === 'load' || m.k === 'seek').length; for (const m of this.queue) this.node!.port.postMessage(m); this.queue = []; }
   private send(m: Msg) { if (this.node) this.node.port.postMessage(m); else if (m.k === 'load' || m.k === 'seek' || m.k === 'play') { if (m.k === 'load') this.queue = []; this.queue.push(m); } }
-  down(key: number, v: number) { const i = key - LOW; if (i < 0 || i >= KEYS) return; void this.start(); this.send({ k: 'down', key, v }); this.live[i] = 1; this.blow(i); this.press[i] = Math.max(this.press[i], 0.6); }
+  down(key: number, v: number) { const i = key - LOW; if (i < 0 || i >= KEYS) return; this.start().catch(() => {}); this.send({ k: 'down', key, v }); this.live[i] = 1; this.blow(i); this.press[i] = Math.max(this.press[i], 0.6); }
   /** Show note i as ringing. */
   light(i: number) { this.struck[i] = 0.5; }
   private blow(i: number) { this.struck[i] = 0.5; this.hammer[i] = 1; this.hv[i] = -9; this.onstrike?.(i); }
@@ -55,7 +55,7 @@ export class Player {
   /** The room of a recorded instrument. The last few are kept, so it can be asked for ahead of time. */
   room(s: AnySound, sr: number) {
     const had = this.rooms.get(s); if (had?.sr === sr) return had.made; const w = this.maker ??= this.worker(), ask = ++this.rung;
-    const made = new Promise<Made>((done, fail) => { const hear = ({ data }: MessageEvent<{ ask: number; made: Made }>) => { if (data.ask !== ask) return; w.removeEventListener('message', hear); done(data.made); }; w.addEventListener('message', hear); w.addEventListener('error', () => fail(new Error('The room could not be worked out.')), { once: true }); w.postMessage({ ask, s, sr }); });
+    const made = new Promise<Made>((done, fail) => { const hear = ({ data }: MessageEvent<{ ask: number; made: Made }>) => { if (data.ask !== ask) return; w.removeEventListener('message', hear); done(data.made); }; w.addEventListener('message', hear); w.addEventListener('error', () => { if (this.maker === w) this.maker = null; fail(new Error('The room could not be worked out.')); }, { once: true }); w.postMessage({ ask, s, sr }); });
     this.rooms.set(s, { sr, made }); made.catch(() => this.rooms.delete(s)); if (this.rooms.size > 6) this.rooms.delete(this.rooms.keys().next().value!); return made;
   }
   /** The engine forgets what was held and its rig when it changes: say it again. */
