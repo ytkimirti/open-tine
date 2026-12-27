@@ -1,6 +1,6 @@
 // The man at the keys: a body bent over the hands that play, a cigarette in the corner of his mouth. Modelled after photographs and films of Bill Evans (tools/pianist).
 // His frame is that of the hands, in millimetres, but stands upright where the keyboard slopes. Everything he does follows from the moment in the piece, so it is the same every time.
-import { rough, tidy } from './coarse.ts'; import * as THREE from 'three'; import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { darn, rough, tidy } from './coarse.ts'; import * as THREE from 'three'; import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Smoke } from './smoke.ts'; import { WEAVE } from './sleeve.ts'; import { LATTICE, VALUE } from './noise.ts'; import { pose, SOAK, type Hands, type Skeleton, type Track } from './hands.ts';
 const V = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4; type V3 = [number, number, number];
 type Part = { name: string; verts: number; index: number; pos: number; nor: number; uv: number; tag: number; bone: number; weight: number; ix: number };
@@ -67,7 +67,7 @@ export class Pianist {
     // Where a point lies round the forearm and along it from the elbow: its threads run by that. The picture the jacket is cut from is stretched there, and has other buttons on it.
     const limb = new Float32Array(n * 3), lining = new Uint8Array(n), F = Object.fromEntries((['L', 'R'] as const).map(s => { const e = this.at[this.id.get('lowerarm01.' + s)!], z = new V(...wrist[s]).sub(e).normalize(), y = new V(0, 1, 0).addScaledVector(z, -z.y).normalize(); return [s, { e, z, y, x: new V().crossVectors(y, z) }]; }));
     for (let i = 0; i < n; i++) { v.fromBufferAttribute(p, i); const f = F[v.x < 0 ? 'L' : 'R']; v.sub(f.e); const x = v.dot(f.x), y = v.dot(f.y), z = v.dot(f.z), r = Math.hypot(x, y); limb.set([x, y, z], i * 3);
-      if (z > 185 && r < 60 && N.getX(i) * (f.x.x * x + f.y.x * y) + N.getY(i) * (f.x.y * x + f.y.y * y) + N.getZ(i) * (f.x.z * x + f.y.z * y) < -0.2 * r) { /* the lining came out through the cloth in places: further in with it */ lining[i] = 1; v.copy(f.x).multiplyScalar(x).addScaledVector(f.y, y).multiplyScalar(-2.5 / r); p.setXYZ(i, p.getX(i) + v.x, p.getY(i) + v.y, p.getZ(i) + v.z); } } h.setAttribute('limb', new THREE.BufferAttribute(limb, 3));
+      if (z > 185 && r < 60 && N.getX(i) * (f.x.x * x + f.y.x * y) + N.getY(i) * (f.x.y * x + f.y.y * y) + N.getZ(i) * (f.x.z * x + f.y.z * y) < -0.2 * r) { /* the lining came out through the cloth in places: further in with it */ lining[i] = 1; v.copy(f.x).multiplyScalar(x).addScaledVector(f.y, y).multiplyScalar(-2.5 / r); p.setXYZ(i, p.getX(i) + v.x, p.getY(i) + v.y, p.getZ(i) + v.z); } } h.setAttribute('limb', new THREE.BufferAttribute(limb, 3)); h.setIndex(on.concat(darn(on, p, 150, i => limb[i * 3 + 2] > 60 && !lining[i]))); /* where buttons were cut off it */
     g.setIndex(off); const m = new THREE.SkinnedMesh(h, wool); m.name = 'sleeves'; m.userData.lining = lining; m.bindMode = THREE.DetachedBindMode; m.bind(rig, new M4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.renderOrder = 4; this.solid.push(m); return m;
   }
   /** A plain black bench, its legs as long as this piano needs. */

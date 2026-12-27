@@ -18,5 +18,13 @@ export function rough(g: THREE.BufferGeometry, cell: number, /** Points to do wi
   const keep: number[] = []; for (let i = 0; i < ix.count; i += 3) { if (off(i)) continue; const a = as[ix.getX(i)], b = as[ix.getX(i + 1)], d = as[ix.getX(i + 2)]; if (a !== b && b !== d && a !== d) keep.push(a, b, d); }
   const out = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) out.setAttribute(k, a); out.setIndex(new THREE.BufferAttribute(tidy(keep, n), 1)); return out;
 }
+/** Triangles that close the small holes in a cloth: every edge that has no other side is followed round, and what is no longer round than `most` is a hole and not where it ends. */
+export function darn(ix: ArrayLike<number>, p: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, most: number, where: (i: number) => boolean): number[] {
+  const at = new Map<string, number>(), one = new Map<number, number>(), as = (i: number) => { let o = one.get(i); if (o === undefined) { const k = `${p.getX(i)},${p.getY(i)},${p.getZ(i)}`; o = at.get(k); if (o === undefined) at.set(k, o = i); one.set(i, o); } return o; }, n = p.count, edges = new Set<number>(), next = new Map<number, number>(), out: number[] = [];
+  for (let t = 0; t < ix.length; t += 3) { const c = [0, 1, 2].map(k => as(ix[t + k])); for (let k = 0; k < 3; k++) edges.add(c[k] * n + c[(k + 1) % 3]); } for (const e of edges) { const a = Math.floor(e / n), b = e % n; if (a !== b && !edges.has(b * n + a) && where(a) && where(b)) next.set(b, a); }
+  while (next.size) { const loop: number[] = [], first = next.keys().next().value!; let v: number | undefined = first, long = 0; while (v !== undefined && next.has(v)) { const to: number = next.get(v)!; next.delete(v); loop.push(v); long += Math.hypot(p.getX(v) - p.getX(to), p.getY(v) - p.getY(to), p.getZ(v) - p.getZ(to)); v = to; } if (v !== first || long > most || loop.length < 3) continue;
+    let lo = 1, hi = loop.length - 1, up = true, a = loop[0]; let b = loop[lo], c = loop[hi]; out.push(a, b, c); while (hi - lo > 1) { if (up) { a = loop[++lo]; out.push(b, a, c); b = a; } else { a = loop[--hi]; out.push(b, a, c); c = a; } up = !up; } }
+  return out;
+}
 /** Everything of `scene` that has a rough shape to stand in for it (`userData.rough`) takes it on, until the function given back is called. */
 export function standIn(all: THREE.Mesh[]) { const was = all.map(m => m.geometry); for (const m of all) m.geometry = m.userData.rough; return () => all.forEach((m, i) => { m.geometry = was[i]; }); }
