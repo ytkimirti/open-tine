@@ -171,7 +171,7 @@ export class Stage {
   private roll() {
     const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1, F = this.fall, { keys, level, z, front, low } = F.frame, wide = Math.max(...keys.map(k => k.w)), [a, b] = F.span, spare = Math.max(0, 29 - (b - a)) / 2, from = Math.max(0, Math.floor(a - spare)), to = Math.min(keys.length - 1, Math.ceil(b + spare)), l = keys[from].x - wide * 1.2, r = keys[to].x + wide * 1.2;
     const unit = (r - l) / w, up = new THREE.Vector3(0, Math.cos(TILT), -Math.sin(TILT)), edge = (low - level) * up.y + (front - z) * up.z, foot = (document.querySelector('footer')?.offsetHeight ?? 88) + 12, mid = edge + (h / 2 - foot) * unit, f = 0.2, t = new THREE.Vector3((l + r) / 2, level, z).addScaledVector(up, mid);
-    F.top = Math.max(1, (mid + h / 2 * unit) / up.y); F.speed = Math.max(1.25, F.top / 6); F.named = wide / unit > 13; this.spanned = F.span.join(); return { p: new THREE.Vector3(0, Math.sin(TILT), Math.cos(TILT)).multiplyScalar(h / 2 * unit / Math.tan(f * Math.PI / 360)).add(t), t, f, l: [0, 0, this.coverOff ? 1 : 0] };
+    F.top = Math.max(1, (mid + h / 2 * unit) / up.y); F.speed = Math.max(0.77 / up.y, F.top / 6); F.named = wide / unit > 13; this.spanned = F.span.join(); return { p: new THREE.Vector3(0, Math.sin(TILT), Math.cos(TILT)).multiplyScalar(h / 2 * unit / Math.tan(f * Math.PI / 360)).add(t), t, f, l: [0, 0, this.coverOff ? 1 : 0] };
   }
   private spanned = ''; /** Whether a song is being learned. */ get learning() { return this.view === 'learn' && !this.goal; }
   private target(name: string) {

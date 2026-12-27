@@ -2,24 +2,26 @@
 // Nothing else is behind the notes, so that they can be read as fast as a score.
 import * as THREE from 'three';
 /** How far down the camera looks at the board, and how much higher things on it have to be drawn to look right from there. */
-export const TILT = 52 * Math.PI / 180, STRETCH = 1 / Math.cos(TILT);
+export const TILT = 76 * Math.PI / 180, STRETCH = 1 / Math.cos(TILT);
+/** On a tall screen the board goes on so far up that it would reach the camera. From here on it leans back instead, square to the way the camera looks, which looks the same from there. What comes nearer to the camera would still look a little larger, and lanes lean: `far` takes that back. */
+const FOLD = 16; export const fold = `vec3 fold(vec3 w){ float h=max(0.,w.y-${FOLD}.)*${Math.cos(TILT).toFixed(6)}; float far=smoothstep(150.,400.,projectionMatrix[1][1]), up=min(w.y,${FOLD}.)*${Math.sin(TILT).toFixed(6)}; w.x+=(cameraPosition.x-w.x)*far*up/length(cameraPosition-w); return vec3(w.x,min(w.y,${FOLD}.)+h*${Math.cos(TILT).toFixed(6)},w.z-h*${Math.sin(TILT).toFixed(6)}); }`;
 /** Night and day: the board, a black key's lane, the line at each C, the one between E and F, where notes land, and beside the keyboard. */
-const TONES = [['#191a21', '#0a0a0e', '#3a3b44', '#25262e', '#a88c55', '#0a0a0e'], ['#f3ecdf', '#dfd3bf', '#b8a88c', '#d6c9b2', '#a07a38', '#dfd3bf']].map(t => t.map(c => new THREE.Color(c)));
+const TONES = [['#383838', '#262626', '#5c5c5c', '#464646', '#a88c55', '#262626'], ['#ebebeb', '#bdbdbd', '#8c8c8c', '#b4b4b4', '#a07a38', '#bdbdbd']].map(t => t.map(c => new THREE.Color(c)));
 export type Key = { x: number; w: number; black: boolean; /** 0 is C. */ note: number };
 /** The pieces of the board, as left, right, bottom, top and tone, one over the other. `level` is where notes land, `low` the top of the white keys. */
 export function pieces(keys: readonly Key[], level: number, low: number, high: number): number[][] {
   const white = keys.filter(k => !k.black), w = Math.max(...white.map(k => k.w)), l = white[0].x - w / 2, r = white[white.length - 1].x + w / 2, out = [[l - 60, r + 60, low, high, 5], [l, r, low, high, 0]];
   for (const k of keys) if (k.black) out.push([k.x - k.w / 2, k.x + k.w / 2, low, high, 1]); for (const k of white) if (k !== white[0] && (k.note === 0 || k.note === 5)) { const x = k.x - w / 2, t = w * 0.022; out.push([x - t, x + t, low, high, k.note ? 3 : 2]); }
-  out.push([l, r, level - w * 0.09, level, 4]); return out;
+  out.push([l, r, level - w * 0.055 * STRETCH, level, 4]); return out;
 }
 export class Board {
   readonly mesh: THREE.Mesh; private u = { uGain: { value: 0 }, uDay: { value: 0 }, uNight: { value: TONES[0] }, uLight: { value: TONES[1] } };
   constructor(keys: readonly Key[], z: number, level: number, low: number) {
-    const pos: number[] = [], tone: number[] = [], ix: number[] = []; pieces(keys, level, low, level + 80).forEach(([l, r, b, t, c]) => { const k = pos.length / 3, d = z + (c === 5 ? 0 : c === 0 ? 1 : c === 1 ? 2 : 3) * 1.5e-3 /* seen from so far away, depth is coarse */; pos.push(l, b, d, r, b, d, r, t, d, l, t, d); tone.push(c, c, c, c); ix.push(k, k + 1, k + 2, k, k + 2, k + 3); });
+    const pos: number[] = [], tone: number[] = [], ix: number[] = []; pieces(keys, level, low, level + 400).forEach(([l, r, b, t, c]) => { for (const [from, to] of t > FOLD ? [[b, FOLD], [FOLD, t]] : [[b, t]]) { const k = pos.length / 3; pos.push(l, from, z, r, from, z, r, to, z, l, to, z); tone.push(c, c, c, c); ix.push(k, k + 1, k + 2, k, k + 2, k + 3); } });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aTone', new THREE.Float32BufferAttribute(tone, 1)); g.setIndex(ix);
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, uniforms: this.u, depthFunc: THREE.LessEqualDepth,
-      vertexShader: 'attribute float aTone; varying vec3 vC; uniform vec3 uNight[6]; uniform vec3 uLight[6]; uniform float uDay; void main(){ int t=int(aTone+.5); vC=mix(uNight[t],uLight[t],uDay); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: 'varying vec3 vC; uniform float uGain; void main(){ gl_FragColor=vec4(vC,uGain); }' })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; this.mesh.visible = false;
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false /* all in one plane, each piece painted over the last */, uniforms: this.u,
+      vertexShader: 'attribute float aTone; varying vec3 vC; uniform vec3 uNight[6]; uniform vec3 uLight[6]; uniform float uDay; ' + fold + ' void main(){ int t=int(aTone+.5); vC=mix(uNight[t],uLight[t],uDay); gl_Position=projectionMatrix*viewMatrix*vec4(fold((modelMatrix*vec4(position,1.)).xyz),1.); }',
+      fragmentShader: 'varying vec3 vC; uniform float uGain; void main(){ gl_FragColor=vec4(vC,uGain); }' })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 7.5; /* over all of the piano, under the notes */ this.mesh.visible = false;
   }
   show(gain: number, day: number) { this.mesh.visible = gain > 0.004; this.u.uGain.value = gain; this.u.uDay.value = day; }
 }
@@ -35,7 +37,7 @@ export class Names {
   constructor(readonly most: number) {
     this.g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3)); this.g.setIndex([0, 1, 2, 0, 2, 3]); this.at = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage); this.look = new THREE.InstancedBufferAttribute(new Float32Array(most * 2), 2).setUsage(THREE.DynamicDrawUsage); this.g.setAttribute('aAt', this.at); this.g.setAttribute('aLook', this.look);
     this.mesh = new THREE.Mesh(this.g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u,
-      vertexShader: `attribute vec4 aAt; attribute vec2 aLook; varying vec2 vU; varying float vOn; void main(){ vOn=aLook.y; vU=vec2((aLook.x+position.x+.5)/12.,position.y); gl_Position=projectionMatrix*viewMatrix*vec4(aAt.x+position.x*aAt.w*${(W / H).toFixed(4)},aAt.y+position.y*aAt.w*${STRETCH.toFixed(4)},aAt.z,1.); }`,
+      vertexShader: `attribute vec4 aAt; attribute vec2 aLook; varying vec2 vU; varying float vOn; ${fold} void main(){ vOn=aLook.y; vU=vec2((aLook.x+position.x+.5)/12.,position.y); gl_Position=projectionMatrix*viewMatrix*vec4(fold(vec3(aAt.x+position.x*aAt.w*${(W / H).toFixed(4)},aAt.y+position.y*aAt.w*${STRETCH.toFixed(4)},aAt.z)),1.); }`,
       fragmentShader: 'varying vec2 vU; varying float vOn; uniform sampler2D tName; uniform float uGain, uDay; void main(){ float a=texture2D(tName,vU).a; vec3 dark=vec3(.012,.012,.02), pale=vec3(.8,.79,.76); gl_FragColor=vec4(mix(mix(pale,dark,uDay),dark,vOn),a*uGain); }' })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 9; this.mesh.visible = false;
   }
   start() { this.n = 0; }
