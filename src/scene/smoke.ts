@@ -18,7 +18,7 @@ export class Smoke {
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: 'attribute float thin; varying float vThin; varying vec3 vN, vV; void main(){ vec4 e=modelViewMatrix*vec4(position,1.); vThin=thin; vN=mat3(modelViewMatrix)*normal; vV=e.xyz; gl_Position=projectionMatrix*e; }',
       fragmentShader: `uniform float uHere,uDay; varying float vThin; varying vec3 vN, vV;
-        void main(){ float f=abs(dot(normalize(vN+1e-5),normalize(vV))), a=1.-exp(-vThin/max(f,.3)); gl_FragColor=vec4(mix(vec3(.62,.66,.74),vec3(.2,.225,.28),uDay),min(1.,a*uHere*mix(1.,1.8,uDay)));
+        void main(){ float f=abs(dot(normalize(vN+1e-5),normalize(vV))), a=1.-exp(-clamp(vThin,0.,1.)/max(f,.3)) /* at the rim of a sliver it is read from outside, where it can be less than nothing */; gl_FragColor=vec4(mix(vec3(.62,.66,.74),vec3(.2,.225,.28),uDay),min(1.,a*uHere*mix(1.,1.8,uDay)));
           #include <colorspace_fragment>
         }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 12;
   }
