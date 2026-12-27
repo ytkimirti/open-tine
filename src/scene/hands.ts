@@ -67,9 +67,12 @@ const APPLY = (from: string, warm: string) => `#include <aomap_fragment>
 /** Light that lands on skin goes a little way in and comes out redder, most where the surface turns away from it; the shine stays on top. */
 export const SOAK = THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;', 'vec3 soak=vec3(.36,.12,.06); vec3 irradiance=clamp((dot(geometryNormal,directLight.direction)+soak)/(1.+soak),0.,1.); irradiance*=mix(irradiance,vec3(1.),.3)*directLight.color;').replace('reflectedLight.directSpecular += irradiance *', 'reflectedLight.directSpecular += dotNL * directLight.color *');
 
+/** How much shows through the hands while a song is being learned: the keys under them, and which of them are down. */
+const VEIL = 0.3;
 export class Hands {
   readonly group = new THREE.Group(); track: Track | null = null; shown = 0; want = true; private sk: Skeleton[] = []; private bones: THREE.Bone[][] = []; private arms: THREE.Mesh[][] = []; private balls: ReturnType<typeof balls> = [];
   readonly skin = new THREE.MeshPhysicalMaterial({ roughness: 1, metalness: 0, transparent: true, specularIntensity: 0.8, ior: 1.42, envMapIntensity: 0.85 });
+  private skins: THREE.Mesh[] = [];
   /** Once they are all there, hands are as solid as anything: what lies behind them need not be drawn. The shaders stay the same. */
   private solid(on: boolean) { if (this.skin.transparent === !on) return; for (const m of [this.skin, ...(this.arms[0] ?? []).filter((_, i) => i !== 1).map(a => a.material as THREE.Material)]) { m.transparent = !on; m.blending = on ? THREE.NoBlending : THREE.NormalBlending; } }
   private q = new Float32Array(64); private last = -1; private loading: Promise<void> | null = null; private tracks = new Map<string, Promise<Track | null>>(); private seen = { value: 1 }; private uBalls = { value: Array.from({ length: PER * 2 }, () => new THREE.Vector4(0, -1e3, 0, 1)) }; private uReach = { value: [0, 1].map(() => new THREE.Vector4(0, -1e3, 0, 0)) }; private v = new V();
@@ -120,7 +123,7 @@ export class Hands {
       skin(this.skin, this.seen, this.light, s => this.shade(s, 'vec3(.62,.86,.95)')); dyed(this.skin, this.play); const [fuzz, fine] = hair(g, this.seen, this.light); this.tall = (fine as THREE.ShaderMaterial).uniforms.uTall; this.balls = balls(j); const parts = sleeve(this.seen, this.alone, this.light.uMm);
       for (const side of [0, 1]) {
         const bones = [...j.bones.map(b => b.name), 'arm'].map(name => { const b = new THREE.Bone(); b.name = name; b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; }), rig = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), h = new THREE.Group(); if (side) h.scale.x = -1; this.group.add(h); this.sk.push(new Skeleton(j)); this.bones.push(bones);
-        const m = new THREE.SkinnedMesh(g, this.skin); m.bindMode = THREE.DetachedBindMode; m.bind(rig, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.renderOrder = 5; m.userData.front = 0; h.add(m); const f = new THREE.SkinnedMesh(fuzz, fine); f.bindMode = THREE.DetachedBindMode; f.bind(rig, new THREE.Matrix4()); f.frustumCulled = false; f.renderOrder = 6; h.add(f); this.fuzz.push(f);
+        const m = new THREE.SkinnedMesh(g, this.skin); m.bindMode = THREE.DetachedBindMode; m.bind(rig, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.renderOrder = 5; m.userData.front = 0; h.add(m); this.skins.push(m); const f = new THREE.SkinnedMesh(fuzz, fine); f.bindMode = THREE.DetachedBindMode; f.bind(rig, new THREE.Matrix4()); f.frustumCulled = false; f.renderOrder = 6; h.add(f); this.fuzz.push(f);
         this.arms.push(parts.map(([geo, mat]) => { const a = new THREE.Mesh(geo, mat); a.matrixAutoUpdate = false; a.castShadow = a.receiveShadow = true; a.frustumCulled = false; a.renderOrder = 9; a.userData.front = 0; h.add(a); return a; })); // after the light on the keys, which would otherwise shine over the part that fades
       }
       this.group.updateMatrixWorld(true); this.group.traverse(o => { if (!this.fuzz.includes(o as THREE.SkinnedMesh)) o.layers.enable(SHEEN); }); await this.prepare?.(this.group);
@@ -147,7 +150,7 @@ export class Hands {
       for (let k = 0; k < steps; k++) { const f = k / steps, q = prev ?? b, w = b.w + (q.w - b.w) * f + r + 4 * u, d = Math.hypot(b.x + (q.x - b.x) * f - x, b.z + (q.z - b.z) * f - z), y = b.y + (q.y - b.y) * f; top = Math.max(top, d < w ? y + Math.sqrt(w * w - d * d) : y - (d - w) * 4); } } } return top;
   }
   update(dt: number, t: number, room: number) {
-    const goal = this.on && this.sk.length ? room : 0, was = this.shown; this.shown += (goal - this.shown) * Math.min(1, dt * 7); if (Math.abs(goal - this.shown) < 0.004) this.shown = goal; this.seen.value = this.shown; this.solid(this.shown === 1); this.group.visible = this.shown > 0; if (!this.group.visible || !this.track) { for (const r of this.uReach.value) r.w = 0; return was !== this.shown; }
+    const goal = this.on && this.sk.length ? room : 0, was = this.shown; this.shown += (goal - this.shown) * Math.min(1, dt * 7); if (Math.abs(goal - this.shown) < 0.004) this.shown = goal; this.seen.value = this.shown * (1 - VEIL * this.play.uAid.value); this.solid(this.seen.value === 1); for (const s of this.skins) s.renderOrder = this.play.uAid.value > 0.5 ? 8.5 : 5; /* the board and the notes show through too */ this.group.visible = this.shown > 0; if (!this.group.visible || !this.track) { for (const r of this.uReach.value) r.w = 0; return was !== this.shown; }
     if (t === this.last && was === this.shown) return false; this.last = t;
     for (const s of [0, 1] as const) { pose(this.track, s, t, this.q); this.q[1] += (1 - ease(this.shown)) * 60; this.sk[s].set(this.q); }
     point(this.play, this.sk[0].body.bones, this.track.touches, t, depth, this.black); this.player?.seat(t, this.sk, this.track); this.alone.value = 1 - (this.player?.here ?? 0);
