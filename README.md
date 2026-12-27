@@ -24,7 +24,7 @@ All of them are one 3D scene, and going from one to the next is one camera move.
 
 | View | What it shows |
 | --- | --- |
-| **Piano** | The whole instrument in 3D, playable with the mouse. **Top view** (or T) shows the keys from above for learning a song, and a second press goes back. There are cameras for the whole piano, the hands, the works and the pianist, and a slider takes the piano apart. When a piece plays, its notes come down from above as slabs of coloured glass as wide as their keys, light up as they land and shine on the keys and the lacquer around them. |
+| **Piano** | The whole instrument in 3D, playable with the mouse. **Top view** (or T) shows the keys from above for learning a song, and a second press goes back. There are cameras for the whole piano, the hands, the works and the pianist, and a slider takes the piano apart. When a piece plays, its notes come down from above as slabs of coloured glass as wide as their keys, light up as they land and shine on the keys and the lacquer around them. The left hand is blue and the right hand yellow to orange, light for a white key and deep for a black one, and the key and the finger that play a note take on its colour. |
 | **Action** | The piano comes apart around one key, left standing with the rails that carry it and cut open at its pins, following whatever you play in real time. *Slow motion* replays each strike with contact force, tine position and pickup voltage. *Close-up* moves in on the tine, the block that holds it and the tone bar. |
 | **Pickup** | On to the end of that key's tine in the magnet's field, at its true size, with the flux curve, the voltage and its harmonics beside it. Drag the tine to voice the piano. |
 
