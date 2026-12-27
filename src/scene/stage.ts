@@ -36,6 +36,8 @@ export const VIEWS: Record<string, View> = STRING ? (piano as unknown as { VIEWS
 
 /** The room without its stripes: grey by night and by day. */
 const GREY = [new THREE.Color(0x1c1c1d), new THREE.Color(0xc8c5c0)], PAPER = new THREE.Color();
+/** The falling notes stay away while lids and rails move past the place they stand in: 1 at either end of a movement, 0 on the way. */
+const still = (x: number) => Math.min(1, Math.max(0, 1 - x * 25, x * 10 - 9));
 export class Stage {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(28, 1, 0.1, 200); controls: OrbitControls;
   private composer: EffectComposer; private bloom: UnrealBloomPass; private key: THREE.DirectionalLight; private fill: THREE.DirectionalLight; private rim: THREE.DirectionalLight; private cyc: THREE.ShaderMaterial; private wall!: THREE.Mesh; private paper = [new THREE.Color(0x21161a), new THREE.Color(0xd9c096), new THREE.Color(0.0065, 0.0038, 0.0045)];
@@ -188,7 +190,7 @@ export class Stage {
   frame(dt: number, pose: Pose, lone: Pose) {
     if (this.lost) return false;
     if (this.move) { const m = this.move; m.t = Math.min(1, m.t + dt / m.d); const k = along(m, this.camera.position, this.controls.target); this.camera.fov = m.fa + (m.fb - m.fa) * k; this.camera.updateProjectionMatrix(); this.shape = m.la.map((a, i) => a + (m.lb[i] - a) * k); if (m.t === 1) this.move = null; this.wake(); }
-    if (this.apart !== this.goal) { const d = dt / FLIGHT; this.apart = this.goal ? Math.min(1, this.apart + d) : Math.max(0, this.apart - d); this.stale = true; this.wake(); } const s = this.apart, f = flight(s), one = this.lone; this.fall.gain = f.notes;
+    if (this.apart !== this.goal) { const d = dt / FLIGHT; this.apart = this.goal ? Math.min(1, this.apart + d) : Math.max(0, this.apart - d); this.stale = true; this.wake(); } const s = this.apart, f = flight(s), one = this.lone; this.fall.gain = f.notes * still(this.shape[0]) * still(this.shape[1]);
     this.controls.minDistance = s ? 0.2 : 2.2; this.controls.update(); this.lit += (this.lights - this.lit) * Math.min(1, dt * 4); if (Math.abs(this.lights - this.lit) > 0.002) this.wake();
     let moved = false; if (this.piano.all.visible = f.away < 1) {
       const [e, flip, off] = this.shape, stay = f.grow === 1 && one ? one.solo : -1; if (this.left >= 0 && this.left !== stay) this.piano.setSolo(-1); this.left = stay;
