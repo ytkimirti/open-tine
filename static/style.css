@@ -89,4 +89,4 @@ body.drop:after{content:"Drop the MIDI file to play it";position:fixed;inset:14p
 body.day[data-view=piano] header{background:linear-gradient(var(--bg) 30%,transparent)}
 @media(max-width:820px){#pianoBar .slide{flex:1 1 40%;gap:7px;padding:0 10px}#pianoBar .slide input{flex:1;width:40px;min-width:0}}
 @media(max-width:820px){header{background:linear-gradient(var(--bg) 45%,transparent)}}
-@media(max-width:480px){#brand{font-size:0;gap:0}#which select{max-width:46vw}}
+@media(max-width:480px){.more{display:none}#pianoBar .slide{flex-basis:120px}#brand{font-size:0;gap:0}#which select{max-width:46vw}}

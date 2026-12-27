@@ -1,0 +1,15 @@
+# The pianist
+
+Bill Evans at the keys, for `src/scene/pianist.ts`. Built in Blender from MakeHuman's CC0 body, suit, shoes and skin; the hair, glasses, cigarette and pose are made here, by eye, from photographs and films of 1961 to 1966 (none are included).
+
+1. `shape.py` says which of MakeHuman's morph targets make the body his. `pose.py` sits it down: spine, neck, arms to the wrists, right foot to the pedal.
+2. `cloth.py` lets the suit settle on the bent body, so the folds are where a jacket cut like that has them. A minute and a half.
+3. `head.py` combs the hair from its parting, bends the glasses' arms to the ears, lights the cigarette, and paints brows and beard onto the skin.
+4. `make.py` puts it together, works out how much light reaches each point, and writes `static/pianist/`. A minute.
+
+```sh
+# in $EVANS (default ~/storage/evans): makehuman's data folder as mhsrc/makehuman/data, the CC0 system assets pack unpacked as mh/sys
+blender -b -P tools/pianist/cloth.py -- 36 && blender -b -P tools/pianist/make.py
+```
+
+`headlook.py` and `seat.py` render quick looks. The page only moves the bones: `src/scene/pianist.ts` leans him with the hands, brings the forearms from the wrists to the elbows, and lets the smoke rise.

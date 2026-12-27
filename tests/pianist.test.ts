@@ -1,0 +1,8 @@
+import { expect, test } from 'bun:test'; import { readdirSync } from 'node:fs'; import { pose, unpack } from '../src/scene/hands.ts';
+const top = `${import.meta.dir}/../static`, man = await Bun.file(`${top}/pianist/man.json`).json(), bin = await Bun.file(`${top}/pianist/man.bin`).arrayBuffer(), at = (n: string) => man.bones.find((b: { name: string }) => b.name === n).at as number[], far = (a: number[], b: number[]) => Math.hypot(...a.map((x, i) => x - b[i]));
+test('the pianist is all there: every part inside the file, every point held by bones', () => {
+  for (const p of man.parts) { const ix = new Uint16Array(bin, p.ix, p.index), w = new Uint8Array(bin, p.weight, p.verts * 4), b = new Uint8Array(bin, p.bone, p.verts * 4); expect(Math.max(...Array.from({ length: Math.ceil(ix.length / 5000) }, (_, k) => Math.max(...ix.subarray(k * 5000, k * 5000 + 5000))))).toBeLessThan(p.verts); let off = 0; for (let i = 0; i < p.verts; i++) if (w[i * 4] + w[i * 4 + 1] + w[i * 4 + 2] + w[i * 4 + 3] !== 255 || Math.max(b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3]) >= man.bones.length) off++; expect(off).toBe(0); }
+});
+test('his arms reach every note of the setlist without stretching', async () => {
+  const o = new Float32Array(64); for (const f of readdirSync(`${top}/hands`).filter(f => f.endsWith('.hands'))) { const tr = await unpack(await Bun.file(`${top}/hands/${f}`).arrayBuffer()); let most = 0; for (const h of [0, 1] as const) { const s = h ? 'R' : 'L', S = at('upperarm01.' + s), E = at('lowerarm01.' + s), long = far(S, E) + far(E, man.wrist[s]); for (let t = 0; t < tr.frames / tr.fps; t += 0.2) { pose(tr, h, t, o); most = Math.max(most, far([h ? -o[0] : o[0], o[1], o[2]], S) / long); } } expect(most).toBeLessThan(0.98); }
+});
