@@ -39,9 +39,11 @@ export class Pianist {
   }
   spot(x: number, y: number, z: number): V3 { return new V(x, y, z).applyMatrix4(this.group.matrixWorld).toArray() as V3; }
 
-  private ready() {
+  /** Sit where the one at another piano sat, without coming in again. */ take(o: { here: number }) { this.here = this.man ? o.here : 0; this.last = ''; }
+  /** Asked to make a thing ready to be drawn before it is shown. */ prepare: ((o: THREE.Object3D) => Promise<void>) | null = null;
+  ready() {
     return this.loading ??= (async () => {
-      const get = (f: string) => fetch(`pianist/${f}${this.stamp}`), [j, b] = await Promise.all([get('man.json').then(r => r.json() as Promise<Man>), get('man.bin').then(r => r.arrayBuffer())]), L = new THREE.TextureLoader(), tex = async (f: string) => { const t = await L.loadAsync(`pianist/${f}.webp${this.stamp}`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+      const get = (f: string) => fetch(`pianist/${f}${this.stamp}`, { priority: 'low' }), [j, b] = await Promise.all([get('man.json').then(r => r.json() as Promise<Man>), get('man.bin').then(r => r.arrayBuffer())]), L = new THREE.TextureLoader(), tex = async (f: string) => { const t = await L.loadAsync(`pianist/${f}.webp${this.stamp}`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
       const [face, suit, shoes] = await Promise.all(['face', 'suit', 'shoes'].map(tex)); this.at = j.bones.map(b => new V(...b.at)); this.P = this.at.map(a => a.clone()); this.R = this.at.map(() => new Q()); j.bones.forEach((b, i) => this.id.set(b.name, i));
       this.bones = j.bones.map(b => { const o = new THREE.Bone(); o.name = b.name; o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false; return o; }); const rig = new THREE.Skeleton(this.bones, this.bones.map(() => new M4())), paint = this.paints(face, suit, shoes);
       for (const p of j.parts) {
@@ -51,7 +53,7 @@ export class Pianist {
       }
       for (const s of ['L', 'R'] as const) { const e = this.at[this.id.get('lowerarm01.' + s)!], w = new V(...j.wrist[s]), m = s === 'L' ? 1 : -1, d = e.clone().sub(w).normalize(); d.x *= m; const q = new Q().setFromUnitVectors(ARM, d); this.bind[s] = { back: new M4().compose(new V(w.x * m, w.y, w.z), q, new V(1, 1, 1)).premultiply(new M4().makeScale(m, 1, 1)).multiply(new M4().makeScale(m, 1, 1)).invert() }; }
       const shoe = this.group.getObjectByName('shoes') as THREE.Mesh, sp = shoe.geometry.attributes.position; for (const s of ['L', 'R'] as const) { const a = this.at[this.id.get('foot.' + s)!], low = (from: number, to: number) => { const o = new V(0, 1e9, 0), p = new V(); for (let i = 0; i < sp.count; i++) { p.fromBufferAttribute(sp, i).sub(a); if (Math.abs(p.x) < 90 && p.z > from && p.z < to && p.y < o.y) o.copy(p); } return o; }; this.sole[s] = { heel: low(15, 90), ball: low(-160, -125) }; }
-      this.stool(j.seat); this.strands(b, j, paint.strands, rig); this.smoke = new Smoke(j.air, new Int8Array(b, j.air.data, j.air.size[0] * j.air.size[1] * j.air.size[2])); this.group.add(this.smoke.mesh); this.man = j;
+      this.stool(j.seat); this.strands(b, j, paint.strands, rig); this.smoke = new Smoke(j.air, new Int8Array(b, j.air.data, j.air.size[0] * j.air.size[1] * j.air.size[2])); this.group.add(this.smoke.mesh); await this.prepare?.(this.group); this.man = j;
     })();
   }
   /** A plain black bench, its legs as long as this piano needs. */

@@ -48,7 +48,24 @@ const CAPS: Record<string, readonly [number, (readonly number[])[], (readonly nu
   N: [0.67, [[0.042, 0, 0.084, 0.042, 1, 0.084], [0.628, 0, 0.084, 0.628, 1, 0.084], [0.06, 1, 0.12, 0.61, 0, 0.12]]], W: [0.98, [[0.06, 1, 0.12, 0.27, 0, 0.13], [0.275, 0, 0.09, 0.49, 1, 0.08], [0.49, 1, 0.12, 0.7, 0, 0.13], [0.705, 0, 0.09, 0.94, 1, 0.08]]],
   A: [0.74, [[0.04, 0, 0.08, 0.36, 1, 0.09], [0.375, 1, 0.12, 0.675, 0, 0.13]], [[0.33, 0.078, 0.14, 0.58]]], Y: [0.74, [[0.065, 1, 0.13, 0.365, 0.45, 0.12], [0.7, 1, 0.08, 0.385, 0.45, 0.09], [0.37, 0, 0.115, 0.37, 0.5, 0.11]]],
   O: [0.88, [], [], [Array.from({ length: 25 }, (_, k): Swell => { const t = k / 12 * Math.PI, c = Math.cos(t); return [0.44 + 0.39 * c, 0.5 + 0.46 * Math.sin(t), 0.078 + 0.034 * c * c]; })]], '&': [0.68, [], [], AND],
+  D: [0.64, [[0.055, 0, 0.11, 0.055, 1, 0.11]], [], [[[0.04, 0.955, 0.09], [0.24, 0.955, 0.09], [0.4, 0.905, 0.1], [0.53, 0.74, 0.11], [0.57, 0.5, 0.115], [0.53, 0.26, 0.11], [0.4, 0.095, 0.1], [0.24, 0.045, 0.09], [0.04, 0.045, 0.09]]]],
+  // Printed figures, thick and thin.
+  1: [0.4, [[0.22, 0, 0.16, 0.22, 1, 0.16]], [[0.025, 0.05, 0.03, 0.41]], [[[0.2, 0.96, 0.07], [0.12, 0.86, 0.05], [0.02, 0.82, 0.04]]]], 4: [0.6, [[0.42, 0, 0.16, 0.42, 1, 0.16], [0.04, 0.27, 0.06, 0.43, 1, 0.08]], [[0.025, 0.05, 0.24, 0.6], [0.265, 0.06, 0.01, 0.62]]],
+  5: [0.54, [[0.1, 0.48, 0.05, 0.1, 0.97, 0.05]], [[0.925, 0.15, 0.08, 0.47]], [[[0.1, 0.5, 0.04], [0.2, 0.59, 0.06], [0.33, 0.57, 0.1], [0.44, 0.43, 0.16], [0.44, 0.24, 0.16], [0.34, 0.07, 0.09], [0.2, 0.03, 0.06], [0.1, 0.09, 0.1], [0.09, 0.18, 0.12]]]],
+  6: [0.54, [], [], [[[0.44, 0.84, 0.12], [0.4, 0.95, 0.07], [0.3, 0.97, 0.06], [0.17, 0.83, 0.12], [0.1, 0.56, 0.16], [0.11, 0.25, 0.16], [0.2, 0.06, 0.08], [0.28, 0.03, 0.05], [0.38, 0.09, 0.1], [0.45, 0.29, 0.15], [0.39, 0.5, 0.09], [0.29, 0.56, 0.05], [0.17, 0.46, 0.05]]]], 7: [0.52, [[0.05, 0.74, 0.04, 0.05, 1, 0.04]], [[0.92, 0.15, 0.04, 0.5]], [[[0.47, 0.88, 0.05], [0.35, 0.58, 0.09], [0.25, 0.3, 0.14], [0.23, 0.01, 0.17]]]],
 };
+/** Solid letters in the same capitals, standing up and facing you: centred, `h` high and `thick` deep, each stroke wider by the share `fat`. Millimetres. */
+export function cast(text: string, h: number, gap: number, thick: number, fat = 0, edge = 0.4) {
+  const wide = [...text].reduce((s, c) => s + CAPS[c][0] + gap, -gap), out: THREE.BufferGeometry[] = []; let at = -wide / 2;
+  const put = (l: number[][]) => { const s = new THREE.Shape(l.map(([a, b]) => new THREE.Vector2((at + a) * h * K, (b - 0.5) * h * K))); out.push(new THREE.ExtrudeGeometry(s, { depth: (thick - edge) * K, curveSegments: 1, bevelEnabled: edge > 0, bevelSize: edge * K, bevelOffset: -edge * K, bevelThickness: edge * K, bevelSegments: 2 })); };
+  for (const c of text) {
+    const [size, slants, bars = [], curves = []] = CAPS[c]; for (const [a, b, p, d, e, q] of slants) put([[a - (p + fat) / 2, b], [a + (p + fat) / 2, b], [d + (q + fat) / 2, e], [d - (q + fat) / 2, e]]);
+    for (const [y, t, a, b] of bars) { const u = t + fat, m = y > 0.9 ? 1 - u / 2 : y < 0.1 ? u / 2 : y; put([[a, m - u / 2], [b, m - u / 2], [b, m + u / 2], [a, m + u / 2]]); }
+    for (const l of curves) { const k = new THREE.CatmullRomCurve3(l.map(([a, b, w]) => new THREE.Vector3(a, 0.5 + (b - 0.5) * (1 - fat), w + fat)), false, 'centripetal'), n = l.length * 5, one: number[][] = [], two: number[][] = []; for (let j = 0; j <= n; j++) { const p = k.getPoint(j / n), t = k.getTangent(j / n), r = p.z / 2 / Math.hypot(t.x, t.y); one.push([p.x - t.y * r, p.y + t.x * r]); two.unshift([p.x + t.y * r, p.y - t.x * r]); } put([...one, ...two]); }
+    at += size + gap;
+  }
+  return merge(out);
+}
 /** The name, as it is spaced on the case: letters half their height apart, words a little more than one. */
 function name(x: CanvasRenderingContext2D, cx: number, cy: number, h: number) {
   const w = h * 1.065, gap = 0.5, word = 1.12, all = 'STEINWAY & SONS', wide = [...all].reduce((s, c, k) => s + (c === ' ' ? word - gap : CAPS[c][0] + (k < all.length - 1 ? gap : 0)), 0); let at = cx - wide * w / 2;

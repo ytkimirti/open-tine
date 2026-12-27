@@ -6,7 +6,7 @@ const GREEN = new THREE.Color('#3dff6e');
 type Lamp = { mark: THREE.Mesh; paint: THREE.Mesh; level: number };
 export class Held {
   readonly group = new THREE.Group(); private lamps = new Map<number, Lamp>(); private day = { value: 0 };
-  constructor(private caps: THREE.Mesh[]) {}
+  constructor(private caps: THREE.Mesh[]) { const l = this.lamp(0); l.mark.visible = l.paint.visible = false; /* so that the paint is mixed before the first note */ }
   private lamp(i: number): Lamp {
     const cap = this.caps[i], g = cap.geometry, stencil = { stencilWrite: true, stencilRef: i + 1, depthWrite: false } as const; if (!g.boundingBox) g.computeBoundingBox(); const { min, max } = g.boundingBox!;
     const mark = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ ...stencil, colorWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp }));
