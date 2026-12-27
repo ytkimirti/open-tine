@@ -11,10 +11,12 @@ export type Sound = {
   dampers?: [number, number, number, number];
   /** Curves over frequency: `hz` holds the first and last knot, evenly spaced in pitch. */
   hz: [number, number]; wide: [number, number];
-  /** The blow itself, a slow thump and a quick tick: level per third of the keyboard and ear, fade per second, and how it grows with strength. */
+  /** The blow itself, a slow thump and a quick tick: level per area of the keyboard (three are its thirds, more are spread evenly and blend) and ear, fade per second, and how it grows with strength. */
   knock: { level: [number[], number[]][]; fade: number[]; power: number }[];
   /** Per key, how far its strings have drifted apart against the measured grand's. */
   drift: number[];
+  /** Per key, how much louder or softer its strings ring along with other notes than its own tone's level says, dB. */
+  kin?: number[];
   /** And per overtone on top of that: how much faster or slower it beats. */
   beat?: number[][];
   /** How far every overtone lies from where the key's tuning and stiffness put it, Hz. */

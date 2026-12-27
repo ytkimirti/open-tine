@@ -31,7 +31,7 @@ class Tape {
 /** Notes above this have no dampers, as on a real grand. */
 export const UNDAMPED = 89;
 const wobble = (k: number, s: number) => { const x = Math.sin(k * 12.9898 + s * 78.233) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
-const TAU = Math.PI * 2, BLOCK = 128, SUB = 4, TILT = 4.5, SEAT = 512, ROW = 36, FAINT = 4e-7, LEAD = 128 / 48000; /* the performances were timed when the room still answered 128 samples late */ // SEAT: where the swings sit in the inner loop's memory
+const TAU = Math.PI * 2, BLOCK = 128, SUB = 4, TILT = 4.5, SEAT = 512, ROW = 36, FAINT = 4e-7, LEAD = 128 / 48000, CALM = 0.003; /* the performances were timed when the room still answered 128 samples late */ // SEAT: where the swings sit in the inner loop's memory
 /** Speed of the hammer as it lands, m/s, for a key pressed this hard. */
 export const hammerSpeed = (v: number) => { const x = Math.min(127, Math.max(1, v * 127)), S = data.speed; if (x <= S[0][0]) return S[0][1] * (0.35 + 0.65 * x / S[0][0]); let k = 1; while (k < S.length - 1 && S[k][0] < x) k++; const [a, y] = S[k - 1], [b, z] = S[k]; return Math.exp(Math.log(y) + (Math.log(z) - Math.log(y)) * (x - a) / (b - a)); };
 
@@ -53,7 +53,7 @@ export class GrandEngine {
   /** Ringing swings: position and velocity over frequency, metres. And the fresh blow still under the hammer. */
   private q: Float64Array[] = []; private p: Float64Array[] = []; private hq: Float64Array[] = []; private hp: Float64Array[] = []; private top = new Int32Array(KEYS); private tone: Float64Array[] = [];
   private hx = new Float64Array(KEYS); private hv = new Float64Array(KEYS); private contact = new Int32Array(KEYS); private apart = new Int32Array(KEYS); private open = new Float64Array(KEYS);
-  private landed = new Float64Array(KEYS).fill(-1); private until = new Float64Array(KEYS).fill(-1); private clock = 0; private seed = 1; private fadeTo = 0; private fade = 0; private tape: Tape | null = null;
+  private landed = new Float64Array(KEYS).fill(-1); /** Samples left of a hammer quietening strings that still rang. */ private calm = new Float64Array(KEYS); private until = new Float64Array(KEYS).fill(-1); private clock = 0; private seed = 1; private fadeTo = 0; private fade = 0; private tape: Tape | null = null;
   // board: knock resonances
   private bq = new Float64Array(room.modes.length); private bp = new Float64Array(room.modes.length); private bc: Float64Array; private bs: Float64Array; private brush = new Float64Array(BLOCK); private boards = false; private inner = new Float64Array(BLOCK * room.modes.length); private weight: Float64Array; private blow = new Float64Array(BLOCK); private jolt = new Float64Array(BLOCK);
   // strings that only ring along
@@ -67,7 +67,7 @@ export class GrandEngine {
   private thuds: { at: number; n: number; peak: number; foot?: boolean }[] = [];
   private pedalAt = 0; private events: Ev[] = []; private next = 0; private base = 0; private ran = 0; private rate = 1; playing = false; private tapAt = 3; private due = new Uint8Array(KEYS);
 
-  private near = (ear: 0 | 1) => { const N = room.along, o = new Float64Array(KEYS * N); for (let i = 0; i < KEYS; i++) for (let y = 0; y < N; y++) o[i * N + y] = 10 ** ((strings[i].board[Math.min(y, strings[i].board.length - 1)][ear] + (this.sound?.level[i][y]?.[ear] ?? 0) + (this.sound ? curve(this.sound.along, this.sound.hz, this.pitch(i, y + 1)) : 0)) / 20); return o; };
+  private near = (ear: 0 | 1) => { const N = room.along, o = new Float64Array(KEYS * N); for (let i = 0; i < KEYS; i++) for (let y = 0; y < N; y++) o[i * N + y] = 10 ** ((strings[i].board[Math.min(y, strings[i].board.length - 1)][ear] + (this.sound?.level[i][y]?.[ear] ?? 0) + (this.sound?.kin?.[i] ?? 0) + (this.sound ? curve(this.sound.along, this.sound.hz, this.pitch(i, y + 1)) : 0)) / 20); return o; };
   private retune() { this.nearL = this.near(0); this.nearR = this.near(1); }
   private nearL = this.near(0); private nearR = this.near(1);
 
@@ -113,7 +113,9 @@ export class GrandEngine {
   }
   /** The performance being played, as its record holds it below a certain pitch: its notes are then heard from there, and from the strings only above. */
   heard: Heard | null = null; private below = new Int32Array(KEYS); private whole = true;
-  setHeard(f: ArrayBuffer | null) { this.heard = f ? new Heard(f, this.sr) : null; this.heard?.seek(this.position); if (this.heard) this.space?.split(this.heard.head.top); }
+  setHeard(f: ArrayBuffer | null) { this.heard = f ? new Heard(f, this.sr) : null; this.heard?.seek(this.position); if (this.heard) { this.space?.split(this.heard.head.top); this.heard.slow = this.slow; } }
+  /** How fast an overtone fades between one and three seconds after its blow, per second. */
+  private slow = (i: number, j: number) => { const { P, c, s, share } = this.notes[i]; if (j >= P) return Infinity; let a = 0, b = 0; for (let o = j * WAYS; o < (j + 1) * WAYS; o++) { const r = 2 * this.sr * Math.log(Math.hypot(c[o], s[o])), x = share[o] ** 2; a += x * Math.exp(r); b += x * Math.exp(3 * r); } return a > 0 && b > 0 ? Math.log(a / b) / 4 : Infinity; };
   /** Only on the piano it was fitted with, left as it was recorded, and where the whole of it is listened to. */
   private get fitted() { const s = this.space; return !!this.heard && !!s && this.tapAt >= 2 && s.wet === 1 && this.voicing.hardness === this.sound!.hard && this.voicing.age === GRAND.age; }
   setVoicing(v: Partial<GrandVoicing>) { const age = this.voicing.age; Object.assign(this.voicing, v); if (this.voicing.age !== age) for (let i = 0; i < KEYS; i++) if (this.live[i]) this.due[i] = 1; else this.notes[i] = this.fit(i); }
@@ -144,7 +146,7 @@ export class GrandEngine {
   down(key: number, v: number, lean = 0, until = -1, shape?: number[], scored = false) {
     const i = key - LOW; if (i < 0 || i >= KEYS) return; const quick = this.instant && !scored && !!this.space?.soft; this.quick[i] = quick ? 1 : 0; if (this.sound) { v = Math.min(127, Math.max(3, this.sound.touch[0] + (v * 127 - 64) * this.sound.touch[1])) / 127; this.space!.blow(i, v * 127, this.knock, quick, scored && !this.whole); }
     if (this.contact[i]) this.release(i);
-    if (this.live[i] && this.strikes[i]) { const e = room.again; for (let j = 0; j < this.q[i].length; j++) { this.q[i][j] *= e; this.p[i][j] *= e; } } // a hammer landing on ringing strings stops some of what they were doing
+    if (this.live[i] && this.strikes[i]) this.calm[i] = CALM * this.sr; // a hammer landing on ringing strings stops some of what they were doing: within a few milliseconds, as all at once would be a click
     this.below[i] = scored && this.heard ? this.heard.head.cut[i] : 0; this.held[i] = 1; this.live[i] = 1; this.landed[i] = -1; this.until[i] = until; this.strikes[i]++; this.velocity[i] = v; this.force[i] = 0; this.struck[i] = this.time; this.top[i] = this.notes[i].P;
     // How the measured piano's tone at this strength differs from what the hammer alone gives: level, slope and bend over the overtones, dB.
     const mix = between(v), touch = strings[i].touch, [c0, c1, c2] = [0, 1, 2].map(k => mix(touch.map(t => t[k]))), tone = this.tone[i], bite = this.bite(i), far = v * 127 - 64, over = !this.sound?.edges ? far : far > 24 ? 24 + (far - 24) * 0.1 : Math.max(-36, far); for (let j = 0; j < tone.length; j++) { const x = Math.min(TILT, Math.log2(j + 1)); tone[j] = 10 ** ((c0 + c1 * x + c2 * x * x) / 20); if (bite) tone[j] *= 10 ** (curve(bite, this.sound!.hz, this.notes[i].w[j] / TAU) * over / 400); if (lean) tone[j] *= 10 ** (lean * Math.min(3.4, Math.max(-3.5, Math.log2(this.notes[i].w[j] / TAU / 700))) / 20); if (shape) tone[j] *= 10 ** (shaped(shape, this.notes[i].w[j] / TAU) / 20); }
@@ -161,6 +163,7 @@ export class GrandEngine {
   /** The hammer has left: the blow becomes free swings of the unison strings. */
   private release(i: number) {
     const q = this.q[i], p = this.p[i], a = this.hq[i], b = this.hp[i], t = this.tone[i];
+    if (this.calm[i] > 0) { const e = room.again ** (this.calm[i] / CALM / this.sr); for (let o = 0; o < q.length; o++) { q[o] *= e; p[o] *= e; } this.calm[i] = 0; } // only what was there before
     for (let j = 0; j < a.length; j++) for (let y = 0; y < WAYS; y++) { q[j * WAYS + y] += a[j] * t[j]; p[j * WAYS + y] += b[j] * t[j]; }
     a.fill(0); b.fill(0); this.contact[i] = 0;
   }
@@ -189,8 +192,9 @@ export class GrandEngine {
     const N = this.notes[i], q = this.q[i], p = this.p[i], { c, s, share, lv, lu, rv, ru, w } = N, { ram, pick, mono } = this, mute = this.whole ? 0 : this.below[i]; let hush = 1, n = 0, last = 0;
     const known = this.until[i] >= 0, since = i + LOW >= UNDAMPED ? -1 : known ? (this.clock + a - this.until[i]) / this.sr : this.landed[i] >= 0 && !this.held[i] && this.pedalAt <= 0.5 ? (this.clock + a - this.landed[i]) / this.sr : -1;
     const [D0, D1, tau, tilt] = this.sound?.dampers ?? (this.sound ? [room.damper[0] * this.sound.damper, room.damper[1] * this.sound.damper, room.damper[2], room.damper[3]] : room.damper), lean = since < 0 ? 0 : (1 + 1.6 * i / (UNDAMPED - LOW)) * (D1 + D0 * Math.exp(-since / tau)) / this.sr;
+    let calm = 1; if (this.calm[i] > 0) { const x = Math.min(b - a, this.calm[i]); calm = room.again ** (x / CALM / this.sr / (b - a)); this.calm[i] -= x; }
     for (let j = 0, P = this.top[i]; j < P; j++) {
-      if (since >= 0) hush = Math.exp(-lean * (1 + tilt * j)); let any = false;
+      hush = since >= 0 ? calm * Math.exp(-lean * (1 + tilt * j)) : calm; let any = false;
       for (let y = 0; y < WAYS; y++) {
         const o = j * WAYS + y, z = Math.abs(q[o]) + Math.abs(p[o]), l = lv[o], r = rv[o], l2 = lu[o], r2 = ru[o]; if (z === 0) continue; if (z * (Math.abs(l) + Math.abs(r) + Math.abs(l2) + Math.abs(r2)) < this.faint) { q[o] = p[o] = 0; continue; }
         const k = SEAT + (n >> 2) * ROW + (n & 3); pick[n++] = o; ram[k] = q[o]; ram[k + 4] = p[o]; ram[k + 8] = c[o] * hush; ram[k + 12] = s[o] * hush; ram[k + 16] = l; ram[k + 20] = r; ram[k + 24] = share[o] * w[j]; ram[k + 28] = l2; ram[k + 32] = r2; any = true; if (j < mute) ram[k + 16] = ram[k + 20] = ram[k + 28] = ram[k + 32] = 0;

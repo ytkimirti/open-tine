@@ -92,6 +92,7 @@ A song matched to a record comes with a second file, `static/takes/<id>.heard`, 
 
 - Each overtone of each key is four fading waves a little apart in pitch. The file says how strong, and at what point of its swing, each wave starts in every single blow, solved against the record itself, room included.
 - The first 60 ms of a blow also have sounds that are not notes. They come from one small picture per key, 47 Hz by 5 ms, coloured in with noise.
+- From one second after its blow a wave fades as slowly as the piano's own string does, so that long chords ring out as they should.
 
 Above 2.2 kHz, and for anything you play yourself, the strings, board and room go on as before. The same happens when you change the piano, its age or the room, because the file only fits the sound as recorded.
 

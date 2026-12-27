@@ -6,18 +6,21 @@ const TAU = Math.PI * 2, SEAT = 512, ROW = 36, N = 1024; // SEAT: where the wave
 type Head = { ways: number; row: number; cut: number[]; damp: [number, number, number, number]; haze: [number, number]; low: number; bands: number[]; keys: number; frames: number; bins: number; top: number; parts: Record<string, [string, number, number]> };
 const KINDS = { f4: Float32Array, f8: Float64Array, u1: Uint8Array, u2: Uint16Array };
 /** A note under way: when it starts, when its damper falls and when it is struck again, in samples of the piano's clock. */
-type Voice = { key: number; from: number; end: number; again: number; stop: number; hit: boolean };
+type Voice = { key: number; from: number; end: number; again: number; stop: number; /** Samples left of its being quietened by the next blow. */ calm: number };
+/** From here on, seconds after its blow, a wave fades no faster than its string does. The waves were solved for over the first moments of many notes, which say little about how the few long ones end. */
+const LATE = 1;
 export class Heard {
   readonly head: Head; private a: Record<string, Float32Array | Float64Array | Uint8Array | Uint16Array> = {}; private first: Uint32Array; private firstKey: Uint32Array;
-  private wasm = swing(); private ram: Float32Array; private room: number; private voices: Voice[] = []; private n = 0; private of: Voice[] = []; private c: Float64Array; private s: Float64Array; private j: Uint8Array;
+  private wasm = swing(); private ram: Float32Array; private room: number; private voices: Voice[] = []; private n = 0; private of: Voice[] = []; private c: Float64Array; private s: Float64Array; private j: Uint8Array; private late: Float64Array;
   private next = 0; private hit = 0; private clock = 0;
-  private coming: { v: Voice; at: number; len: number; z: Float64Array; turn: Float64Array; w: Float64Array; ways: number; j: number; x: number }[] = [];
+  private coming: { v: Voice; at: number; len: number; z: Float64Array; turn: Float64Array; w: Float64Array; ways: number; j: number; x: number; late: Float64Array }[] = [];
   private pictures: { at: number; f: number; p: Float32Array }[] = []; private L = new Float64Array(4096); private R = new Float64Array(4096); private fft = new FFT(N); private re = new Float64Array(N); private im = new Float64Array(N); private win = Float64Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos(TAU * i / N)); private seed = 1; private gl = 0; private gr = 0; private soft: number[][]; private kept = new Float64Array(24);
   /** How much of the blows' noise and of the tape's roughness is heard, against the record's own. */ strike = 1; haze = 1;
+  /** How fast an overtone of the piano's own strings fades once its first moments are over, per second. */ slow: (key: number, j: number) => number = () => Infinity;
   constructor(file: ArrayBuffer, private sr: number) {
     const n = new DataView(file).getUint32(0, true), h = this.head = JSON.parse(String.fromCharCode(...new Uint8Array(file, 4, n))) as Head; for (const [k, [t, at, len]] of Object.entries(h.parts)) this.a[k] = new KINDS[t as keyof typeof KINDS](file, 4 + n + at, len);
     const sum = (c: ArrayLike<number>) => { const o = new Uint32Array(c.length + 1); for (let i = 0; i < c.length; i++) o[i + 1] = o[i] + c[i]; return o; }; this.first = sum(this.a.count); this.firstKey = sum(this.a.hkeys);
-    const w = Math.tan(Math.PI * (h.top - 50) / sr); this.soft = [15, 45, 75].map(x => { const c = 2 * Math.cos(x * Math.PI / 180), g = 1 / (1 + c * w + w * w); return [w * w * g, 2 * (w * w - 1) * g, (1 - c * w + w * w) * g]; }); this.wasm.memory.grow(3); this.ram = new Float32Array(this.wasm.memory.buffer); this.room = Math.floor((this.ram.length - SEAT) / ROW / 4) * 16; this.c = new Float64Array(this.room); this.s = new Float64Array(this.room); this.j = new Uint8Array(this.room);
+    const w = Math.tan(Math.PI * (h.top - 50) / sr); this.soft = [15, 45, 75].map(x => { const c = 2 * Math.cos(x * Math.PI / 180), g = 1 / (1 + c * w + w * w); return [w * w * g, 2 * (w * w - 1) * g, (1 - c * w + w * w) * g]; }); this.wasm.memory.grow(3); this.ram = new Float32Array(this.wasm.memory.buffer); this.room = Math.floor((this.ram.length - SEAT) / ROW / 4) * 16; this.c = new Float64Array(this.room); this.s = new Float64Array(this.room); this.j = new Uint8Array(this.room); this.late = new Float64Array(this.room);
   }
   /** Everything stops, and the piece goes on from here. */
   seek(t: number) { this.quiet(); this.next = this.after(this.a.at, t); this.hit = this.after(this.a.hits, t); }
@@ -47,14 +50,14 @@ export class Heard {
   private begin(t: number, by: number, n: number) {
     const { a, sr, head: { ways: K, row: W, damp: [, , , DL] } } = this, P = a.parts, pair = K * 2;
     for (; this.next < a.at.length && a.at[this.next] < t + by * n; this.next++) {
-      const b = this.next, from = this.clock + (a.at[b] - t) / by, v: Voice = { key: a.key[b], from, end: from + (a.end[b] - a.at[b]) / by, again: from + (a.again[b] - a.at[b]) / by, stop: 0, hit: false }; v.stop = Math.min(from + 8 * sr, v.end + 0.5 * sr, v.again + 0.4 * sr); this.voices.push(v);
+      const b = this.next, from = this.clock + (a.at[b] - t) / by, v: Voice = { key: a.key[b], from, end: from + (a.end[b] - a.at[b]) / by, again: from + (a.again[b] - a.at[b]) / by, stop: 0, calm: 0.003 * sr }; v.stop = Math.min(from + 20 * sr, v.end + 0.5 * sr, v.again + 0.4 * sr); this.voices.push(v);
       for (let q = this.first[b]; q < this.first[b + 1]; q++) {
-        const p = a.index[q] * W, f = P[p + 2], o = P[p + 3], r = P[p + 4], start = Math.ceil(from + o * sr), z = new Float64Array(K * 2), turn = new Float64Array(K * 2), w = new Float64Array(K * 4); let m = 0;
+        const p = a.index[q] * W, f = P[p + 2], o = P[p + 3], r = P[p + 4], start = Math.ceil(from + o * sr), z = new Float64Array(K * 2), turn = new Float64Array(K * 2), w = new Float64Array(K * 4), late = new Float64Array(K), slow = this.slow(v.key, P[p + 1]) / sr; let m = 0;
         for (let k = 0; k < K; k++) {
           const s = a.size[q * pair + k * 2]; if (!s) continue; const size = 10 ** ((s / 2 - 100) / 20), ph = a.size[q * pair + k * 2 + 1] * Math.PI / 128, w0 = TAU * (f + P[p + 5 + k]) / sr, d = P[p + 5 + K + k] / sr, u = start - from, e = Math.exp(-d), g = size * Math.exp(-d * u - this.fallen(v, start) * (1 + DL * P[p + 1])), y = ph + w0 * u;
-          z[m * 2] = g * Math.cos(y); z[m * 2 + 1] = g * Math.sin(y); turn[m * 2] = e * Math.cos(w0); turn[m * 2 + 1] = e * Math.sin(w0); for (let x = 0; x < 4; x++) w[m * 4 + x] = P[p + 5 + 2 * K + k * 4 + x]; m++;
+          z[m * 2] = g * Math.cos(y); z[m * 2 + 1] = g * Math.sin(y); turn[m * 2] = e * Math.cos(w0); turn[m * 2 + 1] = e * Math.sin(w0); for (let x = 0; x < 4; x++) w[m * 4 + x] = P[p + 5 + 2 * K + k * 4 + x]; late[m++] = d > slow ? Math.exp(d - slow) : 1;
         }
-        if (m) this.coming.push({ v, at: start, len: Math.max(1, Math.round(r * sr)), z, turn, w, ways: m, j: P[p + 1], x: 0 });
+        if (m) this.coming.push({ v, at: start, len: Math.max(1, Math.round(r * sr)), z, turn, w, ways: m, j: P[p + 1], x: 0, late });
       }
     }
   }
@@ -70,18 +73,19 @@ export class Heard {
         z[y * 2] = p; z[y * 2 + 1] = s;
       }
       c.x += n - a; if (c.x < c.len) { this.coming[kept++] = c; continue; }
-      for (let y = 0; y < ways && this.n < this.room; y++) { const i = this.n++, k = SEAT + (i >> 2) * ROW + (i & 3), tc = turn[y * 2], ts = turn[y * 2 + 1], e = tc * tc + ts * ts; /* the inner loop turns first and is heard then */ ram[k] = (z[y * 2 + 1] * tc - z[y * 2] * ts) / e; ram[k + 4] = (z[y * 2] * tc + z[y * 2 + 1] * ts) / e; ram[k + 16] = w[y * 4]; ram[k + 20] = w[y * 4 + 2]; ram[k + 24] = 0; ram[k + 28] = -w[y * 4 + 1]; ram[k + 32] = -w[y * 4 + 3]; this.c[i] = turn[y * 2]; this.s[i] = turn[y * 2 + 1]; ram[k + 8] = this.c[i]; ram[k + 12] = this.s[i]; this.of[i] = c.v; this.j[i] = c.j; }
+      for (let y = 0; y < ways && this.n < this.room; y++) { const i = this.n++, k = SEAT + (i >> 2) * ROW + (i & 3), tc = turn[y * 2], ts = turn[y * 2 + 1], e = tc * tc + ts * ts; /* the inner loop turns first and is heard then */ ram[k] = (z[y * 2 + 1] * tc - z[y * 2] * ts) / e; ram[k + 4] = (z[y * 2] * tc + z[y * 2 + 1] * ts) / e; ram[k + 16] = w[y * 4]; ram[k + 20] = w[y * 4 + 2]; ram[k + 24] = 0; ram[k + 28] = -w[y * 4 + 1]; ram[k + 32] = -w[y * 4 + 3]; this.c[i] = turn[y * 2]; this.s[i] = turn[y * 2 + 1]; ram[k + 8] = this.c[i]; ram[k + 12] = this.s[i]; this.of[i] = c.v; this.j[i] = c.j; this.late[i] = c.late[y]; }
     }
     this.coming.length = kept;
   }
   /** Those that ring freely, and what the dampers do to them. */
   private ring(n: number) {
-    const { ram, clock, sr, c, s, of, j, head: { damp: [D0, D1, DT, DL] } } = this, hush = new Map<Voice, number>(); let m = this.n;
-    for (const v of this.voices) { let x = 0; if (clock > v.end && v.key + 21 < 89) x += (1 + 1.6 * v.key / 68) * (D1 + D0 * Math.exp(-(clock - v.end) / sr / DT)) / sr; if (clock > v.again) { if (!v.hit) v.hit = true, x += 1e3; x += 8 / sr; } if (x) hush.set(v, x); }
+    const { ram, clock, sr, c, s, of, j, late, head: { damp: [D0, D1, DT, DL] } } = this, hush = new Map<Voice, number>(); let m = this.n;
+    for (const v of this.voices) { let x = 0; if (clock > v.end && v.key + 21 < 89) x += (1 + 1.6 * v.key / 68) * (D1 + D0 * Math.exp(-(clock - v.end) / sr / DT)) / sr; if (clock > v.again) { x += 8 / sr; if (v.calm > 0) { const y = Math.min(n, v.calm); x += Math.LN2 * y / (0.003 * sr) / n; v.calm -= y; } /* not all at once, that would be a click */ } if (x) hush.set(v, x); }
     for (let i = 0; i < m;) {
       const k = SEAT + (i >> 2) * ROW + (i & 3), v = of[i], dead = clock > v.stop || (Math.abs(ram[k]) + Math.abs(ram[k + 4])) * (Math.abs(ram[k + 16]) + Math.abs(ram[k + 20]) + Math.abs(ram[k + 28]) + Math.abs(ram[k + 32])) < 2e-7;
-      if (dead) { m--; const e = SEAT + (m >> 2) * ROW + (m & 3); if (e !== k) { for (let y = 0; y < ROW; y += 4) ram[k + y] = ram[e + y]; c[i] = c[m]; s[i] = s[m]; of[i] = of[m]; j[i] = j[m]; } for (let y = 0; y < ROW; y += 4) ram[e + y] = 0; continue; }
-      const h = hush.get(v); if (h) { let x = h; if (x > 1e2) { x -= 1e3; ram[k] *= 0.5; ram[k + 4] *= 0.5; } const g = Math.exp(-x * (1 + DL * j[i])); ram[k + 8] = c[i] * g; ram[k + 12] = s[i] * g; } i++;
+      if (dead) { m--; const e = SEAT + (m >> 2) * ROW + (m & 3); if (e !== k) { for (let y = 0; y < ROW; y += 4) ram[k + y] = ram[e + y]; c[i] = c[m]; s[i] = s[m]; of[i] = of[m]; j[i] = j[m]; late[i] = late[m]; } for (let y = 0; y < ROW; y += 4) ram[e + y] = 0; continue; }
+      if (late[i] !== 1 && clock > v.from + LATE * sr) { ram[k + 8] = c[i] *= late[i]; ram[k + 12] = s[i] *= late[i]; late[i] = 1; }
+      const h = hush.get(v); if (h) { const g = Math.exp(-h * (1 + DL * j[i])); ram[k + 8] = c[i] * g; ram[k + 12] = s[i] * g; } i++;
     }
     this.n = m; of.length = m; this.voices = this.voices.filter(v => clock <= v.stop); if (m) this.wasm.ring(SEAT * 4, (SEAT + (Math.ceil(m / 16) * 4) * ROW) * 4, 0, n * 4);
   }
