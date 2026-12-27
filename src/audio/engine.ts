@@ -254,7 +254,7 @@ export class Engine {
   /** Counted in whole samples, so events land identically whatever the block size. */
   get position() { return this.base + this.ran * this.rate / this.sr; }
   setRate(r: number) { this.base = this.position; this.ran = 0; this.rate = r; }
-  play(on: boolean) { this.playing = on; if (!on) this.allOff(); }
+  play(on: boolean) { if (this.playing !== on) this.space?.tape(on); this.playing = on; if (!on) this.allOff(); }
   allOff() { this.held.fill(0); this.pedal = 0; if (this.chain) this.chain.bend = this.chain.swell = 0; }
   /** Silence everything at once, for a hard stop. */
   hush() { this.allOff(); this.q.fill(0); this.p.fill(0); this.hq.fill(0); this.hp.fill(0); this.frame.fill(0); this.thuds = []; this.rattle = 0; this.live.fill(0); this.shaking.fill(0); this.contact.fill(0); this.tug.fill(0); this.tugs = false; }

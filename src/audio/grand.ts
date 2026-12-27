@@ -52,7 +52,7 @@ export class GrandEngine {
   readonly notes: Note[] = [];
   /** Ringing swings: position and velocity over frequency, metres. And the fresh blow still under the hammer. */
   private q: Float64Array[] = []; private p: Float64Array[] = []; private hq: Float64Array[] = []; private hp: Float64Array[] = []; private top = new Int32Array(KEYS); private tone: Float64Array[] = [];
-  private hx = new Float64Array(KEYS); private hv = new Float64Array(KEYS); private contact = new Int32Array(KEYS); private apart = new Int32Array(KEYS);
+  private hx = new Float64Array(KEYS); private hv = new Float64Array(KEYS); private contact = new Int32Array(KEYS); private apart = new Int32Array(KEYS); private open = new Float64Array(KEYS);
   private landed = new Float64Array(KEYS).fill(-1); private until = new Float64Array(KEYS).fill(-1); private clock = 0; private seed = 1; private fadeTo = 0; private fade = 0; private tape: Tape | null = null;
   // board: knock resonances
   private bq = new Float64Array(room.modes.length); private bp = new Float64Array(room.modes.length); private bc: Float64Array; private bs: Float64Array; private brush = new Float64Array(BLOCK); private boards = false; private inner = new Float64Array(BLOCK * room.modes.length); private weight: Float64Array; private blow = new Float64Array(BLOCK); private jolt = new Float64Array(BLOCK);
@@ -131,7 +131,7 @@ export class GrandEngine {
   seek(t: number) { this.base = t; this.ran = 0; this.allOff(); let i = 0, down = 0, fade = 0; while (i < this.events.length && this.events[i].t < t) { if (this.events[i].kind === 2) down = this.events[i].v; else if (this.events[i].kind === 4) fade = this.events[i].v * 127; i++; } if (this.playing) this.fadeTo = this.fade = fade; this.pedal = this.playing ? down : 0; this.next = i; }
   get position() { return this.base + this.ran * this.rate / this.sr; }
   setRate(r: number) { this.base = this.position; this.ran = 0; this.rate = r; }
-  play(on: boolean) { this.playing = on; if (!on) this.allOff(); }
+  play(on: boolean) { if (this.playing !== on) this.space?.tape(on); this.playing = on; if (!on) this.allOff(); }
   allOff() { this.fadeTo = this.fade = 0; this.until.fill(-1); for (let i = 0; i < KEYS; i++) if (this.held[i]) this.up(i + LOW); this.pedal = 0; }
   hush() { this.held.fill(0); this.pedalAt = 0; for (let i = 0; i < KEYS; i++) { this.q[i].fill(0); this.p[i].fill(0); this.hq[i].fill(0); this.hp[i].fill(0); } this.contact.fill(0); this.live.fill(0); this.bq.fill(0); this.bp.fill(0); this.sq.fill(0); this.sp.fill(0); this.lq.fill(0); this.lp.fill(0); this.thuds = []; }
 
@@ -143,7 +143,7 @@ export class GrandEngine {
     // How the measured piano's tone at this strength differs from what the hammer alone gives: level, slope and bend over the overtones, dB.
     const mix = between(v), touch = strings[i].touch, [c0, c1, c2] = [0, 1, 2].map(k => mix(touch.map(t => t[k]))), tone = this.tone[i], bite = this.bite(i), far = v * 127 - 64, over = !this.sound?.edges ? far : far > 24 ? 24 + (far - 24) * 0.1 : Math.max(-36, far); for (let j = 0; j < tone.length; j++) { const x = Math.min(TILT, Math.log2(j + 1)); tone[j] = 10 ** ((c0 + c1 * x + c2 * x * x) / 20); if (bite) tone[j] *= 10 ** (curve(bite, this.sound!.hz, this.notes[i].w[j] / TAU) * over / 400); if (lean) tone[j] *= 10 ** (lean * Math.min(3.4, Math.max(-3.5, Math.log2(this.notes[i].w[j] / TAU / 700))) / 20); if (shape) tone[j] *= 10 ** (shaped(shape, this.notes[i].w[j] / TAU) / 20); }
     const K0 = room.modes.length, hard = (hammerSpeed(v) / 3) ** 0.6, bands = Array.from({ length: 12 }, (_, b) => hard * mix(room.knock.map((_, k) => this.weigh(i, b, k)))); for (let m = 0; m < K0; m++) this.weight[i * K0 + m] = bands[room.modes[m][5]];
-    this.hq[i].fill(0); this.hp[i].fill(0); this.hx[i] = 0; this.hv[i] = hammerSpeed(v) * (1 + 0.02 * wobble(i * 131 + this.strikes[i], 9)); this.contact[i] = 1; this.apart[i] = 0; this.focus = i;
+    this.hq[i].fill(0); this.hp[i].fill(0); this.hx[i] = 0; this.hv[i] = hammerSpeed(v) * (1 + 0.02 * wobble(i * 131 + this.strikes[i], 9)); this.contact[i] = 1; this.apart[i] = 0; this.open[i] = 0; this.focus = i;
     const [at, n, peak] = room.press; this.thuds.push({ at: this.clock + Math.round(this.sr * at * (1.4 - v)), n: Math.round(this.sr * n), peak: peak * v ** 1.6 });
   }
   /** How much brighter this key gets on the recording as it is played harder. */
@@ -161,7 +161,7 @@ export class GrandEngine {
   /** Hammer on string, in quarter steps. Returns how many samples it took of the n asked for. */
   private strike(i: number, n: number) {
     const N = this.notes[i], k = strings[i], q = this.hq[i], p = this.hp[i], tone = this.tone[i], P = N.P, dt = 1 / (this.sr * SUB), K = k.hard * 2 ** (this.voicing.hardness * 1.6), M = k.mass * 1e-3, lose = data.loss, { hit, kick, ch, sh, nl, ml, nr, mr, w } = N; let hx = this.hx[i], hv = this.hv[i], x = 0;
-    const heard = this.sound ? Math.min(1, Math.max(0, (92 - i - LOW) / 6)) : 1; // the top strings swing faster than the hammer pushes, and that slow push would be heard as a tap on wood
+    let heard = this.sound ? Math.min(1, Math.max(0, (92 - i - LOW) / 6)) : 1; const shut = heard, open = this.sr * SUB * 0.0015; // the top strings swing faster than the hammer pushes, and that slow push would be heard as a tap on wood
     for (; x < n && this.contact[i]; x++) {
       let l = 0, r = 0, sum = 0, total = 0, last = 0;
       for (let z = 0; z < SUB; z++) {
@@ -170,6 +170,7 @@ export class GrandEngine {
         if (d > 0) { const F = K * Math.pow(d, k.p) * Math.max(0, 1 + lose * (hv - u)), g = F * dt; this.push = last = F; total += g; if (F > this.force[i]) this.force[i] = F; hv -= g / M; for (let j = 0; j < P; j++) p[j] += kick[j] * g; this.apart[i] = 0; } else this.apart[i]++;
       }
       for (let j = 0; j < P; j++) { const t = tone[j], u = (q[j] - kick[j] * last / w[j]) * t, v = p[j] * t; l += v * nl[j] + u * ml[j]; r += v * nr[j] + u * mr[j]; sum += v * w[j]; } // a string merely held aside by the hammer is silent
+      if (shut < 1) heard = Math.max(this.open[i], shut + (1 - shut) * (0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, this.apart[i] / open)))), this.open[i] = heard; // they come in while the hammer leaves: all at once would be a click
       this.L[x] += l * heard; this.R[x] += r * heard; this.mono[x] += sum; this.blow[x] = total;
       if (++this.contact[i] > this.sr * 0.02 || hv < 0 && this.apart[i] > this.sr * SUB * 0.0015) { this.hx[i] = hx; this.hv[i] = hv; this.release(i); x++; break; }
     }

@@ -11,7 +11,7 @@ class Piano extends AudioWorkletProcessor {
     this.port.onmessage = ({ data: m }: MessageEvent<Msg>) => {
       const e = this.e;
       if (m.k === 'down') e.down(m.key, m.v); else if (m.k === 'up') e.up(m.key); else if (m.k === 'pedal') e.pedal = m.v; else if (m.k === 'load') { e.load(m.ev); this.serial++; } else if (m.k === 'seek') { e.seek(m.t); this.serial++; }
-      else if (m.k === 'play') e.play(m.on); else if (m.k === 'rate') e.setRate(m.v); else if (m.k === 'rig') e.setRig(m.r); else if (m.k === 'voicing') e.setVoicing(m.v); else if (m.k === 'tap') e.tap = m.v; else if (m.k === 'noise') e.noise = m.v; else if (m.k === 'knock') e.knock = m.v; else if (m.k === 'sound') { e.setSound(m.s as never, m.made); this.space(); } else if (m.k === 'space') { this.wet = m.wet; this.hiss = m.noise; this.sway = m.vibrato; this.space(); } else e.hush();
+      else if (m.k === 'play') e.play(m.on); else if (m.k === 'rate') e.setRate(m.v); else if (m.k === 'rig') e.setRig(m.r); else if (m.k === 'voicing') e.setVoicing(m.v); else if (m.k === 'tap') e.tap = m.v; else if (m.k === 'noise') e.noise = m.v; else if (m.k === 'knock') e.knock = m.v; else if (m.k === 'sound') { e.setSound(m.s as never, m.made); this.space(); e.space?.tape(e.playing, true); } else if (m.k === 'space') { this.wet = m.wet; this.hiss = m.noise; this.sway = m.vibrato; this.space(); } else e.hush();
     };
   }
   private wet = 1; private hiss = 1; private sway = 0; private space() { if ('vibrato' in this.e) this.e.vibrato = this.sway; const s = this.e.space; if (s) { s.wet = this.wet; s.noise = this.hiss; s.rest = 6; } }
