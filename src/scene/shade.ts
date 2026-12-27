@@ -12,14 +12,15 @@ const LIT = THREE.UniformsLib.lights as unknown as Record<string, { value: unkno
 /** There once for all kinds of piano, as three.js is. A plain object, which every material gets as it is and not as a copy. */
 export const MASK = ((LIT.uMask ??= { value: { map: null, part: new THREE.Vector2(0.5, 0.5), clip: new THREE.Vector2(0.1, 200), on: 0, near: 0 } }) as { value: Mask }).value;
 for (const k of ['standard', 'physical', 'lambert', 'phong', 'toon', 'shadow'] as const) (THREE.ShaderLib[k].uniforms as typeof LIT).uMask = LIT.uMask;
-// The map only answers whether a point is behind something. Asked at several depths, the share of yes tells how far away that something is. Where a near thing and a far one both stand in the light, the near one counts for more. No shadow gets softer than the circle searched here: beyond it, points in full shadow would now and then find some light.
-/** `tilt` is how the surface itself falls away from the lamp, so that it does not count as standing in its own light. */
+// First the distances themselves are read off the map, in a circle as wide as the lamp could make an edge, to learn how far away the thing in the way is. Where a near thing and a far one both stand in the light, the near one counts for more. Then the lamp is asked for in a circle as wide as that makes the edge. No shadow gets softer than the circle searched: beyond it, points in full shadow would now and then find some light.
+/** `far` holds the same map as `map`, read as plain numbers. `tilt` is how the surface itself falls away from the lamp, so that it does not count as standing in its own light. `noise` is 0 to 1 and different at every point round this one. */
 export const LAMPLIGHT = `float slant(vec2 tilt, vec2 o){ float l=length(o); return clamp(dot(tilt,o),-5.*l,5.*l)-l*.14; }${GOLD}
-  /* how much of the lamp is seen, and how many points of the map the edge is wide */
-  vec2 lampAt(sampler2DShadow map, vec2 size, float radius, vec3 q, vec2 tilt, float phi, int n){ if(q.x<0.||q.x>1.||q.y<0.||q.y>1.||q.z>1.) return vec2(1.,0.); q.z-=dot(min(abs(tilt),vec2(5.)),1./size); /* a point of the map is one depth, the surface under it is not */
-    float deep=0., hit=0., reach=radius*${(BACK / 2).toFixed(3)}; vec2 way=vec2(cos(phi),sin(phi)); for(int i=0;i<n;i++){ vec2 o=way*sqrt((float(i)+.5)/float(n))*reach; way=GOLD*way; float u=fract(phi*.1591549+float(i)*.618034), z=q.z+slant(tilt,o), w=1.-.8*float(i)/float(n), b=1.-textureLod(map,vec3(q.xy+o,z),0.); if(b>0.){ hit+=w*b; deep+=w*(1.-textureLod(map,vec3(q.xy+o,z-${BACK}*u*u),0.)); } }
-    if(hit<.01) return vec2(1.,0.); deep/=max(hit,.2); float big=max(size.x,size.y), wide=max(radius*min(${BACK}*deep*deep,${(BACK / 2).toFixed(3)}),1.1/big), lit=0.; int m=wide*big>4.?n+4:10; way=vec2(cos(phi+1.7),sin(phi+1.7)); for(int i=0;i<m;i++){ vec2 o=way*sqrt((float(i)+.5)/float(m))*wide; way=GOLD*way; lit+=textureLod(map,vec3(q.xy+o,q.z+slant(tilt,o)),0.); }
-    return vec2(lit/float(m),wide*big); }`;
+  /* how many points of the map the edge is wide, 0 where nothing is in the way */
+  float edgeAt(sampler2D far, vec2 size, float radius, vec3 q, vec2 tilt, float noise, int n){ if(q.x<0.||q.x>1.||q.y<0.||q.y>1.||q.z>1.) return 0.; q.z-=dot(min(abs(tilt),vec2(5.)),1./size); /* a point of the map is one depth, the surface under it is not */
+    float gap=0., hit=0., big=max(size.x,size.y), reach=radius*${(BACK / 2).toFixed(3)}, t=noise*6.2831853; vec2 way=vec2(cos(t),sin(t)); for(int i=0;i<n;i++){ vec2 o=way*sqrt((float(i)+noise)/float(n))*reach; way=GOLD*way; float d=q.z+slant(tilt,o)-textureLod(far,q.xy+o,0.).r; if(d>0.){ float w=1./(d+.004); hit+=w; gap+=w*d; } }
+    return hit>0.?clamp(radius*gap/hit*big,1.1,reach*big):0.; }
+  /* how much of the lamp is seen */
+  float lampAt(sampler2DShadow map, vec2 size, float wide, vec3 q, vec2 tilt, float noise, int n){ q.z-=dot(min(abs(tilt),vec2(5.)),1./size); float lit=0., t=noise*6.2831853+1.7; vec2 way=vec2(cos(t),sin(t)); wide/=max(size.x,size.y); for(int i=0;i<n;i++){ vec2 o=way*sqrt((float(i)+noise)/float(n))*wide; way=GOLD*way; lit+=textureLod(map,vec3(q.xy+o,q.z+slant(tilt,o)),0.); } return lit/float(n); }`;
 // Where the map does not know a point, because glass stands before it or an edge runs through, a few plain looks have to do.
 const LOOK = `struct Mask { sampler2D map; vec2 part; vec2 clip; float on; float near; }; uniform Mask uMask; float skySeen=1.;
 #define SKY_SEEN

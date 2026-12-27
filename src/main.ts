@@ -95,13 +95,9 @@ window.addEventListener('mousedown', e => { if ((e.target as HTMLElement).closes
 const idle = (now: number) => { if (p.playing || p.heldLive.includes(1)) listened = now; const calm = !busy && now - listened < 4000 && !holding && !opened() && !$<HTMLDialogElement>('info').open; if (!calm) { if (body.classList.contains('idle')) wakeUp(); } else if (now - moved > 2600) body.classList.add('idle'); };
 
 // Playing by hand
-const pointers = new Map<number, number>(); let glide = false;
-/** Its keys can be played with the pointer. */
 function wire(n: Piano) {
-  const { stage, pickup, p, action, of: { LOW, REED } } = n, el = stage.canvas; new ResizeObserver(() => { if (n === now) stage.resize(); }).observe(el);
-  el.addEventListener('pointerdown', e => { if (e.button) return; const k = stage.pick(e); if (!k) return; stage.controls.enabled = false; glide = true; el.setPointerCapture(e.pointerId); pointers.set(e.pointerId, k.key); p.down(k.key + LOW, k.v); log('note', { n: k.key + LOW, v: Math.round(k.v * 127), via: 'mouse' }); stage.wake(1); }, { capture: true });
-  el.addEventListener('pointermove', e => { if (!glide) { if (!e.buttons && !pickup.over) el.style.cursor = stage.pick(e) ? 'pointer' : 'grab'; return; } if (!pointers.has(e.pointerId)) return; const k = stage.pick(e), was = pointers.get(e.pointerId)!; if (k && k.key !== was) { p.up(was + LOW); p.down(k.key + LOW, k.v); pointers.set(e.pointerId, k.key); } });
-  const lift = (e: PointerEvent) => { const k = pointers.get(e.pointerId); if (k === undefined) return; p.up(k + LOW); pointers.delete(e.pointerId); if (!pointers.size) { glide = false; stage.controls.enabled = true; } }; el.addEventListener('pointerup', lift); el.addEventListener('pointercancel', lift);
+  const { stage, pickup, p, action, of: { REED } } = n, el = stage.canvas; new ResizeObserver(() => { if (n === now) stage.resize(); }).observe(el);
+  el.addEventListener('pointermove', e => { if (!e.buttons && !pickup.over) el.style.cursor = ''; });
   pickup.onvoice = () => { for (const k of knobs) k.draw!(); }; action.onchange = facts; p.onend = over; p.onsettings = () => redraw(); p.onother = () => { void pick(REED ? 'tine' : 'reed'); };
 }
 // The computer's keys, and a real piano
@@ -117,7 +113,7 @@ $('midi').onclick = async () => {
 };
 // Browsers keep a page silent until it is clicked or a key is pressed. A piano that connected by itself may have been there before that.
 for (const e of ['pointerdown', 'keydown']) window.addEventListener(e, () => { if (p.ctx?.state === 'suspended') void p.start(); }, { capture: true });
-const letGo = () => { p.heldLive.forEach((on, i) => { if (on) p.up(i + LOW); }); pointers.clear(); if (glide) { glide = false; stage.controls.enabled = true; } p.sustain(0); };
+const letGo = () => { p.heldLive.forEach((on, i) => { if (on) p.up(i + LOW); }); p.sustain(0); };
 
 // Setlist and transport
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;

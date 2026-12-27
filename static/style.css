@@ -23,7 +23,7 @@ nav button[aria-pressed=true]{color:var(--ink)}
 nav button[aria-pressed=true]:after{content:"";position:absolute;left:50%;width:14px;margin-left:-7px;bottom:1px;height:2.5px;border-radius:2px;background:var(--hot)}
 main{position:fixed;inset:0}
 .room{position:absolute;inset:0;visibility:hidden}.room.on{visibility:visible}
-.room>canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.room>canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 .room>.pickup{pointer-events:none}
 .room .stage{opacity:0}.ready .room .stage{opacity:1}.room .stage{transition:opacity .5s}/* The piano that is about to be replaced. */.ready.changing .room.on .stage{opacity:.4}
 /* The piano that leaves lies on top of the new one and fades. */

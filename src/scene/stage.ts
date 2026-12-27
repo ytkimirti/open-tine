@@ -78,7 +78,7 @@ export class Stage {
     // Sharp are the hands, the nearer one a little more, or whatever stands in the middle where there are none.
     const c = this.camera, ahead = new THREE.Vector3(0, 0, -1).transformDirection(c.matrixWorld), v = new THREE.Vector3(), s = this.shot ? SHOTS[this.shot] : undefined, d = h.shown > 0.3 ? ([0, 1] as const).filter(k => s?.hand === undefined || s.hand === k).map(k => { h.palm(k, v); v.y -= 18 * u; v.z -= 34 * u; return v.sub(c.position).dot(ahead); }).filter(x => x > 60 * u).sort((a, b) => a - b) : [], mid = v.copy(this.controls.target).sub(c.position).dot(ahead), want = d.length ? d[0] + ((d[1] ?? d[0]) - d[0]) * 0.2 : mid, f = this.film;
     f.focus += (Math.min(want, mid + 260 * u) - f.focus) * (now ? 1 : Math.min(1, dt * 5)); const open = s?.open ?? 13; f.open += (open - f.open) * (now ? 1 : Math.min(1, dt * 4)); f.near = this.close; f.day = this.lit;
-    this.deep.u.uSun.value = 1 - this.close; h.watch(this.close, this.key.shadow.camera.far - this.key.shadow.camera.near, this.tall);
+    this.deep.u.uSun.value = 1 - this.close; h.watch(this.close, this.key.shadow.camera, this.tall);
   }
 
   constructor(readonly canvas: HTMLCanvasElement, readonly piano: Piano) {
@@ -146,7 +146,7 @@ export class Stage {
   private env!: THREE.WebGLCubeRenderTarget; private quad = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { a: { value: null }, b: { value: null }, k: { value: 0 }, face: { value: 0 }, lod: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u=position.xy; gl_Position=vec4(position.xy,0.,1.); }',
     fragmentShader: 'varying vec2 u; uniform samplerCube a, b; uniform float k, lod; uniform int face; void main(){ vec3 d=face==0?vec3(1.,-u.y,-u.x):face==1?vec3(-1.,-u.y,u.x):face==2?vec3(u.x,1.,u.y):face==3?vec3(u.x,-1.,-u.y):face==4?vec3(u.x,-u.y,1.):vec3(-u.x,-u.y,-1.); gl_FragColor=mix(textureLod(a,d,lod),textureLod(b,d,lod),k); }', depthTest: false, depthWrite: false }));
   private blank() { const pm = new THREE.PMREMGenerator(this.renderer), t = pm.fromScene(new THREE.Scene(), 0, 0.1, 100, { size: STRING ? 512 : 256 }) as THREE.WebGLCubeRenderTarget; pm.dispose(); return t; }
-  private blend(k: number) { const u = (this.quad.material as THREE.ShaderMaterial).uniforms, r = this.renderer, was = r.getRenderTarget(), n = this.env.texture.mipmaps!.length; u.a.value = this.envs[0]; u.b.value = this.envs[1]; u.k.value = k; for (let l = 0; l < n; l++) for (let f = 0; f < 6; f++) { u.lod.value = l; u.face.value = f; r.setRenderTarget(this.env, f, l); this.quad.render(r); } r.setRenderTarget(was); }
+  private blend(k: number) { const u = (this.quad.material as THREE.ShaderMaterial).uniforms, r = this.renderer, was = r.getRenderTarget(), n = this.env.texture.mipmaps!.length; u.a.value = this.envs[0]; u.b.value = this.envs[1]; u.k.value = k; for (let l = 0; l < n; l++) for (let f = 0; f < 6; f++) { u.lod.value = l; u.face.value = f; this.env.viewport.set(0, 0, this.env.width >> l, this.env.width >> l); /* or a smaller level gets no more than the corner of its picture */ r.setRenderTarget(this.env, f, l); this.quad.render(r); } r.setRenderTarget(was); }
   private lit0 = -1; private lit1 = '';
   /** The room at k = 0, and at 1 the light of the single key: from over the viewer's shoulder, with the shadow map drawn in tight around it. */
   private relight(k: number) {
@@ -161,7 +161,7 @@ export class Stage {
     const h = this.hands!, u = this.film.unit, l = this.key, s = l.shadow, c = s.camera, mix = (a: number, b: number) => a + (b - a) * k, goal = new THREE.Vector3(...h.spot(0, 90, 560)), z = new THREE.Vector3(this.lamp * 0.78, 0.6 + 0.35 * (1 - this.lamp ** 2) - 0.24 * this.steep, 0.13).normalize(), x = new THREE.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x), b = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9], v = new THREE.Vector3(), far = 1700 * u;
     for (const px of [-760, 760]) for (const py of [-60, 330]) for (const pz of [330, 900]) { v.set(...h.spot(px, py, pz)).sub(goal); [x, y, z].forEach((a, i) => { const d = v.dot(a); b[i * 2] = Math.min(b[i * 2], d); b[i * 2 + 1] = Math.max(b[i * 2 + 1], d); }); }
     l.target.position.lerp(goal, k); l.target.updateMatrixWorld(); l.position.lerp(v.copy(goal).addScaledVector(z, far), k); Object.assign(c, { left: mix(c.left, b[0]), right: mix(c.right, b[1]), bottom: mix(c.bottom, b[2]), top: mix(c.top, b[3]), near: mix(c.near, Math.max(0.1, far - b[5] - 900 * u)), far: mix(c.far, far - b[4] + 40 * u) }); c.updateProjectionMatrix();
-    s.bias = mix(s.bias, -0.0002); s.normalBias = mix(s.normalBias, 0.6 * u); s.radius = spread(Math.max(c.right - c.left, c.top - c.bottom), c.far - c.near, mix(0.055, 0.075)); l.color.lerp(this.tint.setHex(0xffdfba), k); const e = this.lamp; this.rim.position.lerp(v.set(-e * 7, 6, -9), k); this.rim.color.lerp(this.tint.setHex(0xeee4de), k); this.fill.position.lerp(v.set(-e * 6, 7, 12), k); this.fill.color.lerp(this.tint.setHex(0xc4d4f0), k);
+    s.bias = mix(s.bias, -0.0002); s.normalBias = mix(s.normalBias, 0.6 * u); s.radius = spread(Math.max(c.right - c.left, c.top - c.bottom), c.far - c.near, mix(0.055, 0.12)); l.color.lerp(this.tint.setHex(0xffdfba), k); const e = this.lamp; this.rim.position.lerp(v.set(-e * 7, 6, -9), k); this.rim.color.lerp(this.tint.setHex(0xeee4de), k); this.fill.position.lerp(v.set(-e * 6, 7, 12), k); this.fill.color.lerp(this.tint.setHex(0xc4d4f0), k);
   }
   private tint = new THREE.Color(); private eye = new THREE.Vector3();
   /** Whether the five stripes are painted on the floor. */ rainbow = false; private band = 0;
@@ -222,12 +222,6 @@ export class Stage {
     this.parked = false; this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false); this.film.setSize(a, b, k < 1); this.sheen.size(a, b); this.camera.aspect = w / h; this.tall = b; this.camera.updateProjectionMatrix(); if (this.untouched && !this.move && !this.apart) this.jump(this.view); this.wake();
   }
   private tall = 900;
-  private ray = (() => { const r = new THREE.Raycaster(); r.layers.enableAll(); return r; })(); private xy = new THREE.Vector2();
-  pick(e: { clientX: number; clientY: number }) {
-    const b = this.canvas.getBoundingClientRect(); this.xy.set((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2); this.ray.setFromCamera(this.xy, this.camera);
-    const h = this.ray.intersectObjects((this.apart > 0.5 ? this.one : this.piano).caps.filter(c => c.visible), false)[0]; if (!h) return null;
-    const front = h.object.worldToLocal(h.point.clone()).z; return { key: h.object.userData.key as number, v: Math.min(1, Math.max(0.25, 0.35 + front * 0.22)) };
-  }
   /** `lone` is how the single key stands. */
   frame(dt: number, pose: Pose, lone: Pose, at = 0) {
     if (this.lost) return false; this.track(dt, at);
