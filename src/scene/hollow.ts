@@ -9,7 +9,7 @@ const SKY = (AT: Field) => `varying vec2 u; uniform sampler2D tDepth; float high
     gl_FragColor=vec4(open/16.,h,1.-clamp(dark,0.,1.),1.); }`;
 /** One for all the parts of a piano, for the stretch of it given. `uSunk` stays 0 until the picture is there. */
 export function hollow(AT: Field) {
-  const map = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, generateMipmaps: false, depthBuffer: false }), u = { uHollow: { value: map.texture }, uSunk: { value: 0 } };
+  const map = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, generateMipmaps: false, depthBuffer: false }), u = { uHollow: { value: map.texture }, uSunk: { value: 0 }, /** How much of the light is the one lamp whose shadows were taken along: none once it has moved. */ uSun: { value: 1 } };
   return { u, at: AT, /** `show` leaves only what lies in the case while the heights are taken. */
     take(r: THREE.WebGLRenderer, scene: THREE.Scene, show: (on: boolean) => void) {
       const heights = new THREE.WebGLRenderTarget(W, H, { depthTexture: new THREE.DepthTexture(W, H, THREE.FloatType) }), cam = new THREE.OrthographicCamera(AT.x0, AT.x1, -AT.z0, -AT.z1, 0.1, 0.1 + DEEP), was = r.getRenderTarget(), need = r.shadowMap.needsUpdate; cam.position.set(0, HIGH, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
@@ -24,8 +24,8 @@ export function sunk<T extends THREE.MeshStandardMaterial>(m: T, a: Hollow, extr
   m.onBeforeCompile = (s, r) => { before.call(m, s, r); Object.assign(s.uniforms, a.u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot;').replace('#include <project_vertex>', `#include <project_vertex>\n{ vec4 at=vec4(transformed,1.);
       #ifdef USE_BATCHING\n at=batchingMatrix*at;\n #endif\n #ifdef USE_INSTANCING\n at=instanceMatrix*at;\n #endif\n vSpot=(modelMatrix*at).xyz; }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot; uniform sampler2D uHollow; uniform float uSunk;').replace('#include <aomap_fragment>', `#include <aomap_fragment>
-      { vec2 q=(vSpot.xz+inverseTransformDirection(nonPerturbedNormal,viewMatrix).xz*.045-vec2(${f(AT.x0)},${f(AT.z0)}))/vec2(${f(AT.x1 - AT.x0)},${f(AT.z1 - AT.z0)}); vec3 g=texture2D(uHollow,vec2(q.x,1.-q.y)).rgb; float under=max(0.,g.g-vSpot.y-.012), on=uSunk*step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.), over=smoothstep(.03,.12,vSpot.y-g.g), sky=mix(1.,mix(g.r/(1.+under*2.4),1.,over),on), sun=mix(1.,mix(g.b,1.,over),on);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot; uniform sampler2D uHollow; uniform float uSunk, uSun;').replace('#include <aomap_fragment>', `#include <aomap_fragment>
+      { vec2 q=(vSpot.xz+inverseTransformDirection(nonPerturbedNormal,viewMatrix).xz*.045-vec2(${f(AT.x0)},${f(AT.z0)}))/vec2(${f(AT.x1 - AT.x0)},${f(AT.z1 - AT.z0)}); vec3 g=texture2D(uHollow,vec2(q.x,1.-q.y)).rgb; float under=max(0.,g.g-vSpot.y-.012), on=uSunk*step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.), over=smoothstep(.03,.12,vSpot.y-g.g), sky=mix(1.,mix(g.r/(1.+under*2.4),1.,over),on), sun=mix(1.,mix(g.b,1.,over),on*uSun);
         reflectedLight.indirectDiffuse*=sky; reflectedLight.indirectSpecular*=mix(sky,sky*sky,.5); reflectedLight.directDiffuse*=mix(1.,sky,.3)*mix(.3,1.,sun); reflectedLight.directSpecular*=mix(.25,1.,sky)*mix(.5,1.,sun); ${extra} }`); };
   return m;
 }
