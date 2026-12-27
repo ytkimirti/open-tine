@@ -171,5 +171,5 @@ export function build() {
   }
   function finish(f: Finish) { mat.shell.color.setHex(PAINT[f]); mat.shell.roughness = f === 'black' ? 0.42 : 0.36; }
   still(); layout(0, 0, 0);
-  return { all, caps, cloth, deep, pose, layout, setSolo, finish, groups, knobs, fanMat, pixel, floor: FLOOR, height: (i: number) => was[i * 3 + 1], get solo() { return solo; } };
+  return { all, caps, ivories: caps.map(c => c.material as THREE.MeshStandardMaterial), cloth, deep, pose, layout, setSolo, finish, groups, knobs, fanMat, pixel, floor: FLOOR, height: (i: number) => was[i * 3 + 1], get solo() { return solo; } };
 }

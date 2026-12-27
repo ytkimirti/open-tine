@@ -123,5 +123,5 @@ export function build() {
   }
   function finish(f: Finish) { if (f !== 'walnut') { const [c, r, k, q, w] = PAINT[f]; paint.color.setHex(c); Object.assign(paint, { roughness: r, clearcoat: k, clearcoatRoughness: q, specularIntensity: k ? 0.15 : 0.7, ior: k ? 1.5 : 1.62 }); paint.userData.satin.value = w; } for (const o of coated) o.material = f === 'walnut' ? grain : paint; for (const o of signs) o.visible = f !== 'ebony'; } // satin ones of the seventies have no name on the side
   finish('ebony'); setSolo(-1); layout(0, 0, 0);
-  return { all, caps, cloth, around: round, deep, seen, pose, layout, setSolo, finish, groups, fanMat, pixel, floor: Y(FLOOR), /** Half the size of the shadow under it. */ foot: [4.4, 7.8], gilt: [mat.gold, mat.brass] as THREE.MeshStandardMaterial[], height: undefined as ((i: number) => number) | undefined, get solo() { return solo; } };
+  return { all, caps, /** What the tops of the keys are drawn with. */ ivories: [board] as THREE.MeshStandardMaterial[], cloth, around: round, deep, seen, pose, layout, setSolo, finish, groups, fanMat, pixel, floor: Y(FLOOR), /** Half the size of the shadow under it. */ foot: [4.4, 7.8], gilt: [mat.gold, mat.brass] as THREE.MeshStandardMaterial[], height: undefined as ((i: number) => number) | undefined, get solo() { return solo; } };
 }

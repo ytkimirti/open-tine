@@ -24,7 +24,7 @@ export function sunk<T extends THREE.MeshStandardMaterial>(m: T, a: Hollow, extr
   m.onBeforeCompile = (s, r) => { before.call(m, s, r); Object.assign(s.uniforms, a.u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot;').replace('#include <project_vertex>', `#include <project_vertex>\n{ vec4 at=vec4(transformed,1.);
       #ifdef USE_BATCHING\n at=batchingMatrix*at;\n #endif\n #ifdef USE_INSTANCING\n at=instanceMatrix*at;\n #endif\n vSpot=(modelMatrix*at).xyz; }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot; uniform sampler2D uHollow; uniform float uSunk, uSun;').replace('#include <aomap_fragment>', `#include <aomap_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot; uniform sampler2D uHollow; uniform float uSunk; uniform float uSun;').replace('#include <aomap_fragment>', `#include <aomap_fragment>
       { vec2 q=(vSpot.xz+inverseTransformDirection(nonPerturbedNormal,viewMatrix).xz*.045-vec2(${f(AT.x0)},${f(AT.z0)}))/vec2(${f(AT.x1 - AT.x0)},${f(AT.z1 - AT.z0)}); vec3 g=texture2D(uHollow,vec2(q.x,1.-q.y)).rgb; float under=max(0.,g.g-vSpot.y-.012), on=uSunk*step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.), over=smoothstep(.03,.12,vSpot.y-g.g), sky=mix(1.,mix(g.r/(1.+under*2.4),1.,over),on), sun=mix(1.,mix(g.b,1.,over),on*uSun);
         reflectedLight.indirectDiffuse*=sky; reflectedLight.indirectSpecular*=mix(sky,sky*sky,.5); reflectedLight.directDiffuse*=mix(1.,sky,.3)*mix(.3,1.,sun); reflectedLight.directSpecular*=mix(.25,1.,sky)*mix(.5,1.,sun); ${extra} }`); };
   return m;

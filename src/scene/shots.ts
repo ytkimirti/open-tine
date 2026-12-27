@@ -3,11 +3,11 @@ import type { Track } from './hands.ts';
 export type Shot = { name: string; /** From the middle between the hands, on the keys: across, up, towards the player. */ eye: [number, number, number]; look: [number, number, number]; fov: number; /** On an upright screen. */ tall?: [number, number, number]; /** Stays with one hand: 0 left, 1 right. */ hand?: 0 | 1; /** How strongly things off the hands blur. */ open: number };
 export const SHOTS: Record<string, Shot> = {
   hands: { name: 'Pianist’s eyes', eye: [26, 520, 375], look: [0, 0, -34], fov: 33, tall: [20, 640, 330], open: 9 },
-  treble: { name: 'From the treble', eye: [520, 205, 300], look: [6, 14, 8], fov: 27, open: 17 },
-  bass: { name: 'From the bass', eye: [-520, 205, 300], look: [-6, 14, 8], fov: 27, open: 17 },
+  treble: { name: 'From the treble', eye: [505, 190, 285], look: [34, 8, 6], fov: 26, open: 17 },
+  bass: { name: 'From the bass', eye: [-505, 190, 285], look: [-34, 8, 6], fov: 26, open: 17 },
   level: { name: 'Along the keys', eye: [610, 74, 105], look: [0, 26, 6], fov: 22, open: 19 },
-  tips: { name: 'Fingertips', eye: [215, 118, 168], look: [0, 6, -34], fov: 27, hand: 1, open: 15 },
-  left: { name: 'Left hand', eye: [-215, 118, 168], look: [0, 6, -34], fov: 27, hand: 0, open: 15 },
+  tips: { name: 'Fingertips', eye: [232, 128, 200], look: [24, 4, -16], fov: 27, hand: 1, open: 15 },
+  left: { name: 'Left hand', eye: [-232, 128, 200], look: [-24, 4, -16], fov: 27, hand: 0, open: 15 },
 };
 export type Path = { fps: number; /** Middle, left hand, right hand, and how far apart they are, millimetres along the keyboard. */ x: [Float32Array, Float32Array, Float32Array, Float32Array] };
 const STEP = 10;

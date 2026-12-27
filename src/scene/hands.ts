@@ -57,7 +57,11 @@ const SHADE = `uniform vec4 uBalls[${PER * 2}]; uniform vec4 uReach[2];
   vec3 worldOf(vec3 v){ return cameraPosition-(vec4(v,0.)*viewMatrix).xyz; }`;
 /** After the lights are summed up: less of all of it where a hand is close. What is left is tinted by the skin it came past. */
 const APPLY = (warm: string) => `#include <aomap_fragment>
-  { float a=handShade(worldOf(vViewPosition),inverseTransformDirection(nonPerturbedNormal,viewMatrix)); vec3 t=pow(vec3(a),${warm}); reflectedLight.indirectDiffuse*=t; reflectedLight.indirectSpecular*=a; reflectedLight.directDiffuse*=mix(vec3(1.),t,.55); reflectedLight.directSpecular*=mix(1.,a,.7); }`;
+  { float a=handShade(worldOf(vViewPosition),inverseTransformDirection(nonPerturbedNormal,viewMatrix)); vec3 t=pow(vec3(a),${warm}); reflectedLight.indirectDiffuse*=t; reflectedLight.indirectSpecular*=a; reflectedLight.directDiffuse*=mix(vec3(1.),t,.55); reflectedLight.directSpecular*=mix(1.,a,.7);
+  #ifdef USE_CLEARCOAT
+  clearcoatSpecularIndirect*=a;
+  #endif
+  }`;
 
 /** Light that lands on skin goes a little way in and comes out redder, most where the surface turns away from it; the shine stays on top. */
 export const SOAK = THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;', 'vec3 soak=vec3(.36,.12,.06); vec3 irradiance=clamp((dot(geometryNormal,directLight.direction)+soak)/(1.+soak),0.,1.); irradiance*=mix(irradiance,vec3(1.),.3)*directLight.color;').replace('reflectedLight.directSpecular += irradiance *', 'reflectedLight.directSpecular += dotNL * directLight.color *');
@@ -68,9 +72,9 @@ export class Hands {
   private q = new Float32Array(64); private last = -1; private loading: Promise<void> | null = null; private tracks = new Map<string, Promise<Track | null>>(); private seen = { value: 1 }; private uBalls = { value: Array.from({ length: PER * 2 }, () => new THREE.Vector4(0, -1e3, 0, 1)) }; private uReach = { value: [0, 1].map(() => new THREE.Vector4(0, -1e3, 0, 0)) }; private v = new V();
   /** Whoever the hands belong to. He is asked, with both hands set for the moment, where the forearms come from. */
   player: { here: number; seat(t: number, sk: Skeleton[], tr: Track): void } | null = null; private alone = { value: 1 };
-  /** What the skin has to know of the lamp and of how close the camera is. */ readonly light: SkinLight = { uSpan: { value: 42 }, uMm: { value: 0.0058 }, uSkinNear: { value: 0 } }; /** Height of the picture in pixels, for hair. */ private tall = { value: 1080 }; private fuzz: THREE.SkinnedMesh[] = [];
+  /** What the skin has to know of the lamp and of how close the camera is. */ readonly light: SkinLight = { uLampDeep: { value: 42 }, uMm: { value: 0.0058 }, uSkinNear: { value: 0 } }; /** Height of the picture in pixels, for hair. */ private tall = { value: 1080 }; private fuzz: THREE.SkinnedMesh[] = [];
   /** Tells the hands how the picture is being taken. */
-  watch(near: number, span: number, tall: number) { this.light.uSkinNear.value = near; this.light.uSpan.value = span; this.tall.value = tall; for (const f of this.fuzz) f.visible = near > 0.02; }
+  watch(near: number, span: number, tall: number) { this.light.uSkinNear.value = near; this.light.uLampDeep.value = span; this.tall.value = tall; for (const f of this.fuzz) f.visible = near > 0.02; }
   /** Where the middle of a hand is, in the room: the knuckle of its middle finger. */
   palm(s: 0 | 1, out: THREE.Vector3) { const k = this.sk[s]; if (!k) return out.set(0, -1e3, 0); out.copy(k.P[k.body.bones.findIndex(b => b.name === 'middle0')]); if (s) out.x = -out.x; return out.applyMatrix4(this.group.matrixWorld); }
   constructor(private stamp = '') { this.group.visible = false; }
@@ -97,7 +101,7 @@ export class Hands {
       const n3 = Float32Array.from(nr, x => x / 127); g.setAttribute('aSkin', new THREE.BufferAttribute(mapSkin(p, n3, si, sw, j.bones, j.balls), 4)); for (const [name, a, k] of [['position', p, 3], ['normal', n3, 3], ['uv', Float32Array.from(uv, x => x / 65535), 2], ['skinWeight', Float32Array.from(sw, x => x / 255), 4], ['skinIndex', Uint16Array.from(si), 4]] as const) g.setAttribute(name, new THREE.BufferAttribute(a, k));
       const keep: number[] = []; for (let t = 0; t < ix.length; t += 3) if (Math.min(p[ix[t] * 3 + 2], p[ix[t + 1] * 3 + 2], p[ix[t + 2] * 3 + 2]) < 42) keep.push(ix[t], ix[t + 1], ix[t + 2]); g.setIndex(keep); // the rest of the arm is inside the sleeve
       const L = new THREE.TextureLoader(), tex = async (f: string, c = false) => { const t = await L.loadAsync(`hands/${f}.webp${this.stamp}`); if (c) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = THREE.RepeatWrapping; return t; }; [this.skin.map, this.skin.normalMap, this.skin.roughnessMap] = await Promise.all([tex('skin', true), tex('bumps'), tex('shine')]); this.skin.normalScale.set(1.35, 1.35);
-      skin(this.skin, this.seen, this.light, s => this.shade(s, 'vec3(.62,.86,.95)')); const [fuzz, fine] = hair(g, this.seen, this.light); this.tall = (fine as THREE.ShaderMaterial).uniforms.uTall; this.balls = balls(j); const parts = sleeve(this.seen, this.alone);
+      skin(this.skin, this.seen, this.light, s => this.shade(s, 'vec3(.62,.86,.95)')); const [fuzz, fine] = hair(g, this.seen, this.light); this.tall = (fine as THREE.ShaderMaterial).uniforms.uTall; this.balls = balls(j); const parts = sleeve(this.seen, this.alone, this.light.uMm);
       for (const side of [0, 1]) {
         const bones = [...j.bones.map(b => b.name), 'arm'].map(name => { const b = new THREE.Bone(); b.name = name; b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; }), rig = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), h = new THREE.Group(); if (side) h.scale.x = -1; this.group.add(h); this.sk.push(new Skeleton(j)); this.bones.push(bones);
         const m = new THREE.SkinnedMesh(g, this.skin); m.bindMode = THREE.DetachedBindMode; m.bind(rig, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.renderOrder = 5; h.add(m); const f = new THREE.SkinnedMesh(fuzz, fine); f.bindMode = THREE.DetachedBindMode; f.bind(rig, new THREE.Matrix4()); f.frustumCulled = false; f.renderOrder = 6; h.add(f); this.fuzz.push(f);
