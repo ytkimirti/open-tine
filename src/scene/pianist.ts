@@ -1,10 +1,10 @@
 // The man at the keys: a body bent over the hands that play, a cigarette in the corner of his mouth. Modelled after photographs and films of Bill Evans (tools/pianist).
 // His frame is that of the hands, in millimetres, but stands upright where the keyboard slopes. Everything he does follows from the moment in the piece, so it is the same every time.
 import * as THREE from 'three'; import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { pose, SOAK, type Hands, type Skeleton, type Track } from './hands.ts';
+import { Smoke } from './smoke.ts'; import { pose, SOAK, type Hands, type Skeleton, type Track } from './hands.ts';
 const V = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4; type V3 = [number, number, number];
 type Part = { name: string; verts: number; index: number; pos: number; nor: number; uv: number; tag: number; bone: number; weight: number; ix: number };
-type Man = { step: number; seat: number; floor: number; bones: { name: string; parent: number; at: V3 }[]; wrist: Record<'L' | 'R', V3>; pole: Record<'L' | 'R', V3>; knee: Record<'L' | 'R', V3>; tip: V3; mouth: V3; along: V3; face: V3; parts: Part[] };
+type Man = { step: number; seat: number; floor: number; bones: { name: string; parent: number; at: V3 }[]; wrist: Record<'L' | 'R', V3>; pole: Record<'L' | 'R', V3>; knee: Record<'L' | 'R', V3>; tip: V3; mouth: V3; along: V3; face: V3; skull: V3; parts: Part[]; locks: { count: number; points: number; pos: number; lit: number; how: number }; air: { at: V3; step: number; size: V3; data: number; into: number[] } };
 const sat = (x: number) => Math.min(1, Math.max(0, x)), ease = (x: number) => x * x * (3 - 2 * x), soft = (a: number, b: number, x: number) => ease(sat((x - a) / (b - a)));
 /** Which way the forearm leaves the wrist, in the hand's own frame. */
 const ARM = new V(-0.164, -0.082, 1).normalize();
@@ -24,7 +24,7 @@ const GRAIN = 'uniform float uHere; varying vec3 vTag; varying vec2 vMm;\n', FAD
 const SHADE = (warm: string) => `#include <aomap_fragment>\n{ float a=vTag.x; vec3 t=pow(vec3(a),${warm}); reflectedLight.indirectDiffuse*=t; reflectedLight.indirectSpecular*=a*a; reflectedLight.directDiffuse*=mix(vec3(1.),t,.5); reflectedLight.directSpecular*=mix(1.,a,.75); }`;
 
 export class Pianist {
-  readonly group = new THREE.Group(); want = true; /** How much of him is there, 0 to 1. */ here = 0; private u = { uHere: { value: 0 }, uTime: { value: 0 }, uGlow: { value: 0.5 }, uDay: { value: 0 }, uTip: { value: new V() }, uUnit: { value: 0.01 } };
+  readonly group = new THREE.Group(); want = true; /** How much of him is there, 0 to 1. */ here = 0; private u = { uHere: { value: 0 }, uGlow: { value: 0.5 }, uDay: { value: 0 } }; private smoke: Smoke | null = null;
   private man: Man | null = null; private bones: THREE.Bone[] = []; private P: THREE.Vector3[] = []; private R: THREE.Quaternion[] = []; private at: THREE.Vector3[] = []; private id = new Map<string, number>(); private loading: Promise<void> | null = null; private feel: ReturnType<typeof feel> | null = null; private of: Track | null = null; private solid: THREE.Object3D[] = []; private bench = new THREE.Group(); private floor = 0; private toe: [number, number] = [90, 400];
   private toBody = new M4(); private toHand = new M4(); private bind: Partial<Record<'L' | 'R', { back: THREE.Matrix4 }>> = {}; private last = ''; private line = [new V(), new V(), new V(), new V()];
   constructor(private hands: Hands, private stamp = '') { this.group.visible = false; hands.player = this; }
@@ -32,7 +32,7 @@ export class Pianist {
   /** Sit down: at the front edge of the white keys, feet on this floor (world height). */
   place(floor: number, /** Where the ball of the right foot goes, across and away from the keys' back end. */ toe: [number, number]) {
     this.toe = toe;
-    const h = this.hands.group, u = h.scale.x, a = this.hands.spot(0, 50, 554); this.group.scale.setScalar(u); this.group.position.set(a[0], a[1] - 50 * u, a[2] - 554 * u); this.group.updateMatrixWorld(true); this.floor = (floor - this.group.position.y) / u; this.u.uUnit.value = u;
+    const h = this.hands.group, u = h.scale.x, a = this.hands.spot(0, 50, 554); this.group.scale.setScalar(u); this.group.position.set(a[0], a[1] - 50 * u, a[2] - 554 * u); this.group.updateMatrixWorld(true); this.floor = (floor - this.group.position.y) / u;
     this.toBody.copy(this.group.matrixWorld).invert().multiply(h.matrixWorld); this.toHand.copy(this.toBody).invert();
   }
   spot(x: number, y: number, z: number): V3 { return new V(x, y, z).applyMatrix4(this.group.matrixWorld).toArray() as V3; }
@@ -48,7 +48,7 @@ export class Pianist {
         g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(b, p.ix, p.index) : new Uint16Array(b, p.ix, p.index), 1)); const m = new THREE.SkinnedMesh(g, paint[p.name]); m.name = p.name; m.bindMode = THREE.DetachedBindMode; m.bind(rig, new M4()); m.frustumCulled = false; m.castShadow = p.name !== 'lens'; m.receiveShadow = p.name !== 'lens'; m.renderOrder = p.name === 'lens' ? 7 : 4; this.group.add(m); if (m.castShadow) this.solid.push(m);
       }
       for (const s of ['L', 'R'] as const) { const e = this.at[this.id.get('lowerarm01.' + s)!], w = new V(...j.wrist[s]), m = s === 'L' ? 1 : -1, d = e.clone().sub(w).normalize(); d.x *= m; const q = new Q().setFromUnitVectors(ARM, d); this.bind[s] = { back: new M4().compose(new V(w.x * m, w.y, w.z), q, new V(1, 1, 1)).premultiply(new M4().makeScale(m, 1, 1)).multiply(new M4().makeScale(m, 1, 1)).invert() }; }
-      this.stool(j.seat); this.group.add(this.smoke()); this.man = j;
+      this.stool(j.seat); this.strands(b, j, paint.strands, rig); this.smoke = new Smoke(j.air, new Int8Array(b, j.air.data, j.air.size[0] * j.air.size[1] * j.air.size[2])); this.group.add(this.smoke.mesh); this.man = j;
     })();
   }
   /** A plain black bench, its legs as long as this piano needs. */
@@ -63,24 +63,32 @@ export class Pianist {
     const P = (o: THREE.MeshPhysicalMaterialParameters) => new THREE.MeshPhysicalMaterial(o), make = (id: string, m: THREE.MeshPhysicalMaterial, warm: string, edit: (f: string) => string = f => f) => { m.customProgramCacheKey = () => 'man-' + id; m.onBeforeCompile = s => { Object.assign(s.uniforms, this.u);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 tag; varying vec3 vTag; varying vec2 vMm;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTag=tag; vMm=uv;'); s.fragmentShader = edit(s.fragmentShader.replace('#include <common>', '#include <common>\n' + GRAIN + NOISE).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FADE).replace('#include <aomap_fragment>', SHADE(warm))); }; return m; };
     const skin = make('skin', P({ map: face, roughness: 0.52, specularIntensity: 0.7, ior: 1.42, envMapIntensity: 0.8 }), 'vec3(.6,.86,.96)', f => f.replace('#include <lights_physical_pars_fragment>', SOAK).replace('float a=vTag.x;','float a=.2+.8*vTag.x;').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ vec2 q=vMm*760.; float fn=1.-smoothstep(.25,.9,fwidth(q.x)+fwidth(q.y)); vec3 du=normalize(dFdx(vViewPosition)), dv=normalize(dFdy(vViewPosition)); normal=normalize(normal+fn*.2*(du*(n2(q)-n2(q+vec2(.4,0.)))+dv*(n2(q+7.)-n2(q+vec2(7.,7.4))))); }'));
-    const wool = make('wool', P({ map: suit, roughness: 0.92, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color(0x3a3f4c), envMapIntensity: 0.7, side: THREE.DoubleSide }), 'vec3(1.)', f => f.replace('#include <map_fragment>', '#include <map_fragment>\n{ float tw=(vMm.x*.8+vMm.y)*5200., tf=1.-smoothstep(.3,1.2,fwidth(tw)), dk=1.-smoothstep(.03,.12,diffuseColor.g); diffuseColor.rgb*=1.+tf*dk*.28*sin(tw); }'));
-    // Hair: strands a few tenths of a millimetre wide, wet, in locks; it starts from the skin strand by strand.
-    const hair = make('hair', P({ color: 0xffffff, roughness: 0.4, anisotropy: 0.85, specularIntensity: 0.75, envMapIntensity: 0.9, side: THREE.DoubleSide }), 'vec3(1.)', f => f.replace('#include <map_fragment>', `float edge=vTag.y*63.75-10., coat=step(.12,vTag.z), fine=1.-smoothstep(.35,1.6,fwidth(vMm.x)*2.6);
-      float s1=n2(vec2(vMm.x*2.6,vMm.y*.018)), s2=n2(vec2(vMm.x*.62+3.,vMm.y*.02)), s3=n2(vec2(vMm.x*7.,vMm.y*.05)), st=mix(.5,s1*.6+s3*.4,fine); if(edge<(st*.7+s2*.5)*7.-2.2) discard; if(coat>.5&&(mix(s2,s1*.55+s2*.45,fine)<.52||edge<9.*s2+2.)) discard;
-      diffuseColor.rgb=mix(vec3(.0095,.006,.0042),vec3(.025,.015,.0095),st*.6+s2*.4);`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ vec3 ax=normalize(tbn[0]); normal=normalize(normal+ax*((n2(vec2(vMm.x*2.6+.2,vMm.y*.018))-n2(vec2(vMm.x*2.6-.2,vMm.y*.018)))*.95*fine+(n2(vec2(vMm.x*.62+3.2,vMm.y*.02))-n2(vec2(vMm.x*.62+2.8,vMm.y*.02)))*1.1)); }').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(.5,.33,s2);'));
+    const wool = make('wool', P({ map: suit, roughness: 0.92, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color(0x3a3f4c), envMapIntensity: 0.7, side: THREE.DoubleSide }), 'vec3(1.)', f => f.replace('#include <map_fragment>', '#include <map_fragment>\n{ float tw=(vMm.x*.8+vMm.y)*5200., tf=1.-smoothstep(.3,1.2,fwidth(tw)), dk=1.-smoothstep(.03,.12,diffuseColor.g); diffuseColor.rgb*=1.+tf*dk*.24*sin(tw); vec2 q=vMm*vec2(1500.,1100.); float hf=1.-smoothstep(.3,1.3,fwidth(q.x)+fwidth(q.y)); diffuseColor.rgb*=1.+dk*(.55*hf*(n2(q)-.5)+.12*(n2(q*.23)-.5)); }'));
+    // Under the strands, hair too deep to tell apart: dark, dull, and frayed at the hairline.
+    const hair = make('hair', P({ color: 0x080504, roughness: 0.95, specularIntensity: 0.15, envMapIntensity: 0.4, side: THREE.DoubleSide }), 'vec3(1.)', f => f.replace('#include <map_fragment>', 'float edge=vTag.y*63.75-10.; if(edge<8.*n2(vec2(vMm.x*2.2,vMm.y*.4))-.5) discard;'));
+    // A strand shines along rings round it, not in a spot: once off its surface, once more, wider and in its own colour, through it. Each a little off from its neighbours.
+    const comb = THREE.ShaderChunk.lights_physical_pars_fragment.replace(/void RE_Direct_Physical\([\s\S]*?\n}\n/, `void RE_Direct_Physical(const in IncidentLight directLight,const in vec3 geometryPosition,const in vec3 geometryNormal,const in vec3 geometryViewDir,const in vec3 geometryClearcoatNormal,const in PhysicalMaterial material,inout ReflectedLight reflectedLight){
+      vec3 T=material.anisotropyT, L=directLight.direction, h=normalize(L+geometryViewDir); float nl=dot(geometryNormal,L), lit=clamp((nl+.25)/1.25,0.,1.), tl=dot(T,L);
+      float a=dot(normalize(T+geometryNormal*(gShift-.09)),h), b=dot(normalize(T+geometryNormal*(gShift+.13)),h), r=pow(max(0.,1.-a*a),70.), s=pow(max(0.,1.-b*b),11.);
+      reflectedLight.directDiffuse+=directLight.color*lit*sqrt(max(0.,1.-tl*tl))*material.diffuseColor*.42; reflectedLight.directSpecular+=directLight.color*lit*gDeep*(r*.028*gGlint+s*material.diffuseColor*.95); }
+`), strands = make('strands', P({ color: 0xffffff, roughness: 0.62, anisotropy: 0.8, specularIntensity: 0.5, envMapIntensity: 0.55, side: THREE.DoubleSide }), 'vec3(1.)', f => f.replace('#include <lights_physical_pars_fragment>', 'float gShift=0., gDeep=1., gGlint=1.;\n' + comb).replace('#include <map_fragment>', `float id=floor(vMm.x*.25), across=(vMm.x-id*4.)*.5*5., fine=1.-smoothstep(.5,1.4,fwidth(across)), fi=min(4.,floor(across)), r0=h1(vec2(id,fi)), r1=h1(vec2(fi+7.,id)), bend=across-fi-.5+.22*sin(vMm.y*.12+r0*30.); float tip=vTag.z;
+      if(tip>.66+.34*r1) discard; if(abs(bend)>mix(.6,.44-.2*tip,fine)) discard; float wide=h1(vec2(id*.37,3.)); gShift=(mix(.5,r0,fine)-.5)*.16+(wide-.5)*.1; gDeep=(.25+.75*vTag.y)*smoothstep(-.05,.35,tip); gGlint=mix(1.,.35+1.3*r1,fine);
+      diffuseColor.rgb=mix(vec3(.0125,.0078,.0054),vec3(.034,.0215,.0145),.55*wide+.45*mix(.5,r1,fine))*(.45+.55*vTag.y)*(.6+.4*smoothstep(0.,.3,tip));`).replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectSpecular*=gDeep*.6;'));
     const horn = make('horn', P({ color: 0x0d0908, roughness: 0.2, clearcoat: 0.6, clearcoatRoughness: 0.12, envMapIntensity: 1.1 }), 'vec3(1.)'), lens = make('lens', P({ color: 0xdfe6e4, roughness: 0.03, transparent: true, opacity: 0.13, depthWrite: false, envMapIntensity: 1.6, side: THREE.DoubleSide }), 'vec3(1.)');
     const smoke = make('cigarette', P({ roughness: 0.85, envMapIntensity: 0.7 }), 'vec3(1.)', f => f.replace('uniform float uHere;', 'uniform float uHere; uniform float uGlow;').replace('#include <map_fragment>', `float tone=vTag.y*4.25, along=vTag.z*127.5-10.; vec3 paper=vec3(.78,.76,.71)*(1.-.12*step(.93,fract(along*.5))), cork=mix(vec3(.5,.26,.1),vec3(.62,.36,.16),n2(vMm*60.+along)), ash=mix(vec3(.12),vec3(.5,.49,.47),n2(vec2(along*1.9,gl_FragCoord.x*.0)+vTag.xx*9.)); float hot=smoothstep(57.6,58.4,along)*(1.-smoothstep(59.6,61.5,along));
       diffuseColor.rgb=along<13.02?cork:mix(paper,ash,smoothstep(57.,58.6,along)); diffuseColor.rgb*=1.-.75*smoothstep(55.2,57.6,along)*(1.-smoothstep(58.4,60.,along));`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(3.4,.62,.09)*hot*uGlow;'));
-    return { skin, hair, horn, lens, cigarette: smoke, jacket: wool, trousers: wool, shoes: make('shoes', P({ map: shoes, roughness: 0.36, envMapIntensity: 0.9 }), 'vec3(1.)') };
+    return { skin, hair, strands, horn, lens, cigarette: smoke, jacket: wool, trousers: wool, shoes: make('shoes', P({ map: shoes, roughness: 0.36, envMapIntensity: 0.9 }), 'vec3(1.)') };
   }
-  /** Smoke from a cigarette nobody draws on: thin sheets that rise straight, then fold. */
-  private smoke() {
-    const N = 72, p: number[] = [], ix: number[] = []; for (let k = 0; k < 4; k++) for (let i = 0; i <= N; i++) for (const s of [-1, 1]) { p.push(i / N, s, k); if (i < N && s < 0) { const o = (k * (N + 1) + i) * 2; ix.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: `uniform float uTime,uUnit; uniform vec3 uTip; varying vec3 vS;
-        vec3 way(float h,float k){ float y=h*560., g=pow(h,1.35), t=uTime; return vec3(
-            g*(46.*sin(y*.0105-t*1.15+k*.5)+24.*sin(y*.021-t*1.9+k*1.7)+30.*sin(t*.23+k))+2.*sin(k*2.)*h, y, g*(40.*cos(y*.0092-t*1.02+k*.8)+20.*sin(y*.024-t*2.1+k*2.3))-70.*h*h); }
-        void main(){ float h=position.x, k=position.z; vec3 a=uTip+way(h,k)*uUnit, b=uTip+way(h+.012,k)*uUnit; vec4 A=viewMatrix*vec4(a,1.), B=viewMatrix*vec4(b,1.); vec2 d=normalize(B.xy-A.xy+vec2(0.,1e-5)); float w=(2.+36.*pow(h,1.15)*(.55+.45*sin(h*9.-uTime*.9+k*2.1)))*uUnit; A.xy+=vec2(d.y,-d.x)*position.y*w; vS=vec3(h,position.y,k); gl_Position=projectionMatrix*A; }`,
-      fragmentShader: `uniform float uTime,uHere,uDay; varying vec3 vS;\n${NOISE}void main(){ float h=vS.x, s=vS.y, e=1.-s*s; float f=.5+.5*sin(s*2.6+h*11.-uTime*1.3+vS.z*2.), n=n2(vec2(s*2.2+vS.z*7.,h*13.-uTime*1.7)); float a=e*e*mix(1.,f*(.45+.8*n),smoothstep(.04,.3,h))*smoothstep(0.,.02,h)*pow(1.-h,1.5)*mix(1.,.55,smoothstep(0.,.35,h))*uHere; gl_FragColor=vec4(mix(vec3(.6,.64,.72),vec3(.3,.32,.38),uDay),a*mix(.55,.5,uDay)); #include <colorspace_fragment>\n}`.replace('; #include', ';\n#include') })); m.frustumCulled = false; m.renderOrder = 12; m.matrixAutoUpdate = false; return m;
+  /** His hair: some thousand flat strips, each a few hairs side by side, following the comb. */
+  private strands(b: ArrayBuffer, j: Man, m: THREE.Material, rig: THREE.Skeleton) {
+    const { count: n, points: k } = j.locks, p = new Int16Array(b, j.locks.pos, n * k * 3), lit = new Uint8Array(b, j.locks.lit, n * k), how = new Uint8Array(b, j.locks.how, n * 3), N = n * k * 2, pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), tan = new Float32Array(N * 4), uv = new Float32Array(N * 2), tag = new Float32Array(N * 3), si = new Uint8Array(N * 4), sw = new Uint8Array(N * 4), ix = new Uint32Array(n * (k - 1) * 6), C = new V(...j.skull), at = (i: number, o: THREE.Vector3) => o.set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]).multiplyScalar(j.step), P = new V(), T = new V(), U = new V(), S = new V(), H = this.id.get('head')!; let q = 0;
+    for (let i = 0; i < n; i++) for (let g = 0; g < k; g++) {
+      const o = i * k + g, f = g / (k - 1), wide = how[i * 3 + 1] / 100 * (0.75 + 0.25 * Math.min(1, f * 4)) * (1 - 0.5 * f * f); at(o, P); at(i * k + Math.min(k - 1, g + 1), T).sub(at(i * k + Math.max(0, g - 1), U)).normalize(); U.copy(P).sub(C).normalize(); S.crossVectors(T, U).normalize(); U.crossVectors(S, T);
+      for (const s of [-1, 1]) { const v = (o * 2 + (s + 1) / 2); P.clone().addScaledVector(S, s * wide).toArray(pos, v * 3); U.clone().addScaledVector(S, s * 0.35).normalize().toArray(nor, v * 3); T.toArray(tan, v * 4); tan[v * 4 + 3] = 1; uv[v * 2] = i * 4 + 1 + s; uv[v * 2 + 1] = f * how[i * 3 + 2] / 2; tag[v * 3] = lit[o] / 255; tag[v * 3 + 1] = how[i * 3] / 255; tag[v * 3 + 2] = f; si[v * 4] = H; sw[v * 4] = 255; }
+      if (g < k - 1) { const v = o * 2; ix.set([v, v + 1, v + 2, v + 1, v + 3, v + 2], q); q += 6; }
+    }
+    const g = new THREE.BufferGeometry(); for (const [name, a, w, norm] of [['position', pos, 3, false], ['normal', nor, 3, false], ['tangent', tan, 4, false], ['uv', uv, 2, false], ['tag', tag, 3, false], ['skinIndex', si, 4, false], ['skinWeight', sw, 4, true]] as const) g.setAttribute(name, new THREE.BufferAttribute(a, w, norm)); g.setIndex(new THREE.BufferAttribute(ix, 1));
+    const o = new THREE.SkinnedMesh(g, m); o.name = 'strands'; o.bindMode = THREE.DetachedBindMode; o.bind(rig, new M4()); o.frustumCulled = false; o.receiveShadow = true; o.renderOrder = 4; this.group.add(o);
   }
 
   /** Whether the view is meant for the keys and he sits in the way of it. */
@@ -94,7 +102,7 @@ export class Pianist {
   update(dt: number, t: number, pedal: number, day: number, eye: THREE.Vector3, look: THREE.Vector3) {
     const h = this.hands, near = h.shown > 0.02 && this.want; if (near && !this.loading) void this.ready().then(() => { this.last = ''; }); if (h.track !== this.of) { this.of = h.track; this.feel = h.track ? feel(h.track) : null; this.last = ''; }
     this.away = this.blocks(eye, look); const goal = near && this.man && !this.away ? Math.min(1, h.shown) : 0, was = this.here; this.here += (goal - this.here) * Math.min(1, dt * 7); if (Math.abs(goal - this.here) < 0.006) this.here = goal;
-    this.u.uHere.value = this.here; this.u.uDay.value = day; this.u.uTime.value = t; this.group.visible = this.here > 0; for (const o of this.solid) o.castShadow = this.here > 0.5; const key = `${t} ${pedal.toFixed(3)} ${this.here}`, moved = key !== this.last; this.last = key; if (moved) h.stir(); this.pedal = pedal; return moved || was !== this.here;
+    this.u.uHere.value = this.here; this.u.uDay.value = day; this.group.visible = this.here > 0; for (const o of this.solid) o.castShadow = this.here > 0.5; const key = `${t} ${pedal.toFixed(3)} ${this.here}`, moved = key !== this.last; this.last = key; if (moved) h.stir(); this.pedal = pedal; return moved || was !== this.here;
   }
   private pedal = 0;
   /** Bend the body to where the hands are, then bring the forearms to the elbows. Called by the hands with both skeletons set for the moment. */
@@ -118,7 +126,7 @@ export class Pianist {
       R[kn].setFromUnitVectors(at[an].clone().sub(at[kn]).normalize(), foot.clone().sub(P[kn]).normalize());
     }
     const T = new M4(); this.bones.forEach((b, n) => { if (!this.arms.has(n)) b.matrixWorld.compose(P[n], R[n], ONE).multiply(T.makeTranslation(-at[n].x, -at[n].y, -at[n].z)); });
-    const H = i('head'); this.u.uTip.value.set(...man.tip).applyMatrix4(this.bones[H].matrixWorld).applyMatrix4(this.group.matrixWorld); const drag = Math.pow(Math.max(0, Math.sin(t * 0.33 + 0.6)), 24); this.u.uGlow.value = 0.42 + 0.1 * Math.sin(t * 3.1) * Math.sin(t * 1.7) + 1.1 * drag;
+    const H = i('head'); this.smoke!.update(t, new V(...man.tip).applyMatrix4(this.bones[H].matrixWorld), this.bones[H].matrixWorld, this.here, this.u.uDay.value); const drag = Math.pow(Math.max(0, Math.sin(t * 0.33 + 0.6)), 24); this.u.uGlow.value = 0.42 + 0.1 * Math.sin(t * 3.1) * Math.sin(t * 1.7) + 1.1 * drag;
   }
   private arms = new Set<number>(); private static tmp = new Float32Array(64);
 }
