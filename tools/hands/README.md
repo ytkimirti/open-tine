@@ -1,6 +1,6 @@
 # The hands
 
-Works out, note by note, how two hands would play a piece, and writes a `.hands` file for `src/scene/hands.ts` to show: `static/hands/<piece>.<piano>.hands` for the setlist on each of the three pianos, `static/takes/<id>.hands` for a take on its own piano. The page itself only poses and draws.
+Works out, note by note, how two hands would play a piece, and writes a `.hands` file for `src/scene/hands.ts` to show: `static/hands/<piece>.<piano>.hands` for the setlist on each of the three pianos, `static/takes/<id>.hands` for a take on its own piano and `static/takes/<id>.<piano>.hands` on the two others. The page itself only poses and draws.
 
 The three keyboards differ: `keys.py` holds where their keys lie, how high the black ones are and how far each goes down. A piece whose notes change has to be solved again; the page leaves the hands away when the number of notes no longer fits.
 
@@ -11,9 +11,10 @@ The three keyboards differ: `keys.py` holds where their keys lie, how high the b
 
 ```sh
 cd $WORK   # holds hand.json, nn.pt, style.pt, weights.json, out/, fe/; Python with numpy, scipy, torch
-bun $REPO/tools/hands/scores.ts out            # the setlist as each piano plays it
+bun $REPO/tools/hands/scores.ts out            # the setlist as each piano plays it, and the takes on the pianos they were not made for
 $REPO/tools/hands/solve.sh clair.reed          # a piece of the setlist, on the reed piano
-$REPO/tools/hands/solve.sh evans-alone string  # a take
+$REPO/tools/hands/solve.sh evans-alone string  # a take on its own piano
+$REPO/tools/hands/solve.sh evans-alone.tine    # and on another
 ```
 
 `weights.json` may be `{}`. To train again: `fe_get.py` and `fe_dump.py` fetch and label the films, then `nn.py 17` and `style.py 9` (minutes). `real.py <piece> <from> <to>` sets the solved hands beside the filmed ones. `scan.py`, `rig.py` (Blender), `skeleton.py` and `export_mesh.py` make `static/hands/` from the scan.
