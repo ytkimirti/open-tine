@@ -86,6 +86,15 @@ Its action is drawn from figure 2 of the Series 200 service manual and really wo
 
 The swings run in WebAssembly, sixteen at a time.
 
+#### A performance from a record
+
+A song matched to a record comes with a second file, `static/takes/<id>.heard`, read by `src/match/heard.ts`. Below 2.2 kHz it takes over from the strings above:
+
+- Each overtone of each key is four fading waves a little apart in pitch. The file says how strong, and at what point of its swing, each wave starts in every single blow, solved against the record itself, room included.
+- The first 60 ms of a blow also have sounds that are not notes. They come from one small picture per key, 47 Hz by 5 ms, coloured in with noise.
+
+Above 2.2 kHz, and for anything you play yourself, the strings, board and room go on as before. The same happens when you change the piano, its age or the room, because the file only fits the sound as recorded.
+
 Every control glides, so turning one while notes ring does not click.
 
 ### How close it is
