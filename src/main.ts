@@ -230,16 +230,16 @@ $('strike').onclick = () => action.strike(); $('slow').onclick = () => { const o
 // Frame loop. ?still draws only when asked, for screenshots on machines without a GPU.
 let last = performance.now();
 function frame(time: number, extra = false) {
-  if (!still && !extra) requestAnimationFrame(t => frame(t)); const dt = Math.max(0, Math.min(still ? 0.5 : 0.1, (time - last) / 1000)); last = time; p.update(dt); stage.zones = p.zones; action.update(dt); stage.fall.back = hands.shown; if (stage.fall.update(dt, p, body.classList.contains('day'), stage.camera.position)) stage.wake(0.1);
+  if (!still && !extra) requestAnimationFrame(t => frame(t)); const dt = Math.max(0, Math.min(still ? 0.5 : 0.1, (time - last) / 1000)); last = time; p.update(dt); stage.zones = p.zones; action.update(dt);
   if (man.update(dt, p.position, p.pedal, stage.lights, stage.camera.position, stage.controls.target)) stage.reshadow();
-  if (hands.update(dt, p.position, stage.apart ? 0 : Math.max(0, 1 - stage.shape[0] * 12))) stage.reshadow();
-  stage.frame(dt, { press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow, pedal: p.pedal, motion: p.motion }, action.pose); pickup.draw(dt, action.pose.motion, !action.slow); if (view !== 'piano') { action.drawLabels(); action.drawGraph(); if (action.playing) facts(); }
+  if (hands.update(dt, p.position, stage.apart ? 0 : Math.max(0, 1 - stage.shape[0] * 12))) stage.reshadow(); stage.fall.back = hands.shown;
+  stage.frame(dt, { press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow, pedal: p.pedal, motion: p.motion, dye: stage.fall.dye }, action.pose); pickup.draw(dt, action.pose.motion, !action.slow); if (view !== 'piano') { action.drawLabels(); action.drawGraph(); if (action.playing) facts(); }
   body.classList.add('ready'); if (!still) idle(time); if (!seeking) { const t = p.position; slide('seek', p.length ? t / p.length * 1000 : 0); $('now').textContent = clock(t); }
 }
 /** Everything a piano needs to be drawn, made before it is first shown: its shaders, and one picture nobody sees. */
 const warmed = new Map<Piano, Promise<void>>();
 async function warmUp(n: Piano) {
-  if (still) return; const s = pieces[index], view = () => n.stage.frame(0, { press: n.p.press, hammer: n.p.hammer, damp: n.p.damp, glow: n.p.glow, pedal: 0, motion: n.p.motion }, n.action.pose); n.hands.want = hands.want; n.man.want = man.want;
+  if (still) return; const s = pieces[index], view = () => n.stage.frame(0, { press: n.p.press, hammer: n.p.hammer, damp: n.p.damp, glow: n.p.glow, pedal: 0, motion: n.p.motion, dye: n.stage.fall.dye }, n.action.pose); n.hands.want = hands.want; n.man.want = man.want;
   if (!(s.events && await track(s, n))) await n.hands.load(`${raw[0].id}.${n.of.KIND}`, undefined, 'hands'); if (man.want && n.hands.track) await n.man.ready(); for (let k = 0; k < 2; k++) { n.hands.update(1, 0, 1); n.man.update(1, 0, 0, stage.lights, n.stage.camera.position, n.stage.controls.target); }
   await n.stage.ready(); n.stage.park(); for (const _ of n.stage.parts()) { await rest(); view(); } await rest(); view();
 }
