@@ -1,6 +1,6 @@
 // The page: one set of controls for three pianos. The one you see is `now`; the others are built while nothing else goes on, and wait.
 import { EXTRAS, type Extras } from './audio/extras.ts'; import type { Ev, Voicing } from './audio/engine.ts'; import type { Rig } from './audio/fx.ts'; import { hosted } from './audio/hosted.ts'; import { events, parse } from './music/midi.ts'; import raw from './music/pieces.json';
-import type * as Instrument from './instrument.ts'; import type { Finish } from './scene/piano.ts'; import { noteName } from './palette.ts'; import { fetchSound, SOUNDS, type Kind, type Pick } from './match/sounds.ts'; import { pieces as inPieces } from './scene/slices.ts'; import { FASTEST, known, shortcuts, SLOWEST } from './shortcuts.ts'; import { Keyboard } from './keyboard.ts'; import { log, record } from './usage.ts';
+import { FIRST as LAMP, LOOKS } from './scene/looks.ts'; import type * as Instrument from './instrument.ts'; import type { Finish } from './scene/piano.ts'; import { noteName } from './palette.ts'; import { fetchSound, SOUNDS, type Kind, type Pick } from './match/sounds.ts'; import { pieces as inPieces } from './scene/slices.ts'; import { FASTEST, known, shortcuts, SLOWEST } from './shortcuts.ts'; import { Keyboard } from './keyboard.ts'; import { log, record } from './usage.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T, body = document.body, q = new URLSearchParams(location.search);
 /** `own`: the sound that was matched to this very performance. `events` are fetched when a transcribed song is chosen. */
@@ -68,7 +68,9 @@ function looks() {
 }
 $<HTMLInputElement>('explode').oninput = e => stage.setShape(0, +(e.target as HTMLInputElement).value / 100);
 const stripes = (on: boolean) => { stage.rainbow = on; press('rainbow', on); stage.wake(1.5); }; stripes(localStorage.getItem('rainbow') === 'on'); $('rainbow').onclick = () => { stripes(!stage.rainbow); localStorage.setItem('rainbow', stage.rainbow ? 'on' : 'off'); };
-const daylight = (d: boolean) => { body.classList.toggle('day', d); for (const n of here.values()) n.of.setDay(d); stage.setLights(d); press('lights', d); }; $('lights').onclick = () => daylight(!body.classList.contains('day'));
+/** Which light the piano stands in, one for near and far. In daylight the page is light too. */
+let light = LAMP, dark = LAMP; const lit = (name: string, keep = true, now = false) => { light = name in LOOKS ? name : LAMP; const d = !!LOOKS[light].day; if (!d) dark = light; body.classList.toggle('day', d); for (const n of here.values()) n.of.setDay(d); stage.setLight(light, now); press('lights', d); for (const b of document.querySelectorAll<HTMLElement>('[data-light]')) b.setAttribute('aria-pressed', String(b.dataset.light === light)); if (keep) localStorage.setItem('light', light); };
+for (const [id, l] of Object.entries(LOOKS)) { const b = document.createElement('button'); b.dataset.light = id; b.textContent = l.name; b.title = l.say; b.onclick = () => lit(id); $('moods').append(b); } $('lights').onclick = () => lit(light === 'day' ? dark : 'day'); lit(localStorage.getItem('light') ?? LAMP, false, true);
 
 // The panels: one at a time. All but the sound and the view close when something else is touched.
 /** Whether notes played by hand skip the slow start some recorded rooms give them. Only offered where there is one. */
@@ -107,7 +109,7 @@ function wire(n: Piano) {
 }
 // The computer's keys, and a real piano
 const slower = $<HTMLButtonElement>('speed'), tempo = (v: number, say = false) => { p.setRate(v); for (const k of knobs) k.draw!(); slower.hidden = v === 1; slower.textContent = `${Math.round(v * 100)}%`; if (!hosted) localStorage.setItem('rate', String(v)); if (say) toast(`Speed ${slower.textContent}`, 1200); }; slower.onclick = () => tempo(1);
-shortcuts({ player: () => p, toggle: () => { wakeUp(); void toggle(); }, speed: v => tempo(v, true), escape: () => { if (!opened() && view !== 'piano') go('piano'); panel(null); }, top: topView, notes: () => { if (hosted) return; setNotes(!stage.fall.want); toast(`Falling notes ${stage.fall.want ? 'on' : 'off'}`, 1200); }, find: panel, busy: () => $<HTMLDialogElement>('info').open, log });
+shortcuts({ player: () => p, toggle: () => { wakeUp(); void toggle(); }, speed: v => tempo(v, true), escape: () => { if (!opened() && view !== 'piano') go('piano'); panel(null); }, top: topView, notes: () => { if (hosted) return; setNotes(!stage.fall.want); toast(`Falling notes ${stage.fall.want ? 'on' : 'off'}`, 1200); }, light: () => { const all = Object.keys(LOOKS); lit(all[(all.indexOf(light) + 1) % all.length]); toast(LOOKS[light].name, 1200); }, find: panel, busy: () => $<HTMLDialogElement>('info').open, log });
 window.addEventListener('keydown', e => { if (e.code === 'Tab') wakeUp(); });
 /** Where the pedal of your own piano is. */
 let foot = 0;
@@ -305,7 +307,7 @@ async function second(n: Piano) { if (!n.stage.twice) n.stage.second(await inPie
 if (!still) setTimeout(async () => { warmed.set(now, Promise.resolve()); p.near(); await rest(); await second(now); if (hosted || matchMedia('(pointer:coarse)').matches) return; for (const k of Object.keys(NAMES) as Kind[]) if (k !== KIND) { while (picking || waiting) await new Promise(r => setTimeout(r, 200)); const n = await bring(k); n.p.near(); await rest(); await warm(n); if (now.p.node && !n.p.ctx) void n.p.start().then(() => { if (n !== now) return n.p.ctx?.suspend(); }); await rest(); await second(n); } }, 1200);
 looks(); boards(); dress();
 stage.resize();
-if (q.has('camera') && VIEWS[q.get('camera')!]) { stage.jump(q.get('camera')!); slide('explode', q.get('camera') === 'exploded' ? 100 : 0); } if (q.has('day')) daylight(true); if (q.has('near')) { action.near = true; press('closer', true); } if (q.has('key')) action.key = Math.max(LOW, Math.min(LOW + KEYS - 1, +q.get('key')!)); action.compute(); if (q.has('view')) go(q.get('view')!);
+if (q.has('camera') && VIEWS[q.get('camera')!]) { stage.jump(q.get('camera')!); slide('explode', q.get('camera') === 'exploded' ? 100 : 0); } if (q.has('day')) lit('day', false, true); if (q.has('light')) lit(q.get('light')!, false, true); if (q.has('near')) { action.near = true; press('closer', true); } if (q.has('key')) action.key = Math.max(LOW, Math.min(LOW + KEYS - 1, +q.get('key')!)); action.compute(); if (q.has('view')) go(q.get('view')!);
 // The songs: the setlist is built in, the transcribed ones are listed in a file beside it, and one of your own may have come along from another piano.
 void (async () => {
   const want = q.get('piece') ?? (q.get('sound') || FIRST ? `take-${q.get('sound') || FIRST}` : ''), here = () => pieces.findIndex(s => s.id === want), from = Math.max(0, +(q.get('t') ?? 0) || 0), first = Math.max(0, here()); if (want === 'file') try { const [name, data] = JSON.parse(sessionStorage.getItem('file')!) as [string, string]; own(Uint8Array.from(atob(data), c => c.charCodeAt(0)).buffer, name); } catch { /* it was not kept */ }
