@@ -1,9 +1,9 @@
 // Who plays what, in colour: blue for the left hand, orange for the right. A note, the key it lands on and the finger that plays it all have the same colour.
 // For the white keys it is a light one, for the black keys a deep one.
-import * as THREE from 'three'; import { HANDS } from '../palette.ts'; import type { Note } from './fall.ts'; import type { Touch } from './hands.ts';
-const C = HANDS.map(h => [new THREE.Color(h.white), new THREE.Color(h.black)]);
-/** The colour of a hand, 0 left and 1 right, on a white or a black key. */
-export const hueOf = (hand: number, black: boolean) => C[hand][black ? 1 : 0];
+import * as THREE from 'three'; import { HANDS, PAPER } from '../palette.ts'; import type { Note } from './fall.ts'; import type { Touch } from './hands.ts';
+const C = [HANDS, PAPER].map(p => p.map(h => [new THREE.Color(h.white), new THREE.Color(h.black)]));
+/** The colour of a hand, 0 left and 1 right, on a white or a black key; `quiet` while a song is learned. */
+export const hueOf = (hand: number, black: boolean, quiet = false) => C[quiet ? 1 : 0][hand][black ? 1 : 0];
 /** Which hand plays each note: as worked out for the hands, where every key is struck as often as in the score. A file that nobody worked out hands for is split at middle C. `low` is the number of the lowest key. */
 export function whose(notes: readonly Note[], touches: readonly Touch[] | null, low: number): Uint8Array {
   const by = new Map<number, Touch[]>(); if (touches && touches.length === notes.length) for (const t of touches) { const k = t.i + 21 - low, l = by.get(k); if (l) l.push(t); else by.set(k, [t]); } for (const l of by.values()) l.sort((a, b) => a.b - b.b);
@@ -18,7 +18,7 @@ export const fingers = () => ({ uAid: { value: 0 }, uPlay: { value: Array.from({
 /** Colours the fingers that hold a key down, each of their bones. `depth` is how far down a touch is at that moment. */
 export function point(u: ReturnType<typeof fingers>, bones: readonly { name: string }[], touches: readonly Touch[], t: number, depth: (n: Touch, t: number) => number, black: (i: number) => boolean) {
   const all = u.uPlay.value; for (const v of all) v.set(0, 0, 0, 0);
-  for (const n of touches) { if (n.s > t) break; if (n.u < t) continue; const d = Math.min(1, depth(n, t) * 1.3), c = hueOf(n.hand, black(n.i)); for (let k = 0; k < 3; k++) { const at = bones.findIndex(b => b.name === PARTS[n.finger - 1] + k), v = all[n.hand * BONES + at], a = d * SHARE[k]; if (at >= 0 && a > v.w) v.set(c.r * a, c.g * a, c.b * a, a); } }
+  for (const n of touches) { if (n.s > t) break; if (n.u < t) continue; const d = Math.min(1, depth(n, t) * 1.3), c = hueOf(n.hand, black(n.i), true); for (let k = 0; k < 3; k++) { const at = bones.findIndex(b => b.name === PARTS[n.finger - 1] + k), v = all[n.hand * BONES + at], a = d * SHARE[k]; if (at >= 0 && a > v.w) v.set(c.r * a, c.g * a, c.b * a, a); } }
 }
 /** Lets the skin be coloured finger by finger. The right hand is the left one mirrored, which is how the two are told apart. */
 export function dyed(m: THREE.MeshPhysicalMaterial, u: ReturnType<typeof fingers>) {
