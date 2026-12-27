@@ -1,7 +1,7 @@
 // What a piano case is finished in: black or coloured lacquer, polished or rubbed to satin, or walnut veneer under a clear coat. A dark
 // polished thing looks like what stands round it, so besides the room it mirrors the keys, the plate with its strings, and the floor.
 import * as THREE from 'three'; import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'; import { KEYS } from './engine.ts';
-import { EDGE, FALL, FLOOR, FRONT, K, NOSE, RIM, TOP, WHITE, X, Y, Z, isBlack, keyX } from './parts.ts'; import { GROUND } from '../scene/floor.ts'; import { ZONES } from '../palette.ts';
+import { EDGE, FALL, FLOOR, FRONT, K, NOSE, RIM, TOP, WHITE, X, Y, Z, isBlack, keyX } from './parts.ts'; import { GROUND } from '../scene/floor.ts'; import { LATTICE, VALUE } from '../scene/noise.ts'; import { ZONES } from '../palette.ts';
 
 const f = (v: number) => v < 0 ? `(${v.toFixed(5)})` : v.toFixed(5), STRIP = 1024, HALF = 26 * WHITE, SHARP = 10.5, INSIDE = { x0: X(EDGE[0]), x1: X(EDGE[1]), z0: Z(-2136), z1: Z(306), y: Y(206) };
 /** Everything the lacquer knows about its surroundings. One set for all the parts of a piano. */
@@ -56,14 +56,14 @@ const MIRROR = `${GROUND}
 /** Grain runs along `uv.x`, in metres; `uv.y` goes across it. */
 export function lacquer(a: Around, wood: boolean) {
   const m = new THREE.MeshPhysicalMaterial(), satin = { value: 0 }; m.customProgramCacheKey = () => wood ? 'veneer' : 'lacquer'; m.userData.satin = satin;
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, a.u, { uSatin: satin });
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, a.u, LATTICE, { uSatin: satin });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt; varying vec2 vGrain;').replace('#include <project_vertex>', '#include <project_vertex>\nvAt=(modelMatrix*vec4(transformed,1.)).xyz; vGrain=uv;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vGrain; uniform sampler2D uGrain; float figure, lean, pore, under; bool plain=false; const float LIT=${wood ? '.35' : '1.'}; /* on wood the screens would only wash out the figure */\n${MIRROR}
-      float hh(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); } float nn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y); }`)
+      float hh(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); } ${VALUE}`)
       .replace('#include <envmap_physical_pars_fragment>', THREE.ShaderChunk.envmap_physical_pars_fragment.replace('return envMapColor.rgb * envMapIntensity;', `if(plain) return envMapColor.rgb*envMapIntensity; vec4 by=nearby(reflectVec,roughness${wood ? '*(1.-.75*under)' : ''}); ${wood ? `/* under the lid the coat mirrors, the wood beneath it does not */ by.rgb=mix(by.rgb,mix(vec3(dot(by.rgb,vec3(.3,.6,.1))),by.rgb,.55)*(roughness>.2?.1:mix(.3,1.,smoothstep(${f(Y(TOP))},${f(Y(TOP) + 2.6)},vAt.y))),under);` : ''} return mix(min(envMapColor.rgb*envMapIntensity,vec3(1.5)),by.rgb/max(by.a,1e-3),by.a);`))
       // Under a polished coat only the coat mirrors the surroundings, so they are looked up once.
       .replace('#include <lights_fragment_maps>', wood ? '#include <lights_fragment_maps>' : `#ifdef USE_CLEARCOAT\nplain=true;\n#endif\n${THREE.ShaderChunk.lights_fragment_maps.replace('clearcoatRadiance +=', 'plain=false; clearcoatRadiance +=')}`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n{ vec2 r=vec2(vGrain.x*30.,vGrain.y*2600.); float d=length(fwidth(r)), rub=(nn(r)-.5)*clamp(1.5-d,0.,1.); r=vec2(vGrain.x*2.3,vGrain.y*620.); d=length(fwidth(r)); /* the pad leaves long streaks as well, which show from further off */ rub+=(nn(r)-.5)*.24*clamp(1.5-d,0.,1.); roughnessFactor*=1.+rub*.5*uSatin; diffuseColor.rgb*=1.+rub*.5*uSatin; }`);
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n{ vec2 r=vec2(vGrain.x*30.,vGrain.y*2600.); float d=length(fwidth(r)), rub=(flatNoise(r)-.5)*clamp(1.5-d,0.,1.); r=vec2(vGrain.x*2.3,vGrain.y*620.); d=length(fwidth(r)); /* the pad leaves long streaks as well, which show from further off */ rub+=(flatNoise(r)-.5)*.24*clamp(1.5-d,0.,1.); roughnessFactor*=1.+rub*.5*uSatin; diffuseColor.rgb*=1.+rub*.5*uSatin; }`);
     if (wood) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n{ vec4 g=texture2D(uGrain,vGrain/vec2(2.4,.6)); figure=g.r; lean=g.b-.5; vec2 a=vec2(vGrain.x*105.,vGrain.y*3300.), k=vec2(0.,floor(a.y)); a.x+=hh(k.yy)*7.; k.x=floor(a.x); float at=fract(a.x), len=.3+.65*hh(k+3.); /* open pores: hairlines a few millimetres long, only from close by */
         pore=step(hh(k),.07+.17*figure)*smoothstep(0.,.1,at)*(1.-smoothstep(len-.12,len,at))*(1.-abs(fract(a.y)-.5)*1.2)*clamp(1.5-fwidth(a.y)*1.1,0.,1.); 
         vec3 pale=vec3(.232,.103,.032), mid=vec3(.150,.0615,.0180), deep=vec3(.045,.0165,.0062); vec3 c=figure<.5?mix(pale,mid,figure*2.):mix(mid,deep,figure*2.-1.); c*=1.-.62*pore; diffuseColor.rgb*=c; }`)

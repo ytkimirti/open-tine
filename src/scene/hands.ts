@@ -1,6 +1,6 @@
 // Two hands that play the piece. Their whole movement was worked out beforehand (tools/hands), one set of joint angles every 1/60 s,
 // together with when each key goes down and up under which finger. Here they are only posed and drawn.
-import * as THREE from 'three'; import { LOW } from '../audio/engine.ts'; import { sleeve } from './sleeve.ts'; import { dyed, fingers, point } from './playing.ts';
+import * as THREE from 'three'; import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'; import { LOW } from '../audio/engine.ts'; import { sleeve } from './sleeve.ts'; import { dyed, fingers, point } from './playing.ts';
 import { hair, mapSkin, skin, type SkinLight } from './skin.ts'; import { SHEEN } from './mirror.ts'; import { rough, tidy } from './coarse.ts';
 type Bone = { name: string; parent: number; at: number[]; axes: number[][] };
 type Body = { verts: number; index: number; bones: Bone[]; arm: number[]; dof: string[]; balls: number[][] };
@@ -53,11 +53,12 @@ const FINGERS = ['thumb', 'index', 'middle', 'ring', 'little'], PER = 24;
 /** How much of the light from all around still reaches a point, with the hands' balls in the way. World space. */
 const SHADE = `uniform vec4 uBalls[${PER * 2}]; uniform vec4 uReach[2];
   float handShade(vec3 p, vec3 n){ float a=1.; for(int h=0;h<2;h++){ vec3 e=uReach[h].xyz-p; if(dot(e,e)>uReach[h].w*uReach[h].w) continue;
-    for(int i=0;i<${PER};i++){ vec4 b=uBalls[h*${PER}+i]; vec3 d=b.xyz-p; float l=length(d), q=l/b.w, c=dot(n,d)/l; if(q<1.02||q>7.) continue; float o=q*c>1.?c/(q*q):pow(clamp(.5*(q*c+1.),0.,1.),1.5)*max(0.,c+.35)/(1.35*q*q); a*=1.-.8*clamp(o,0.,1.); } } return a; }
-  vec3 worldOf(vec3 v){ return cameraPosition-(vec4(v,0.)*viewMatrix).xyz; }`;
+    for(int i=0;i<${PER};i++){ vec4 b=uBalls[h*${PER}+i]; vec3 d=b.xyz-p; float l=length(d), q=l/b.w, c=dot(n,d)/l; if(q<1.02||q>7.) continue; float o=q*c>1.?c/(q*q):pow(clamp(.5*(q*c+1.),0.,1.),1.5)*max(0.,c+.35)/(1.35*q*q); a*=1.-.8*clamp(o,0.,1.); } } return a; }`;
+/** The part of the keyboard's frame that `cast` covers, millimetres. */
+const BED = { x: 640, z0: 396, z1: 566 }, LOWER = 48, UPPER = 61;
 /** After the lights are summed up: less of all of it where a hand is close. What is left is tinted by the skin it came past. */
-const APPLY = (warm: string) => `#include <aomap_fragment>
-  { float a=handShade(worldOf(vViewPosition),inverseTransformDirection(nonPerturbedNormal,viewMatrix)); vec3 t=pow(vec3(a),${warm}); reflectedLight.indirectDiffuse*=t; reflectedLight.indirectSpecular*=a; reflectedLight.directDiffuse*=mix(vec3(1.),t,.55); reflectedLight.directSpecular*=mix(1.,a,.7);
+const APPLY = (from: string, warm: string) => `#include <aomap_fragment>
+  { float a=${from}; vec3 t=pow(vec3(a),${warm}); reflectedLight.indirectDiffuse*=t; reflectedLight.indirectSpecular*=a; reflectedLight.directDiffuse*=mix(vec3(1.),t,.55); reflectedLight.directSpecular*=mix(1.,a,.7);
   #ifdef USE_CLEARCOAT
   clearcoatSpecularIndirect*=a;
   #endif
@@ -91,10 +92,21 @@ export class Hands {
     a.matrix.decompose(this.group.position, this.group.quaternion, this.group.scale); this.group.scale.setScalar(u); this.group.position.add(this.v.set(0, k.max.y - 50 * u, k.max.z - 554 * u).applyQuaternion(this.group.quaternion)); this.group.position.x = (x(a) + x(b)) / 2; this.group.updateMatrixWorld(true); this.light.uMm.value = u;
   }
   /** What the hands stand over gets less light under them. */
-  under(m: THREE.MeshStandardMaterial) { const before = m.onBeforeCompile, id = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey() : ''; m.customProgramCacheKey = () => `under-${id}`; m.onBeforeCompile = (s, r) => { before.call(m, s, r); this.shade(s, 'vec3(.92,1.,1.06)'); }; m.needsUpdate = true; }
+  under(m: THREE.MeshStandardMaterial) { const before = m.onBeforeCompile, id = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey() : ''; m.customProgramCacheKey = () => `under-${id}`; m.onBeforeCompile = (s, r) => { before.call(m, s, r); Object.assign(s.uniforms, { uCast: this.uCast, uBed: this.uBed }); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uCast; uniform mat4 uBed;
+      float kept(vec3 p, vec3 n){ p=(uBed*vec4(p,1.)).xyz; vec4 c=texture2D(uCast,vec2(p.x/${(2 * BED.x).toFixed(1)}+.5,(p.z-${BED.z0.toFixed(1)})/${(BED.z1 - BED.z0).toFixed(1)})); vec3 w=n*n; return mix(c.r,c.g,clamp((p.y-${LOWER.toFixed(1)})/${(UPPER - LOWER).toFixed(1)},0.,1.))*w.y+c.b*w.z+c.a*w.x; }`).replace('#include <aomap_fragment>', APPLY('kept(cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz,inverseTransformDirection(nonPerturbedNormal,viewMatrix))', 'vec3(.92,1.,1.06)')); }; m.needsUpdate = true; }
+  private bed = new THREE.WebGLRenderTarget(800, 104, { type: THREE.HalfFloatType, depthBuffer: false }); private uCast = { value: this.bed.texture }; private uBed = { value: new THREE.Matrix4() }; private quad: FullScreenQuad | null = null; private empty = false;
+  /** Draws what `under` needs, seen from above the keyboard: how much light the hands leave the white keys, the black ones, fronts and sides. Worked out there and not by every point of every key. */
+  cast(r: THREE.WebGLRenderer) {
+    const gone = !this.group.visible || !this.uReach.value.some(v => v.w > 0); if (gone && this.empty) return; this.empty = gone; this.uBed.value.copy(this.group.matrixWorld).invert();
+    this.quad ??= new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { uBalls: this.uBalls, uReach: this.uReach, uOut: { value: this.group.matrixWorld } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: `varying vec2 u; uniform mat4 uOut; ${SHADE}
+      float at(float y, vec3 n){ return handShade((uOut*vec4(mix(-${BED.x.toFixed(1)},${BED.x.toFixed(1)},u.x),y,mix(${BED.z0.toFixed(1)},${BED.z1.toFixed(1)},u.y),1.)).xyz,normalize(mat3(uOut)*n)); } void main(){ vec3 up=vec3(0.,1.,0.); gl_FragColor=vec4(at(${LOWER.toFixed(1)},up),at(${UPPER.toFixed(1)},up),at(44.,vec3(0.,0.,1.)),.5*(at(52.,vec3(1.,0.,0.))+at(52.,vec3(-1.,0.,0.)))); }` })); const was = r.getRenderTarget(); r.setRenderTarget(this.bed); this.quad.render(r); r.setRenderTarget(was);
+  }
   /** A place in the hands' own millimetres, in the room. */
   spot(x: number, y: number, z: number): [number, number, number] { const p = this.v.set(x, y, z).applyMatrix4(this.group.matrixWorld); return [p.x, p.y, p.z]; }
-  private shade(s: { uniforms: Record<string, THREE.IUniform>; fragmentShader: string }, warm: string) { s.uniforms.uBalls = this.uBalls; s.uniforms.uReach = this.uReach; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + SHADE).replace('#include <aomap_fragment>', APPLY(warm)); }
+  /** Skin has points enough to work it out at each of them, and not in between. */
+  private shade(s: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }, warm: string) {
+    s.uniforms.uBalls = this.uBalls; s.uniforms.uReach = this.uReach; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying float vHand; ${SHADE}`).replace('#include <project_vertex>', '#include <project_vertex>\nvHand=handShade((modelMatrix*vec4(transformed,1.)).xyz,normalize(mat3(modelMatrix)*objectNormal));');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHand;').replace('#include <aomap_fragment>', APPLY('vHand', warm)); }
 
   /** Asked to make a thing ready to be drawn before it is shown. */ prepare: ((o: THREE.Object3D) => Promise<void>) | null = null;
   private ready() {

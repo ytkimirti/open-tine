@@ -1,5 +1,5 @@
 // Skin from close by. The scan knows the folds, veins and nails; what it is too coarse for is added here: the fine net of lines all skin has, creases over the joints, blood where it runs near the surface, and hair.
-import * as THREE from 'three';
+import * as THREE from 'three'; import { LATTICE, VALUE } from './noise.ts';
 type Bone = { name: string; parent: number; at: number[] };
 const sat = (x: number) => Math.min(1, Math.max(0, x)), soft = (a: number, b: number, x: number) => { const t = sat((x - a) / (b - a)); return t * t * (3 - 2 * t); }, V = THREE.Vector3;
 /** One square of the net is this wide, millimetres. */
@@ -25,7 +25,6 @@ export function mapSkin(p: Float32Array, n: Float32Array, si: ArrayLike<number>,
   }
   return out;
 }
-const N3 = `float sh1(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); } float sn(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(sh1(i),sh1(i+vec3(1,0,0)),f.x),mix(sh1(i+vec3(0,1,0)),sh1(i+vec3(1,1,0)),f.x),f.y),mix(mix(sh1(i+vec3(0,0,1)),sh1(i+vec3(1,0,1)),f.x),mix(sh1(i+vec3(0,1,1)),sh1(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
 /** Light that lands on skin goes in and comes out redder, most where the surface turns away from it. Red has forgotten the pores by then; blue has not gone anywhere. The shine stays on top. */
 const RE = THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;', `vec3 facing=mix(vec3(dot(nonPerturbedN,directLight.direction)),vec3(dot(geometryNormal,directLight.direction)),mix(vec3(.3,.72,.86),vec3(1.),nail)), sink=mix(vec3(.2,.085,.05),vec3(.08),nail); vec3 irradiance=clamp((facing+sink)/(1.+sink),0.,1.); irradiance*=mix(irradiance,vec3(1.),.35)*directLight.color;`).replace('reflectedLight.directSpecular += irradiance *', 'reflectedLight.directSpecular += dotNL * directLight.color *');
 /** The edge of a shadow bleeds red into the skin, and a finger held against the lamp glows through where it is thin. Where skin turns away from the lamp it starts to shade itself a few millimetres late: light has got that far inside. */
@@ -36,21 +35,21 @@ export type SkinLight = { /** Depth of the lamp's view, world units. */ uLampDee
 /** Turns the scan's material into skin. `shade` adds what the hands keep off each other. */
 export function skin(m: THREE.MeshPhysicalMaterial, seen: { value: number }, light: SkinLight, shade: (s: THREE.WebGLProgramParametersWithUniforms) => void) {
   const tile = { value: net() }; Object.assign(m, { clearcoat: 0.16, clearcoatRoughness: 0.36, ior: 1.4, /* the near side: how thick a finger is shows in the lamp's map */ shadowSide: THREE.FrontSide }); const before = m.onBeforeCompile, id = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey() : ''; m.customProgramCacheKey = () => `skin-${id}`;
-  m.onBeforeCompile = (s, r) => { before.call(m, s, r); Object.assign(s.uniforms, { uSeen: seen, uNet: tile, uRelief: m.userData.relief = { value: 0.7 } }, light); shade(s);
+  m.onBeforeCompile = (s, r) => { before.call(m, s, r); Object.assign(s.uniforms, { ...LATTICE, uSeen: seen, uNet: tile, uRelief: m.userData.relief = { value: 0.7 } }, light); shade(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aSkin; varying vec4 vSkin; varying vec3 vRest; varying vec3 vRestN; varying mat3 vTurn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest=position; vRestN=normal; vSkin=aSkin;\nmat3 held=mat3(1.);\n#ifdef USE_SKINNING\nheld=mat3(skinMatrix);\n#endif\nvTurn=normalMatrix*held;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vSkin; varying vec3 vRest; varying vec3 vRestN; varying mat3 vTurn; uniform float uSeen, uLampDeep, uMm, uSkinNear, uRelief; uniform sampler2D uNet; float nail, deepIn; vec3 nonPerturbedN; ${N3}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vSkin; varying vec3 vRest; varying vec3 vRestN; varying mat3 vTurn; uniform float uSeen, uLampDeep, uMm, uSkinNear, uRelief; uniform sampler2D uNet; float nail, deepIn; vec3 nonPerturbedN; ${VALUE}`)
       .replace('#include <lights_physical_pars_fragment>', RE).replace('#include <lights_fragment_begin>', LAMP)
       .replace('#include <map_fragment>', `#include <map_fragment>
         nail=smoothstep(.62,.8,diffuseColor.b/max(diffuseColor.r,.01)); vec3 own=diffuseColor.rgb/vec3(.285,.118,.072); own=mix(vec3(dot(own,vec3(.4,.4,.2))),own,mix(.3,1.,nail)); /* on the palm side the scan is torn at its seams */ float under=smoothstep(.2,-.25,vRestN.y)*(1.-nail); own=mix(own,vec3(1.08,1.,1.),under);
         { vec3 w=pow(abs(normalize(vRestN)),vec3(4.)); w/=w.x+w.y+w.z; vec3 q=vRest/${TILE.toFixed(1)}; deepIn=texture2D(uNet,q.zy).b*w.x+texture2D(uNet,q.xz).b*w.y+texture2D(uNet,q.xy).b*w.z; }
-        float patchy=sn(vRest*.09), mottle=sn(vRest*.31+7.), speck=sn(vRest*.9+3.), blood=clamp(vSkin.z*.85+(patchy-.5)*.5+.12,0.,1.);
+        float patchy=solidNoise(vRest*.09), mottle=solidNoise(vRest*.31+7.), speck=solidNoise(vRest*.9+3.), blood=clamp(vSkin.z*.85+(patchy-.5)*.5+.12,0.,1.);
         vec3 flesh=mix(vec3(.56,.362,.268),vec3(.545,.292,.222),blood)*pow(own,vec3(.55,.62,.6)); flesh*=1.+(mottle-.5)*vec3(.09,.17,.17)+(speck-.5)*vec3(.06,.08,.08)+(patchy-.5)*vec3(-.02,.05,.0); flesh*=mix(vec3(.95,.91,.89),vec3(1.015),smoothstep(.1,.75,deepIn));
-        flesh*=1.-smoothstep(.8,.92,sn(vRest*.47+41.))*vec3(.06,.12,.15);
+        flesh*=1.-smoothstep(.8,.92,solidNoise(vRest*.47+41.))*vec3(.06,.12,.15);
         diffuseColor.rgb=mix(flesh,vec3(.6,.405,.325)*pow(own,vec3(.25,.3,.08))*(.94+.12*mottle),nail); diffuseColor.rgb*=1.-.55*smoothstep(3.,19.,vRest.z); diffuseColor.a=uSeen;`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(clamp(roughnessFactor*1.15+.2*(.55-deepIn)-.06*vSkin.z,.4,.86),.2,nail);')
       .replace('#include <normal_fragment_maps>', `nonPerturbedN=normal;\n#include <normal_fragment_maps>
         { normal=normalize(mix(normal,nonPerturbedN,smoothstep(.2,-.25,vRestN.y)*(1.-nail)*.9)); nonPerturbedN=normalize(mix(nonPerturbedN,normal,.55)); vec3 w=pow(abs(normalize(vRestN)),vec3(4.)); w/=w.x+w.y+w.z; vec3 q=vRest/${TILE.toFixed(1)}; vec2 a=texture2D(uNet,q.zy).rg-.502, b=texture2D(uNet,q.xz).rg-.502, c=texture2D(uNet,q.xy).rg-.502; vec3 g=vec3(0.,a.y,a.x)*w.x+vec3(b.x,0.,b.y)*w.y+vec3(c.x,c.y,0.)*w.z; g*=mix(1.,.6,vSkin.z);
-          float x=vSkin.x+(sn(vRest*.42)-.5)*2.6, e=exp(-x*x/34.)*vSkin.y, slope=cos(x*2.9)*e*.34+cos(x*5.3+sn(vRest*.6)*3.)*e*.24; vec3 along=dFdx(vRest)*dFdx(vSkin.x)+dFdy(vRest)*dFdy(vSkin.x); g+=normalize(along+vec3(0.,0.,1e-6))*slope*(1.-smoothstep(.4,1.1,fwidth(x)*2.9));
+          float x=vSkin.x+(solidNoise(vRest*.42)-.5)*2.6, e=exp(-x*x/34.)*vSkin.y, slope=cos(x*2.9)*e*.34+cos(x*5.3+solidNoise(vRest*.6)*3.)*e*.24; vec3 along=dFdx(vRest)*dFdx(vSkin.x)+dFdy(vRest)*dFdy(vSkin.x); g+=normalize(along+vec3(0.,0.,1e-6))*slope*(1.-smoothstep(.4,1.1,fwidth(x)*2.9));
           normal=normalize(normal-vTurn*g*uMm*uRelief*(1.-nail)); }`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat=mix(material.clearcoat*(.5+deepIn),.85,nail); material.clearcoatRoughness=mix(material.clearcoatRoughness,.13,nail);'); };
 }
