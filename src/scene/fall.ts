@@ -71,7 +71,7 @@ export class Fall {
     const near = new THREE.Box3(), b = new THREE.Box3(), one = new THREE.Box3(); for (const c of this.caps) near.expandByObject(c); near.min.z -= 0.35; near.max.y += 1.2; near.expandByVector(new THREE.Vector3(0.3, 0, 0.1)); this.light.uHigh.value = deep.u.uHollow.value; this.light.uSunk = deep.u.uSunk; const keys = new Set<THREE.Object3D>(this.caps);
     all.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh || Array.isArray(m.material) || !(m.material as THREE.MeshStandardMaterial).isMeshStandardMaterial) return; m.updateWorldMatrix(true, false); if ((m as unknown as THREE.BatchedMesh).isBatchedMesh || (m as THREE.InstancedMesh).isInstancedMesh) { (m as THREE.InstancedMesh).computeBoundingBox(); one.copy((m as THREE.InstancedMesh).boundingBox!); } else { m.geometry.computeBoundingBox(); one.copy(m.geometry.boundingBox!); } if (b.copy(one).applyMatrix4(m.matrixWorld).intersectsBox(near)) lit(m.material as THREE.MeshStandardMaterial, this.light, keys.has(m) || (m as unknown as THREE.BatchedMesh).isBatchedMesh ? deep : null); }); lit(skin, this.light, null, 0.3, 'nail>.02');
   }
-  /** Whether they stay in sight while the song is stopped, to be read. */ stay = true; private was = '';
+  /** Whether they stay in sight while the song is stopped, to be read. */ stay = true; /** 1 in the close views, where the lines of the keys stand back so that they do not look like bars before the hands. */ plain = 0; private was = '';
   /** Returns whether the picture changes. The keys have to be where they are going to be drawn. */
   update(dt: number, day: number, eye: THREE.Vector3) {
     const p = this.of; if (!p) return false; this.read(p);
@@ -83,7 +83,7 @@ export class Fall {
     const near = new Set(this.shown.map(n => n.i)); this.caps.forEach((c, i) => {
       const b = this.black(i), w = this.lands[i].w * (b ? WIDE_BLACK : WIDE); c.updateWorldMatrix(true, false); const x = this.v.copy(this.lands[i].at).applyMatrix4(c.matrixWorld).x, z = this.lines[b ? 1 : 0] + out, f = { x, y: level, z, w, over: 0 }; foot.set(i, f);
       if (this.hands && this.over) for (let k = -2; k <= 2; k++) if (!k || near.has(i)) f.over = Math.max(f.over, (this.over(x + w * k / 2, z, Math.max(d, w / 4)) - level) * ease(0, 0.6, this.hands)); this.guides.put(i, x, level, z, f.over);
-    }); this.guides.show(gain);
+    }); this.guides.show(gain * (1 - 0.75 * this.plain));
     for (const n of this.shown) {
       const f = foot.get(n.i)!;
       const on = n.a <= now, low = yieldTo(Math.max(0, height(n.a, now)), f.over), high = Math.min(TOP, Math.max(low, yieldTo(Math.max(0, height(Math.max(n.b, n.a + SHORT), now) - GAP), f.over))); if (high - low < 0.002) continue;

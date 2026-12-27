@@ -78,7 +78,7 @@ export class Stage {
     // Sharp are the hands, the nearer one a little more, or whatever stands in the middle where there are none.
     const c = this.camera, ahead = new THREE.Vector3(0, 0, -1).transformDirection(c.matrixWorld), v = new THREE.Vector3(), s = this.shot ? SHOTS[this.shot] : undefined, d = h.shown > 0.3 ? ([0, 1] as const).filter(k => s?.hand === undefined || s.hand === k).map(k => { h.palm(k, v); v.y -= 18 * u; v.z -= 34 * u; return v.sub(c.position).dot(ahead); }).filter(x => x > 60 * u).sort((a, b) => a - b) : [], mid = v.copy(this.controls.target).sub(c.position).dot(ahead), want = d.length ? d[0] + ((d[1] ?? d[0]) - d[0]) * 0.2 : mid, f = this.film;
     f.focus += (Math.min(want, mid + 260 * u) - f.focus) * (now ? 1 : Math.min(1, dt * 5)); const open = s?.open ?? 13; f.open += (open - f.open) * (now ? 1 : Math.min(1, dt * 4)); f.near = this.close; f.day = this.lit;
-    this.deep.u.uSun.value = 1 - this.close; h.watch(this.close, this.key.shadow.camera.far - this.key.shadow.camera.near, this.tall, this.plain);
+    this.deep.u.uSun.value = 1 - this.close; h.watch(this.close, this.key.shadow.camera.far - this.key.shadow.camera.near, this.tall, this.plain); this.fall.plain = this.plain;
   }
 
   constructor(readonly canvas: HTMLCanvasElement, readonly piano: Piano) {
