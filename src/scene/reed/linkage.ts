@@ -1,5 +1,6 @@
 // The action as a flat linkage, in the pixels of figure 2 of the Wurlitzer 200 series service manual (0.495 mm each, y down).
 // Every part is drawn at rest. Angles are turns away from there, counterclockwise as drawn, which is also a turn about the scene's x axis.
+import kept from '../../model/linkage.json';
 export type P = [number, number];
 /** What each part turns on. White and black keys balance on their own rows of pins. */
 export const PIVOT = { white: [755, 777.1], black: [793, 779.8], whip: [1189.5, 775], fly: [1117.5, 761], butt: [1156, 630], rail: [1146.5, 577], damper: [1173, 543], rod: [1241, 776.5], grommet: [1241, 542] } as const;
@@ -34,13 +35,19 @@ const flyAt = (whip: number, fly: number) => turned(turned(FLY, PIVOT.fly, fly),
 const toeOf = (whip: number) => least(d => !overlap(flyAt(whip, d), SCREW), 0, 0.4);
 /** And how far the butt's stop does. */
 const held = (whip: number, h: number) => least(d => !overlap(flyAt(whip, d), stopAt(h)), 0, 0.4);
-const N = 48, WHIP = new Float64Array(N + 1), TOE = new Float64Array(N + 1), PUSH = new Float64Array(N + 1), CAUGHT = new Float64Array(N + 1), WEDGE = new Float64Array(N + 1);
-for (let n = 0; n <= N; n++) { const w = WHIP[n] = whipOf(n / N), d = TOE[n] = toeOf(w); let h = 1.02; while (h > 0 && !overlap(flyAt(w, Math.max(d, held(w, h - 0.004))), buttAt(h - 0.004))) h -= 0.004; PUSH[n] = Math.max(0, h); }
-const read = (t: Float64Array, press: number) => { const k = Math.min(1, Math.max(0, press)) * N, i = Math.min(N - 1, Math.floor(k)); return t[i] + (t[i + 1] - t[i]) * (k - i); };
+const N = 48;
+/** What the shapes above do to each other over a key's whole way down. It takes a while, so tools/reeds.ts keeps the answer in linkage.json. */
+export function solve() {
+  const WHIP = new Float64Array(N + 1), TOE = new Float64Array(N + 1), PUSH = new Float64Array(N + 1), CAUGHT = new Float64Array(N + 1), WEDGE = new Float64Array(N + 1);
+  for (let n = 0; n <= N; n++) { const w = WHIP[n] = whipOf(n / N), d = TOE[n] = toeOf(w); let h = 1.02; while (h > 0 && !overlap(flyAt(w, Math.max(d, held(w, h - 0.004))), buttAt(h - 0.004))) h -= 0.004; PUSH[n] = Math.max(0, h); }
+  // Once caught, the hammer follows the whip down with the fly in the hollow, until the fly slips back under.
+  { let d = TOE[N], h = PUSH[N]; for (let n = N; n >= 0; n--) { for (let go = true; go && h > 0;) { go = false; for (const e of [0, -0.006, 0.006, -0.012, 0.012, 0.02, -0.02]) { const q = Math.max(TOE[n], Math.min(0.3, d + e)); if (!overlap(flyAt(WHIP[n], q), buttAt(h - 0.004)) && !overlap(flyAt(WHIP[n], q), stopAt(h - 0.004))) { d = q; h -= 0.004; go = true; break; } } } CAUGHT[n] = Math.min(PUSH[n], Math.max(0, h)); if (h >= PUSH[n]) d = Math.max(TOE[n], held(WHIP[n], h)); WEDGE[n] = d; } }
+  return { WHIP, TOE, PUSH, CAUGHT, WEDGE };
+}
+const { WHIP, TOE, PUSH, CAUGHT, WEDGE } = kept;
+const read = (t: readonly number[], press: number) => { const k = Math.min(1, Math.max(0, press)) * N, i = Math.min(N - 1, Math.floor(k)); return t[i] + (t[i + 1] - t[i]) * (k - i); };
 /** The press at which the fly slips out from under the butt. */
 export const LETOFF = (() => { let n = 1; while (n < N && PUSH[n + 1] > PUSH[n] - 0.02) n++; return n / N; })();
-/** Once caught, the hammer follows the whip down with the fly in the hollow, until the fly slips back under. */
-{ let d = TOE[N], h = PUSH[N]; for (let n = N; n >= 0; n--) { for (let go = true; go && h > 0;) { go = false; for (const e of [0, -0.006, 0.006, -0.012, 0.012, 0.02, -0.02]) { const q = Math.max(TOE[n], Math.min(0.3, d + e)); if (!overlap(flyAt(WHIP[n], q), buttAt(h - 0.004)) && !overlap(flyAt(WHIP[n], q), stopAt(h - 0.004))) { d = q; h -= 0.004; go = true; break; } } } CAUGHT[n] = Math.min(PUSH[n], Math.max(0, h)); if (h >= PUSH[n]) d = Math.max(TOE[n], held(WHIP[n], h)); WEDGE[n] = d; } }
 export type Turns = { white: number; black: number; whip: number; fly: number; butt: number; damper: number; rail: number };
 /** Lowest the hammer can be: carried by the fly, or resting on it after a blow. */
 export const floor = (press: number, caught: boolean) => read(caught || press > LETOFF ? CAUGHT : PUSH, press);

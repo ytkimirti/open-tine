@@ -1,5 +1,5 @@
 // Assembles the instrument and poses every moving part from the playing state.
-import * as THREE from 'three';
+import * as THREE from 'three'; import { whole } from './slices.ts';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { tines, KEYS, LOW, zoneOf, setting } from '../audio/engine.ts';
 import { ZONES } from '../palette.ts';
@@ -39,7 +39,7 @@ function sparkle(base: number, glint: number) {
   return m;
 }
 
-export function build() {
+export function* building() {
   const all = new THREE.Group();
   const grp = () => { const g = new THREE.Group(); all.add(g); return g; };
   const caseG = grp(), legsG = grp(), keysG = grp(), hammersG = grp(), dampersG = grp(), harpG = grp(), coverG = grp(), nameG = grp(), slabG = grp();
@@ -60,6 +60,7 @@ export function build() {
     leather: new S({ color: 0xc9a877, roughness: 0.9 }), dark: new S({ color: 0x241f20, roughness: 0.6 }),
     smoke: new THREE.MeshPhysicalMaterial({ color: 0x2a2326, transparent: true, opacity: 0.3, roughness: 0.05, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, side: THREE.FrontSide, depthWrite: false }),
   };
+  yield;
   const add = (g: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, shadow = true) => { const o = new THREE.Mesh(geo, m); o.castShadow = shadow; o.receiveShadow = true; g.add(o); return o; };
   const inst = (g: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, n = KEYS, shadow = true) => { const o = new THREE.InstancedMesh(geo, m, n); o.castShadow = shadow; o.receiveShadow = true; o.frustumCulled = false; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.add(o); return o; };
 
@@ -70,6 +71,7 @@ export function build() {
     add(caseG, G.prof(G.cheek, 0.46, { bevel: 0.015, round: 6 }).translate(s * (HALF - 0.44), 0, 0), mat.black);
     add(caseG, G.prof([[520, 240], [600, 176], [1286, 108], [1286, 446], [520, 446]], 0.02).translate(s * (HALF - 0.2), 0, 0), mat.ply, false);
   }
+  yield;
   const wide = 2 * HALF - 0.36;
   add(caseG, G.prof(G.frontRail, wide, { round: 6 }), mat.tolex);
   add(caseG, G.prof([[60, 447], [1330, 447], [1330, 475], [60, 475]], wide), mat.tolex); add(caseG, G.prof([[1289, 92], [1330, 92], [1330, 470], [1289, 470]], wide), mat.tolex);
@@ -77,6 +79,7 @@ export function build() {
   const corner = new RoundedBoxGeometry(0.36, 0.36, 0.36, 3, 0.05);
   for (const s of [-1, 1]) for (const [x, y] of [[88, 446], [1300, 446], [1300, 122]]) add(caseG, corner.clone().translate(s * (HALF - 0.165), Y(y), Z(x)), mat.chrome);
   for (const s of [-1, 1]) { add(caseG, G.box(0.05, 0.3, 0.5, s * (HALF + 0.012), Y(300), Z(1010)), mat.chrome); add(caseG, G.box(0.07, 0.12, 0.24, s * (HALF + 0.03), Y(292), Z(1010)), mat.steel); }
+  yield;
 
   // Legs, cross braces, sustain pedal.
   const tube = (g: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3, r: number, m: THREE.Material) => { const o = add(g, G.rod(r, a.distanceTo(b), 18), m); o.position.copy(a).add(b).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); return o; };
@@ -90,34 +93,44 @@ export function build() {
   add(pedal, new RoundedBoxGeometry(0.95, 0.1, 2.1, 3, 0.04).translate(0, 0.05, 0), mat.black); add(pedal, new RoundedBoxGeometry(0.5, 0.36, 0.32, 3, 0.05).translate(0, 0.22, -0.5), mat.chrome);
   const treadle = new THREE.Group(); treadle.position.set(0, 0.3, -0.5); pedal.add(treadle); add(treadle, new RoundedBoxGeometry(0.42, 0.055, 1.35, 3, 0.025).translate(0, 0, 0.6), mat.chrome);
   const trap = tube(legsG, V(0.9, FLOOR + 0.35, 0.72), V(0.9, 0.02, Z(1237)), 0.035, mat.chrome);
+  yield;
 
   // Keys.
   const caps = Array.from({ length: KEYS }, (_, i) => { const m = (G.isBlack(i) ? mat.ebony : mat.ivory).clone(); m.emissive = zoneColor[zoneOf(i + LOW)].clone(); m.emissiveIntensity = 0; const o = add(keysG, G.keyTop(i), m); o.position.set(slot(i), Y(PIVOT.key[1]), Z(PIVOT.key[0])); o.userData.key = i; return o; });
+  yield;
   const box = caps.reduce((b, c) => b.expandByObject(c), new THREE.Box3()), deep = hollow({ x0: box.min.x - 0.3, x1: box.max.x + 0.3, z0: box.min.z - 0.4, z1: box.max.z + 0.3 }); for (const c of caps) sunk(c.material as THREE.MeshStandardMaterial, deep);
+  yield;
   const st = G.pedestal(), pedestal = inst(keysG, st.block, mat.wood), pedFelt = inst(keysG, st.felt, mat.greenFelt);
+  yield;
   const bodies = Array.from({ length: KEYS }, (_, i) => G.keyBody(i)), stick = new THREE.BatchedMesh(KEYS, bodies.reduce((n, g) => n + g.attributes.position.count, 0), 1, mat.wood.clone());
   for (const g of bodies) stick.addInstance(stick.addGeometry(g)); Object.assign(stick, { castShadow: true, receiveShadow: true, frustumCulled: false, perObjectFrustumCulled: false, sortObjects: false }); keysG.add(stick);
+  yield;
   const bed = (g: THREE.Object3D, w: number) => [add(g, G.prof(G.bed, w), mat.wood), add(g, G.prof([[552, 391], [580, 392], [580, 399.5], [552, 398.8]], w), mat.felt), add(g, G.prof([[944, 414], [990, 414], [990, 420], [944, 420]], w), mat.felt)];
   const beds = bed(keysG, 10.12);
   const guide = inst(keysG, G.rod(G.PIN, 0.2, 10), mat.steel), punch = inst(keysG, G.rod(0.045, 0.019, 12), mat.felt), balance = inst(keysG, G.rod(G.PIN, 0.4, 10).translate(0, Y(366), Z(565)), mat.steel);
 
+  yield;
   // Hammers, flanges, action rail.
   const hammer = inst(hammersG, G.hammer(), mat.plastic), tipM = inst(hammersG, G.hammerTip(), mat.rubber), flange = inst(hammersG, G.flange(), mat.dark);
   const rails = [add(hammersG, G.prof(G.actionRail, 10.3, { holes: G.actionHoles }), mat.alu)];
   const supports = [-1, 1].map(s => add(hammersG, G.support(s * 5.17, s), mat.aluLong));
+  yield;
 
   // Dampers, bridle straps, release bar.
   const arm = inst(dampersG, G.damperArm(), mat.aluSoft), felt = inst(dampersG, G.damperFelt(), mat.grey), strap = inst(dampersG, G.box(0.05, 1, 0.006), mat.leather);
   const bar = new THREE.Group(); dampersG.add(bar); rails.push(add(bar, G.prof(G.releaseBar, 10.3, { holes: G.releaseHole }), mat.alu), add(bar, G.prof(G.releaseFelt, 10.2), mat.greenFelt), add(dampersG, G.prof(G.damperBand, 10.1), mat.aluSoft), add(dampersG, G.rod(G.ROD[2] * K, 10.4, 16).rotateZ(Math.PI / 2).translate(0, Y(G.ROD[1]), Z(G.ROD[0])), mat.steel));
+  yield;
 
   // Harp: rails, tone bars, tines, pickups.
   const rootAt = G.smooth(root), tipAt = G.smooth(tip), reach = Array.from({ length: KEYS }, (_, i) => setting(i).gap * 10);
   const wing = 5.25;
   rails.push(add(harpG, G.sweep(rootAt, -wing, wing, -124, -30, G.RAIL_TOP, 165), mat.maple), add(harpG, G.sweep(x => tipAt(x) + 78, -wing, wing, 0, 92, Math.max(...tines.map((_, i) => shelf(i))), 165), mat.maple));
   for (const s of [-1, 1]) rails.push(add(harpG, G.prof([[s < 0 ? 536 : 660, 159], [s < 0 ? 1178 : 1030, 159], [s < 0 ? 1178 : 1030, 164.9], [s < 0 ? 536 : 660, 164.9]], 0.34).translate(s * (wing - 0.05), 0, 0), mat.alu));
+  yield;
   // Shapes from the beam model, one row per key and one point per column. Four modes live mostly in the wire, three mostly in the bar, and all of them bend both.
   const table = (f: (i: number, k: number) => number[]) => { const d = new Uint16Array(17 * KEYS * 4); for (let i = 0; i < KEYS; i++) for (let k = 0; k < 17; k++) f(i, k).forEach((v, c) => { d[(i * 17 + k) * 4 + c] = THREE.DataUtils.toHalfFloat(v); }); const t = new THREE.DataTexture(d, 17, KEYS, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return { value: t }; };
   const wireA = table((i, k) => tines[i].shape.slice(0, 4).map(s => s[k])), wireB = table((i, k) => tines[i].shape.slice(5).map(s => s[k])), barA = table((i, k) => tines[i].bar.slice(0, 4).map(s => s[k])), barB = table((i, k) => tines[i].bar.slice(5).map(s => s[k]));
+  yield;
   const moveA = { value: new Float32Array(KEYS * 4) }, moveB = { value: new Float32Array(KEYS * 4) };
   const metal = (moveA: { value: Float32Array }, moveB: { value: Float32Array }, m = new S({ metalness: 1, roughness: 0.3, envMapIntensity: 1.35 })) => { m.customProgramCacheKey = () => 'bar'; m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uMoveA: moveA, uMoveB: moveB, uBarA: barA, uBarB: barB, uZone: { value: zoneColor }, uMetal: { value: [0xe0b155, 0xb9bcc2, 0x141214, 0xe6e8ec].map(c => new THREE.Color(c)) } });
@@ -136,9 +149,11 @@ export function build() {
     const out = G.merge(all); out.setAttribute('aKey', new THREE.Float32BufferAttribute(id, 4)); return out;
   };
   const bars = add(harpG, barFor(Array.from({ length: KEYS }, (_, i) => i)), barMat);
+  yield;
   const springs = inst(harpG, G.mountCoil(), mat.steel, KEYS * 2, false);
   const spring = inst(harpG, G.tuneCoil(), mat.steel, KEYS, false);
   const pu = G.pickup(), pole = inst(harpG, pu.pole, mat.steel), bobbin = inst(harpG, pu.bobbin, mat.plastic), winding = inst(harpG, pu.winding, mat.copper), stem = inst(harpG, pu.arm, mat.steel);
+  yield;
 
   // Tines. Each is a strip turned to the camera that works out, for every pixel, what share of the frame the
   // round wire spent there. A slow swing draws a sharp steel wire, a fast one the blur a camera would record.
@@ -149,6 +164,7 @@ export function build() {
     vec4 shapeAt(float s){ return texture2D(uShape, vec2((s*16.+.5)/17., (aExtra.z+.5)/${KEYS}.)); } float rockAt(float s){ return dot(aRock, texture2D(uRock, vec2((s*16.+.5)/17., (aExtra.z+.5)/${KEYS}.)).xyz); }`;
   const dress = (g: THREE.BufferGeometry) => { for (const [k, a] of [['aSwing', swing], ['aOver', over], ['aExtra', extra], ['aHue', hue], ['aRock', rock]] as const) g.setAttribute(k, a); return g; };
   const strip = dress(new THREE.PlaneGeometry(2, 1, 1, 32).rotateX(-Math.PI / 2).translate(0, 0, -0.5));
+  yield;
   const tineMat = new S({ color: 0xf2f3f5, roughness: 0.24, metalness: 1, envMapIntensity: 2.4, emissive: 0x26282e, transparent: true, depthWrite: false, side: D });
   tineMat.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uShape: wireA, uRock: wireB, uPx: pixel });
@@ -167,6 +183,7 @@ export function build() {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vHue*vGlow*(.1+1.1*vS*vS);');
   };
   const tine = inst(harpG, strip, tineMat, KEYS, false); tine.renderOrder = 4;
+  yield;
   // The space each tine is sweeping, as a faint glow.
   const fanMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: D, uniforms: { uGain: { value: 1 }, uShape: wireA, uRock: wireB },
@@ -180,17 +197,20 @@ export function build() {
   // How far each mode moves the tuning spring and the two mounts, per metre at the tip.
   const read = (q: number[], u: number) => { const x = u * 16, k = Math.min(15, Math.max(0, Math.floor(x))); return q[k] + (q[k + 1] - q[k]) * (x - k); }, at = new Float32Array(8);
   const atSpring = tines.map(t => t.shape.map(q => read(q, t.spring / t.L))), atMount = tines.map((t, i) => G.MOUNTS.map(m => t.bar.map(q => read(q, (118 + m) / (G.barEnd(i) - G.barStart(i))))));
+  yield;
 
   // Cover and name rail.
   const outer: [number, number][] = [[500, 236], [506, 140], [548, 40], [622, 20], [1010, 16], [1338, 70], [1338, 91], [1330, 91], [1330, 77], [1008, 24], [624, 28], [556, 46], [514, 142], [508, 236]];
   const lidGeo = G.merge([G.prof(outer, 2 * HALF - 0.02, { round: 26 }), ...[-1, 1].map(s => G.prof([[500, 236], [506, 140], [548, 40], [622, 20], [1010, 16], [1338, 70], [1338, 91], [1290, 91], [560, 175], [506, 236]], 0.03, { round: 26 }).translate(s * (HALF - 0.025), 0, 0))]);
   const lid = add(coverG, lidGeo, mat.smoke, false); lid.renderOrder = 6;
+  yield;
   const badge = (w: number, h: number, draw: (x: CanvasRenderingContext2D, W: number, H: number) => void) => { const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w); draw(c.getContext('2d')!, c.width, c.height); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new S({ map: t, transparent: true, roughness: 0.25, metalness: 0.75, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.16, polygonOffset: true, polygonOffsetFactor: -2 })); };
   const logo = badge(3, 0.42, (x, W, H) => { x.fillStyle = '#f2ede2'; x.font = `${H * 0.82}px Caprasimo`; x.textBaseline = 'middle'; x.fillText('Open Tine', 8, H * 0.53); const w = x.measureText('Open Tine').width; ZONES.forEach((c, i) => { x.fillStyle = c; x.fillRect(w + 40, H * (0.2 + i * 0.125), W - w - 48, H * 0.085); }); });
   logo.position.set(-HALF + 1.95, Y(91), Z(526) + 0.012); logo.rotation.x = -Math.atan2(42, 100); logo.renderOrder = 7; coverG.add(logo);
   add(nameG, G.prof(G.nameRail, 10.24, { bevel: 0.01, round: 3 }), mat.black); add(nameG, G.prof(G.nameFelt, 10.2), mat.felt); add(nameG, G.box(10.24, 0.014, 0.014, 0, Y(240), Z(480)), mat.chrome);
   const knobAt = (x: number) => { const g = new THREE.Group(); g.position.set(x, Y(270), Z(478)); g.rotation.x = Math.PI / 2 - 0.13; add(g, G.rod(0.115, 0.13, 28, 0.125).translate(0, 0.07, 0), mat.black); add(g, G.rod(0.085, 0.014, 28).translate(0, 0.14, 0), mat.chrome); add(g, G.box(0.012, 0.012, 0.08, 0, 0.15, -0.045), mat.ivory); nameG.add(g); return g; };
   const knobs = [knobAt(-4.6), knobAt(-4.05)]; const jack = add(nameG, G.rod(0.06, 0.03, 16).rotateX(Math.PI / 2), mat.chrome); jack.position.set(-3.6, Y(270), Z(476));
+  yield;
 
   // The single key, with a slice of what carries it. Parts that differ from key to key are made the first time that key is taken out.
   const FINISH = { ply: mat.ply, frame: mat.frame, beech: mat.beech, button: mat.button, maple: mat.maple, keyWood: mat.wood, alu: mat.alu, aluLong: mat.aluLong, sheet: mat.aluSoft, steel: mat.steel, dark: mat.dark, felt: mat.felt, greenFelt: mat.greenFelt, card: mat.card, ivory: mat.ivory, ebony: mat.ebony, nylon: mat.nylon };
@@ -200,6 +220,7 @@ export function build() {
   // The table it stands on: lit where the light falls and lost in the backdrop further out.
   const pool = document.createElement('canvas'); { pool.width = pool.height = 256; const x = pool.getContext('2d')!, g = x.createRadialGradient(128, 128, 0, 128, 128, 128); for (let k = 0; k <= 10; k++) { const v = Math.round(255 * Math.pow(Math.cos(k / 10 * Math.PI / 2), 2)); g.addColorStop(k / 10, `rgb(${v},${v},${v})`); } x.fillStyle = g; x.fillRect(0, 0, 256, 256); }
   const cloth = new S({ color: 0x3a2a2c, roughness: 0.95, alphaMap: new THREE.CanvasTexture(pool), transparent: true, depthWrite: false, envMapIntensity: 0.35 }), ground = add(slabG, new THREE.PlaneGeometry(17, 13).rotateX(-Math.PI / 2).translate(0, Y(475) - 0.002, Z(690)), cloth, false); ground.renderOrder = -1;
+  yield;
 
   const o = new THREE.Object3D(), m4 = new THREE.Matrix4(), q = new THREE.Vector3(), zero = new THREE.Matrix4().makeScale(0, 0, 0), col = new THREE.Color();
   const put = (mesh: THREE.InstancedMesh, i: number, x: number, y: number, z: number, rx = 0, sx = 1, sy = 1, sz = 1) => { if (solo >= 0 && i % KEYS !== solo) { if (!lone.has(mesh)) mesh.setMatrixAt(i, zero); return; } o.position.set(x, y, z); o.rotation.set(rx, 0, 0); o.scale.set(sx, sy, sz); o.updateMatrix(); mesh.setMatrixAt(spot(mesh, i), o.matrix); };
@@ -276,4 +297,5 @@ export function build() {
   fixed(); layout(0, 0, 0);
   return { all, caps, cloth, deep, pose, layout, setSolo, finish, groups, knobs, fanMat, pixel, pickups: [pole, bobbin, winding, stem], floor: FLOOR, height: undefined as ((i: number) => number) | undefined, get solo() { return solo; } };
 }
+export const build = () => whole(building());
 export type Piano = ReturnType<typeof build>;

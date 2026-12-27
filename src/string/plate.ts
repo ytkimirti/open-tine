@@ -1,9 +1,9 @@
 // The iron plate of a Steinway Model D with everything bolted, pinned and woven to it, and the two bridges. Every line here was read off
 // a photograph taken from straight above. Millimetres, as in parts.ts.
-import * as THREE from 'three'; import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as THREE from 'three'; import { whole } from '../scene/slices.ts'; import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BASS, KEYS } from './engine.ts';
 import { K, SPACE, X, Y, Z, aliquot, bar, count, curve, far, hitch, inset, merge, near, onLine, plan, rod, tuner, turned, type P } from './parts.ts';
-import type { Finish } from './solo.ts'; import { lyre, word } from './letters.ts';
+import type { Finish } from './solo.ts'; import { cast, lyre, word } from './letters.ts';
 
 export type Piece = { name: string; finish: Finish; geo: THREE.BufferGeometry };
 type Spine = readonly (readonly [x: number, z: number, top: number, low: number, wide?: number])[];
@@ -55,38 +55,60 @@ const STRUTS: [Spine, number][] = [
   [[[-86, 26, 284, 236], [-86, 62, 274, 226], [-86, 92, 246, 196], [-86, 112, 216, 194], [-86, 128, 203, 194, 14]], 10],
 ];
 
-export function plate(): Piece[] {
+export const plate = () => whole(plates());
+export function* plates(): Generator<void, Piece[]> {
   const out: Piece[] = [], add = (name: string, finish: Finish, ...geo: THREE.BufferGeometry[]) => { out.push({ name, finish, geo: merge(geo) }); }, all = Array.from({ length: KEYS }, (_, i) => i), each = <T>(a: number, b: number, f: (i: number, k: number) => T) => all.slice(a, b).flatMap(i => Array.from({ length: count(i) }, (_, k) => f(i, k)));
   // The flat of the plate: the part under the pins, the tail with its oval window, the big field with the holes, and the ledge all round that is screwed to the rim.
   add('Web', 'gold', plan([[-690, 303], [-676, 118], [-660, 118], [-647, 140], [-615, 156], [-558, 153], [-474, 138], [-411, 117], [-374, 101], [-345, 95], [-293, 119], [-264, 132], [-212, 124], [-165, 106], [-112, 85], [-90, 76], [-80, 47], [-7, 34], [71, 26], [163, 16], [176, 43], [433, 27], [446, 41], [712, 38], [714, 303]], WEB - 11, WEB, { bevel: 2 }));
+  yield;
   add('Field', 'gold', plan([...TREBLE_EDGE, ...LEDGE.slice(0, -1).reverse(), [-40, -1217], [-61, -1155], [-95, -1056], [-117, -957], ...SILL(35, 52), [178, -376], ...SILL(53, 70), [446, -170], ...SILL(71, 87), [712, -90]], FLAT - 18, FLAT, { bevel: 5, holes: HOLES.slice(0, 5).map(([x, z, r]) => around(x, z, r + 12)) }));
+  yield;
   add('Tail', 'gold', plan([...LEDGE, ...TAIL_EDGE.slice(1), ...WAIST.slice(1), [-480, -1650], [-447, -1632], [-410, -1592], [-400, -1590], [-389, -1640], [-359, -1783], ...MOUTH], TAIL_FLAT - 12, TAIL_FLAT, { bevel: 3, holes: [OPENING.slice(1), ...HOLES.slice(5).map(([x, z, r]) => around(x, z, r + 12))] }));
+  yield;
   add('Apron', 'gold', apron([...TREBLE_EDGE.filter((_, i) => i % 2 === 0)], FLAT), apron(TAIL_EDGE.filter((_, i) => i % 2 === 0), TAIL_FLAT, true), strut([[142, -1418, 226, 180], [170, -1432, 214, 180], [212, -1447, 200, 180]], 12, true, SOFT));
+  yield;
   add('Holes', 'gold', ...HOLES.map(([x, z, r, R], i) => at(collar(r, R), x, i < 5 ? FLAT : TAIL_FLAT, z)));
+  yield;
   add('Struts', 'gold', strut(BAR, 19), ...STRUTS.map(([s, w]) => strut(s, w)));
+  yield;
   add('Ribs', 'gold', strut(STEP.filter((_, i) => i % 4 === 0 || i === STEP.length - 1).map(([x, z]) => [x, z, 233, 222] as const), 9, true, SOFT), strut(OPENING.filter((_, i) => i % 4 === 0).map(([x, z]) => [x, z, 229, 214] as const), 7, true, SOFT));
+  yield;
   // The panel with the model letter rises from the pins to the crossing of the struts.
   add('Panel', 'gold', wedge([[-395, 300], [-290, 300], [-314, 74], [-352, 78]], [204, 204, 284, 284], 190), strut([[-353, 78, 287, 192], [-370, 190, 250, 192], [-396, 294, 211, 192]], 8), strut([[-314, 74, 287, 192], [-302, 190, 250, 192], [-289, 294, 211, 192]], 8));
+  yield;
   add('Hitch rail', 'gold', plan([...all.slice(22, 35).map(i => [hitch(i, 0)[0] - 7, hitch(i, 1)[2] + 34] as P), ...all.slice(22, 35).reverse().map(i => [hitch(i, 2)[0] + 8, hitch(i, 1)[2] - 12] as P)], 184, 197, { bevel: 1.5 }), plan([[-530, -1925], [-425, -1925], [-425, -1985], [-530, -1985]], 184, 197, { bevel: 1.5 }));
+  yield;
   add('Brace', 'gold', strut([[-318, 62, 294, 286, 19], [-300, 42, 294, 286, 18], [-284, 25, 301, 286, 15], [-262, 1, 303, 285, 14], [-80, -205, 297, 279, 14], [118, -430, 284, 266, 14], [136, -451, 262, 246, 15], [148, -465, 250, 241, 18], [166, -486, 249, 241, 19]], 15, false, FLATTOP), at(rod(13, 60, 16), 160, 215, -481), at(rod(17, 6, 20), 149, 203, -515), at(rod(17, 6, 20), -69, 203, -1008), at(rod(22, 44, 20), -473, 264, -1219), at(rod(18, 8, 20), -311, 284, 54));
-  for (const [s, x, z, h, o] of [['D', -342, 279, 9, 0], ['451176', -342, 257, 9.5, 0]] as const) add(`${s} on the panel`, 'black', word(s, h, 1.4, o, 0, true).rotateX(Math.atan(80 / 224)).translate(X(x), Y(204 + 80 * (300 - z) / 224 + 0.4), Z(z)));
+  yield;
+  // The model letter stands up from the slope; the piano's number is printed below it, towards the player.
+  const slope = Math.atan(80 / 226), onPanel = (g: THREE.BufferGeometry, x: number, along: number) => g.rotateX(slope - Math.PI / 2).translate(X(x), Y(204 + along * Math.sin(slope)), Z(300 - along * Math.cos(slope)));
+  add('Model letter on the panel', 'black', onPanel(cast('D', 23, 0, 1.8, 0.055), -335, 87)); add('Number on the panel', 'black', onPanel(cast('451176', 11.5, 0.13, 0.25, 0.01, 0), -341, 30));
   const arch = Array.from({ length: 13 }, (_, k): P => { const a = (-35 + k * 70 / 12) * Math.PI / 180; return [2 + 78 * Math.sin(a) * 1.0, -1062 - 78 * Math.cos(a) + 0]; }).map(([x, z]): P => [x - 8, z + 4]); arch.push([28, -1092]);
   // The crest in the treble, the smaller one half way, and the name on the back of the bar.
   const lean = 0.49, on = (u: number, v: number) => [578 + u * Math.cos(lean) - v * Math.sin(lean), -262 + u * Math.sin(lean) + v * Math.cos(lean)] as const, dome = Array.from({ length: 25 }, (_, k) => { const a = (-54 + k * 4.5) * Math.PI / 180; return [...on(121 * Math.sin(a), 93 - 121 * Math.cos(a)), 202.6, 196] as const; });
   add('Crest', 'gold', strut(dome, 3.6, true, SOFT), strut([dome[0], [...on(0, 26), 202.6, 196], dome[24]], 3.6, true, SOFT), strut([...arch.map(([x, z]) => [x, z, 202.6, 197] as const), [-38, -1092, 202.6, 197], [arch[0][0], arch[0][1], 202.6, 197]], 3, false, SOFT));
-  const crest = (g: THREE.BufferGeometry, v: number) => g.translate(0, 0, v * K).rotateY(-lean).translate(X(578), Y(FLAT + 0.4), Z(-262)); add('Name on the plate', 'black', crest(word('STEINWAY & SONS', 11.5, 2.1, 0, 109, true), 10.6), crest(word('NEW YORK', 11.5, 2.1, 0, 0, true), 13), ...(['REGISTERED', 'U S PAT OFF'] as const).map((s, k) => word(s, 7, 0.8).translate(X(-6), Y(FLAT + 0.4), Z(-1108 + k * 10))), lyre(30, 1).translate(X(-6), Y(FLAT + 0.4), Z(-1114)), word('STEINWAY', 26, 2.4).rotateX(-Math.PI / 2).rotateY(Math.PI + 0.12).translate(X(-28), Y(254), Z(11)));
+  yield;
+  const crest = (g: THREE.BufferGeometry, v: number) => g.translate(0, 0, v * K).rotateY(-lean).translate(X(578), Y(FLAT + 0.4), Z(-262)); add('Name on the plate', 'black', crest(word('STEINWAY & SONS', 11.5, 2.1, 0, 109, true), 10.6), crest(word('NEW YORK', 11.5, 2.1, 0, 0, true), 13), ...(['REGISTERED', 'U S PAT OFF'] as const).map((s, k) => word(s, 7, 0.8).translate(X(-6), Y(FLAT + 0.4), Z(-1108 + k * 10))), lyre(30, 1).translate(X(-6), Y(FLAT + 0.4), Z(-1114)), cast('STEINWAY', 30, 0.2, 5, 0.06).rotateY(Math.PI + 0.16).translate(X(-51 - 7.5 * Math.sin(0.16)), Y(253), Z(22.3 - 7.5 * Math.cos(0.16))));
   // Screws, bolts and nuts.
   add('Bolts', 'steel', ...[[-608, 246], [-517, 288], [-159, 278], [-90, 281], [-53, 137], [-42, 247], [3, 133], [39, 123], [47, 243], [6, 273], [78, 273], [127, 245], [207, 243], [267, 216], [340, 211], [405, 225], [475, 215], [564, 196], [640, 186]].map(([x, z]) => at(rod(8, 4, 16, 7), x, WEB + 1.4, z)), ...[[-668, 295], [-408, 296], [-302, 296], [160, 295], [440, 295], [687, 291]].map(([x, z]) => nut(x, WEB, z, 8)), ...[[665, -335], [488, -461], [342, -620], [256, -807], [214, -1023], [188, -1233], [160, -1447], [136, -1630], [116, -1811], [40, -1971], [-132, -2037], [-319, -2049], [-500, -2037], [-660, -1968]].map(([x, z]) => nut(x, z < -1430 ? TAIL_FLAT - 6 : FLAT - 6, z, 9)), nut(149, 206, -515, 9), nut(-69, 206, -1008, 9), nut(-473, 286, -1219, 10), at(rod(6, 5, 12), -311, 295, 54), at(rod(6, 5, 12), 162, 252, -481));
+  yield;
   add('Screw slots', 'black', ...[[-608, 246], [-517, 288], [-159, 278], [-90, 281], [-42, 247], [47, 243], [6, 273], [78, 273], [127, 245], [207, 243], [267, 216], [340, 211], [405, 225], [475, 215], [564, 196], [640, 186]].map(([x, z], n) => at(new THREE.BoxGeometry(13 * K, 0.4 * K, 1.8 * K).rotateY(n * 1.9), x, WEB + 3.4, z)));
+  yield;
   // Agraffes hold the front ends of the first 53 notes; the rest pass under the bar.
   add('Agraffes', 'brass', ...all.slice(0, 53).flatMap(i => { const [x, y, z] = near(i), a = turned(i), w = count(i) * SPACE + 2.4; return [at(rod(5.6, 8, 12), x, WEB + 4, z), at(new THREE.BoxGeometry(w * K, 9 * K, 4.6 * K).rotateY(-a), x, y + 0.6, z)]; }));
+  yield;
   // Red cloth under the strings in front, with steps in the last two sections and a little rail behind each step.
   const strip = (top: P[], low: P[]) => plan([...top, ...low.reverse()], WEB - 1, 204.5, { bevel: 1 }), saw: [number, number, number, number, number, number][] = [[181, 81, 265, 54, 17, 29], [265, 64, 348, 46, 19, 21], [346, 70, 430, 51, 19, 19], [446, 65, 531, 43, 16, 22], [528, 57, 611, 39, 18, 23], [608, 54, 705, 42, 19, 19]];
   add('Front cloth', 'red', strip([[-676, 210], [-558, 210], [-479, 199], [-411, 173], [-380, 150]], [[-680, 242], [-532, 240], [-453, 219], [-388, 183]]), strip(line([[-291, 216], [-243, 188], [-191, 151], [-138, 125], [-91, 104], [-60, 83], [19, 62], [108, 50], [165, 48]]), line([[-289, 249], [-243, 224], [-191, 193], [-138, 162], [-91, 136], [19, 109], [108, 96], [163, 91]])), ...saw.map(([a, b, c, d, e, f]) => strip([[a, b], [c, d]], [[a, b + e], [c, d + f]])));
+  yield;
   add('Front bars', 'gold', ...saw.map(([a, b, c, d]) => strut([[a, b - 4, 210.2, 194], [c, d - 4, 210.2, 194]], 7, false, SOFT)), strut([[-662, 220 - 14, 203, 194], [-558, 204, 203, 194], [-479, 193, 203, 194], [-411, 168, 203, 194], [-382, 146, 203, 194]], 12, true, SOFT));
+  yield;
   add('Tuning pins', 'pin', ...each(0, KEYS, (i, k) => { const [x, z] = tuner(i, k); return merge([at(rod(3.5, 36, 9), x, 211, z), at(rod(2.7, 12, 4, 2.2), x, 233, z)]); }));
+  yield;
   add('Coils', 'steel', ...each(0, KEYS, (i, k) => { const [x, z] = tuner(i, k); return at(rod(4.7, 4.6, 9), x, 209, z); }));
+  yield;
   add('Hitch pins', 'steel', ...each(0, KEYS, (i, k) => { const [x, y, z] = hitch(i, k); return at(rod(2, 15, 6), x, y + 1, z - 2.6); }), ...all.slice(35).flatMap(i => { const [x, , z] = far(i), d = aliquot(i); return [at(new THREE.BoxGeometry((i < 53 ? 13 : 14.4) * K, 11 * K, (i < 53 ? 9 : 7) * K), hitch(i, 1)[0] * 0.5 + (x + 1) * 0.5, 203.6, z - d)]; }));
+  yield;
   // Bridges: a maple rail, a dark cap cut into a step for every note, and two rows of pins that turn the strings.
   const rail = (a: number, b: number, y0: number, y1: number, f: number, r: number, ends = 9): THREE.BufferGeometry => { const l: P[] = [], q: P[] = []; for (let i = a; i <= b; i++) { const [x, , z] = far(i), t = turned(i), [u, , v] = far(i === a ? a + 1 : b - 1), e = i === a || i === b ? ends / Math.hypot(x - u, z - v) : 0, dx = (x - u) * e, dz = (z - v) * e; l.push([x + dx, z + dz + f]); q.push([x + dx + Math.sin(t) * r, z + dz - r]); } return plan([...line(l), ...line(q).reverse()], y0, y1, { bevel: 2 }); };
   add('Bridges', 'maple', rail(BASS, KEYS - 1, 157, 206.5, 9, 31), rail(0, BASS - 1, 157, 241.5, 14, 40, 17)); const deep = (i: number) => i < BASS ? 25 : i < 53 ? 23 : 18;
@@ -95,6 +117,7 @@ export function plate(): Piece[] {
   add('Bridge caps', 'graphite', ...all.map(i => { const [x, z, sx, sz] = cuts[i], to = (j: number, q: 0 | 1) => { const a = cuts[j]; return q ? (a[0] - x) * sx + (a[1] - z) * sz : (a[0] - x) * -sz + (a[1] - z) * sx; }, ends = [i - 1, i + 1].filter(j => cuts[j] && (j < BASS) === (i < BASS)), w = ends.length > 1 ? ends.map(j => to(j, 0) / 2) : [to(ends[0], 0) / 2, -to(ends[0], 0) / 2], h = Math.max(deep(i) / 2, Math.min(deep(i) / 2 + 5, ...ends.map(j => Math.abs(to(j, 1)) / 2 + 2))), c = (w[0] + w[1]) / 2; return at(new THREE.BoxGeometry((Math.abs(w[1] - w[0]) + 0.1) * K, 5 * K, 2 * h * K).rotateY(-turned(i)), x - sz * c, far(i)[1] - 3.3, z + sx * c); }),
     ...all.filter(i => i !== BASS - 1 && i !== KEYS - 1).flatMap(i => { const [a, b] = [cuts[i], cuts[i + 1]], l = Math.abs((b[0] - a[0]) * a[2] + (b[1] - a[1]) * a[3]); return l < 16 ? [] : [at(new THREE.BoxGeometry(6 * K, 4.8 * K, l * K).rotateY(-turned(i)), (a[0] + b[0]) / 2, far(i)[1] - 3.3, (a[1] + b[1]) / 2)]; }));
   add('Bridge pins', 'steel', ...each(0, KEYS, (i, k) => { const [x, y, z] = far(i), o = (k - (count(i) - 1) / 2) * SPACE, d = deep(i), t = Math.tan(turned(i)); return merge([at(rod(1, 6, 5), x + o + 1.7, y + 0.6, z), at(rod(1, 6, 5), x + o + t * d - 1.7, y + 0.6, z - d)]); }));
+  yield;
   // Red braid woven through the lengths behind the bridges, over one note and under the next. Each point is a note and how far along it, bridge to pin; the braid is folded over where it turns.
   const mid = (n: number, f: number) => { const i = Math.min(KEYS - 2, Math.max(0, Math.floor(n))), [p, q] = [i, i + 1].map(j => { const a = far(j), b = hitch(j, count(j) >> 1); return a.map((v, k) => v + (b[k] - v) * f); }); return p.map((v, k) => v + (q[k] - v) * (n - i)); };
   const lace = (path: P[], w: number) => path.slice(1).map(([n1, f1], k) => { const [n0, f0] = path[k], m = Math.max(2, Math.ceil(Math.abs(n1 - n0) * 2)), l = Array.from({ length: m + 1 }, (_, j) => { const n = n0 + (n1 - n0) * j / m, [x, y, z] = mid(n, f0 + (f1 - f0) * j / m); return [x, z, y + 1.9 * Math.cos(Math.PI * n) + 0.7 + (k % 2) * 0.5, y + 1.9 * Math.cos(Math.PI * n) - 0.5 + (k % 2) * 0.5] as [number, number, number, number]; }), push = (a: number, b: number) => { const d = Math.hypot(l[a][0] - l[b][0], l[a][1] - l[b][1]) || 1, u = (l[a][0] - l[b][0]) / d * w * 0.4, v = (l[a][1] - l[b][1]) / d * w * 0.4; l[a][0] += u; l[a][1] += v; }; push(0, 1); push(m, m - 1); return strut(l, w, false, [[0.49, 0], [0.5, -0.3]]); });

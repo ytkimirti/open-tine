@@ -2,21 +2,21 @@
 
 Two electric pianos and a grand you can play, pull apart while they play, and watch from the inside. Every sound comes from a physical model running live. There are no samples.
 
-- **[Open Tine](https://open-tine.vercel.app)**: 73 keys, after the Rhodes. A rubber tip strikes a steel tine in front of a magnetic pickup.
-- **[Open Reed](https://open-tine.vercel.app/reed/)**: 64 keys, after the Wurlitzer 200. A felt hammer strikes a steel reed that swings through a slot in a charged plate.
-- **[Open String](https://open-tine.vercel.app/string/)**: 88 keys, after a concert-size grand. A felt hammer strikes one, two or three steel strings over a wooden soundboard. In the browser only for now.
+- **[Rhodes](https://open-tine.vercel.app/?piano=rhodes)**: 73 keys. A rubber tip strikes a steel tine in front of a magnetic pickup.
+- **[Wurlitzer](https://open-tine.vercel.app/?piano=wurlitzer)**: 64 keys, after the 200 series. A felt hammer strikes a steel reed that swings through a slot in a charged plate.
+- **[Grand piano](https://open-tine.vercel.app/?piano=grand)**: 88 keys, after a concert-size grand. A felt hammer strikes one, two or three steel strings over a wooden soundboard. In the browser only for now.
 
 Play them in the browser, or **[download the plugin](https://github.com/ytkimirti/open-tine/releases/latest)** (VST3, Audio Unit and a standalone app, for macOS, Windows and Linux). It holds the two electric pianos and shows the same live 3D view.
 
-| Open Tine | Open Reed | Open String |
+| Rhodes | Wurlitzer | Grand piano |
 | --- | --- | --- |
-| ![The tine piano](static/open-tine.jpg) | ![The reed piano](static/open-reed.jpg) | ![The grand piano](static/open-string.jpg) |
+| ![The tine piano](static/open-tine.jpg) | ![The reed piano](static/wurlitzer.jpg) | ![The grand piano](static/grand.jpg) |
 
 Inspired by [Open Grand](https://github.com/o-zhu/open_grand), which does this for a concert grand.
 
 ## Instruments
 
-Any song plays on any instrument. Pick the song at the bottom left and the piano at the bottom right: a grand, a Rhodes or a Wurlitzer, as it was measured or tuned to a record. The grand comes tuned to Bill Evans’s solo records and to Keith Jarrett, the reed piano to the electric piano in “For My Ladies”, and the tine piano to the Rhodes in Alfa Mist’s “Keep On” and Chick Corea’s “Crystal Silence”. A matched sound is a small file of numbers in `static/sounds` (tuning, the level and fade of every overtone, hammer, room, tape) that the same physical model plays with. It holds no audio.
+Any song plays on any instrument. Pick the song at the bottom left and the piano at the bottom right: a grand, a Rhodes or a Wurlitzer, as it was measured or tuned to a record. The piano changes in place: the song plays on and the camera stays where it is. The grand comes tuned to Bill Evans’s solo records and to Keith Jarrett, the reed piano to the electric piano in “For My Ladies”, and the tine piano to the Rhodes in Alfa Mist’s “Keep On” and Chick Corea’s “Crystal Silence”. A matched sound is a small file of numbers in `static/sounds` (tuning, the level and fade of every overtone, hammer, room, tape) that the same physical model plays with. It holds no audio.
 
 ## Views
 
@@ -42,7 +42,7 @@ Needs [Bun](https://bun.sh).
 bun install
 bun run dev      # http://localhost:4873
 bun run test
-bun run build    # static site in dist/, the others in dist/reed/ and dist/string/
+bun run build    # static site in dist/. One page; src/kinds/ gives each piano its own copy of the shared code
 ```
 
 ## Build the plugin

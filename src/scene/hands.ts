@@ -82,6 +82,7 @@ export class Hands {
   spot(x: number, y: number, z: number): [number, number, number] { const p = this.v.set(x, y, z).applyMatrix4(this.group.matrixWorld); return [p.x, p.y, p.z]; }
   private shade(s: { uniforms: Record<string, THREE.IUniform>; fragmentShader: string }, warm: string) { s.uniforms.uBalls = this.uBalls; s.uniforms.uReach = this.uReach; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + SHADE).replace('#include <aomap_fragment>', APPLY(warm)); }
 
+  /** Asked to make a thing ready to be drawn before it is shown. */ prepare: ((o: THREE.Object3D) => Promise<void>) | null = null;
   private ready() {
     return this.loading ??= (async () => {
       const get = (f: string) => fetch(`hands/${f}${this.stamp}`), [j, b] = await Promise.all([get('hand.json').then(r => r.json() as Promise<Body>), get('hand.bin').then(r => r.arrayBuffer())]), n = j.verts; let o = 0;
@@ -96,7 +97,7 @@ export class Hands {
         const m = new THREE.SkinnedMesh(g, this.skin); m.bindMode = THREE.DetachedBindMode; m.bind(rig, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.renderOrder = 5; h.add(m);
         this.arms.push(parts.map(([geo, mat]) => { const a = new THREE.Mesh(geo, mat); a.matrixAutoUpdate = false; a.castShadow = a.receiveShadow = true; a.frustumCulled = false; a.renderOrder = 9; h.add(a); return a; })); // after the light on the keys, which would otherwise shine over the part that fades
       }
-      this.group.updateMatrixWorld(true);
+      this.group.updateMatrixWorld(true); await this.prepare?.(this.group);
     })();
   }
   /** Skin: light goes a little way in and comes out redder, most where the light turns away. The scan's own colours are quiet; here knuckles, veins and nails come forward again. */
