@@ -32,7 +32,7 @@ The metal moves the way the sound engine says it is moving. Every mode of every 
 
 Colours always mean the same thing: the five hardness zones of the hammer tips, from soft rubber in the bass to wrapped wood in the treble.
 
-Keys: `A` to `K` play, `Z` and `X` change octave, `Shift` is the pedal, `Space` plays or pauses. MIDI keyboards work, and you can drop a MIDI file on the page. While a song plays and the mouse rests, the controls fade away.
+Keys: `Space` plays or pauses, `Z` and `X` go back and forward 2.5 seconds (hold them to run through the song), `Q` and `W` slow it down and speed it up. The notes stay in sight while it is stopped. MIDI keyboards work, and connect by themselves once you have allowed it; the keys you hold glow green, even under the hands. You can drop a MIDI file on the page. While a song plays and the mouse rests, the controls fade away.
 
 ## Run it
 
@@ -112,6 +112,7 @@ The hammers' speed and weight, the grommets' stiffness, the rails' mass and the 
 | `bun run scale` | `src/model/scale.json`, the 73 tine and tone bar pairs, and `reeds.json`, the 64 reeds |
 | `bun tools/plugin-data.ts` | `plugin/src/Data.h`, everything the C++ engine needs |
 | `bun tools/music.ts` | `src/music/pieces.json`, the setlist |
+| `bun tools/log.ts` | `usage/events.jsonl`, what the owner of the site played and pressed (`src/usage.ts`); nobody else is recorded |
 | `bun tools/render.ts out` | Every piece as a WAV |
 | `tools/hands` | `static/hands/*.hands`, how two hands play each piece on each of the three pianos, and the same for the takes; see its README |
 | `tools/pianist` | `static/pianist/`, the man on the bench; see its README |

@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'; import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { building as tine, type Pose } from './piano.ts'; import { building as reed } from './reed/piano.ts'; import { whole } from './slices.ts';
 import { slot as tineSlot } from './parts.ts'; import { slot as reedSlot } from './reed/parts.ts'; import { KEYS, REED, STRING } from '../audio/engine.ts'; import * as piano from './piano.ts'; import type { Around } from '../string/lacquer.ts'; import type { Hollow } from './hollow.ts';
-import { ZONES } from '../palette.ts'; import { FLIGHT, along, flight, fling, omit, type Move } from './flight.ts'; import { Fall } from './fall.ts'; import { GROUND } from './floor.ts'; import { isBlack } from './parts.ts';
+import { ZONES } from '../palette.ts'; import { FLIGHT, along, flight, fling, omit, type Move } from './flight.ts'; import { Fall } from './fall.ts'; import { Held } from './held.ts'; import { GROUND } from './floor.ts'; import { isBlack } from './parts.ts';
 
 const slot = REED ? reedSlot : tineSlot;
 /** Builds this kind of piano, piece by piece. */
@@ -45,12 +45,12 @@ export class Stage {
   /** The one key that stays when the rest leaves: a second piano, of which only that key is ever drawn. `apart` is how far the way there has gone, `near` how close the picture is to the metal, 0 to 1. */
   private lone: Piano | null = null; get one() { return this.lone ?? this.second(whole(building())); }
   second(p: Piano) { if (this.lone) return this.lone; if (STRING) this.gild(p, this.gilt[0].envMap!); p.setSolo(0); p.all.visible = false; this.scene.add(p.all); return this.lone = p; } get twice() { return !!this.lone; }
-  apart = 0; private goal = 0; near = 0; /** Moves the single key against what stays put, world units. */ nudge = new THREE.Vector3(); /** Groups of the single key moved out of the way, world units up. */ moved: Record<string, number> = {}; readonly fall: Fall;
+  apart = 0; private goal = 0; near = 0; /** Moves the single key against what stays put, world units. */ nudge = new THREE.Vector3(); /** Groups of the single key moved out of the way, world units up. */ moved: Record<string, number> = {}; readonly fall: Fall; /** The keys you hold yourself, and whether to show them. */ readonly held: Held; mine = true;
   shape = [0, 0, 0]; view = 'hero'; zones = new Float32Array(5); lights = 0; private lit = 0; coverOff = false; awake = 0; lost = false;
   fixedDpr = 0; private gilt: THREE.MeshStandardMaterial[] = []; private back = new THREE.Color(); private stale = true; private posed = ''; /** The light the picture of the plate was last taken in. */ private seen = -1;
 
   constructor(readonly canvas: HTMLCanvasElement, readonly piano: Piano) {
-    this.fall = new Fall(piano.caps, isBlack);
+    this.fall = new Fall(piano.caps, isBlack); this.held = new Held(piano.caps);
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; /* the soft one is gone from three.js, and asking for it makes every shader twice */ r.shadowMap.autoUpdate = false; r.setClearColor(0x120c10);
     this.envs = [this.studio(), this.studio(true)]; this.env = this.blank(); this.scene.environment = this.env.texture; this.scene.environmentIntensity = 0.62;
@@ -59,10 +59,10 @@ export class Stage {
     const s = this.key.shadow; s.mapSize.set(2048, 2048); Object.assign(s.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 4, far: 46 }); s.bias = -0.0006; s.normalBias = 0.03; s.radius = 5;
     this.rim = new THREE.DirectionalLight(0xd0dcf2, 1.5); this.rim.position.set(10, 8, -12); this.fill = new THREE.DirectionalLight(0xffd6b8, 0.7); this.fill.position.set(12, 3, 9);
     if (STRING) this.key.color.setHex(0xfff1df);
-    this.scene.add(this.key, this.key.target, this.rim, this.fill, this.piano.all, this.fall.group);
+    this.scene.add(this.key, this.key.target, this.rim, this.fill, this.piano.all, this.fall.group, this.held.group);
     this.piano.layout(1, 0, 0); this.rise = Object.values(this.piano.groups).map(g => [g, g.position.y]);
     this.cyc = this.backdrop();
-    const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: new URLSearchParams(location.search).has('still') ? 0 : 4 });
+    const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, stencilBuffer: true, samples: new URLSearchParams(location.search).has('still') ? 0 : 4 });
     this.composer = new EffectComposer(r, target); this.composer.addPass(new RenderPass(this.scene, this.camera)); // Keep pinpoint reflections, and points darker than black, from flooding the bloom.
     this.composer.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 u; uniform sampler2D tDiffuse; void main(){ vec3 c=max(texture2D(tDiffuse,u).rgb,0.); if(!(c.r+c.g+c.b<1e5)) c=vec3(0.); float m=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*(min(m,1.45)/max(m,1e-4)),1.); }' }));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.3, 0.55, 1.0); this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
@@ -198,7 +198,7 @@ export class Stage {
     }
     if (one) { one.all.visible = s > 0; if (s > 0) { one.layout(0, 0, 1); for (const [k, y] of Object.entries(this.moved)) (one.groups as Record<string, THREE.Object3D>)[k].position.y += y; moved = one.pose(lone, dt) || moved; const w = Math.max(0.02, f.grow); one.all.scale.x = w; one.all.position.set(slot(one.solo) * (1 - w), 0, 0).add(this.nudge); one.cloth.opacity = f.light; } }
     const layout = this.shape.join() + this.nudge.toArray().join(); if (moved) { this.wake(0.3); this.stale = true; } if (layout !== this.posed) { this.posed = layout; this.stale = true; }
-    if (this.fall.update(dt, this.lit, this.camera.position)) this.wake(0.1);
+    if (this.fall.update(dt, this.lit, this.camera.position)) this.wake(0.1); if (this.mine && this.fall.of && this.held.update(dt, this.fall.of.heldLive, f.notes, this.lit)) this.wake(0.2);
     if (this.awake <= 0) return false; this.awake -= dt;
     const d = this.lit, l = f.light, u = this.cyc.uniforms, mix = (a: number, b: number) => a + (b - a) * l; u.uDay.value = d; const n = this.band += (+this.rainbow - this.band) * Math.min(1, dt * 6); if (Math.abs(+this.rainbow - n) < 0.004) this.band = +this.rainbow; u.uBand.value = this.band; for (let i = 0; i < 5; i++) u.uE.value[i] += (this.zones[i] - u.uE.value[i]) * Math.min(1, dt * 9);
     this.relight(l); this.wall.visible = l < 1; this.back.copy(this.paper[2]).lerp(PAPER.copy(GREY[0]).lerp(this.paper[0], this.band), l).lerp(PAPER.copy(GREY[1]).lerp(this.paper[1], this.band), d); this.scene.background = this.back; u.uAway.value = l; u.uPaper.value.copy(this.back); one?.cloth.color.setHex(0x34262a).lerp(PAPER, d);

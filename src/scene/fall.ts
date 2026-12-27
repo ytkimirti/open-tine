@@ -56,11 +56,12 @@ export class Fall {
     const near = new THREE.Box3(), b = new THREE.Box3(), one = new THREE.Box3(); for (const c of this.caps) near.expandByObject(c); near.min.z -= 0.35; near.max.y += 1.2; near.expandByVector(new THREE.Vector3(0.3, 0, 0.1)); this.light.uHigh.value = deep.u.uHollow.value; this.light.uSunk = deep.u.uSunk; const keys = new Set<THREE.Object3D>(this.caps);
     all.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh || Array.isArray(m.material) || !(m.material as THREE.MeshStandardMaterial).isMeshStandardMaterial) return; m.updateWorldMatrix(true, false); if ((m as unknown as THREE.BatchedMesh).isBatchedMesh || (m as THREE.InstancedMesh).isInstancedMesh) { (m as THREE.InstancedMesh).computeBoundingBox(); one.copy((m as THREE.InstancedMesh).boundingBox!); } else { m.geometry.computeBoundingBox(); one.copy(m.geometry.boundingBox!); } if (b.copy(one).applyMatrix4(m.matrixWorld).intersectsBox(near)) lit(m.material as THREE.MeshStandardMaterial, this.light, keys.has(m) || (m as unknown as THREE.BatchedMesh).isBatchedMesh ? deep : null); }); lit(skin, this.light, null, 0.3);
   }
-  /** Returns whether there is anything to see. The keys have to be where they are going to be drawn. */
+  /** Whether they stay in sight while the song is stopped, to be read. */ stay = true; private was = '';
+  /** Returns whether the picture changes. The keys have to be where they are going to be drawn. */
   update(dt: number, day: number, eye: THREE.Vector3) {
     const p = this.of; if (!p) return false; if (this.src !== p.events) { this.src = p.events; this.notes = notesOf(p.events); }
-    this.on += ((p.playing ? 1 : 0) - this.on) * Math.min(1, dt * 7); if (!p.playing && this.on < 0.01) this.on = 0;
-    const gain = this.u.uGain.value = this.on * this.gain, L = this.light; this.u.uDay.value = day; if (!(this.group.visible = gain > 0.004)) { this.shown = []; this.bars = []; L.uBars.value = 0; return false; }
+    const goal = p.playing || this.stay && this.notes.length ? 1 : 0; this.on += (goal - this.on) * Math.min(1, dt * 7); if (Math.abs(goal - this.on) < 0.01) this.on = goal;
+    const gain = this.u.uGain.value = this.on * this.gain, L = this.light; this.u.uDay.value = day; if (!(this.group.visible = gain > 0.004)) { this.shown = []; this.bars = []; L.uBars.value = 0; this.was = ''; return false; }
     // When the piano is opened up its keyboard moves, and the notes with it.
     this.caps[0].updateWorldMatrix(true, false); const { y: up, z: out } = this.v.setFromMatrixPosition(this.caps[0].matrixWorld).sub(this.rest), level = this.level + up;
     const now = p.position, foot = new Map<number, { x: number; y: number; z: number; w: number; over: number }>(), d = this.deep; this.shown = seen(this.notes, now).slice(0, MOST); this.bars = [];
@@ -74,6 +75,6 @@ export class Fall {
     this.bars.sort((a, b) => Math.abs(b.z - eye.z) - Math.abs(a.z - eye.z) || Math.abs(b.x - eye.x) - Math.abs(a.x - eye.x) || (eye.y > a.low ? a.low - b.low : b.low - a.low)); let k = 0;
     for (const q of this.bars) { const c = this.hues[zoneOf(q.i + LOW)], y = foot.get(q.i)!.y, s = this.black(q.i) ? 0.66 : 1; /* the black keys' notes are a deeper shade */ this.at.setXYZ(k, q.x, y, q.z); this.box.setXYZW(k, q.w, q.d, q.low - y, q.high - y); this.hue.setXYZ(k, c.r * s, c.g * s, c.b * s); this.lit.setXY(k, q.lit, 1); k++; } this.glass.instanceCount = k; for (const a of [this.at, this.box, this.hue, this.lit]) a.needsUpdate = true;
     const best = this.bars.filter(q => q.lit > 0.002).sort((a, b) => b.lit - a.lit).slice(0, BARS), s = L.uSpan.value.set(1e3, -1e3, 1e3, -1e3); L.uBars.value = best.length; best.forEach((q, j) => { const c = this.hues[zoneOf(q.i + LOW)], w = q.lit * gain * Math.min(1, (q.high - q.low) / d) * (6.5 - 3 * day); L.uBar.value[j].set(q.x, q.z, q.low, q.high); L.uRay.value[j].set(c.r ** 1.7 * w, c.g ** 1.7 * w, c.b ** 1.7 * w, q.w); s.set(Math.min(s.x, q.x - 2.4), Math.max(s.y, q.x + 2.4), Math.min(s.z, q.z - 2.4), Math.max(s.w, q.z + 2.4)); });
-    return true;
+    const is = [now, gain, this.hands, day, up, out].join(), moved = p.playing || is !== this.was; this.was = is; return moved;
   }
 }

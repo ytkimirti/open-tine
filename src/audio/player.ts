@@ -24,7 +24,7 @@ export class Player {
       const init: Msg[] = [{ k: 'rig', r: this.rig }, { k: 'voicing', v: this.voicing }, { k: 'tap', v: this.tap }, { k: 'noise', v: this.noise }, { k: 'knock', v: this.knock }, { k: 'rate', v: this.rate }, { k: 'space', wet: this.wet, noise: this.hiss, vibrato: this.vibrato }, { k: 'extras', x: this.extras }, { k: 'instant', on: this.instant }]; for (const m of init) n.port.postMessage(m); this.flush(); if (this.sound) await this.setSound(this.sound);
     })();
   }
-  private take(f: Float32Array) { if (f[5] >= this.serial) { this.pos = f[0]; this.stamp = performance.now(); this.seen = f[5]; } this.pan = [f[1], f[2]]; this.level = f[3]; this.focus = f[4]; this.modes.set(f.subarray(HEAD)); this.motion.read(this.modes); for (let i = 0; i < KEYS; i++) if (!this.struck[i]) this.motion.mute(i); this.quiet = 0; }
+  private take(f: Float32Array) { if (f[5] >= this.serial && !this.byHand) { this.pos = f[0]; this.stamp = performance.now(); this.seen = f[5]; } this.pan = [f[1], f[2]]; this.level = f[3]; this.focus = f[4]; this.modes.set(f.subarray(HEAD)); this.motion.read(this.modes); for (let i = 0; i < KEYS; i++) if (!this.struck[i]) this.motion.mute(i); this.quiet = 0; }
   /** Inside the plugin: the host plays too, so keys follow what the plugin says is held. */
   attach() {
     if (this.host) { this.host.hello(); return; } const o = KEYS * MODES * 2;
@@ -68,10 +68,16 @@ export class Player {
   setNoise(v: number) { this.noise = v; this.send({ k: 'noise', v }); }
   setKnock(v: number) { this.knock = v; this.send({ k: 'knock', v }); }
   setRate(v: number) { this.pos = this.position; this.stamp = performance.now(); this.rate = v; this.send({ k: 'rate', v }); }
-  load(ev: Ev[], length: number) { this.events = ev; this.length = length; this.serial++; this.send({ k: 'load', ev }); this.reset(0); }
-  seek(t: number) { t = Math.max(0, Math.min(this.length, t)); this.serial++; this.send({ k: 'seek', t }); this.reset(t); }
+  load(ev: Ev[], length: number) { this.byHand = false; this.events = ev; this.length = length; this.serial++; this.send({ k: 'load', ev }); this.reset(0); }
+  seek(t: number) { this.byHand = false; t = Math.max(0, Math.min(this.length, t)); this.serial++; this.send({ k: 'seek', t }); this.reset(t); }
+  /** Run a stopped piece past by hand, sounding the notes on the way. `seek` to where it ends up when done. */
+  scrub(t: number) {
+    t = Math.max(0, Math.min(this.length, t)); const a = Math.min(this.pos, t), b = Math.max(this.pos, t); void this.start();
+    for (const e of this.events) { if (e.t >= b) break; if (e.kind !== 1 || e.t < a) continue; const { key, v } = e, i = key - LOW; this.send({ k: 'down', key, v }); this.blow(i); setTimeout(() => { if (!this.live[i]) this.send({ k: 'up', key }); }, 160); } this.byHand = true; this.reset(t);
+  }
+  /** While true the engine does not know yet where the song has got to. */ private byHand = false;
   private reset(t: number) { this.pos = t; this.stamp = performance.now(); this.want.fill(0); this.pedalScore = 0; this.pre = this.hit = 0; for (const e of this.events) { if (e.t >= t) break; this.pre++; this.hit++; if (e.kind === 2) this.pedalScore = e.v; } }
-  async play(on = true) { if (on) { await this.start(); if (this.position >= this.length - 0.05) this.seek(0); } this.pos = this.position; this.stamp = performance.now(); this.playing = on; this.send({ k: 'play', on }); if (!on) { this.want.fill(0); this.pedalScore = 0; } else this.reset(this.pos); }
+  async play(on = true) { if (this.byHand) this.seek(this.pos); if (on) { await this.start(); if (this.position >= this.length - 0.05) this.seek(0); } this.pos = this.position; this.stamp = performance.now(); this.playing = on; this.send({ k: 'play', on }); if (!on) { this.want.fill(0); this.pedalScore = 0; } else this.reset(this.pos); }
   hush() { this.send({ k: 'hush' }); this.live.fill(0); this.pedalLive = 0; }
   get position() { return this.playing && this.seen >= this.serial ? Math.max(0, Math.min(this.length, this.pos + Math.min(0.25, (performance.now() - this.stamp) / 1000) * this.rate - (this.ctx?.outputLatency ?? 0) * this.rate)) : this.pos; }
   get heldLive() { return this.live; }

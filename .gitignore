@@ -5,3 +5,4 @@ out
 .env*
 static/takes
 __pycache__
+usage
