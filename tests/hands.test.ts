@@ -13,7 +13,7 @@ async function pack(q: number[][][], touches: number[][], pos = 0.025, ang = 0.0
 }
 test('a packed movement comes back within its rounding, and is smooth between frames', async () => {
   const at = (t: number, d: number, h: number) => (d < 3 ? 80 : 0.6) * Math.sin(t * (2 + d * 0.3) + h), q = [0, 1].map(h => Array.from({ length: 180 }, (_, f) => Array.from({ length: 27 }, (_, d) => at(f / 60, d, h)))), tr = await unpack(await pack(q, [[40, 1, 3, 10000, 10500, 20000, 20800]])), o = new Float32Array(27);
-  expect(tr.touches).toEqual([{ i: 40, hand: 1, finger: 3, s: 1, b: 1.05, e: 2, u: 2.08 }]);
+  expect(tr.touches).toEqual([{ i: 40, hand: 1, finger: 3, s: 1, b: 1.05, e: 2, u: 2.08, r: 2.13 }]);
   for (const h of [0, 1] as const) for (let t = 0.1; t < 2.8; t += 0.0137) { pose(tr, h, t, o); for (let d = 0; d < 27; d++) expect(Math.abs(o[d] - at(t, d, h))).toBeLessThan(d < 3 ? 0.03 : 0.0004); }
 });
 test('a key goes down once under its finger and comes back up', () => {

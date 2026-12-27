@@ -8,7 +8,7 @@ const f = (v: number) => v < 0 ? `(${v.toFixed(5)})` : v.toFixed(5), STRIP = 102
 export function around() {
   const strip = () => { const t = new THREE.DataTexture(new Uint8Array(STRIP * 4).fill(255), STRIP, 1); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
   const back = strip(), front = strip(), inside = new THREE.WebGLRenderTarget(1024, 1536, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4 }), grain = new THREE.WebGLRenderTarget(2048, 1024, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.MirroredRepeatWrapping, wrapT: THREE.MirroredRepeatWrapping, anisotropy: 8 });
-  const u = { uBack: { value: back }, uFront: { value: front }, uInside: { value: inside.texture }, uGrain: { value: grain.texture }, uWhole: { value: 1 }, uDay: { value: 0 }, uBand: { value: 0 }, uKeyLit: { value: 0.5 }, uScreen: { value: 1.2 }, uE: { value: new Float32Array(5) }, uZone: { value: ZONES.map(c => new THREE.Color(c)) }, uFoot: { value: new THREE.Vector2(4.4, 7.8) } };
+  const u = { uBack: { value: back }, uFront: { value: front }, uInside: { value: inside.texture }, uGrain: { value: grain.texture }, uWhole: { value: 1 }, uDay: { value: 0 }, uRoom: { value: new THREE.Color(1, 1, 1) }, uBand: { value: 0 }, uKeyLit: { value: 0.5 }, uScreen: { value: 1.2 }, uE: { value: new Float32Array(5) }, uZone: { value: ZONES.map(c => new THREE.Color(c)) }, uFoot: { value: new THREE.Vector2(4.4, 7.8) } };
   // Which key a place on the strip belongs to, along the front edge and further in between the black ones.
   const over = Array.from({ length: STRIP }, (_, n) => { const x = (n + 0.5) / STRIP * 2 * HALF - HALF; let w = -1, b = -1, seam = 1; for (let i = 0; i < KEYS; i++) { const d = Math.abs(x - keyX(i)); if (isBlack(i)) { if (d < SHARP / 2 + 0.7) b = i; } else if (d <= WHITE / 2) { w = i; seam = Math.min(1, (WHITE / 2 - d) / 0.9); } } return [w, b, seam] as const; }), was = new Float32Array(KEYS).fill(-1), c = new THREE.Color();
   return { u, inside, /** Colours of the keys, as the player sees them. */
@@ -41,7 +41,7 @@ const VENEER = `varying vec2 u; float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031)
 
 /** Adds the surroundings to what the material mirrors. `satin` smears a mirror image across the rubbing marks. */
 const MIRROR = `${GROUND}
-  uniform sampler2D uBack, uFront, uInside; uniform float uWhole, uKeyLit, uSatin, uScreen; varying vec3 vAt;
+  uniform sampler2D uBack, uFront, uInside; uniform float uWhole, uKeyLit, uSatin, uScreen; uniform vec3 uRoom; varying vec3 vAt;
   float within(float v, float a, float b, float s){ return smoothstep(a-s,a+s,v)*(1.-smoothstep(b-s,b+s,v)); }
   vec4 nearby(vec3 R, float rough){ if(R.y>-.002) return vec4(0.); vec4 o=vec4(0.); float fine=mix(rough,rough*.2,uSatin), wide=mix(rough,min(.6,rough*.9),uSatin);
     float t=(${f(Y(52))}-vAt.y)/R.y; if(t>0.&&uWhole>.01){ vec3 H=vAt+R*t; float sx=fine*t+.002, sz=wide*t/max(.25,-R.y)+.004, on=within(H.x,${f(X(-HALF))},${f(X(HALF))},sx)*within(H.z,${f(Z(FALL - 8))},${f(Z(FRONT))},sz); float lod=max(0.,log2(sx*2.*${f(STRIP / (2 * HALF * K))})), x=(H.x-${f(X(-HALF))})*${f(1 / (2 * HALF * K))};
@@ -50,8 +50,8 @@ const MIRROR = `${GROUND}
     // Soft white screens stand round it, out of the picture, as in a photographer's studio: one along each side and three in front, the middle one brightest. They are what draws a black piano: flat greys with a clean end to them.
     if(o.a<.999){ vec3 H; float on=0., k=0.; if(abs(R.x)>.04){ float way=sign(R.x); t=(way*12.5-vAt.x)/R.x; H=vAt+R*t; on=within(H.z,-27.,9.,.05+fine*t*.8)*within(H.y,${f(Y(FLOOR) + 0.1)},10.5,.05+wide*t*.8); k=mix(.55,1.,step(0.,way))*(.45+.55*smoothstep(-26.,6.,H.z))*(.72+.28*smoothstep(-4.,8.,H.y)); }
       if(R.z>.04&&on<.999){ t=(25.-vAt.z)/R.z; H=vAt+R*t; float at=within(H.x,-34.,16.,.05+fine*t*.8)*within(H.y,${f(Y(FLOOR) + 0.1)},9.,.05+wide*t*.8)*(1.-on); k=(k*on+at*mix(mix(.5,.74,smoothstep(-16.-.05-fine*t*.8,-16.+.05+fine*t*.8,H.x)),.36,smoothstep(-3.-.05-fine*t*.8,-3.+.05+fine*t*.8,H.x)))/max(1e-4,on+at); on+=at; }
-      o+=(1.-o.a)*on*vec4(mix(vec3(1.,.95,.91),vec3(1.,.93,.83),uDay)*uScreen*LIT*mix(1.75,1.,uSatin)*k,1.); }
-    t=(${f(Y(FLOOR))}-vAt.y)/R.y; if(t>0.&&o.a<.999){ vec3 H=vAt+R*t; float near=1.-smoothstep(16.,46.,length(H.xz)); vec2 b=max(abs(H.xz)-uFoot,0.); float shade=min(smoothstep(0.,3.,length(b)),.35+.65*smoothstep(0.,3.,length(max(abs(H.xz-vec2(4.5,-4.5))-uFoot-1.,0.)))); near*=smoothstep(0.,.03+rough*1.1,-R.y); o+=(1.-o.a)*near*vec4(mix(1.,.8,uSatin)*ground(vec2(H.x,30.-H.z),H.xz,(fine+wide)*.5*t+.05,shade,0.,0.)+vec3(.28,.265,.25)*uScreen*(1.-.7*uDay)*smoothstep(1.,9.,length(b)),1.); }
+      o+=(1.-o.a)*on*vec4(mix(vec3(1.,.95,.91),vec3(1.,.93,.83),uDay)*mix(vec3(1.),uRoom,.6)*uScreen*LIT*mix(1.75,1.,uSatin)*k,1.); }
+    t=(${f(Y(FLOOR))}-vAt.y)/R.y; if(t>0.&&o.a<.999){ vec3 H=vAt+R*t; float near=1.-smoothstep(16.,46.,length(H.xz)); vec2 b=max(abs(H.xz)-uFoot,0.); float shade=min(smoothstep(0.,3.,length(b)),.35+.65*smoothstep(0.,3.,length(max(abs(H.xz-vec2(4.5,-4.5))-uFoot-1.,0.)))); near*=smoothstep(0.,.03+rough*1.1,-R.y); o+=(1.-o.a)*near*vec4(uRoom*(mix(1.,.8,uSatin)*ground(vec2(H.x,30.-H.z),H.xz,(fine+wide)*.5*t+.05,shade,0.,0.)+vec3(.28,.265,.25)*uScreen*(1.-.7*uDay)*smoothstep(1.,9.,length(b))),1.); }
     return o; }`;
 /** Grain runs along `uv.x`, in metres; `uv.y` goes across it. */
 export function lacquer(a: Around, wood: boolean) {

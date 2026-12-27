@@ -1,5 +1,5 @@
 // Page side of the instrument: talks to the worklet and keeps a drawable copy of its state.
-import { EXTRAS, type Extras } from './extras.ts'; import { BAR, FACTORY, KEYS, LOW, MODES, REED, STRING, tines, hears, zoneOf, type Ev, type Voicing } from './engine.ts'; import { flat, type Rig } from './fx.ts'; import type { Msg } from './worklet.ts'; import { Host, type Settings } from './host.ts'; import { hosted } from './hosted.ts'; import type { Made } from '../match/room.ts'; import type { AnySound } from '../match/sounds.ts'; import { Motion, STATE } from '../scene/motion.ts';
+import { EXTRAS, type Extras } from './extras.ts'; import { BAR, FACTORY, KEYS, LOW, MODES, REED, STRING, tines, hears, zoneOf, type Ev, type Voicing } from './engine.ts'; import { flat, type Rig } from './fx.ts'; import { down, strokes, type Stroke } from './touch.ts'; import type { Msg } from './worklet.ts'; import { Host, type Settings } from './host.ts'; import { hosted } from './hosted.ts'; import type { Made } from '../match/room.ts'; import type { AnySound } from '../match/sounds.ts'; import { Motion, STATE } from '../scene/motion.ts';
 const HEAD = 6, HOME = STRING ? 'string/' : REED ? 'reed/' : ''; // where this piano's own sound engine is
 export class Player {
   /** `ctx` can be made beforehand: a browser only lets it sound if that happened in a click. */
@@ -10,7 +10,7 @@ export class Player {
   modes = new Float32Array(STATE); motion = new Motion(); focus = 32; level = 0; pan = [1, 1];
   press = new Float32Array(KEYS); hammer = new Float32Array(KEYS); damp = new Float32Array(KEYS); amp = new Float32Array(KEYS); amp2 = new Float32Array(KEYS); glow = new Float32Array(KEYS); zones = new Float32Array(5); pedal = 0; time = 0;
   private pv = new Float32Array(KEYS); private hv = new Float32Array(KEYS); private dv = new Float32Array(KEYS); private want = new Uint8Array(KEYS); /** Above zero for a note its hammer has hit, until that has faded. With the pedal down all the others ring along, which is heard but not shown. */ private struck = new Float32Array(KEYS); private live = new Uint8Array(KEYS); private pedalLive = 0; private pedalScore = 0; private pos = 0; private stamp = 0; private serial = 0; private seen = 0; private pre = 0; private hit = 0; private quiet = 0;
-  freeze = false; onend: (() => void) | null = null; onstrike: ((i: number) => void) | null = null; /** The music program has changed to the other piano. */ onother: (() => void) | null = null; /** While hands play the piece, keys go down and up exactly under their fingers. */ hands: { on: boolean; keys: (t: number, press: Float32Array, held: Uint8Array) => void } | null = null; private under = new Float32Array(KEYS); private led = false;
+  freeze = false; onend: (() => void) | null = null; onstrike: ((i: number) => void) | null = null; /** The music program has changed to the other piano. */ onother: (() => void) | null = null; /** While hands play the piece, keys go down and up exactly under their fingers. */ hands: { on: boolean; keys: (t: number, press: Float32Array, held: Uint8Array) => void } | null = null; private under = new Float32Array(KEYS); private led = false; /** The strokes of the score itself, for when there are no hands to follow. */ private score: Stroke[] = []; private of: unknown = null; private mine = new Uint8Array(KEYS);
 
   async start() {
     if (hosted) { if (!this.host) this.attach(); return; }
@@ -34,7 +34,7 @@ export class Player {
   /** Hand over what was asked for before there was sound. Of several pieces only the last is still waiting, and both sides must count the same. */
   private flush() { this.serial = this.queue.filter(m => m.k === 'load' || m.k === 'seek').length; for (const m of this.queue) this.node!.port.postMessage(m); this.queue = []; }
   private send(m: Msg) { if (this.node) this.node.port.postMessage(m); else if (m.k === 'load' || m.k === 'seek' || m.k === 'play') { if (m.k === 'load') this.queue = []; this.queue.push(m); } }
-  down(key: number, v: number) { const i = key - LOW; if (i < 0 || i >= KEYS) return; this.start().catch(() => {}); this.send({ k: 'down', key, v }); this.live[i] = 1; this.blow(i); this.press[i] = Math.max(this.press[i], 0.6); }
+  down(key: number, v: number) { const i = key - LOW; if (i < 0 || i >= KEYS) return; this.start().catch(() => {}); this.send({ k: 'down', key, v }); this.live[i] = 1; this.blow(i); this.press[i] = Math.max(this.press[i], 0.35); }
   /** Show note i as ringing. */
   light(i: number) { this.struck[i] = 0.5; }
   private blow(i: number) { this.struck[i] = 0.5; this.hammer[i] = 1; this.hv[i] = -9; this.onstrike?.(i); }
@@ -94,7 +94,7 @@ export class Player {
       while (this.hit < this.events.length && this.events[this.hit].t <= p) { const e = this.events[this.hit++]; if (e.kind === 1) this.blow(e.key - LOW); }
       if (p >= this.length - 0.02) { this.playing = false; this.send({ k: 'play', on: false }); this.want.fill(0); this.pedalScore = 0; this.onend?.(); }
     }
-    const led = this.hands?.on ? this.hands : null; if (led) led.keys(this.position, this.under, this.want); else if (this.led) this.want.fill(0); this.led = !!led;
+    const led = this.hands?.on || !!this.events.length; if (this.hands?.on) this.hands.keys(this.position, this.under, this.want); else if (led) { if (this.of !== this.events) this.score = strokes(this.of = this.events, LOW); down(this.score, this.position, 0, this.under, this.want); } else if (this.led) this.want.fill(0); this.led = led;
     if ((this.quiet += dt) > 0.3 && !this.freeze) { this.modes.fill(0); this.motion.still(); }
     this.motion.update(dt);
     const pd = Math.max(this.pedalLive, this.pedalScore); this.pedal += (pd - this.pedal) * Math.min(1, dt * 16); this.zones.fill(0);
@@ -103,13 +103,13 @@ export class Player {
       const on = this.want[i] || this.live[i] ? 1 : 0;
       // Key, hammer and damper as weights on springs: the key lands, the hammer rebounds and rests on its pedestal, the damper flutters as it settles.
       if (on || this.press[i] || this.hammer[i] || this.damp[i] || this.dv[i] || this.pedal > 1e-3) for (let n = 0; n < sub; n++) {
-        const wp = on ? 170 : 62, wh = on ? 95 : 52, wd = 150, drop = Math.max(this.hammer[i] > 0.35 ? 1 : this.hammer[i] / 0.35, this.pedal);
+        const wp = on ? 120 : 34, wh = on ? 95 : 52, wd = 150, drop = Math.max(this.hammer[i] > 0.35 ? 1 : this.hammer[i] / 0.35, this.pedal);
         this.pv[i] += (wp * wp * (on - this.press[i]) - 1.7 * wp * this.pv[i]) * h; this.press[i] += this.pv[i] * h; if (this.press[i] > 1) { this.press[i] = 1; this.pv[i] = 0; } if (this.press[i] < 0) { this.press[i] = 0; this.pv[i] = 0; }
         const rest = Math.min(on * 0.88, this.press[i] * 0.88); this.hv[i] += (wh * wh * (rest - this.hammer[i]) - 1.1 * wh * this.hv[i]) * h; this.hammer[i] += this.hv[i] * h; if (this.hammer[i] > 1) { this.hammer[i] = 1; this.hv[i] = Math.min(0, this.hv[i]); } if (this.hammer[i] < 0) { this.hammer[i] = 0; this.hv[i] *= -0.25; }
         this.dv[i] += (wd * wd * (drop - this.damp[i]) - 0.55 * wd * this.dv[i]) * h; this.damp[i] += this.dv[i] * h; if (this.damp[i] < 0) { this.damp[i] = 0; this.dv[i] *= -0.35; }
       }
       if (!on && this.press[i] < 1e-3 && this.hammer[i] < 2e-3 && Math.abs(this.hv[i]) < 0.05) this.press[i] = this.hammer[i] = this.pv[i] = this.hv[i] = 0; if (this.pedal < 1e-3 && !this.hammer[i] && this.damp[i] < 2e-3 && Math.abs(this.dv[i]) < 0.1) this.damp[i] = this.dv[i] = 0;
-      if (led && !this.live[i]) { this.press[i] = this.under[i]; this.pv[i] = 0; }
+      if (this.live[i]) this.mine[i] = 1; else if (this.press[i] <= this.under[i] + 1e-3) this.mine[i] = 0; if (led && !this.mine[i]) { this.press[i] = this.under[i]; this.pv[i] = 0; } /* a key you let go of comes up by itself */
       const o = i * MODES, a = Math.hypot(this.modes[o], this.modes[M + o]), b = Math.hypot(this.modes[o + 1], this.modes[M + o + 1]); this.amp[i] = a; this.amp2[i] = b;
       const g = !this.struck[i] ? 0 : Math.min(1, 1.2 * Math.pow(a / ((STRING ? 0.0011 : 0.0055) * Math.exp((STRING ? -4.6 : -3.3) * i / (KEYS - 1))), 0.55)), s = g > this.glow[i] ? 1 : k(0.05); this.glow[i] += (g - this.glow[i]) * s; if (this.glow[i] < 2e-3) this.glow[i] = 0; if (this.struck[i] && g < 0.06) this.struck[i] = Math.max(0, this.struck[i] - dt);
       const z = zoneOf(i + LOW); this.zones[z] = Math.min(1, this.zones[z] + this.glow[i] * 0.42);

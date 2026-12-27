@@ -5,7 +5,7 @@ export const STEP = 2.5, FAST = 5, TAP = 300; export const SLOWEST = 0.25, FASTE
 /** Where a held Z (-1) or X (1) has got to after `s` more seconds. While the song plays on by itself, only the rest is added. */
 export const run = (at: number, dir: number, s: number, playing: boolean, rate: number) => at + dir * (playing ? FAST - dir * rate : FAST) * s;
 export const faster = (rate: number, by: number) => Math.min(FASTEST, Math.max(SLOWEST, Math.round((rate + by) * 100) / 100));
-type Page = { player: () => Player; toggle: () => void; /** Set the speed and say so. */ speed: (v: number) => void; escape: () => void; /** The keys from above, and back. */ top: () => void; /** Open the list of songs or of pianos. */ find: (what: 'pieces' | 'instruments') => void; /** Whether the keys mean something else just now. */ busy: () => boolean; log: (type: string, data?: Record<string, unknown>) => void };
+type Page = { player: () => Player; toggle: () => void; /** Set the speed and say so. */ speed: (v: number) => void; escape: () => void; /** The keys from above, and back. */ top: () => void; /** The falling notes, on or off. */ notes: () => void; /** The next light. */ light: () => void; /** Open the list of songs or of pianos. */ find: (what: 'pieces' | 'instruments') => void; /** Whether the keys mean something else just now. */ busy: () => boolean; log: (type: string, data?: Record<string, unknown>) => void };
 const NUDGE: Record<string, number> = { z: -1, x: 1 }, SPEED: Record<string, number> = { q: -0.05, w: 0.05 };
 export function shortcuts(page: Page) {
   let held: { dir: number; began: number; last: number; swept: boolean; raf: number } | null = null, repeated = 0;
@@ -22,9 +22,11 @@ export function shortcuts(page: Page) {
     else if (SPEED[k]) { const now = performance.now(); if (e.repeat && now - repeated < 150) return; repeated = now; page.log('act', { name: k === 'q' ? 'slower' : 'faster', via: 'key' }); page.speed(faster(page.player().rate, SPEED[k])); }
     else if (k === 'escape') page.escape();
     else if (k === 't') { if (e.repeat) return; page.log('act', { name: 'top', via: 'key' }); page.top(); }
+    else if (k === 'n') { if (e.repeat) return; page.log('act', { name: 'notes', via: 'key' }); page.notes(); }
+    else if (k === 'l') { if (e.repeat) return; page.log('act', { name: 'light', via: 'key' }); page.light(); }
     else if (k === '/' || k === 'p') { e.preventDefault(); page.find(k === 'p' ? 'instruments' : 'pieces'); }
   });
   window.addEventListener('keyup', e => { if (held && NUDGE[e.key.toLowerCase()] === held.dir) stop(); }); window.addEventListener('blur', stop);
 }
 /** Keys that do something here, for the log. */
-export const known = (e: KeyboardEvent) => e.code === 'Space' || /^(z|x|q|w|t|p|\/|escape|tab)$/i.test(e.key);
+export const known = (e: KeyboardEvent) => e.code === 'Space' || /^(z|x|q|w|t|n|l|p|\/|escape|tab)$/i.test(e.key);

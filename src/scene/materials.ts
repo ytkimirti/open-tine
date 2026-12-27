@@ -15,7 +15,7 @@ export function solid<T extends THREE.MeshStandardMaterial>(m: T, id: string, co
 }
 const v3 = (c: number) => { const k = new THREE.Color(c); return `vec3(${k.r.toFixed(4)},${k.g.toFixed(4)},${k.b.toFixed(4)})`; };
 /** Growth rings about a distant heart: fine straight lines along the grain, arcs on the ends. `along` is the grain's axis. */
-const GRAIN = `vec3 board(vec3 p, vec3 n, float seed, float gap, vec3 pale, vec3 late, out float ring){
+export const GRAIN = `vec3 board(vec3 p, vec3 n, float seed, float gap, vec3 pale, vec3 late, out float ring){
     vec3 q=p+vec3(fract(seed*3.71)*2.3,fract(seed*7.13)*1.9,seed*5.); float drift=solidNoise(vec3(q.xy*.9,q.z*.22))*.16+solidNoise(vec3(q.xy*4.,q.z*.7))*.012, r=length(q.xy-vec2(3.4,-3.9))+drift, k=r/gap+solidNoise(vec3(r*11.,seed,2.))*2.2, w=fwidth(k), f=fract(k);
     ring=mix(smoothstep(.25,.9,f)*(1.-smoothstep(.93,1.,f)),.32,clamp(w*1.7-.25,0.,1.)); float end=smoothstep(.55,.9,abs(n.z)); vec3 a=vec3(q.xy*88.,q.z*4.5), b=vec3(q.xy*150.,q.z*20.);
     float fibre=(solidNoise(a)-.5)*far(a), pore=(solidNoise(b)-.5)*far(b), tone=solidNoise(vec3(q.xy*1.7,q.z*.35))-.5;
@@ -32,6 +32,7 @@ export const extruded = (color: number, roughness: number, along: 'x' | 'z' = 'x
   return solid(new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.9, side }), `extruded-${along}`, `${lines} diffuseColor.rgb*=1.+s*.07+cut*.06; rough=1.+s*.22+cut*.1;`, `${lines} normal=normalize(normal+(viewMatrix*vec4(0.,.8,.6,0.)).xyz*s*.022);`);
 };
 /** Pressed wool: matt, mottled, with loose fibres that catch the light at the edge. */
-export const felt = (color: number) => solid(new THREE.MeshStandardMaterial({ color, roughness: 1 }), 'felt',
-  `vec3 a=vObj*vec3(120.,210.,120.), b=vObj*34.; float s=(solidNoise(a)-.5)*far(a)+(solidNoise(b)-.5)*.5; diffuseColor.rgb*=1.+s*.75; float rim=1.-abs(dot(normalize(vNormal),normalize(vViewPosition))); diffuseColor.rgb*=1.+1.3*rim*rim*rim;`,
-  `vec3 a=vObj*150.; float f=far(a); normal=normalize(normal+(vec3(solidNoise(a),solidNoise(a+7.3),solidNoise(a+15.1))-.5)*.9*f);`);
+/** `fine` is how much finer its fibres are than on the pianos drawn in tenths of a metre. */
+export const felt = (color: number, fine = 1) => solid(new THREE.MeshStandardMaterial({ color, roughness: 1 }), 'felt' + fine,
+  `vec3 a=vObj*vec3(120.,210.,120.)*${fine.toFixed(1)}, b=${fine > 1 ? 'a*.4' : 'vObj*34.'}; float s=(solidNoise(a)-.5)*far(a)*${fine > 1 ? '.5' : '1.'}+(solidNoise(b)-.5)*${fine > 1 ? '.3*far(b)' : '.5'}; diffuseColor.rgb*=1.+s*.75; float rim=1.-abs(dot(normalize(vNormal),normalize(vViewPosition))); diffuseColor.rgb*=1.+1.3*rim*rim*rim;`,
+  `vec3 a=vObj*${(150 * fine).toFixed(1)}; float f=far(a); normal=normalize(normal+(vec3(solidNoise(a),solidNoise(a+7.3),solidNoise(a+15.1))-.5)*${fine > 1 ? '.35' : '.9'}*f);`);

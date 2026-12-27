@@ -55,7 +55,7 @@ export function* building() {
     ivory: new S({ color: 0xc9bfaa, roughness: 0.46, envMapIntensity: 0.55 }),
     ebony: new S({ color: 0x141315, roughness: 0.32 }),
     plastic: new S({ color: 0xe9e2d0, roughness: 0.42 }),
-    felt: woollen(0xa8232b), greenFelt: woollen(0x2a6b4f), grey: woollen(0xd6d0c2), card: new S({ color: 0x5d8a86, roughness: 0.9 }), nylon: new S({ color: 0xf1efe6, roughness: 0.4 }),
+    felt: woollen(0x8f1d23, 2.4), greenFelt: woollen(0x2a6b4f, 2.4), grey: woollen(0xd6d0c2, 2.4), card: new S({ color: 0x5d8a86, roughness: 0.9 }), nylon: new S({ color: 0xf1efe6, roughness: 0.4 }),
     rubber: new S({ color: 0xffffff, roughness: 0.58 }), copper: new S({ color: 0xffffff, roughness: 0.36, metalness: 0.7 }),
     leather: new S({ color: 0xc9a877, roughness: 0.9 }), dark: new S({ color: 0x241f20, roughness: 0.6 }),
     smoke: new THREE.MeshPhysicalMaterial({ color: 0x2a2326, transparent: true, opacity: 0.3, roughness: 0.05, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, side: THREE.FrontSide, depthWrite: false }),
