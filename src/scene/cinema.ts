@@ -35,8 +35,8 @@ export const TAKES: Record<string, Take> = {
   // The hands
   treble: { on: 'hands', eye: [[520, 270, 790], [440, 185, 720]], look: [[20, 50, 490], [30, 55, 490]], fov: 21, sharp: 'hands', open: 17, size: 'close', side: 1, heat: 0.6, who: 'arms' },
   bass: { on: 'hands', eye: [[-440, 190, 720], [-520, 260, 790]], look: [[-30, 55, 490], [-20, 50, 490]], fov: 21, sharp: 'hands', open: 17, size: 'close', side: -1, heat: 0.6, who: 'arms' },
-  tips: { on: 'right', eye: [[250, 150, 640], [190, 125, 690]], look: [[15, 52, 460], [15, 55, 470]], fov: 21, sharp: 'right', open: 17, size: 'close', side: 1, heat: 0.8, who: 'arms' },
-  left: { on: 'left', eye: [[-250, 155, 670], [-200, 125, 680]], look: [[-15, 52, 465], [-15, 55, 470]], fov: 21, sharp: 'left', open: 17, size: 'close', side: -1, heat: 0.7, who: 'arms' },
+  tips: { on: 'right', eye: [[310, 215, 640], [250, 180, 690]], look: [[5, 50, 455], [5, 52, 462]], fov: 25, sharp: 'right', open: 17, size: 'close', side: 1, heat: 0.8, who: 'arms' },
+  left: { on: 'left', eye: [[-310, 215, 650], [-250, 180, 690]], look: [[-5, 50, 455], [-5, 52, 462]], fov: 25, sharp: 'left', open: 17, size: 'close', side: -1, heat: 0.7, who: 'arms' },
   keys: { on: 'right', eye: [[330, 92, 612], [430, 96, 590]], look: [[-30, 72, 470], [-10, 70, 470]], fov: 18, sharp: 'right', open: 24, size: 'close', side: 1, heat: 0.75, who: 'arms' },
   eyes: { on: 'hands', eye: [[40, 640, 800], [10, 540, 830]], look: [[0, 48, 445], [0, 50, 450]], fov: 25, sharp: 'hands', open: 10, size: 'mid', side: 0, heat: 0.75, who: 'arms' },
   pedal: { on: 'room', eye: [[560, -430, 250], [430, -470, 230]], look: [[60, -575, 440], [55, -580, 445]], fov: 21, sharp: 'foot', open: 16, size: 'close', side: 1, heat: 0.3, who: 'man', hold: -3, bright: 2.2 },
