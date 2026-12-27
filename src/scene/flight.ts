@@ -16,6 +16,11 @@ export function along(m: Move, eye: THREE.Vector3, target: THREE.Vector3) {
   A.theta += d * turn; A.phi += (B.phi - A.phi) * turn; const ra = A.radius, r = A.radius = Math.exp(Math.log(ra) + Math.log(B.radius / ra) * near); // Whatever the camera closes in on drifts evenly to the middle of the picture, and out of it on the way back.
   if (ra > B.radius) target.lerpVectors(m.tb, m.ta, r / ra * (1 - near)); else target.lerpVectors(m.ta, m.tb, r / B.radius * near); eye.setFromSpherical(A).add(target); return near;
 }
+/** Between a camera in the room and one so far away that nothing gets smaller with distance: it backs off as it zooms in, and what it looks at keeps its size on the way. Returns how wide it sees, in degrees, and how far it has come. */
+export function flatten(m: Move, eye: THREE.Vector3, target: THREE.Vector3): [number, number] {
+  const k = ease(m.t), high = (r: number, f: number) => r * Math.tan(f * Math.PI / 360), mix = (a: number, b: number) => Math.exp(Math.log(a) + Math.log(b / a) * k); A.setFromVector3(v.subVectors(m.a, m.ta)); B.setFromVector3(v.subVectors(m.b, m.tb)); let d = B.theta - A.theta; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
+  const f = mix(m.fa, m.fb), h = mix(high(A.radius, m.fa), high(B.radius, m.fb)); A.theta += d * k; A.phi += (B.phi - A.phi) * k; A.radius = h / Math.tan(f * Math.PI / 360); target.lerpVectors(m.ta, m.tb, k); eye.setFromSpherical(A).add(target); return [f, k];
+}
 /** Takes key i out of the row, so that it does not leave with the others. Anything drawn once per key is found by its count. */
 export function omit(all: THREE.Object3D, i: number, keys: number) {
   all.traverse(o => { if (o.userData.key === i) o.visible = false; else if (o instanceof THREE.BatchedMesh) { if (i < o.instanceCount) o.setVisibleAt(i, false); } else if (o instanceof THREE.InstancedMesh && o.count % keys === 0) { for (let k = i; k < o.count; k += keys) o.setMatrixAt(k, NONE); o.instanceMatrix.needsUpdate = true; } });

@@ -1,0 +1,45 @@
+// What stands behind the notes while a song is being learned: a plain board, as in a piano roll. Every black key has a darker lane going up from it, every octave a line, and every note has its name.
+// Nothing else is behind the notes, so that they can be read as fast as a score.
+import * as THREE from 'three';
+/** How far down the camera looks at the board, and how much higher things on it have to be drawn to look right from there. */
+export const TILT = 52 * Math.PI / 180, STRETCH = 1 / Math.cos(TILT);
+/** Night and day: the board, a black key's lane, the line at each C, the one between E and F, where notes land, and beside the keyboard. */
+const TONES = [['#191a21', '#0a0a0e', '#3a3b44', '#25262e', '#a88c55', '#0a0a0e'], ['#f3ecdf', '#dfd3bf', '#b8a88c', '#d6c9b2', '#a07a38', '#dfd3bf']].map(t => t.map(c => new THREE.Color(c)));
+export type Key = { x: number; w: number; black: boolean; /** 0 is C. */ note: number };
+/** The pieces of the board, as left, right, bottom, top and tone, one over the other. `level` is where notes land, `low` the top of the white keys. */
+export function pieces(keys: readonly Key[], level: number, low: number, high: number): number[][] {
+  const white = keys.filter(k => !k.black), w = Math.max(...white.map(k => k.w)), l = white[0].x - w / 2, r = white[white.length - 1].x + w / 2, out = [[l - 60, r + 60, low, high, 5], [l, r, low, high, 0]];
+  for (const k of keys) if (k.black) out.push([k.x - k.w / 2, k.x + k.w / 2, low, high, 1]); for (const k of white) if (k !== white[0] && (k.note === 0 || k.note === 5)) { const x = k.x - w / 2, t = w * 0.022; out.push([x - t, x + t, low, high, k.note ? 3 : 2]); }
+  out.push([l, r, level - w * 0.09, level, 4]); return out;
+}
+export class Board {
+  readonly mesh: THREE.Mesh; private u = { uGain: { value: 0 }, uDay: { value: 0 }, uNight: { value: TONES[0] }, uLight: { value: TONES[1] } };
+  constructor(keys: readonly Key[], z: number, level: number, low: number) {
+    const pos: number[] = [], tone: number[] = [], ix: number[] = []; pieces(keys, level, low, level + 80).forEach(([l, r, b, t, c]) => { const k = pos.length / 3, d = z + (c === 5 ? 0 : c === 0 ? 1 : c === 1 ? 2 : 3) * 1.5e-3 /* seen from so far away, depth is coarse */; pos.push(l, b, d, r, b, d, r, t, d, l, t, d); tone.push(c, c, c, c); ix.push(k, k + 1, k + 2, k, k + 2, k + 3); });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aTone', new THREE.Float32BufferAttribute(tone, 1)); g.setIndex(ix);
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, uniforms: this.u, depthFunc: THREE.LessEqualDepth,
+      vertexShader: 'attribute float aTone; varying vec3 vC; uniform vec3 uNight[6]; uniform vec3 uLight[6]; uniform float uDay; void main(){ int t=int(aTone+.5); vC=mix(uNight[t],uLight[t],uDay); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: 'varying vec3 vC; uniform float uGain; void main(){ gl_FragColor=vec4(vC,uGain); }' })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; this.mesh.visible = false;
+  }
+  show(gain: number, day: number) { this.mesh.visible = gain > 0.004; this.u.uGain.value = gain; this.u.uDay.value = day; }
+}
+
+const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'], W = 128, H = 96;
+/** The twelve names side by side, once the page has its letters. */
+function sheet() {
+  const c = document.createElement('canvas'), t = new THREE.CanvasTexture(c); c.width = W * 12; c.height = H; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
+  const draw = () => { const x = c.getContext('2d')!; x.clearRect(0, 0, c.width, H); x.fillStyle = '#fff'; x.textBaseline = 'middle'; NAMES.forEach((n, i) => { x.font = '700 80px Figtree, sans-serif'; const a = x.measureText(n[0]).width; const sharp = n.length > 1 ? 34 : 0, l = W * i + (W - a - sharp) / 2; x.textAlign = 'left'; x.fillText(n[0], l, H * 0.54); if (sharp) { x.font = '700 58px Figtree, sans-serif'; x.fillText('♯', l + a, H * 0.36, sharp); } }); t.needsUpdate = true; }; draw(); void document.fonts?.load('700 80px Figtree').then(draw, () => {}); return t;
+}
+export class Names {
+  readonly mesh: THREE.Mesh; private at: THREE.InstancedBufferAttribute; private look: THREE.InstancedBufferAttribute; private g = new THREE.InstancedBufferGeometry(); private u = { uGain: { value: 0 }, uDay: { value: 0 }, tName: { value: null as THREE.Texture | null } }; private n = 0;
+  constructor(readonly most: number) {
+    this.g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3)); this.g.setIndex([0, 1, 2, 0, 2, 3]); this.at = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage); this.look = new THREE.InstancedBufferAttribute(new Float32Array(most * 2), 2).setUsage(THREE.DynamicDrawUsage); this.g.setAttribute('aAt', this.at); this.g.setAttribute('aLook', this.look);
+    this.mesh = new THREE.Mesh(this.g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u,
+      vertexShader: `attribute vec4 aAt; attribute vec2 aLook; varying vec2 vU; varying float vOn; void main(){ vOn=aLook.y; vU=vec2((aLook.x+position.x+.5)/12.,position.y); gl_Position=projectionMatrix*viewMatrix*vec4(aAt.x+position.x*aAt.w*${(W / H).toFixed(4)},aAt.y+position.y*aAt.w*${STRETCH.toFixed(4)},aAt.z,1.); }`,
+      fragmentShader: 'varying vec2 vU; varying float vOn; uniform sampler2D tName; uniform float uGain, uDay; void main(){ float a=texture2D(tName,vU).a; vec3 dark=vec3(.012,.012,.02), pale=vec3(.8,.79,.76); gl_FragColor=vec4(mix(mix(pale,dark,uDay),dark,vOn),a*uGain); }' })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 9; this.mesh.visible = false;
+  }
+  start() { this.n = 0; }
+  /** Writes a name with its lower edge there, `size` high. `on` a note or on the board. */
+  write(note: number, x: number, y: number, z: number, size: number, on: boolean) { if (this.n >= this.most) return; this.at.setXYZW(this.n, x, y, z, size); this.look.setXY(this.n++, note, on ? 1 : 0); }
+  show(gain: number, day: number) { this.mesh.visible = gain > 0.004 && this.n > 0; if (!this.mesh.visible) return; if (typeof document !== 'undefined') this.u.tName.value ??= sheet(); this.u.uGain.value = gain; this.u.uDay.value = day; this.g.instanceCount = this.n; this.at.needsUpdate = this.look.needsUpdate = true; }
+}

@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { building as tine, type Pose } from './piano.ts'; import { building as reed } from './reed/piano.ts'; import { whole } from './slices.ts';
 import { slot as tineSlot } from './parts.ts'; import { slot as reedSlot } from './reed/parts.ts'; import { KEYS, REED, STRING } from '../audio/engine.ts'; import * as piano from './piano.ts'; import type { Around } from '../string/lacquer.ts'; import type { Hollow } from './hollow.ts';
-import { ZONES } from '../palette.ts'; import { FLIGHT, along, flight, fling, omit, type Move } from './flight.ts'; import { Fall } from './fall.ts'; import { Held } from './held.ts'; import { GROUND } from './floor.ts'; import { isBlack } from './parts.ts'; import { Film } from './lens.ts'; import { Unseen } from './unseen.ts'; import { Pace } from './pace.ts'; import { Mirror, polish, SHEEN } from './mirror.ts'; import { SHOTS, film as reel, path, stand, type Path } from './shots.ts'; import type { Hands, Track } from './hands.ts';
+import { ZONES } from '../palette.ts'; import { FLIGHT, along, flatten, flight, fling, omit, type Move } from './flight.ts'; import { AHEAD, Fall, SPEED } from './fall.ts'; import { TILT } from './board.ts'; import { Held } from './held.ts'; import { GROUND } from './floor.ts'; import { isBlack } from './parts.ts'; import { Film } from './lens.ts'; import { Unseen } from './unseen.ts'; import { Pace } from './pace.ts'; import { Mirror, polish, SHEEN } from './mirror.ts'; import { SHOTS, film as reel, path, stand, type Path } from './shots.ts'; import type { Hands, Track } from './hands.ts';
 
 const slot = REED ? reedSlot : tineSlot;
 /** Builds this kind of piano, piece by piece. */
@@ -58,7 +58,7 @@ export class Stage {
   /** Which shot the camera is in, if it follows the hands. */
   private get shot() { const v = VIEWS[this.view]; return !this.hands || this.goal || this.apart ? undefined : v?.film ? this.cuts[Math.max(0, this.cut)]?.shot ?? 'treble' : v?.shot; }
   /** A close view of the hands was asked for: nothing but his arms belongs in it. */
-  get arms() { return !!this.shot && this.close > 0.12; }
+  get arms() { return this.learning || !!this.shot && this.close > 0.12; }
   /** Moves the camera with the hands, and in a film to its next shot. */
   private track(dt: number, t: number) {
     const h = this.hands; if (!h) return; this.now = t; if (h.track !== this.of) { this.of = h.track; this.way = this.of && path(this.of); this.cuts = this.of && this.way ? reel(this.of, this.way) : []; this.cut = -1; }
@@ -167,7 +167,15 @@ export class Stage {
   /** Whether the five stripes are painted on the floor. */ rainbow = false; private band = 0;
   setLights(day: boolean) { this.lights = day ? 1 : 0; this.wake(1.5); }
 
+  /** The whole song is in front of you: the keys below, and the board going up from them, seen from so far that every lane is upright and equally wide. */
+  private roll() {
+    const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1, F = this.fall, { keys, level, z, front, low } = F.frame, wide = Math.max(...keys.map(k => k.w)), [a, b] = F.span, spare = Math.max(0, 29 - (b - a)) / 2, from = Math.max(0, Math.floor(a - spare)), to = Math.min(keys.length - 1, Math.ceil(b + spare)), l = keys[from].x - wide * 1.2, r = keys[to].x + wide * 1.2;
+    const unit = (r - l) / w, up = new THREE.Vector3(0, Math.cos(TILT), -Math.sin(TILT)), edge = (low - level) * up.y + (front - z) * up.z, foot = (document.querySelector('footer')?.offsetHeight ?? 88) + 12, mid = edge + (h / 2 - foot) * unit, f = 0.2, t = new THREE.Vector3((l + r) / 2, level, z).addScaledVector(up, mid);
+    F.top = Math.max(1, (mid + h / 2 * unit) / up.y); F.speed = Math.max(1.25, F.top / 6); F.named = wide / unit > 13; this.spanned = F.span.join(); return { p: new THREE.Vector3(0, Math.sin(TILT), Math.cos(TILT)).multiplyScalar(h / 2 * unit / Math.tan(f * Math.PI / 360)).add(t), t, f, l: [0, 0, this.coverOff ? 1 : 0] };
+  }
+  private spanned = ''; /** Whether a song is being learned. */ get learning() { return this.view === 'learn' && !this.goal; }
   private target(name: string) {
+    if (name === 'learn') { this.filming = false; return this.roll(); }
     const v = VIEWS[name], f = v.film || v.shot; if (f && this.hands) { this.filming = !!v.film; this.cut = -1; const s = v.film ? this.cuts.filter(c => c.at <= this.now).pop()?.shot ?? 'treble' : v.shot!, w = this.place(s), a = this.camera.aspect, far = Math.min(1.9, Math.max(1, 1.45 / a)); return { p: w.p.sub(w.t).multiplyScalar(a < 1 ? 1 + (far - 1) * 0.5 : far).add(w.t), t: w.t, f: SHOTS[s].fov * (a < 1 ? 1.35 : 1), l: [0, 0, v.lift ?? (this.coverOff ? 1 : 0)] }; } this.filming = false;
     const aspect = this.camera.aspect, wide = Math.min(1, aspect / 1.55), t = new THREE.Vector3(...v.t), p = new THREE.Vector3(...(aspect < 1 && v.tall || v.p)).sub(t).multiplyScalar(1 / Math.max(0.24, wide)).add(t);
     return { p, t, f: v.fov ?? 28, l: [v.explode ?? 0, v.flip ?? 0, v.lift ?? (this.coverOff ? 1 : 0)] };
@@ -225,9 +233,10 @@ export class Stage {
   /** `lone` is how the single key stands. */
   frame(dt: number, pose: Pose, lone: Pose, at = 0) {
     if (this.lost) return false; this.track(dt, at);
-    if (this.move) { const m = this.move; m.t = Math.min(1, m.t + dt / m.d); const k = along(m, this.camera.position, this.controls.target); this.camera.fov = m.fa + (m.fb - m.fa) * k; this.camera.updateProjectionMatrix(); this.shape = m.la.map((a, i) => a + (m.lb[i] - a) * k); if (m.t === 1) this.move = null; this.wake(); }
+    if (this.move) { const m = this.move; m.t = Math.min(1, m.t + dt / m.d); const far = Math.max(m.fa / m.fb, m.fb / m.fa) > 6; let k: number; if (far) [this.camera.fov, k] = flatten(m, this.camera.position, this.controls.target); else { k = along(m, this.camera.position, this.controls.target); this.camera.fov = m.fa + (m.fb - m.fa) * k; } this.camera.updateProjectionMatrix(); this.shape = m.la.map((a, i) => a + (m.lb[i] - a) * k); if (m.t === 1) this.move = null; this.wake(); }
     if (this.apart !== this.goal) { const d = dt / FLIGHT; this.apart = this.goal ? Math.min(1, this.apart + d) : Math.max(0, this.apart - d); this.stale = true; this.wake(); } const s = this.apart, f = flight(s), one = this.lone; this.fall.gain = f.notes * still(this.shape[0]) * still(this.shape[1]);
-    this.controls.minDistance = s ? 0.2 : 2.2 - 1.3 * this.close; this.controls.update(); this.camera.updateMatrixWorld(); this.approach(dt); this.lit += (this.lights - this.lit) * Math.min(1, dt * 4); if (Math.abs(this.lights - this.lit) > 0.002) this.wake();
+    const learn = this.learning, C = this.controls; if (learn && !this.move && this.spanned !== this.fall.span.join()) this.go('learn', 0.8); this.fall.help = learn; if (!learn && !this.fall.aid.value) { this.fall.top = SPEED * AHEAD; this.fall.speed = SPEED; } C.enableRotate = C.enableZoom = C.enablePan = !learn; C.maxDistance = learn || this.move ? 1e5 : 75;
+    this.controls.minDistance = s ? 0.2 : 2.2 - 1.3 * this.close; this.controls.update(); { const c = this.camera, d = c.position.distanceTo(C.target), near = d > 60 ? d - 40 : 0.1, end = d > 60 ? d + 60 : 200; if (Math.abs(c.near - near) > 0.01) { c.near = near; c.far = end; c.updateProjectionMatrix(); } } this.camera.updateMatrixWorld(); this.approach(dt); this.lit += (this.lights - this.lit) * Math.min(1, dt * 4); if (Math.abs(this.lights - this.lit) > 0.002) this.wake();
     let moved = false; if (this.piano.all.visible = f.away < 1) {
       const [e, flip, off] = this.shape, stay = f.grow === 1 && one ? one.solo : -1; if (this.left >= 0 && this.left !== stay) this.piano.setSolo(-1); this.left = stay;
       this.piano.layout(e + (1 - e) * f.open, flip, off); this.rise.forEach(([g, y], n) => fling(g, y, n, f.away)); moved = this.piano.pose(pose, dt); if (stay >= 0) omit(this.piano.all, stay, KEYS);
