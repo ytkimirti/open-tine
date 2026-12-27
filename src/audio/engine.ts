@@ -262,7 +262,7 @@ export class Engine {
   down(key: number, v: number) {
     const i = key - LOW; if (i < 0 || i >= KEYS) return;
     let more = 1; // a player on a record goes softer and harder than the measured strengths
-    if (this.sound) { const x = Math.min(150, Math.max(0.3, this.sound.touch[0] + (v * 127 - 64) * this.sound.touch[1] + (this.sound.force?.[i] ?? 0))); more = x < 3 ? x / 3 : x > 127 ? (x / 127) ** 2 : 1; v = Math.min(127, Math.max(3, x)) / 127; this.space!.blow(this.clock, i, x, this.knock); }
+    if (this.sound) { const x = Math.min(150, Math.max(0.3, this.sound.touch[0] + (v * 127 - 64) * this.sound.touch[1] + (this.sound.force?.[i] ?? 0))); more = x < 3 ? x / 3 : x > 127 ? (x / 127) ** 2 : 1; v = Math.min(127, Math.max(3, x)) / 127; this.space!.blow(i, x, this.knock); }
     if (!this.live[i]) { const o = i * MODES; this.q[o] = this.hq[i]; this.p[o] = this.hp[i]; this.hq[i] = this.hp[i] = 0; this.last[i] = flux(this.off[i] + this.now[0] + this.q[o], 0, this.gap[i] * this.now[1], i, this.plate, this.pole); }
     this.held[i] = 1; this.live[i] = 1; this.grip[i] = this.lift[i] = 0; this.strikes[i]++; this.velocity[i] = v; this.force[i] = 0; this.struck[i] = this.time;
     // No two blows of a real hammer are quite the same.
