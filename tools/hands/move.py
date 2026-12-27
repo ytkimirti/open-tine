@@ -35,11 +35,15 @@ LIM={'cup':(-6,14),'thumb_out':(-28,46),'thumb_down':(-28,34),'thumb_mcp':(-8,58
 WANT={'cup':(2,5),'thumb_out':(4,13),'thumb_down':(4,12),'thumb_mcp':(18,12),'thumb_ip':(14,13)} # absolute, spread
 for f,m,p,o in (('index',24,38,4),('middle',25,26,0),('ring',26,24,-3),('little',26,13,-8)):
     LIM.update({f+'_mcp':(-28,82),f+'_pip':(3,100),f+'_dip':(-9,62),f+'_out':(-24,24)}); WANT.update({f+'_mcp':(m,18),f+'_pip':(p,15),f+'_dip':(.35*p,9),f+'_out':(o,8)})
-LIM['little_out']=(-38,20); LIM['index_out']=(-20,30); ACC=dict(cup=30,mcp=190,pip=190,dip=150,out=60,down=85,ip=130)
+LIM['little_out']=(-62,20); LIM['index_out']=(-20,30); ACC=dict(cup=30,mcp=190,pip=190,dip=150,out=60,down=85,ip=130)
 HOME=[190.,190.] # where a hand that plays nothing for a while waits, outward from the middle
 SPAN={(1,2):(90,145),(1,3):(125,190),(1,4):(150,202),(1,5):(172,224),(2,3):(36,78),(2,4):(62,112),(2,5):(95,150),(3,4):(33,60),(3,5):(62,105),(4,5):(36,74)} # mm between two fingertips: easy, most (as in finger.ts)
 FAN=np.array([48.,24,2,-20,-42]) # how far each fingertip lies from the hand's middle
 V=dict(yaw=2.,rollmax=8.,roll=2.,reach=5.,fan=5.,depth=6.,curl=56.,curlw=6.,gap=4.,carry=12.,aim=35.) # an opened hand: how much freer it turns, tilts and reaches, how flat it lies (degrees), how closely index, middle and ring keep together, how freely those three choose their depth; any hand: how far a finger folds and how firmly that holds, how firmly neighbours stay together, how closely the palm follows what is played, how far a waiting finger reaches ahead of it (mm)
+# The hand opened for a tenth, measured on photographs of a pianist's (degrees): what each joint does and how much that varies, and how far neighbouring fingers fan apart.
+OPEN={'cup':(3,4),'thumb_out':(38,7),'thumb_down':(-7,8),'thumb_mcp':(27,9),'thumb_ip':(2,12),'index_mcp':(8,10),'index_pip':(9,14),'middle_mcp':(8,9),'middle_pip':(14,9),'ring_mcp':(11,9),'ring_pip':(6,8),'little_mcp':(12,10),'little_pip':(5,7)}
+OPEN.update({f+'_dip':(.45*OPEN[f+'_pip'][0],7) for f in F[1:]}); FANW=((8.,8.),(8.5,5.),(32.5,5.))
+OPENS={(1,5):(150,188),(1,4):(140,180),(2,5):(98,125)} # mm between two fingertips: where the hand begins to open like that, and where it is all the way there
 LAP=[-18.,0.] # how high the pianist's thighs are under each hand, left and right
 PLAN=['idle','lap_out','lap_down','over'] # columns after the learnt style: the hand waits; it has left the keys towards the player, and down to the lap; it plays above the other hand (1) or below it (-1)
 FLESH=torch.cat([torch.cat([torch.full((5,1),10.),JR,BR[:,None]],1).reshape(20),torch.full((4,),14.)])
@@ -87,7 +91,11 @@ def solve(T0,T1,tch,other=None,q0=None,iters=22,log=print,right=False,style=None
     wide=np.zeros(T)
     for (a,b),(ez,mx) in SPAN.items():
         k=on[:,a-1]&on[:,b-1]&(give[eng[:,a-1]]==1)&(give[eng[:,b-1]]==1); d=kx[:,a-1]-kx[:,b-1]; wide=np.maximum(wide,np.where(k,np.clip((d-ez)/(mx-ez),0,1),0))
-    wide=np.convolve(np.pad(np.max([np.roll(np.pad(wide,9),i)[9:-9] for i in range(-9,10)],0),10,'edge'),np.hanning(23)[1:-1]/np.hanning(23).sum(),'valid'); WD=torch.tensor(np.sqrt(wide))
+    wide=np.convolve(np.pad(np.max([np.roll(np.pad(wide,9),i)[9:-9] for i in range(-9,10)],0),10,'edge'),np.hanning(23)[1:-1]/np.hanning(23).sum(),'valid'); WD=torch.tensor(np.sqrt(wide)); opn=np.zeros(T); dz=np.zeros(T)
+    for (a,b),(ez,mx) in OPENS.items():
+        k=on[:,a-1]&on[:,b-1]&(give[eng[:,a-1]]==1)&(give[eng[:,b-1]]==1); opn=np.maximum(opn,np.where(k,np.clip((kx[:,a-1]-kx[:,b-1]-ez)/(mx-ez),0,1),0))
+    opn=np.convolve(np.pad(np.max([np.roll(np.pad(opn,9),i)[9:-9] for i in range(-9,10)],0),10,'edge'),np.hanning(23)[1:-1]/np.hanning(23).sum(),'valid'); OW=torch.tensor(opn*opn*(3-2*opn))
+    lie=np.array([[538.,495.],[507.,493.]]); k=on[:,0]|on[:,4]; tz=np.where(on[:,0],lie[0][kb[:,0]*1],lie[0][0]); lz=np.where(on[:,4],lie[1][kb[:,4]*1],lie[1][1]); g=np.where(k)[0]; dz=np.interp(np.arange(T),g,(tz-lz)[g]) if len(g) else dz; dz=np.convolve(np.pad(dz,10,'edge'),np.hanning(23)[1:-1]/np.hanning(23).sum(),'valid'); DZ=torch.tensor(dz) # how much nearer to the player the thumb lies than the little finger
     # start from where the fingering says the hand is
     num=np.zeros(T); den=np.full(T,1e-6)
     for i,n in enumerate(tch):
@@ -96,6 +104,10 @@ def solve(T0,T1,tch,other=None,q0=None,iters=22,log=print,right=False,style=None
     lo,hi,want,sd,acc=[np.zeros(ND) for _ in range(5)]
     for d in DOF:
         r=REST.get(d,0.); i=di[d]; lo[i],hi[i]=(np.array(LIM[d])-r)*rad; want[i],sd[i]=(WANT[d][0]-r)*rad,WANT[d][1]*rad; acc[i]=ACC[d.split('_')[-1]]
+    wo,so=want.copy(),sd.copy()
+    for d,(a,b) in OPEN.items(): wo[di[d]],so[di[d]]=(a-REST.get(d,0.))*rad,b*rad
+    for d,a in (('index_out',1),('middle_out',-6),('ring_out',-14),('little_out',-46)): wo[di[d]],so[di[d]]=(a-REST[d])*rad,14*rad
+    WO_,SDO=torch.tensor(wo),torch.tensor(np.where(so>0,so,1))
     acc[:3]=(2300,6500,2600); acc[3:6]=(30,60,40); jrk=acc*FPS*.55
     out=-c; yaw=(3+.05*out)*rad
     if q0 is None:
@@ -117,7 +129,7 @@ def solve(T0,T1,tch,other=None,q0=None,iters=22,log=print,right=False,style=None
         y,xx,z=ballP[...,1],ballP[...,0],ballP[...,2]; rest=torch.where(KB,BT,50.); surf=rest-torch.where(KB,(z-BALB)*DIPB,(z-BALW)*DIPW)*PR; on1=ON*GV
         lin('contact',y-BR-surf+.9,on1/.25,g(1))
         dx=xx-KX; lim=torch.where(KB,2.6,5.6); lim=torch.where(KD,1.,lim); h=torch.sign(dx)*torch.relu(dx.abs()-lim); lin('side',h,on1*(h!=0)/.35,g(0)); lin('mid',dx,on1/torch.where(~KB&(z<508),2.2,6.),g(0))
-        z0=torch.where(KB,487.+ZB,527.).clone(); z0[:,0]+=4; z0[:,4]+=2; z0=torch.where(KD&~KB,z0+8,z0); z0=z0+(-26*TOP+12*LOW_)[:,None]; z0=torch.minimum(z0,torch.where(KB,495.,543.)); inner=torch.tensor([0.,1,1,1,0]); lin('depth',z-z0,on1/18./(1+V['depth']*WD[:,None]*inner),g(2)); zl,zh=torch.where(KB,424.,torch.where(KD,514.,430.)),torch.where(KB,497.+ZB,545.); h=torch.relu(z-zh)-torch.relu(zl-z); lin('edge',h,on1*(h!=0)/.45,g(2))
+        z0=torch.where(KB,487.+ZB,527.).clone(); z0[:,0]+=4; z0[:,4]+=2; z0=torch.where(KD&~KB,z0+8,z0); z0=z0+(-26*TOP+12*LOW_)[:,None]; z0=torch.minimum(z0,torch.where(KB,495.,543.)); zo=torch.where(KB,torch.tensor([495.,438,434,442,493]),torch.tensor([538.,446,440,448,507]))+torch.where(KB,ZB,0.); z0=z0+OW[:,None]*(zo-z0); inner=torch.tensor([0.,1,1,1,0]); lin('depth',z-z0,on1/18./(1+V['depth']*WD[:,None]*inner*(1-.35*OW[:,None])),g(2)); zl,zh=torch.where(KB,424.,torch.where(KD,514.,430.)),torch.where(KB,497.+ZB,545.); h=torch.relu(z-zh)-torch.relu(zl-z); lin('edge',h,on1*(h!=0)/.45,g(2))
         reach_=P[:,:,0,2]-z; h=torch.relu(torch.tensor([-99.,58,64,58,42])-reach_)*on1; lin('unfold',-h,(h>0)/6.,(D[:,:,0,2]-bD[:,:,2]) if jac else None) # a playing finger reaches out from its knuckle, never back under the hand
         if anchor is not None: ax,az=anchor; lin('slip',xx-ax,on1/.8,g(0)); lin('slip',z-az,on1/torch.where((inner>0)&(WD[:,None]>.05),9.,1.2),g(2))
         # waiting fingers
@@ -156,13 +168,14 @@ def solve(T0,T1,tch,other=None,q0=None,iters=22,log=print,right=False,style=None
             lin('carry',col(mc[:,1:3,0].mean(1)-MIDC),col(torch.where(HOLD,1/60.,1/V['carry'])*(1-.5*OUT_)),D[:,2:4,0,0].mean(1)[:,None] if jac else None)
         if S_: tgt=ST[:,2]*rad; Jy=I[3]
         else: tgt=(3-.05*q[:,0])*rad; Jy=I[3].clone(); Jy[0]=.05*rad
-        lin('yaw',col(q[:,3]-tgt),one/((4.5 if S_ else 6)*rad*col(1+V['yaw']*WD)),Jy.expand(T,1,ND)); lin('pitch',col(q[:,4]-3*rad),one/((14 if S_ else 6)*rad),I[4].expand(T,1,ND)); rl=-ST[:,3] if S_ else torch.full((T,),9.); rl=rl+WD*(torch.clamp(rl,max=V['rollmax'])-rl); lin('roll',col(q[:,5]-rl*rad),one/((5 if S_ else 6)*rad)*col(1+V['roll']*WD),I[5].expand(T,1,ND)); h=torch.relu(q[:,5]/rad-34)-torch.relu(-20-q[:,5]/rad); lin('tilt',col(h),col((h!=0)/3.),I[5].expand(T,1,ND)/rad)
-        mz=mc[...,2].mean(1); lin('reach',col(mz-((ST[:,4]+ZM if S_ else 578.)-36*TOP+26*LOW_+235*OUT_)),one/((12. if S_ else 40.)*col(1+V['reach']*WD*(1-OV.abs()))),D[:,1:,0,2].mean(1)[:,None] if jac else None)
-        W_=tt(want); SD=tt(np.where(sd>0,sd,1)); m=slice(6,ND); lin('pose',(q-W_)[:,m],(1/SD[m]).expand(T,-1),I[m].expand(T,-1,-1)); h=torch.relu(q-tt(hi))-torch.relu(tt(lo)-q); lin('limit',h[:,m],(h[:,m]!=0)/(.8*rad),I[m].expand(T,-1,-1))
+        if S_: tgt=tgt+OW*((19-.31*DZ+.03*(-q[:,0].detach()-150).clamp(-150,250))*rad-tgt)
+        lin('yaw',col(q[:,3]-tgt),one/((4.5 if S_ else 6)*rad*col(1+V['yaw']*WD*(1-OW))),Jy.expand(T,1,ND)); lin('pitch',col(q[:,4]-3*rad),one/((14 if S_ else 6)*rad),I[4].expand(T,1,ND)); rl=-ST[:,3] if S_ else torch.full((T,),9.); rl=rl+WD*(torch.clamp(rl,max=V['rollmax'])-rl); lin('roll',col(q[:,5]-rl*rad),one/((5 if S_ else 6)*rad)*col(1+V['roll']*WD),I[5].expand(T,1,ND)); h=torch.relu(q[:,5]/rad-34)-torch.relu(-20-q[:,5]/rad); lin('tilt',col(h),col((h!=0)/3.),I[5].expand(T,1,ND)/rad)
+        mz=mc[...,2].mean(1); rz=(ST[:,4]+ZM if S_ else torch.full((T,),578.)); rz=rz+OW*(511+.3*DZ-rz); lin('reach',col(mz-(rz-36*TOP+26*LOW_+235*OUT_)),one/((12. if S_ else 40.)*col(1+V['reach']*WD*(1-OV.abs())*(1-.7*OW))),D[:,1:,0,2].mean(1)[:,None] if jac else None)
+        W_=tt(want); SD=tt(np.where(sd>0,sd,1)); m=slice(6,ND); lin('pose',(q-W_-OW[:,None]*(WO_-W_))[:,m],1/(SD+OW[:,None]*(SDO-SD))[:,m],I[m].expand(T,-1,-1)); h=torch.relu(q-tt(hi))-torch.relu(tt(lo)-q); lin('limit',h[:,m],(h[:,m]!=0)/(.8*rad),I[m].expand(T,-1,-1))
         for f in F[1:]: a=torch.zeros(ND); a[di[f+'_dip']]=1; a[di[f+'_pip']]=-.45; v=q@a+(REST[f+'_dip']-.45*REST[f+'_pip'])*rad; lin('tendon',v[:,None],torch.full((T,1),1/(7*rad)),a.expand(T,1,ND))
         for f1,f2,w in (('index','middle',24),('middle','ring',15),('ring','little',17)): a=torch.zeros(ND); a[di[f1+'_mcp']]=1; a[di[f2+'_mcp']]=-1; v=q@a+(REST[f1+'_mcp']-REST[f2+'_mcp'])*rad; lin('ties',v[:,None],torch.full((T,1),1/(w*rad)),a.expand(T,1,ND))
-        for f1,f2,g0,lo_,hi_ in (('index','middle',6.,-3.,13.),('middle','ring',4.,-3.,11.),('ring','little',None,-4.,24.)): # as filmed: opened wide, thumb and little finger reach out while the three between stay together
-            a=torch.zeros(ND); a[di[f1+'_out']]=1; a[di[f2+'_out']]=-1; v=(q@a+(REST[f1+'_out']-REST[f2+'_out'])*rad)/rad; lin('fan',(v-(g0 or 0.))[:,None],col(WD)*(0. if g0 is None else 1/V['fan']),a.expand(T,1,ND)/rad); h=torch.relu(v-hi_)-torch.relu(lo_-v); lin('together',h[:,None],((h!=0)*1.*(1-WD*(g0 is None)))[:,None]/V['gap'],a.expand(T,1,ND)/rad)
+        for (f1,f2,g0,lo_,hi_),(gw,gs) in zip((('index','middle',6.,-3.,13.),('middle','ring',4.,-3.,11.),('ring','little',None,-4.,24.)),FANW): # opened wide, thumb and little finger reach out, and the three between fan out less
+            a=torch.zeros(ND); a[di[f1+'_out']]=1; a[di[f2+'_out']]=-1; v=(q@a+(REST[f1+'_out']-REST[f2+'_out'])*rad)/rad; lin('fan',(v-(g0 or 0.))[:,None],col(WD*(1-OW))*(0. if g0 is None else 1/V['fan']),a.expand(T,1,ND)/rad); lin('fan',(v-gw)[:,None],col(OW)/gs,a.expand(T,1,ND)/rad); h=torch.relu(v-hi_)-torch.relu(lo_-v); lin('together',h[:,None],((h!=0)*1.*(1-WD*(g0 is None))*(1-OW))[:,None]/V['gap'],a.expand(T,1,ND)/rad)
         for f in F[1:]: a=torch.zeros(ND); a[di[f+'_pip']]=1/rad; v=q@a+REST[f+'_pip']-V['curl']; h=torch.relu(v); lin('curl',h[:,None],((h>0)/V['curlw'])[:,None],a.expand(T,1,ND)) # a filmed finger hardly ever folds further
         return P,JtJ,Jtr,cost,tag
     sA=1/acc; sJ=1/jrk
