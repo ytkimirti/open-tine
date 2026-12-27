@@ -12,10 +12,10 @@ export function tidy(ix: ArrayLike<number>, points: number, room = 24): Uint16Ar
   return out;
 }
 /** The same thing with fewer points, one in every little cube `cell` wide. They are still points of its surface, so it keeps its place and size to a fraction of that. */
-export function rough(g: THREE.BufferGeometry, cell: number): THREE.BufferGeometry {
-  const p = g.attributes.position, ix = g.index!, n = p.count, home = new Map<number, number>(), as = new Int32Array(n).fill(-1), used = new Uint8Array(n); for (let i = 0; i < ix.count; i++) used[ix.getX(i)] = 1; const c = (v: number) => Math.floor(v / cell) + 1024, key = (i: number) => (c(p.getX(i)) * 2048 + c(p.getY(i))) * 2048 + c(p.getZ(i)), far = (i: number) => { let d = 0; for (const v of [p.getX(i), p.getY(i), p.getZ(i)]) d += (v / cell - Math.floor(v / cell) - 0.5) ** 2; return d; };
+export function rough(g: THREE.BufferGeometry, cell: number, /** Points to do without, with all that hangs on them: a lining would run into its cloth. */ not?: Uint8Array): THREE.BufferGeometry {
+  const p = g.attributes.position, ix = g.index!, n = p.count, home = new Map<number, number>(), as = new Int32Array(n).fill(-1), used = new Uint8Array(n); const off = (i: number) => !!not && !!(not[ix.getX(i)] || not[ix.getX(i + 1)] || not[ix.getX(i + 2)]); for (let i = 0; i < ix.count; i += 3) if (!off(i)) for (let k = 0; k < 3; k++) used[ix.getX(i + k)] = 1; const c = (v: number) => Math.floor(v / cell) + 1024, key = (i: number) => (c(p.getX(i)) * 2048 + c(p.getY(i))) * 2048 + c(p.getZ(i)), far = (i: number) => { let d = 0; for (const v of [p.getX(i), p.getY(i), p.getZ(i)]) d += (v / cell - Math.floor(v / cell) - 0.5) ** 2; return d; };
   for (let i = 0; i < n; i++) if (used[i]) { const k = key(i), was = home.get(k); if (was === undefined || far(i) < far(was)) home.set(k, i); } for (let i = 0; i < n; i++) if (used[i]) as[i] = home.get(key(i))!;
-  const keep: number[] = []; for (let i = 0; i < ix.count; i += 3) { const a = as[ix.getX(i)], b = as[ix.getX(i + 1)], d = as[ix.getX(i + 2)]; if (a !== b && b !== d && a !== d) keep.push(a, b, d); }
+  const keep: number[] = []; for (let i = 0; i < ix.count; i += 3) { if (off(i)) continue; const a = as[ix.getX(i)], b = as[ix.getX(i + 1)], d = as[ix.getX(i + 2)]; if (a !== b && b !== d && a !== d) keep.push(a, b, d); }
   const out = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) out.setAttribute(k, a); out.setIndex(new THREE.BufferAttribute(tidy(keep, n), 1)); return out;
 }
 /** Everything of `scene` that has a rough shape to stand in for it (`userData.rough`) takes it on, until the function given back is called. */

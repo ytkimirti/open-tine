@@ -1,16 +1,16 @@
 // Two hands that play the piece. Their whole movement was worked out beforehand (tools/hands), one set of joint angles every 1/60 s,
 // together with when each key goes down and up under which finger. Here they are only posed and drawn.
-import * as THREE from 'three'; import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'; import { LOW } from '../audio/engine.ts'; import { sleeve } from './sleeve.ts'; import { dyed, fingers, point } from './playing.ts';
-import { hair, mapSkin, skin, type SkinLight } from './skin.ts'; import { SHEEN } from './mirror.ts'; import { tidy } from './coarse.ts';
+import * as THREE from 'three'; import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'; import { LOW } from '../audio/engine.ts'; import { down, risen } from '../audio/touch.ts'; import { sleeve } from './sleeve.ts'; import { dyed, fingers, point } from './playing.ts';
+import { hair, mapSkin, cutSkin, skin, type SkinLight } from './skin.ts'; import { SHEEN } from './mirror.ts'; import { tidy } from './coarse.ts';
 type Bone = { name: string; parent: number; at: number[]; axes: number[][] };
 type Body = { verts: number; index: number; bones: Bone[]; arm: number[]; dof: string[]; balls: number[][] };
-/** key 0 to 87, hand 0 left 1 right, finger 1 to 5; seconds: starts down, lands, starts up, is up. */
-export type Touch = { i: number; hand: number; finger: number; s: number; b: number; e: number; u: number };
+/** key 0 to 87, hand 0 left 1 right, finger 1 to 5; seconds: starts down, lands, starts up, the finger is up, and the key after it. */
+export type Touch = { i: number; hand: number; finger: number; s: number; b: number; e: number; u: number; r: number };
 export type Track = { fps: number; frames: number; dims: number; q: [Float32Array, Float32Array]; touches: Touch[] };
 
 const ease = (x: number) => x * x * (3 - 2 * x), sat = (x: number) => Math.min(1, Math.max(0, x));
-/** How far down a key is at a moment of one touch. The finger was placed on a key moving exactly like this. */
-export const depth = (n: Touch, t: number) => sat((t - n.s) / (n.b - n.s)) ** 1.7 * (1 - ease(sat((t - n.e) / (n.u - n.e))));
+/** How far down a finger has its key at a moment of one touch. It was placed on a key moving exactly like this; the key itself takes longer to come up. */
+export const depth = (n: Omit<Touch, 'r'>, t: number) => sat((t - n.s) / (n.b - n.s)) ** 1.7 * (1 - ease(sat((t - n.e) / (n.u - n.e))));
 
 /** Unpack a track: a line of JSON, then every joint's path as differences of differences, deflated. */
 export async function unpack(buf: ArrayBuffer): Promise<Track> {
@@ -18,7 +18,7 @@ export async function unpack(buf: ArrayBuffer): Promise<Track> {
   const raw = new Uint8Array(await new Response(new Blob([b.subarray(4 + n)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), { frames: F, dims: D } = h, all = F * D, q = [0, 1].map(k => {
     const o = new Float32Array(all), at = k * all * 2; for (let d = 0; d < D; d++) { let v = 0, s = 0; const step = d < 3 ? h.pos : h.ang; for (let f = 0; f < F; f++) { const p = d * F + f; s += (raw[at + p] | raw[at + all + p] << 8) << 16 >> 16; v += s; o[f * D + d] = v * step; } } return o;
   }) as [Float32Array, Float32Array];
-  return { fps: h.fps, frames: F, dims: D, q, touches: h.touches.map(([i, hand, finger, s, b, e, u]) => ({ i, hand, finger, s: s / 1e4, b: b / 1e4, e: e / 1e4, u: u / 1e4 })) };
+  return { fps: h.fps, frames: F, dims: D, q, touches: risen(h.touches.map(([i, hand, finger, s, b, e, u]) => ({ i, hand, finger, s: s / 1e4, b: b / 1e4, e: e / 1e4, u: u / 1e4 })), n => n.u) };
 }
 
 /** Every joint of one hand at a moment, on a smooth curve through the stored frames. */
@@ -114,7 +114,7 @@ export class Hands {
       const get = (f: string) => fetch(`hands/${f}${this.stamp}`, { priority: 'low' }), [j, b] = await Promise.all([get('hand.json').then(r => r.json() as Promise<Body>), get('hand.bin').then(r => r.arrayBuffer())]), n = j.verts; let o = 0;
       const take = <T extends { length: number }>(A: { new(b: ArrayBuffer, o: number, n: number): T; BYTES_PER_ELEMENT: number }, k: number) => { const a = new A(b, o, k); o += k * A.BYTES_PER_ELEMENT; return a; };
       const p = Float32Array.from(take(Int16Array, n * 3), x => x * 0.008), nr = take(Int8Array, n * 3).slice(); if (o % 2) o++; const uv = take(Uint16Array, n * 2), si = take(Uint8Array, n * 4), sw = take(Uint8Array, n * 4); if (o % 2) o++; const ix = take(Uint16Array, j.index), g = new THREE.BufferGeometry();
-      const n3 = Float32Array.from(nr, x => x / 127); g.setAttribute('aSkin', new THREE.BufferAttribute(mapSkin(p, n3, si, sw, j.bones, j.balls), 4)); for (const [name, a, k] of [['position', p, 3], ['normal', n3, 3], ['uv', Float32Array.from(uv, x => x / 65535), 2], ['skinWeight', Float32Array.from(sw, x => x / 255), 4], ['skinIndex', Uint16Array.from(si), 4]] as const) g.setAttribute(name, new THREE.BufferAttribute(a, k));
+      const n3 = Float32Array.from(nr, x => x / 127), uvs = Float32Array.from(uv, x => x / 65535); g.setAttribute('aCut', new THREE.BufferAttribute(cutSkin(p, uvs), 1)); g.setAttribute('aSkin', new THREE.BufferAttribute(mapSkin(p, n3, si, sw, j.bones, j.balls), 4)); for (const [name, a, k] of [['position', p, 3], ['normal', n3, 3], ['uv', uvs, 2], ['skinWeight', Float32Array.from(sw, x => x / 255), 4], ['skinIndex', Uint16Array.from(si), 4]] as const) g.setAttribute(name, new THREE.BufferAttribute(a, k));
       const keep: number[] = []; for (let t = 0; t < ix.length; t += 3) if (Math.min(p[ix[t] * 3 + 2], p[ix[t + 1] * 3 + 2], p[ix[t + 2] * 3 + 2]) < 42) keep.push(ix[t], ix[t + 1], ix[t + 2]); g.setIndex(new THREE.BufferAttribute(tidy(keep, n), 1)); // the rest of the arm is inside the sleeve
       const L = new THREE.TextureLoader(), tex = async (f: string, c = false) => { const t = await L.loadAsync(`hands/${f}.webp${this.stamp}`); if (c) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2; t.wrapS = THREE.RepeatWrapping; return t; }; [this.skin.map, this.skin.normalMap, this.skin.roughnessMap] = await Promise.all([tex('skin', true), tex('bumps'), tex('shine')]); this.skin.normalScale.set(1.35, 1.35);
       skin(this.skin, this.seen, this.light, s => this.shade(s, 'vec3(.62,.86,.95)')); dyed(this.skin, this.play); const [fuzz, fine] = hair(g, this.seen, this.light); this.tall = (fine as THREE.ShaderMaterial).uniforms.uTall; this.balls = balls(j); const parts = sleeve(this.seen, this.alone, this.light.uMm);
@@ -133,7 +133,7 @@ export class Hands {
   private asked: string | null = null;
   get on() { return this.want && !!this.track; }
   /** How far each key is down under the hands, 0 to 1, and which keys are being held. */
-  keys(t: number, press: Float32Array, held: Uint8Array) { held.fill(0); press.fill(0); const l = this.track!.touches; for (let k = 0; k < l.length; k++) { const n = l[k]; if (n.s > t) break; if (n.u < t) continue; const i = n.i + 21 - LOW; press[i] = Math.max(press[i], depth(n, t)); if (t < n.e) held[i] = 1; } }
+  keys(t: number, press: Float32Array, held: Uint8Array) { down(this.track!.touches, t, 21 - LOW, press, held); }
   /** Pose both hands. `room` is how much of the piano is there to be played, 0 to 1. True if anything moved. */
   private ball(s: 0 | 1) {
     const { M } = this.sk[s], u = this.group.scale.x, all = this.uBalls.value, near = this.uReach.value[s];
