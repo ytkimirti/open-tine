@@ -11,12 +11,12 @@ export const keyX = (m: number) => X[m];
 /** Weights, found by tools/hands/tune.ts on filmed performances. */
 export const P = {
   stretch: 3, squeeze: 2, over: 40, pair: 1.5, tau: 0.5, old: 0.35, cross: 2.2, crossBlack: 2, tangle: 9, same: 7, sameTau: 0.25, move: 1.2, fast: 2.5, thumbBlack: 1.2, pinkyBlack: 0.6, weak4: 0.4, weak5: 0.3, weak3: 0.0,
-  quick45: 1, drop: 0.8, dropDry: 5, home: 0.6, reach: 1.5, share: 0.8, clash: 3, top: 1.0, bass: 1.0, lone: 0.2, double: 3, split: 1, near: 0.6, gapHand: 1.5, idle: 0.3, t1: 0, t2: 0, t3: 0, t4: 0, t5: 0, size: 1, slide: 2, trust: 2, rules: 1,
+  quick45: 1, drop: 0.8, dropDry: 5, home: 0.6, reach: 1.5, share: 0.8, clash: 3, top: 1.0, bass: 1.0, lone: 0.2, double: 3, split: 1, near: 0.6, gapHand: 1.5, idle: 0.3, t1: 0, t2: 0, t3: 0, t4: 0, t5: 0, size: 1, slide: 2, trust: 2, rules: 1, wide: 12,
 };
 export type Weights = typeof P;
 const OFF = [0, -50, -24, 0, 23, 46];
 //               distance between two fingertips in mm: least, easy from, easy to, most
-const SPAN: Record<string, [number, number, number, number]> = { 12: [4, 18, 95, 165], 13: [14, 35, 125, 190], 14: [24, 55, 150, 202], 15: [40, 75, 172, 224], 23: [9, 18, 36, 78], 24: [20, 38, 62, 112], 25: [34, 55, 95, 150], 34: [9, 18, 33, 60], 35: [20, 38, 62, 105], 45: [9, 18, 36, 74] };
+const SPAN: Record<string, [number, number, number, number]> = { 12: [4, 18, 90, 145], 13: [14, 35, 125, 190], 14: [24, 55, 150, 202], 15: [40, 75, 172, 224], 23: [9, 18, 36, 78], 24: [20, 38, 62, 112], 25: [34, 55, 95, 150], 34: [9, 18, 33, 60], 35: [20, 38, 62, 105], 45: [9, 18, 36, 74] };
 const S: [number, number, number, number][][] = Array.from({ length: 6 }, (_, a) => Array.from({ length: 6 }, (_, b) => SPAN[`${Math.min(a, b)}${Math.max(a, b)}`] ?? [0, 0, 0, 0]));
 
 type Hand = { key: Int16Array; on: Float64Array; off: Float64Array; note: Int32Array; c: number; t: number; id: string };
@@ -50,9 +50,9 @@ export function assign(notes: Note[], pedal: (t: number) => boolean, w: Weights 
         if (ok) held.push(f); else { cost += lose; cut.push([h.note[f], Math.max(h.on[f] + 0.04, t - 0.09)]); }
       }
       // Stretch of everything that is down together.
-      const all = [...taken]; for (let a = 0; a < all.length && !bad; a++) { for (let b = a + 1; b < all.length; b++) { const p = all[a], q = all[b], d = (fx[q] - fx[p]) * Math.sign(q - p), s = S[p][q]; if (d > s[3] * w.size || d < s[0]) { bad = true; break; } const u = Math.max(0, d - s[2] * w.size) / (s[3] * w.size - s[2] * w.size), v = Math.max(0, s[1] - d) / (s[1] - s[0]); cost += (w.stretch * u * u + w.squeeze * v * v) * (Math.abs(p - q) === 1 || n === 2 ? 1 : 0.5); }
-        for (const f of held) { const y = m * X[h.key[f]], p = all[a], d = (fx[p] - y) * Math.sign(p - f), s = S[f][p]; if (d < 0) cost += w.cross; else { const u = Math.max(0, d - s[2] * w.size) / (s[3] * w.size - s[2] * w.size), v = Math.max(0, s[1] - d) / (s[1] - s[0]); cost += (w.stretch * u * u + w.squeeze * v * v) * 0.6; } } }
-      if (bad) continue;
+      let open = 0; const all = [...taken]; for (let a = 0; a < all.length && !bad; a++) { for (let b = a + 1; b < all.length; b++) { const p = all[a], q = all[b], d = (fx[q] - fx[p]) * Math.sign(q - p), s = S[p][q]; if (d > s[3] * w.size || d < s[0]) { bad = true; break; } const u = Math.max(0, d - s[2] * w.size) / (s[3] * w.size - s[2] * w.size), v = Math.max(0, s[1] - d) / (s[1] - s[0]); cost += (w.stretch * u * u + w.squeeze * v * v) * (Math.abs(p - q) === 1 || n === 2 ? 1 : 0.5); open = Math.max(open, u); }
+        for (const f of held) { const y = m * X[h.key[f]], p = all[a], d = (fx[p] - y) * Math.sign(p - f), s = S[f][p]; if (d < 0) cost += w.cross; else { const u = Math.max(0, d - s[2] * w.size) / (s[3] * w.size - s[2] * w.size), v = Math.max(0, s[1] - d) / (s[1] - s[0]); cost += (w.stretch * u * u + w.squeeze * v * v) * 0.6; open = Math.max(open, u); } } }
+      if (bad) continue; cost += w.wide * Math.max(0, open - 0.35); // a hand opened this far is a last resort: the other hand, or the pedal, does it better
       // Coming from where each finger was last.
       let near = 0; for (let f = 1; f <= 5; f++) if (h.key[f] >= 0) near = Math.max(near, h.on[f]);
       for (let f = 1; f <= 5; f++) if (h.key[f] >= 0) { const ago = t - h.on[f]; if (ago > 2.5) continue; const last = h.on[f] > near - 0.05 ? 1 : w.old, fade = Math.exp(-Math.max(0, ago - 0.1) / w.tau) * last / Math.sqrt(n), y = m * X[h.key[f]], yb = black(h.key[f]);

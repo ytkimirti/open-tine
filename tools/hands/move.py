@@ -37,6 +37,9 @@ for f,m,p,o in (('index',24,38,4),('middle',25,26,0),('ring',26,24,-3),('little'
     LIM.update({f+'_mcp':(-28,82),f+'_pip':(3,100),f+'_dip':(-9,62),f+'_out':(-24,24)}); WANT.update({f+'_mcp':(m,18),f+'_pip':(p,15),f+'_dip':(.35*p,9),f+'_out':(o,8)})
 LIM['little_out']=(-38,20); LIM['index_out']=(-20,30); ACC=dict(cup=30,mcp=190,pip=190,dip=150,out=60,down=85,ip=130)
 HOME=[190.,190.] # where a hand that plays nothing for a while waits, outward from the middle
+SPAN={(1,2):(90,145),(1,3):(125,190),(1,4):(150,202),(1,5):(172,224),(2,3):(36,78),(2,4):(62,112),(2,5):(95,150),(3,4):(33,60),(3,5):(62,105),(4,5):(36,74)} # mm between two fingertips: easy, most (as in finger.ts)
+FAN=np.array([48.,24,2,-20,-42]) # how far each fingertip lies from the hand's middle
+V=dict(yaw=2.,rollmax=8.,roll=2.,reach=5.,fan=4.,depth=1.5) # an opened hand: how much freer it turns, tilts and reaches, how flat it lies (degrees), how evenly its fingers fan, how near the keys' front it plays
 def solve(T0,T1,tch,other=None,q0=None,iters=22,log=print,right=False,style=None):
     """tch: this hand's touches in its own mirrored space (x grows towards the thumb)."""
     T=int(round((T1-T0)*FPS))+1; t=T0+np.arange(T)/FPS; sgn=-1. if right else 1.
@@ -57,10 +60,26 @@ def solve(T0,T1,tch,other=None,q0=None,iters=22,log=print,right=False,style=None
     loud=np.array([n['v'] for n in tch]+[.4]); kx=x[eng]; kb=blk[eng]; kd=dbl[eng]; tau=np.where(nxt>=0,s[nxt]-t[:,None],9.); nx=x[nxt]; nb=blk[nxt]; own=np.where(on,eng,np.where(tau<.1,nxt,prv))
     for f in range(5): # the depth that counts for a finger is that of the key it is on, or was last on, never of the one it just left
         for m in np.unique(own[:,f]): k=own[:,f]==m; press[k,f]=level(tch[m],t[k]) if m>=0 and m<len(tch) else 0.
-    # start from where the fingering says the hand is
-    OFF=np.array([48.,24,2,-20,-42]); num=np.zeros(T); den=np.full(T,1e-6)
+    # two keys at once that no hand spans: the finger further from the rest of what the hand plays only comes close, instead of breaking the hand
+    give=np.ones(len(tch)+1); cen=np.array([x[i]-FAN[n['finger']-1] for i,n in enumerate(tch)])
     for i,n in enumerate(tch):
-        if i<len(tch): w=np.exp(-np.maximum(0,np.maximum(n['s']-t,t-n['e']))/.12); num+=w*(x[i]-OFF[n['finger']-1]); den+=w
+        for j in range(i+1,len(tch)):
+            m=tch[j]
+            if m['s']>n['e']+.4: break
+            if n['finger']==m['finger'] or m['s']>n['e']+.02 or n['s']>m['e']+.02: continue
+            p,r=(i,j) if n['finger']<m['finger'] else (j,i); d=x[p]-x[r]; mx=SPAN[tch[p]['finger'],tch[r]['finger']][1]
+            if d<mx*1.07 and d>-60: continue
+            near=[sum(min(1.,abs(o['e']-o['s'])/.1) for k,o in enumerate(tch) if abs(o['s']-n['s'])<.3 and abs(cen[k]-cen[z])<70) for z in (i,j)]; give[i if near[0]<near[1] else j]=.04
+    GV=torch.tensor(np.where(on,give[eng],1.)); GN=torch.tensor(np.where(nxt>=0,give[nxt],1.))
+    # how far the hand is opened: 0 up to an easy span, 1 at the most two fingers reach
+    wide=np.zeros(T)
+    for (a,b),(ez,mx) in SPAN.items():
+        k=on[:,a-1]&on[:,b-1]&(give[eng[:,a-1]]==1)&(give[eng[:,b-1]]==1); d=kx[:,a-1]-kx[:,b-1]; wide=np.maximum(wide,np.where(k,np.clip((d-ez)/(mx-ez),0,1),0))
+    wide=np.convolve(np.pad(np.max([np.roll(np.pad(wide,9),i)[9:-9] for i in range(-9,10)],0),10,'edge'),np.hanning(23)[1:-1]/np.hanning(23).sum(),'valid'); WD=torch.tensor(np.sqrt(wide))
+    # start from where the fingering says the hand is
+    num=np.zeros(T); den=np.full(T,1e-6)
+    for i,n in enumerate(tch):
+        if i<len(tch): w=give[i]*np.exp(-np.maximum(0,np.maximum(n['s']-t,t-n['e']))/.12); num+=w*(x[i]-FAN[n['finger']-1]); den+=w
     c=np.where(den>1e-5,num/den,np.nan); g=np.isfinite(c); c=np.interp(t,t[g],c[g]) if g.any() else np.full(T,HOME[1 if right else 0]); k=np.hanning(15); k/=k.sum(); c=np.convolve(np.pad(c,7,'edge'),k,'valid')
     lo,hi,want,sd,acc=[np.zeros(ND) for _ in range(5)]
     for d in DOF:
@@ -82,10 +101,10 @@ def solve(T0,T1,tch,other=None,q0=None,iters=22,log=print,right=False,style=None
             if jac: JtJ+=J.transpose(1,2)@J; Jtr+=(J.transpose(1,2)@r[...,None])[...,0]
         def lin(name,val,w,J): put(name,val*w,J*w[...,None] if jac else None)
         ballP=P[:,:,3]; bD=D[:,:,3] if jac else None; g=lambda a:bD[:,:,a] if jac else None; zero=torch.zeros(T,5)
-        y,xx,z=ballP[...,1],ballP[...,0],ballP[...,2]; rest=torch.where(KB,BT,50.); surf=rest-torch.where(KB,(z-BALB)*DIPB,(z-BALW)*DIPW)*PR; on1=ON*1.
+        y,xx,z=ballP[...,1],ballP[...,0],ballP[...,2]; rest=torch.where(KB,BT,50.); surf=rest-torch.where(KB,(z-BALB)*DIPB,(z-BALW)*DIPW)*PR; on1=ON*GV
         lin('contact',y-BR-surf+.9,on1/.25,g(1))
         dx=xx-KX; lim=torch.where(KB,2.6,5.6); lim=torch.where(KD,1.,lim); h=torch.sign(dx)*torch.relu(dx.abs()-lim); lin('side',h,on1*(h!=0)/.35,g(0)); lin('mid',dx,on1/torch.where(~KB&(z<508),2.2,6.),g(0))
-        z0=torch.where(KB,487.+ZB,527.).clone(); z0[:,0]+=4; z0[:,4]+=2; z0=torch.where(KD&~KB,z0+8,z0); lin('depth',z-z0,on1/18.,g(2)); zl,zh=torch.where(KB,424.,torch.where(KD,514.,430.)),torch.where(KB,497.+ZB,545.); h=torch.relu(z-zh)-torch.relu(zl-z); lin('edge',h,on1*(h!=0)/.45,g(2))
+        z0=torch.where(KB,487.+ZB,527.).clone(); z0[:,0]+=4; z0[:,4]+=2; z0=torch.where(KD&~KB,z0+8,z0); lin('depth',z-z0,on1/18.*(1+V['depth']*WD[:,None]),g(2)); zl,zh=torch.where(KB,424.,torch.where(KD,514.,430.)),torch.where(KB,497.+ZB,545.); h=torch.relu(z-zh)-torch.relu(zl-z); lin('edge',h,on1*(h!=0)/.45,g(2))
         if anchor is not None: ax,az=anchor; lin('slip',xx-ax,on1/.8,g(0)); lin('slip',z-az,on1/1.2,g(2))
         # waiting fingers
         off=1-on1; lev=torch.where(z<556,50.-0*z,30.); under=torch.where(TAU<.12,NB,tt(blk[prv]))
@@ -94,7 +113,7 @@ def solve(T0,T1,tch,other=None,q0=None,iters=22,log=print,right=False,style=None
         ib=torch.searchsorted(BX,xx.contiguous()); db=torch.minimum((xx-BX[ib.clamp(0,len(bx)-1)]).abs(),(xx-BX[(ib-1).clamp(0,len(bx)-1)]).abs()); XO=tt(x[own]); WO=~tt(blk[own]); amid=(~ON)&(z<509)&(db<5.25+BR+1.5)&~((TAU<.075)&~NB&((xx-NX).abs()<6.5))&~((PR>.15)&WO&((xx-XO).abs()<6.5))
         base=torch.where(amid|(NB&(TAU<.5)),BT,50.); h=torch.relu(BT+1.5-(y-BR))*amid; lin('clear',-h,(h>0)/1.3,g(1))
         lin('hover',y-BR-((torch.where(NB&(TAU<.5),BT,50.)+9.) if ST is None else torch.maximum(39.6+ST[:,5:10],base+3.5)),off/(11. if ST is None else 4.),g(1))
-        w=torch.clamp(1-TAU/.42,0,1)**2*off; lin('aim',xx-NX,w/3.,g(0)); nz=torch.where(NB,487.+ZB,527.); lin('aimz',z-nz,w/9.,g(2))
+        w=torch.clamp(1-TAU/.42,0,1)**2*off*GN; lin('aim',xx-NX,w/3.,g(0)); nz=torch.where(NB,487.+ZB,527.); lin('aimz',z-nz,w/9.,g(2))
         prep=torch.where(NB,BT,50.)+2.5+9*LOUD; wp=torch.exp(-((TAU-.055)/.035)**2)*off; lin('prep',y-BR-prep,wp/3.5,g(1))
         lin('fall',torch.relu(FALL+8-z)*-1.,(z<FALL+8)/.8,g(2))
         # joints above the keys
@@ -121,11 +140,12 @@ def solve(T0,T1,tch,other=None,q0=None,iters=22,log=print,right=False,style=None
         kn=47+ST[:,1] if S_ else torch.full((T,),101.); wr=47+ST[:,0] if S_ else torch.full((T,),93.); lin('arch',col(hgt-kn),one/(3.2 if S_ else 9.),D[:,1:,0,1].mean(1)[:,None] if jac else None); lin('wrist',col(q[:,1]-wr),one/(3.5 if S_ else 13.),I[1].expand(T,1,ND))
         if S_: tgt=ST[:,2]*rad; Jy=I[3]
         else: tgt=(3-.05*q[:,0])*rad; Jy=I[3].clone(); Jy[0]=.05*rad
-        lin('yaw',col(q[:,3]-tgt),one/((4.5 if S_ else 6)*rad),Jy.expand(T,1,ND)); lin('pitch',col(q[:,4]-3*rad),one/((14 if S_ else 6)*rad),I[4].expand(T,1,ND)); lin('roll',col(q[:,5]-(-ST[:,3]*rad if S_ else 9*rad)),one/((5 if S_ else 6)*rad),I[5].expand(T,1,ND))
-        mz=mc[...,2].mean(1); lin('reach',col(mz-(ST[:,4]+ZM if S_ else 578.)),one/(12. if S_ else 40.),D[:,1:,0,2].mean(1)[:,None] if jac else None)
+        lin('yaw',col(q[:,3]-tgt),one/((4.5 if S_ else 6)*rad*col(1+V['yaw']*WD)),Jy.expand(T,1,ND)); lin('pitch',col(q[:,4]-3*rad),one/((14 if S_ else 6)*rad),I[4].expand(T,1,ND)); rl=-ST[:,3] if S_ else torch.full((T,),9.); rl=rl+WD*(torch.clamp(rl,max=V['rollmax'])-rl); lin('roll',col(q[:,5]-rl*rad),one/((5 if S_ else 6)*rad)*col(1+V['roll']*WD),I[5].expand(T,1,ND))
+        mz=mc[...,2].mean(1); lin('reach',col(mz-(ST[:,4]+ZM if S_ else 578.)),one/((12. if S_ else 40.)*col(1+V['reach']*WD)),D[:,1:,0,2].mean(1)[:,None] if jac else None)
         W_=tt(want); SD=tt(np.where(sd>0,sd,1)); m=slice(6,ND); lin('pose',(q-W_)[:,m],(1/SD[m]).expand(T,-1),I[m].expand(T,-1,-1)); h=torch.relu(q-tt(hi))-torch.relu(tt(lo)-q); lin('limit',h[:,m],(h[:,m]!=0)/(.8*rad),I[m].expand(T,-1,-1))
         for f in F[1:]: a=torch.zeros(ND); a[di[f+'_dip']]=1; a[di[f+'_pip']]=-.45; v=q@a+(REST[f+'_dip']-.45*REST[f+'_pip'])*rad; lin('tendon',v[:,None],torch.full((T,1),1/(7*rad)),a.expand(T,1,ND))
         for f1,f2,w in (('index','middle',24),('middle','ring',15),('ring','little',17)): a=torch.zeros(ND); a[di[f1+'_mcp']]=1; a[di[f2+'_mcp']]=-1; v=q@a+(REST[f1+'_mcp']-REST[f2+'_mcp'])*rad; lin('ties',v[:,None],torch.full((T,1),1/(w*rad)),a.expand(T,1,ND))
+        for f1,f2 in (('index','middle'),('middle','ring'),('ring','little')): a=torch.zeros(ND); a[di[f1+'_out']]=1; a[di[f2+'_out']]=-1; v=q@a+(REST[f1+'_out']-REST[f2+'_out']-4)*rad; lin('fan',v[:,None],col(WD)/(V['fan']*rad),a.expand(T,1,ND)) # opened wide, the fingers share the spread
         return P,JtJ,Jtr,cost,tag
     sA=1/acc; sJ=1/jrk
     def smooth(q):

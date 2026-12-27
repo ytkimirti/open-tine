@@ -5,7 +5,7 @@ net=Net(); net.load_state_dict(torch.load('nn.pt',weights_only=True))
 from keys import score
 def take(n): # the same note list as fingers-cli.ts makes
     N,held=[],{}
-    for ms,kind,key,v in score(n)['ev']:
+    for ms,kind,key,v,*_ in score(n)['ev']:
         t=ms/1000
         if kind==2: continue
         if key in held: w=held.pop(key); w[1]=min(w[1],t)

@@ -4,8 +4,8 @@ Works out, note by note, how two hands would play a piece, and writes a `.hands`
 
 The three keyboards differ: `keys.py` holds where their keys lie, how high the black ones are and how far each goes down. A piece whose notes change has to be solved again; the page leaves the hands away when the number of notes no longer fits.
 
-1. **Fingers.** `fingers-cli.ts` (`finger.ts`) searches for the cheapest way to share the notes between ten fingers: reach, crossings, leaps, one finger twice in a row, letting go too soon. `prior.py` leans it towards what filmed pianists do (`nn.py`).
-2. **Movement.** `whole.py` solves every joint of both hands at 60 frames a second over the whole piece at once (`move.py`, `body.py`): the fingertip rides its key down and up, nothing passes through a key or another finger, joints stay in range, and motion stays smooth. Wrist height, turn, tilt and the lift of waiting fingers follow `style.py`, learnt from the same films.
+1. **Fingers.** `fingers-cli.ts` (`finger.ts`) searches for the cheapest way to share the notes between ten fingers: reach, crossings, leaps, one finger twice in a row, letting go too soon, a hand opened wide. `prior.py` leans it towards what filmed pianists do (`nn.py`).
+2. **Movement.** `whole.py` solves every joint of both hands at 60 frames a second over the whole piece at once (`move.py`, `body.py`): the fingertip rides its key down and up, nothing passes through a key or another finger, joints stay in range, and motion stays smooth. Wrist height, turn, tilt and the lift of waiting fingers follow `style.py`, learnt from the same films. A hand opened wide, as for a tenth, leaves that habit: it lies flat, comes out towards the front of the keys and fans its fingers evenly. In a chord wider than any hand, one finger only comes close to its key.
 3. **Timing.** `fit.py` lets each key follow its finger, then the movement is solved once more. `audit.py`, `where.py` and `tests/hands.test.ts` check the result.
 
 ```sh
