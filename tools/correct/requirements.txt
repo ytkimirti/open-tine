@@ -1,0 +1,11 @@
+lightgbm==4.7.0
+mir_eval==0.8.2
+moduleconf==0.1.4
+numpy==2.5.5
+pretty_midi==0.2.11.post0
+scipy==1.18.1
+setuptools<81
+soundfile==0.14.0
+torch==2.8.0
+torchaudio==2.8.0
+transkun==2.0.1
