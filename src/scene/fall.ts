@@ -1,6 +1,6 @@
 // The performance on its way down to the keys, to be read like a score: every note is a slab of coloured glass as wide as its own key. It lights up when the hammer lands and
 // burns down into the key for as long as it is held. It stops a hair above its key and gives way to fingers, so it never touches anything. What it shines on is in shine.ts.
-import * as THREE from 'three'; import { BARS, beam, lit } from './shine.ts'; import { Board, Names, STRETCH } from './board.ts'; import type { Hollow } from './hollow.ts';
+import * as THREE from 'three'; import { BARS, beam, lit } from './shine.ts'; import { Board, Names, STRETCH, fold } from './board.ts'; import type { Hollow } from './hollow.ts';
 import { LOW, type Ev } from '../audio/engine.ts'; import type { Player } from '../audio/player.ts'; import { hueOf, whose, type Sung } from './playing.ts'; import type { Touch } from './hands.ts';
 export type Note = { i: number; a: number; b: number; v: number };
 /** World units a note falls in a second of the score, and how many seconds ahead it comes into sight. */
@@ -54,9 +54,9 @@ export class Fall {
   constructor(readonly caps: THREE.Mesh[], private black: (i: number) => boolean) {
     this.sung = { level: new Float32Array(caps.length), hue: caps.map((_, i) => hueOf(1, black(i))) }; this.lands = caps.map((c, i) => landing(c.geometry, black(i))); const one = slab(), g = this.glass; g.index = one.index; for (const [k, a] of Object.entries({ ...one.attributes, aAt: this.at, aBox: this.box, aHue: this.hue, aLit: this.lit })) g.setAttribute(k, a as THREE.BufferAttribute); g.instanceCount = 0;
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u,
-      vertexShader: `attribute vec3 aAt; attribute vec4 aBox; attribute vec3 aHue; attribute vec2 aLit; varying vec3 vN; varying vec3 vE; varying float vH; varying vec2 vP; varying vec3 vSize; varying vec3 vHue; varying vec2 vLit;
-        void main(){ vec2 h=vec2(aBox.x,(aBox.w-aBox.z)*.5); float c=min(min(h.x*.55,.055),h.y), d=min(aBox.y,c); vec3 p=vec3(position.xy*(h-c)+normal.xy*(c-d+d*normal.z),position.z*d); vP=p.xy; vSize=vec3(h,c); vN=vec3(normal.xy*normal.z,position.z); vH=aBox.z+h.y+p.y;
-          vec3 w=aAt+vec3(p.x,vH,p.z); vE=cameraPosition-w; vHue=aHue; vLit=aLit; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
+      vertexShader: `attribute vec3 aAt; attribute vec4 aBox; attribute vec3 aHue; attribute vec2 aLit; uniform float uFlat; varying vec3 vN; varying vec3 vE; varying float vH; varying vec2 vP; varying vec3 vSize; varying vec3 vHue; varying vec2 vLit;
+        ${fold} void main(){ float tall=mix(1.,${STRETCH.toFixed(4)},uFlat); /* so that corners are round from up there */ vec2 h=vec2(aBox.x,(aBox.w-aBox.z)*.5/tall); float c=min(min(h.x*.55,.055),h.y), d=min(aBox.y,c); vec3 p=vec3(position.xy*(h-c)+normal.xy*(c-d+d*normal.z),position.z*d); vP=p.xy; vSize=vec3(h,c); vN=vec3(normal.xy*normal.z,position.z); vH=aBox.z+(h.y+p.y)*tall;
+          vec3 w=aAt+vec3(p.x,vH,p.z); vE=cameraPosition-w; vHue=aHue; vLit=aLit; gl_Position=projectionMatrix*viewMatrix*vec4(fold(w),1.); }`,
       fragmentShader: `varying vec3 vN; varying vec3 vE; varying float vH; varying vec2 vP; varying vec3 vSize; varying vec3 vHue; varying vec2 vLit; uniform float uGain; uniform float uDay; uniform float uFlat; uniform float uTop;
         void main(){ vec3 n=normalize(vN), e=normalize(vE), r=reflect(-e,n); vec2 q=abs(vP)-vSize.xy+vSize.z; float in_=vSize.z-length(max(q,0.))-min(max(q.x,q.y),0.), rim=max(1e-4,min(vSize.x*.2,vSize.y*.4)), t=in_/rim, soft=max(.12,fwidth(t)), fill=smoothstep(1.-soft,1.+soft,t), mid=clamp(in_/vSize.x,0.,1.), far=1.-smoothstep(uTop*mix(.55,.97,uFlat),uTop*mix(.98,1.,uFlat),vH);
           float turn=1.-abs(dot(n,e)), lamp=smoothstep(.93,.985,dot(r,normalize(vec3(-9.,8.,11.))))+.4*smoothstep(.95,.99,dot(r,normalize(vec3(10.,4.,-3.)))), burn=vLit.x*(.85+.45*exp(-(vP.y+vSize.y)*2.6)), edge=1.-smoothstep(0.,.45,t);
@@ -91,7 +91,7 @@ export class Fall {
     } this.board?.mesh.position.set(0, up, out); this.board?.show(gain * flat, day);
     for (const n of this.shown) {
       const f = foot.get(n.i)!;
-      const on = n.a <= now, low = yieldTo(Math.max(0, height(n.a, now, S)), f.over), high = Math.min(this.top, Math.max(low, yieldTo(Math.max(0, height(Math.max(n.b, n.a + SHORT), now, S) - GAP * (1 - 0.5 * flat)), f.over))); if (high - low < 0.002) continue;
+      const on = n.a <= now, low = yieldTo(Math.max(0, height(n.a, now, S)), f.over), high = Math.min(this.top, Math.max(low, yieldTo(Math.max(0, height(Math.max(n.b, n.a + SHORT), now, S) - GAP * (1 + (0.3 * STRETCH - 1) * flat)), f.over))); if (high - low < 0.002) continue;
       // Struck, it flares and settles to a steady burn that slowly gives way, like the note. Just before, it begins to warm up.
       const t = Math.abs(now - n.a), lit = on ? 0.22 + (0.38 + 0.2 * Math.exp(-t / 0.9) + 0.6 * Math.exp(-t / 0.11)) * ease(0, 0.025, t) : 0.22 * Math.max(0, 1 - t / 0.5) ** 2; this.bars.push({ i: n.i, x: f.x, z: f.z, w: f.w, d, low: f.y + low, high: f.y + high, lit: lit * (0.65 + 0.35 * n.v), hand: this.side.get(n)! });
     }
