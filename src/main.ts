@@ -116,8 +116,9 @@ async function choose(i: number, on = false, from = 0, keep = false) {
 const line = (name: string, by: string, time: string, now: boolean, pick: () => void) => { const b = button('', pick), n = document.createElement('b'), d = document.createElement('span'), t = document.createElement('time'); b.setAttribute('aria-current', String(now)); n.textContent = name; d.textContent = by; t.textContent = time; b.append(n, d, t); return b; }, heading = (s: string) => { const h = document.createElement('h3'); h.textContent = s; return h; };
 function list() { const o = $('pieces').querySelector('.list')!, had = o.scrollTop, words = sought('pieces'); let was = ''; o.replaceChildren(...pieces.flatMap((s, i) => { if (!fits(words, s.title, s.by, s.group)) return []; const b = line(s.title, s.group.startsWith(s.by) ? '' : s.by, clock(s.length), i === index, () => { panel(null); void choose(i, true); }); b.onpointerenter = () => ahead(s); if (s.group === was) return [b]; was = s.group; return [heading(s.group), b]; })); if (!o.firstChild) o.append(nothing()); o.scrollTop = had; }
 const nothing = () => { const d = document.createElement('p'); d.textContent = 'Nothing found'; return d; };
+let hertz = 0; /** How many samples a second this computer plays, known before anything has sounded. */ const speed = () => { if (p.ctx) return p.ctx.sampleRate; if (!hertz) { const c = new AudioContext(); hertz = c.sampleRate; void c.close(); } return hertz; };
 /** Get what a recorded sound, and the song it came with, need before they are asked for. */
-const tuneAhead = (id: string) => { const k = SOUNDS.find(x => x.id === id)?.kind, sr = p.ctx?.sampleRate; void fetchSound(id, stampV).then(s => { if (k && sr) return here.get(k)?.p.room(s, sr); }).catch(() => {}); }, ahead = (s?: Piece) => { if (!s?.own) return; tuneAhead(s.own); if (!s.events) void notes(s.own).catch(() => {}); };
+const tuneAhead = (id: string) => { const k = SOUNDS.find(x => x.id === id)?.kind; return fetchSound(id, stampV).then(s => { if (k && 'AudioWorkletNode' in window) void here.get(k)?.p.room(s, speed()).catch(() => {}); }).catch(() => {}); }, ahead = (s?: Piece) => { if (!s?.own) return; const id = s.own; void Promise.all([tuneAhead(id), s.events ?? notes(id).catch(() => {})]).then(() => here.get(SOUNDS.find(x => x.id === id)!.kind)?.hands.ask(id)); /* the hands are the biggest file and can come last */ };
 /** Browsers only run the sound engine on https pages and on this computer's own. */
 const able = () => { if (hosted || 'AudioWorkletNode' in window) return true; toast('This browser blocks sound on pages without https. Open open-tine.vercel.app instead.', 7000); return false; };
 async function play(on: boolean) { if (on && !able()) return; body.classList.toggle('playing', on); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); wanted = on && waiting; if (wanted) return; await p.play(on); stage.wake(1); } const toggle = () => play(!(p.playing || wanted));
@@ -200,7 +201,7 @@ async function read(id: string): Promise<Ev[]> {
 const toneOf = () => ({ ...flat, ...(STRING || p.sound ? {} : pieces[index].rig), volume: p.rig.volume });
 function instruments(k = KIND) {
   only('kinds', b => b.dataset.kind === k); const words = sought('instruments'), all = words.length > 0; $('kinds').hidden = all; if (k !== KIND && !all) return;
-  const o = $('instruments').querySelector('.list')!, own = SOUNDS.find(s => s.id === pieces[index].own), item = (s: Pick | null, k: Kind, by = '') => { const b = line(s ? s.name : all ? NAMES[k] : 'Standard', by, '', k === KIND && now.tuned === (s?.id ?? ''), () => { panel(null); void pick(k, s?.id ?? ''); }); if (s) b.onpointerenter = () => tuneAhead(s.id); return b; }, rows: HTMLElement[] = []; let was = '';
+  const o = $('instruments').querySelector('.list')!, own = SOUNDS.find(s => s.id === pieces[index].own), item = (s: Pick | null, k: Kind, by = '') => { const b = line(s ? s.name : all ? NAMES[k] : 'Standard', by, '', k === KIND && now.tuned === (s?.id ?? ''), () => { panel(null); void pick(k, s?.id ?? ''); }); if (s) b.onpointerenter = () => void tuneAhead(s.id); return b; }, rows: HTMLElement[] = []; let was = '';
   if (all) for (const k of KINDS) { const got = SOUNDS.filter(s => s.kind === k && fits(words, NAMES[k], s.name, s.album ?? '', s.note)); if (fits(words, NAMES[k], 'standard')) rows.push(item(null, k, 'Standard')); rows.push(...got.map(s => item(s, k, s.album ? `${NAMES[k]}, ${s.album}` : NAMES[k]))); }
   else { rows.push(item(null, k)); if (own?.kind === k) rows.push(heading('Tuned to this song'), item(own, k)); for (const s of SOUNDS) if (s.kind === k && s !== own) { const g = s.album ? `Tuned to ${s.album}` : 'Tuned to a record'; if (g !== was) rows.push(heading(was = g)); rows.push(item(s, k)); } }
   o.replaceChildren(...rows.length ? rows : [nothing()]); o.scrollTop = 0;
@@ -214,8 +215,10 @@ async function pick(k: Kind, id = here.get(k)?.tuned ?? '') {
   // A page may only start to sound in a click, so that is done now, before the piano is there.
   const old = here.get(k)?.p.ctx, ctx = old ?? (hosted || !('AudioWorkletNode' in window) ? null : new AudioContext({ latencyHint: 'interactive' })); void ctx?.resume();
   try {
-    const [n, tuned] = await Promise.all([bring(k), id ? fetchSound(id, stampV) : null]), song = pieces[index]; if (ctx && !n.p.ctx) n.p.ctx = ctx; else if (ctx && n.p.ctx !== ctx) void ctx.close(); await warm(n); if (!song.events && song.own) song.events = await notes(song.own).catch(() => null); if (me !== picks) return;
-    n.tuned = id; if (!hosted) { if (song.events) n.p.load(score(song, n), song.length); if (p.node) await n.p.start(); } await Promise.all([n.p.sound === tuned ? null : n.p.setSound(tuned), song.events && Promise.race([track(song, n), new Promise(r => setTimeout(r, 500))])]);
+    const [n, tuned] = await Promise.all([bring(k), id ? fetchSound(id, stampV) : null]), song = pieces[index]; if (ctx && !n.p.ctx) n.p.ctx = ctx; else if (ctx && n.p.ctx !== ctx) void ctx.close();
+    // All that takes time goes on at once: the sound engine, the room, the hands and the pictures.
+    const engine = !hosted && (p.node || wanted) ? n.p.start() : null, room = tuned && ctx ? n.p.room(tuned, ctx.sampleRate) : null; engine?.catch(() => {}); room?.catch(() => {}); const tune = song.events ?? (song.own ? notes(song.own).catch(() => null) : null); if (song.own && song.own === id) void Promise.all([engine, room, tune]).then(() => n.hands.ask(id)).catch(() => {}); await warm(n); song.events ??= await tune; if (me !== picks) return;
+    n.tuned = id; if (!hosted) { if (song.events) n.p.load(score(song, n), song.length); await engine; } await Promise.all([n.p.sound === tuned ? null : n.p.setSound(tuned), song.events && Promise.race([track(song, n), new Promise(r => setTimeout(r, 200))])]);
     if (me !== picks) return; picking = false; if (song !== pieces[index] && pieces[index].events) n.p.load(score(pieces[index], n), pieces[index].length); swap(n);
   } catch (e) { if (me === picks) { picking = false; label(); instruments(); toast((e as Error).message || 'That piano could not be loaded.'); } } finally { if (me === picks) { picking = hurry = false; body.classList.remove('loading'); } }
 }
@@ -246,7 +249,7 @@ let last = performance.now();
 function frame(time: number, extra = false) {
   if (!still && !extra) requestAnimationFrame(t => frame(t)); const dt = Math.max(0, Math.min(still ? 0.5 : 0.1, (time - last) / 1000)); last = time; p.update(dt); stage.zones = p.zones; action.update(dt);
   if (man.update(dt, p.position, p.pedal, stage.lights, stage.camera.position, stage.controls.target)) stage.reshadow();
-  if (hands.update(dt, p.position, stage.apart ? 0 : Math.max(0, 1 - stage.shape[0] * 12))) stage.reshadow(); stage.fall.back = hands.shown;
+  if (hands.update(dt, p.position, stage.apart ? 0 : Math.max(0, 1 - stage.shape[0] * 12))) stage.reshadow(); stage.fall.hands = hands.shown;
   stage.frame(dt, { press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow, pedal: p.pedal, motion: p.motion, dye: stage.fall.dye }, action.pose); pickup.draw(dt, action.pose.motion, !action.slow); if (view !== 'piano') { action.drawLabels(); action.drawGraph(); if (action.playing) facts(); }
   body.classList.add('ready'); if (!still) idle(time); if (!seeking) { const t = p.position; slide('seek', p.length ? t / p.length * 1000 : 0); $('now').textContent = clock(t); }
 }
@@ -254,14 +257,16 @@ function frame(time: number, extra = false) {
 const warmed = new Map<Piano, Promise<void>>();
 async function warmUp(n: Piano) {
   if (still) return; const s = pieces[index], view = () => n.stage.frame(0, { press: n.p.press, hammer: n.p.hammer, damp: n.p.damp, glow: n.p.glow, pedal: 0, motion: n.p.motion, dye: n.stage.fall.dye }, n.action.pose); n.hands.want = hands.want; n.man.want = man.want;
-  if (!(s.events && await track(s, n))) await n.hands.load(`${raw[0].id}.${n.of.KIND}`, undefined, 'hands'); if (man.want && n.hands.track) await n.man.ready(); for (let k = 0; k < 2; k++) { n.hands.update(1, 0, 1); n.man.update(1, 0, 0, stage.lights, n.stage.camera.position, n.stage.controls.target); }
+  // Whoever plays it is fetched too, but if someone is waiting for the piano it comes first and they come in when they are here.
+  let come = false; const people = (async () => { if (hurry) return; if (!(s.events && await track(s, n))) await n.hands.load(`${raw[0].id}.${n.of.KIND}`, undefined, 'hands'); if (man.want && n.hands.track) await n.man.ready(); come = true; })(); void people.catch(() => { come = true; }); while (!come && !hurry) await new Promise(r => setTimeout(r, 30));
+  if (come) for (let k = 0; k < 2; k++) { n.hands.update(1, 0, 1); n.man.update(1, 0, 0, stage.lights, n.stage.camera.position, n.stage.controls.target); }
   await n.stage.ready(); n.stage.park(); for (const _ of n.stage.parts()) { await rest(); view(); } await rest(); view();
 }
 const warm = (n: Piano) => { let w = warmed.get(n); if (!w) warmed.set(n, w = warmUp(n)); return w; };
 /** The single key of a piano, for the other two views. */
 async function second(n: Piano) { if (!n.stage.twice) n.stage.second(await inPieces(n.of.building(), () => hurry ? 24 : 7, rest)); n.pickup.warm(); await rest(); await n.stage.ready(n.stage.one.all); }
 // Once the page has come to rest: the single key, and then the other pianos, so that they are there when asked for. A phone gets them only when asked for.
-if (!still) setTimeout(async () => { warmed.set(now, Promise.resolve()); await rest(); await second(now); if (hosted || matchMedia('(pointer:coarse)').matches) return; for (const k of Object.keys(NAMES) as Kind[]) if (k !== KIND) { const n = await bring(k); await rest(); await warm(n); if (now.p.node && !n.p.ctx) void n.p.start().then(() => { if (n !== now) return n.p.ctx?.suspend(); }); await rest(); await second(n); } }, 1200);
+if (!still) setTimeout(async () => { warmed.set(now, Promise.resolve()); p.near(); await rest(); await second(now); if (hosted || matchMedia('(pointer:coarse)').matches) return; for (const k of Object.keys(NAMES) as Kind[]) if (k !== KIND) { while (picking || waiting) await new Promise(r => setTimeout(r, 200)); const n = await bring(k); n.p.near(); await rest(); await warm(n); if (now.p.node && !n.p.ctx) void n.p.start().then(() => { if (n !== now) return n.p.ctx?.suspend(); }); await rest(); await second(n); } }, 1200);
 looks(); boards(); dress();
 stage.resize();
 if (q.has('camera') && VIEWS[q.get('camera')!]) { stage.jump(q.get('camera')!); only('cameras', b => b.dataset.camera === q.get('camera')); slide('explode', q.get('camera') === 'exploded' ? 100 : 0); } if (q.has('day')) daylight(true); if (q.has('near')) { action.near = true; press('closer', true); } if (q.has('key')) action.key = Math.max(LOW, Math.min(LOW + KEYS - 1, +q.get('key')!)); action.compute(); if (q.has('view')) go(q.get('view')!);

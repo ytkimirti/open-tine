@@ -43,7 +43,7 @@ export class Pianist {
   /** Asked to make a thing ready to be drawn before it is shown. */ prepare: ((o: THREE.Object3D) => Promise<void>) | null = null;
   ready() {
     return this.loading ??= (async () => {
-      const get = (f: string) => fetch(`pianist/${f}${this.stamp}`), [j, b] = await Promise.all([get('man.json').then(r => r.json() as Promise<Man>), get('man.bin').then(r => r.arrayBuffer())]), L = new THREE.TextureLoader(), tex = async (f: string) => { const t = await L.loadAsync(`pianist/${f}.webp${this.stamp}`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+      const get = (f: string) => fetch(`pianist/${f}${this.stamp}`, { priority: 'low' }), [j, b] = await Promise.all([get('man.json').then(r => r.json() as Promise<Man>), get('man.bin').then(r => r.arrayBuffer())]), L = new THREE.TextureLoader(), tex = async (f: string) => { const t = await L.loadAsync(`pianist/${f}.webp${this.stamp}`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
       const [face, suit, shoes] = await Promise.all(['face', 'suit', 'shoes'].map(tex)); this.at = j.bones.map(b => new V(...b.at)); this.P = this.at.map(a => a.clone()); this.R = this.at.map(() => new Q()); j.bones.forEach((b, i) => this.id.set(b.name, i));
       this.bones = j.bones.map(b => { const o = new THREE.Bone(); o.name = b.name; o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false; return o; }); const rig = new THREE.Skeleton(this.bones, this.bones.map(() => new M4())), paint = this.paints(face, suit, shoes);
       for (const p of j.parts) {

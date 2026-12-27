@@ -49,9 +49,12 @@ export class Player {
     const made = await this.room(s, this.ctx.sampleRate);
     if (ask === this.asked) { this.send({ k: 'sound', s, made }); this.again(); }
   }
+  private worker() { return new Worker(HOME + 'room-worker.js' + (document.documentElement.dataset.v ?? ''), { type: 'module' }); }
+  /** Fetch the code that makes the sound before anyone asks for sound. */
+  near() { if (hosted || this.maker || !('AudioWorkletNode' in globalThis)) return; this.maker = this.worker(); if (!this.starting) void fetch(HOME + 'worklet.js' + (document.documentElement.dataset.v ?? '')).catch(() => {}); }
   /** The room of a recorded instrument. The last few are kept, so it can be asked for ahead of time. */
   room(s: AnySound, sr: number) {
-    const had = this.rooms.get(s); if (had?.sr === sr) return had.made; this.maker ??= new Worker(HOME + 'room-worker.js' + (document.documentElement.dataset.v ?? ''), { type: 'module' }); const w = this.maker, ask = ++this.rung;
+    const had = this.rooms.get(s); if (had?.sr === sr) return had.made; const w = this.maker ??= this.worker(), ask = ++this.rung;
     const made = new Promise<Made>((done, fail) => { const hear = ({ data }: MessageEvent<{ ask: number; made: Made }>) => { if (data.ask !== ask) return; w.removeEventListener('message', hear); done(data.made); }; w.addEventListener('message', hear); w.addEventListener('error', () => fail(new Error('The room could not be worked out.')), { once: true }); w.postMessage({ ask, s, sr }); });
     this.rooms.set(s, { sr, made }); made.catch(() => this.rooms.delete(s)); if (this.rooms.size > 6) this.rooms.delete(this.rooms.keys().next().value!); return made;
   }
