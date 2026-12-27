@@ -1,7 +1,7 @@
 // The grand piano as one sample-accurate object, with the same outside as the electric pianos' Engine.
 // A felt hammer meets one, two or three stiff strings. Every partial of the note is a swing of those strings; the bridge
 // turns it into sound through the board, first quickly (all strings together) and then slowly (strings against each other).
-import data from '../model/strings.json'; import room from '../model/board.json'; import { GrandFX, type GrandRig } from './grandfx.ts'; import { swing } from './swing.ts'; import { Room, type Made } from '../match/room.ts'; import { curve, under, type Sound } from '../match/sound.ts';
+import { EXTRAS, type Extras } from './extras.ts'; import data from '../model/strings.json'; import room from '../model/board.json'; import { GrandFX, type GrandRig } from './grandfx.ts'; import { swing } from './swing.ts'; import { Room, type Made } from '../match/room.ts'; import { curve, under, type Sound } from '../match/sound.ts';
 
 export const LOW = 21, KEYS = 88, MODES = 8, WAYS = 3;
 export type StringSpec = (typeof data.keys)[number];
@@ -46,7 +46,7 @@ type Note = {
 };
 
 export class GrandEngine {
-  time = 0; focus = 39; voicing: GrandVoicing = { ...GRAND }; noise = 0.35; knock = 1; fx: GrandFX;
+  time = 0; focus = 39; voicing: GrandVoicing = { ...GRAND }; noise = 0.35; knock = 1; extras: Extras = { ...EXTRAS }; fx: GrandFX;
   held = new Uint8Array(KEYS); live = new Uint8Array(KEYS); strikes = new Uint32Array(KEYS); velocity = new Float32Array(KEYS); force = new Float32Array(KEYS); push = 0;
   struck = new Float64Array(KEYS).fill(-1e3);
   readonly notes: Note[] = [];
@@ -63,7 +63,7 @@ export class GrandEngine {
   /** How hard each string can push the bridge against middle C, and how easily the bridge moves it. */
   private stiff = Float64Array.from(strings, k => k.n * Math.sqrt(k.T * k.mu) / (strings[39].n * Math.sqrt(strings[39].T * strings[39].mu))); private light = Float64Array.from(strings, k => strings[39].mu * strings[39].L / (k.mu * k.L));
   private L = new Float64Array(BLOCK); private R = new Float64Array(BLOCK); private mono = new Float64Array(BLOCK);
-  private thuds: { at: number; n: number; peak: number }[] = [];
+  private thuds: { at: number; n: number; peak: number; foot?: boolean }[] = [];
   private pedalAt = 0; private events: Ev[] = []; private next = 0; private base = 0; private ran = 0; private rate = 1; playing = false; private tapAt = 3; private due = new Uint8Array(KEYS);
 
   private near = (ear: 0 | 1) => { const N = room.along, o = new Float64Array(KEYS * N); for (let i = 0; i < KEYS; i++) for (let y = 0; y < N; y++) o[i * N + y] = 10 ** ((strings[i].board[Math.min(y, strings[i].board.length - 1)][ear] + (this.sound?.level[i][y]?.[ear] ?? 0) + (this.sound ? curve(this.sound.along, this.sound.hz, this.pitch(i, y + 1)) : 0)) / 20); return o; };
@@ -118,7 +118,7 @@ export class GrandEngine {
   set pedal(v: number) {
     const was = this.pedalAt > 0.5, on = v > 0.5; this.pedalAt = v; if (was === on) return;
     if (!on) for (let i = 0; i < KEYS; i++) if (this.live[i] && !this.held[i]) this.landed[i] = this.clock;
-    const [n, peak] = on ? room.pedal.down : room.pedal.up; this.thuds.push({ at: this.clock + Math.round(this.sr * 0.01), n: Math.round(this.sr * n), peak });
+    const [n, peak] = on ? room.pedal.down : room.pedal.up; this.thuds.push({ at: this.clock + Math.round(this.sr * 0.01), n: Math.round(this.sr * n), peak, foot: true });
     // The dampers let go one after another, each leaving its string stirred.
     this.presses++; for (let i = 0; i < KEYS; i++) this.tug[i] = on && !this.held[i] && i + LOW < UNDAMPED ? this.clock + this.sr * (0.012 + 0.05 * (0.5 + 0.5 * wobble(i + 97 * this.presses, 12))) : 0; this.tugs = on;
   }
@@ -220,7 +220,7 @@ export class GrandEngine {
       const z = this.stiff[i]; for (let x = 0; x < n; x++) bridge[x] += mono[x] * z;
     }
     // Keys, pedal and dampers: short pushes on the board.
-    if (this.thuds.length) { for (const t of this.thuds) for (let x = Math.max(0, t.at - this.clock), e = Math.min(n, t.at + t.n - this.clock); x < e; x++) { this.seed = (this.seed * 1664525 + 1013904223) >>> 0; const y = Math.sin(Math.PI * (this.clock + x - t.at + 0.5) / t.n); brush[x] += t.peak * y * (1 + 0.5 * (this.seed / 2147483648 - 1)) / sr; this.boards = true; } this.thuds = this.thuds.filter(t => t.at + t.n > this.clock + n); }
+    if (this.thuds.length) { for (const t of this.thuds) for (let x = Math.max(0, t.at - this.clock), e = Math.min(n, t.at + t.n - this.clock); x < e; x++) { this.seed = (this.seed * 1664525 + 1013904223) >>> 0; const y = Math.sin(Math.PI * (this.clock + x - t.at + 0.5) / t.n); brush[x] += t.peak * (t.foot ? this.extras.pedal : this.extras.keys) * y * (1 + 0.5 * (this.seed / 2147483648 - 1)) / sr; this.boards = true; } this.thuds = this.thuds.filter(t => t.at + t.n > this.clock + n); }
     if (this.boards) {
       let loud = 0; const amount = this.sound ? 0 : this.knock, mech = this.noise / 0.35;
       for (let k = 0; k < room.modes.length; k++) { const c = this.bc[k], s = this.bs[k], m = room.modes[k], T = this.toned, gl = m[2] * (T ? T[k * 2] : 1), gr = m[3] * (T ? T[k * 2 + 1] : 1), gb = m[4]; let u = this.bq[k], v = this.bp[k]; for (let x = 0; x < n; x++) { const z = u * c + v * s; v = v * c - u * s + inner[k * BLOCK + x] * amount + brush[x] * mech * gb; u = z; L[x] += u * gl; R[x] += u * gr; } this.bq[k] = u; this.bp[k] = v; inner.fill(0, k * BLOCK, k * BLOCK + n); loud += Math.abs(u) + Math.abs(v); }
@@ -238,8 +238,8 @@ export class GrandEngine {
   }
   /** Undamped strings that nobody struck, shaken through the bridge. */
   private sympathy(n: number) {
-    const N = room.along, free = this.pedalAt > 0.5, { bridge, sq, sp, sc, ss } = this; const out = room.back;
-    if (this.tugs) { let left = false; for (let i = 0; i < KEYS; i++) if (this.tug[i]) { if (this.tug[i] >= this.clock + n) { left = true; continue; } this.tug[i] = 0; if (!this.live[i]) for (let y = 0; y < N; y++) { const f = this.pitch(i, y + 1); sp[i * N + y] += room.pedal.stir * this.noise / 0.35 * wobble(i * N + y + 31 * this.presses, 14) / (1 + (f / 90) ** 3.5); } } this.tugs = left; }
+    const N = room.along, free = this.pedalAt > 0.5, { bridge, sq, sp, sc, ss } = this; const out = room.back * this.extras.ring;
+    if (this.tugs) { let left = false; for (let i = 0; i < KEYS; i++) if (this.tug[i]) { if (this.tug[i] >= this.clock + n) { left = true; continue; } this.tug[i] = 0; if (!this.live[i]) for (let y = 0; y < N; y++) { const f = this.pitch(i, y + 1); sp[i * N + y] += room.pedal.stir * this.extras.pedal * this.noise / 0.35 * wobble(i * N + y + 31 * this.presses, 14) / (1 + (f / 90) ** 3.5); } } this.tugs = left; }
     const fade = Math.exp(-60 / this.sr), { nearL, nearR, ram, pick, give } = this; let m = 0;
     for (let i = 0; i < KEYS; i++) {
       const open = (free || this.held[i] === 1 || i + LOW >= UNDAMPED) && !this.live[i], e = open ? 1 : fade, by = this.live[i] ? 0.5 : 1;
