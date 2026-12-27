@@ -107,16 +107,16 @@ function wire(n: Piano) {
 const slower = $<HTMLButtonElement>('speed'), tempo = (v: number, say = false) => { p.setRate(v); for (const k of knobs) k.draw!(); slower.hidden = v === 1; slower.textContent = `${Math.round(v * 100)}%`; if (!hosted) localStorage.setItem('rate', String(v)); if (say) toast(`Speed ${slower.textContent}`, 1200); }; slower.onclick = () => tempo(1);
 shortcuts({ player: () => p, toggle: () => { wakeUp(); void toggle(); }, speed: v => tempo(v, true), escape: () => { if (!opened() && view !== 'piano') go('piano'); panel(null); }, top: topView, find: panel, busy: () => $<HTMLDialogElement>('info').open, log });
 window.addEventListener('keydown', e => { if (e.code === 'Tab') wakeUp(); });
-/** Where the pedal of your own piano is, once you have used it. The song's is then left alone, on whichever piano it plays. */
-let foot: number | null = null;
-const keyboard = new Keyboard({ down: (k, v) => { p.down(k, v); if (p.ctx?.state === 'suspended' && !navigator.userActivation?.hasBeenActive) toast('Click anywhere once so the browser lets the piano sound.'); }, up: k => p.up(k), pedal: v => { if (foot === null && !v) return; /* some pianos say that it is up all by themselves */ foot = v; p.foot(v); }, wheel: v => { if (p.sound && !STRING) { p.setSpace(p.wet, p.hiss, v * 60); for (const k of knobs) k.draw!(); } }, names: n => { $('midi').textContent = n.length ? `MIDI: ${n[0]}` : 'Connect a MIDI keyboard'; }, log });
+/** Where the pedal of your own piano is. */
+let foot = 0;
+const keyboard = new Keyboard({ down: (k, v) => { p.down(k, v); if (p.ctx?.state === 'suspended' && !navigator.userActivation?.hasBeenActive) toast('Click anywhere once so the browser lets the piano sound.'); }, up: k => p.up(k), pedal: v => { foot = v; p.sustain(v); }, wheel: v => { if (p.sound && !STRING) { p.setSpace(p.wet, p.hiss, v * 60); for (const k of knobs) k.draw!(); } }, names: n => { $('midi').textContent = n.length ? `MIDI: ${n[0]}` : 'Connect a MIDI keyboard'; }, log });
 $('midi').onclick = async () => {
   if (!keyboard.possible) return toast('This browser has no MIDI support. Chrome, Edge and Firefox do.');
   try { void p.start(); const n = await keyboard.connect(); toast(n.length ? `Listening to ${n.join(', ')}` : 'No MIDI keyboard found. Plug one in and it will connect.'); } catch { toast('MIDI access was blocked. Allow it in the browser’s site settings.'); }
 };
 // Browsers keep a page silent until it is clicked or a key is pressed. A piano that connected by itself may have been there before that.
 for (const e of ['pointerdown', 'keydown']) window.addEventListener(e, () => { if (p.ctx?.state === 'suspended') void p.start(); }, { capture: true });
-const letGo = () => { p.heldLive.forEach((on, i) => { if (on) p.up(i + LOW); }); pointers.clear(); if (glide) { glide = false; stage.controls.enabled = true; } p.foot(null); };
+const letGo = () => { p.heldLive.forEach((on, i) => { if (on) p.up(i + LOW); }); pointers.clear(); if (glide) { glide = false; stage.controls.enabled = true; } p.sustain(0); };
 
 // Setlist and transport
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -255,7 +255,7 @@ async function pick(k: Kind, id = here.get(k)?.tuned ?? '') {
 }
 /** Put a finished piano where the old one stands, and let it carry on from the same moment. */
 function swap(n: Piano) {
-  const o = now, on = o.p.playing, t = waiting ? 0 : o.p.position, song = pieces[index]; letGo(); now = n; ({ p, stage, pickup, action, hands, man } = n); ({ FACTORY, FINISHES, HOME, KEYS, KIND, LOW, REED, STRING, VIEWS, flat } = n.of); body.dataset.piano = KIND; if (foot !== null) p.foot(foot);
+  const o = now, on = o.p.playing, t = waiting ? 0 : o.p.position, song = pieces[index]; letGo(); now = n; ({ p, stage, pickup, action, hands, man } = n); ({ FACTORY, FINISHES, HOME, KEYS, KIND, LOW, REED, STRING, VIEWS, flat } = n.of); body.dataset.piano = KIND; if (foot) p.sustain(foot);
   n.at.room.className = 'room on'; o.at.room.className = 'room out'; n.at.graph.hidden = false; o.at.graph.hidden = true; n.of.setDay(body.classList.contains('day')); hands.want = o.hands.want; man.want = o.man.want; hands.shown = o.hands.shown; man.take(o.man);
   stage.resize(); stage.take(o.stage, n.edge, o.edge); action.velocity = o.action.velocity; action.near = o.action.near; action.key = Math.max(LOW, Math.min(LOW + KEYS - 1, o.action.key)); action.close = 0; o.action.leave(); if (action.slow !== o.action.slow) action.setSlow(o.action.slow);
   if (view === 'piano') { action.leave(); if (stage.untouched) stage.jump(stage.view); /* one picture dissolves into the other: gliding there would go right through whoever plays */ } else { action.enter(view === 'pickup'); stage.settle(); if (view === 'pickup') action.close = 1; }

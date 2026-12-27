@@ -12,6 +12,19 @@ def homes(N,t): # near the last thing the hand played, or the next
     from keys import keyx; o=[]
     for h in (0,1): l=sorted((abs(n['on']-t),n['key'],n['finger']) for n in N if n['hand']==h); o.append((1 if h==0 else -1)*keyx(l[0][1])+0. if l else -190.)
     return o
+def stay(N,ped):
+    """With the pedal down nobody hears a key come up, so when it did is only a guess. The hand stays on its keys until it is needed elsewhere, the string is struck again or the pedal comes up."""
+    from keys import keyx; pt=[p[0] for p in ped]; k=0; import bisect as bi; on=[sorted((n['on'],n['key']) for n in N if n['hand']==h) for h in (0,1)]; again={}
+    for n in N: again.setdefault(n['key'],[]).append(n['on'])
+    for l in again.values(): l.sort()
+    for n in N:
+        i=bi.bisect_right(pt,n['off']+.05)-1
+        if i<0 or ped[i][1]<=50: continue
+        up=next((p[0] for p in ped[i+1:] if p[1]<=50),n['off']+4.); l=on[n['hand']]; j=bi.bisect_right(l,(max(n['off']-.05,n['on']+.06),999)); to=min(up,n['on']+6.); r=again[n['key']]; m=bi.bisect_right(r,n['on'])
+        if m<len(r): to=min(to,r[m]-.12)
+        if j<len(l): t=l[j][0]; to=min(to,t-.09-max(0.,max(abs(keyx(q)-keyx(n['key'])) for s,q in l[j:j+5] if s<t+.05)-60)/1000*.8)
+        if to>n['off']+.03: n['off']=to; k+=1
+    return k
 def leaps(N,ped):
     """Before a leap the hand lets go early and the pedal carries the sound, as any pianist does."""
     from keys import keyx; OFF=[48.,24,2,-20,-42]; pt=np.array([p[0] for p in ped]+[1e9]); down=lambda t:any(p[1]>50 for p in ped[max(0,np.searchsorted(pt,t,'right')-1):][:1]); k=0
@@ -80,7 +93,7 @@ def notes(n,a=0.,b=1e9):
     """A take's notes with their fingers, choices made by hand put in, let go early where the hand has to leap."""
     d=score(n); N=json.load(open(f'out/{n}.fing.json')); fix=json.load(open(Path(__file__).with_name('fixes.json'))).get(n.split('.')[0],{})
     for i,(h,f) in fix.items(): x=N[int(i)]; x.update(hand=h,finger=f,off=x.get('off0',x['off']))
-    N=[x for x in N if a<=x['on']<=b-.3 and x['hand']>=0]; k=leaps(N,[(e[0]/1000,e[3]) for e in d['ev'] if e[1]==2]); print('let go early before leaps',k); return N,d
+    N=[x for x in N if a<=x['on']<=b-.3 and x['hand']>=0]; ped=[(e[0]/1000,e[3]) for e in d['ev'] if e[1]==2]; print('stay on the keys under the pedal',stay(N,ped)); print('let go early before leaps',leaps(N,ped)); return N,d
 if __name__=='__main__':
     from move import touches; from audit import audit; from pack import pack
     n=sys.argv[1]; W=int(sys.argv[2]) if len(sys.argv)>2 else 8; a=float(sys.argv[3]) if len(sys.argv)>3 else 0.; b=float(sys.argv[4]) if len(sys.argv)>4 else float(np.ceil(score(n)['length'])); N,d=notes(n,a,b); t=time.time(); q,T,parts=whole(N,a,b,W,style=styles(N,b)); print(n,'solved in',round(time.time()-t),'s',parts,'parts'); np.savez(f'out/{n}.whole.npz',qL=q[0],qR=q[1],t0=a); json.dump(T,open(f'out/{n}.whole.json','w'))

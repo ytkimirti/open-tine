@@ -9,6 +9,14 @@ export function notesOf(ev: readonly Ev[]): Note[] {
   const out: Note[] = [], held = new Map<number, Note>(); for (const e of ev) if (e.kind === 1) { const was = held.get(e.key), n = { i: e.key - LOW, a: e.t, b: Infinity, v: e.v }; if (was) was.b = e.t; held.set(e.key, n); out.push(n); } else if (e.kind === 0) { const n = held.get(e.key); if (n) { n.b = e.t; held.delete(e.key); } }
   for (const n of held.values()) n.b = n.a + 0.5; return out.sort((p, q) => p.a - q.a);
 }
+/** With the pedal down nobody hears when a key comes up, so a note then lasts as long as the hand can stay on it: until that hand is needed elsewhere, the string is struck again or the pedal comes up. The hands do the same (`stay` in tools/hands/whole.py). */
+export function stay(notes: readonly Note[], hand: ArrayLike<number>, ev: readonly Ev[]) {
+  const ped = ev.filter(e => e.kind === 2), of: Note[][] = [[], []], again = new Map<number, Note>(); let c = ped.length - 1; notes.forEach((n, k) => of[hand[k]].push(n)); const first = (l: readonly { a: number }[], t: number) => { let a = 0, b = l.length; while (a < b) { const m = (a + b) >> 1; if (l[m].a <= t) a = m + 1; else b = m; } return a; };
+  const at = ped.map(e => ({ a: e.t })); return notes.map((n, k) => ({ n, k })).reverse().map(({ n, k }) => {
+    const next = again.get(n.i); again.set(n.i, n); c = first(at, n.b + 0.05) - 1; if (c < 0 || ped[c].v <= 0.4) return n; let up = c + 1; while (up < ped.length && ped[up].v > 0.4) up++;
+    let to = Math.min(n.a + 6, up < ped.length ? ped[up].t : n.b + 4); if (next) to = Math.min(to, next.a - 0.12); const l = of[hand[k]], j = first(l, Math.max(n.b - 0.05, n.a + 0.06)); if (j < l.length) { let far = 0; for (let q = j; q < Math.min(l.length, j + 5) && l[q].a < l[j].a + 0.05; q++) far = Math.max(far, Math.abs(l[q].i - n.i) * 13.74); to = Math.min(to, l[j].a - 0.09 - Math.max(0, far - 60) / 1000 * 0.8); }
+    return to > n.b + 0.03 ? { ...n, b: to } : n; }).reverse();
+}
 /** How far above its key a moment of the score is. */
 export const height = (t: number, now: number) => (t - now) * SPEED;
 /** The notes in sight at a moment, given in order of their start. */
@@ -36,7 +44,7 @@ export class Fall {
     const p = this.of; if (!p) return; this.read(p); if (!this.notes.length) return; const { level, hue } = this.sung, now = p.position; level.fill(0);
     for (let k = 0; k < this.notes.length; k++) { const n = this.notes[k]; if (n.a > now + 0.3) break; if (n.b + 0.4 < now || n.a > now && level[n.i]) continue; level[n.i] = Math.min(1, press[n.i] * 1.3); hue[n.i] = hueOf(this.hand[k], this.black(n.i)); } return this.sung;
   }
-  private read(p: Player) { const t = this.touches(); if (this.src === p.events && this.from === t) return; if (this.src !== p.events) this.notes = notesOf(p.events); this.src = p.events; this.from = t; this.was = ''; this.hand = whose(this.notes, t, LOW); this.side = new Map(this.notes.map((n, k) => [n, this.hand[k]])); } private side = new Map<Note, number>();
+  private read(p: Player) { const t = this.touches(); if (this.src === p.events && this.from === t) return; const all = notesOf(p.events); this.src = p.events; this.from = t; this.was = ''; this.hand = whose(all, t, LOW); this.notes = stay(all, this.hand, p.events); this.side = new Map(this.notes.map((n, k) => [n, this.hand[k]])); } private side = new Map<Note, number>();
   private src: unknown = null; private notes: Note[] = []; private on = 0; private lands: ReturnType<typeof landing>[]; private lines = [0, 0]; private rest = new THREE.Vector3();
   private at = this.many(3); private box = this.many(4); private hue = this.many(3); private lit = this.many(2); private glass = new THREE.InstancedBufferGeometry(); private u = { uGain: { value: 0 }, uDay: { value: 0 } }; private v = new THREE.Vector3();
   /** The line each key's notes come down along. */ readonly guides: Lines;
