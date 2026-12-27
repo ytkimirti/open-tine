@@ -5,7 +5,7 @@ export class Player {
   /** `ctx` can be made beforehand: a browser only lets it sound if that happened in a click. */
   constructor(public ctx: AudioContext | null = null) {}
   node: { port: { postMessage: (m: Msg) => void } } | null = null; private host: Host | null = null; onsettings: ((s: Settings) => void) | null = null; private ages = new Float32Array(KEYS).fill(1e3); private queue: Msg[] = []; private starting: Promise<void> | null = null;
-  rig: Rig = { ...flat }; voicing: Voicing = { ...FACTORY }; tap = 3; noise = 0.35; knock = 1; rate = 1; sound: AnySound | null = null; wet = 1; hiss = 1; vibrato = 0; extras: Extras = { ...EXTRAS }; private maker: Worker | null = null; private asked = 0; playing = false; events: Ev[] = []; length = 0;
+  rig: Rig = { ...flat }; voicing: Voicing = { ...FACTORY }; tap = 3; noise = 0.35; knock = 1; rate = 1; sound: AnySound | null = null; wet = 1; hiss = 1; vibrato = 0; extras: Extras = { ...EXTRAS }; instant = true; private maker: Worker | null = null; private asked = 0; playing = false; events: Ev[] = []; length = 0;
   /** Modal state from the engine: every mode's position, then velocity, in metres. */
   modes = new Float32Array(STATE); motion = new Motion(); focus = 32; level = 0; pan = [1, 1];
   press = new Float32Array(KEYS); hammer = new Float32Array(KEYS); damp = new Float32Array(KEYS); amp = new Float32Array(KEYS); amp2 = new Float32Array(KEYS); glow = new Float32Array(KEYS); zones = new Float32Array(5); pedal = 0; time = 0;
@@ -21,7 +21,7 @@ export class Player {
       await c.audioWorklet.addModule(HOME + 'worklet.js' + (document.documentElement.dataset.v ?? ''));
       const n = new AudioWorkletNode(c, 'open-tine', { numberOfInputs: 0, outputChannelCount: [2] }); n.connect(c.destination); this.node = n;
       n.port.onmessage = ({ data }: MessageEvent<Float32Array>) => this.take(data);
-      const init: Msg[] = [{ k: 'rig', r: this.rig }, { k: 'voicing', v: this.voicing }, { k: 'tap', v: this.tap }, { k: 'noise', v: this.noise }, { k: 'knock', v: this.knock }, { k: 'rate', v: this.rate }, { k: 'space', wet: this.wet, noise: this.hiss, vibrato: this.vibrato }, { k: 'extras', x: this.extras }]; for (const m of init) n.port.postMessage(m); this.flush(); if (this.sound) await this.setSound(this.sound);
+      const init: Msg[] = [{ k: 'rig', r: this.rig }, { k: 'voicing', v: this.voicing }, { k: 'tap', v: this.tap }, { k: 'noise', v: this.noise }, { k: 'knock', v: this.knock }, { k: 'rate', v: this.rate }, { k: 'space', wet: this.wet, noise: this.hiss, vibrato: this.vibrato }, { k: 'extras', x: this.extras }, { k: 'instant', on: this.instant }]; for (const m of init) n.port.postMessage(m); this.flush(); if (this.sound) await this.setSound(this.sound);
     })();
   }
   private take(f: Float32Array) { if (f[5] >= this.serial) { this.pos = f[0]; this.stamp = performance.now(); this.seen = f[5]; } this.pan = [f[1], f[2]]; this.level = f[3]; this.focus = f[4]; this.modes.set(f.subarray(HEAD)); this.motion.read(this.modes); for (let i = 0; i < KEYS; i++) if (!this.struck[i]) this.motion.mute(i); this.quiet = 0; }
@@ -60,6 +60,8 @@ export class Player {
   setSpace(wet: number, hiss: number, vibrato = this.vibrato) { this.wet = wet; this.hiss = hiss; this.vibrato = vibrato; this.send({ k: 'space', wet, noise: hiss, vibrato }); }
   setTap(v: number) { this.tap = v; this.send({ k: 'tap', v }); }
   setExtras(x: Partial<Extras>) { this.extras = { ...this.extras, ...x }; this.send({ k: 'extras', x: this.extras }); }
+  /** Whether notes played by hand skip the slow start a recorded room gives them. */
+  setInstant(on: boolean) { this.instant = on; if (STRING) this.send({ k: 'instant', on }); }
   setNoise(v: number) { this.noise = v; this.send({ k: 'noise', v }); }
   setKnock(v: number) { this.knock = v; this.send({ k: 'knock', v }); }
   setRate(v: number) { this.pos = this.position; this.stamp = performance.now(); this.rate = v; this.send({ k: 'rate', v }); }

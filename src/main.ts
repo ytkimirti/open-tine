@@ -59,7 +59,9 @@ const stripes = (on: boolean) => { stage.rainbow = on; press('rainbow', on); sta
 const daylight = (d: boolean) => { body.classList.toggle('day', d); for (const n of here.values()) n.of.setDay(d); stage.setLights(d); press('lights', d); }; $('lights').onclick = () => daylight(!body.classList.contains('day'));
 
 // The panels: one at a time. All but the sound and the view close when something else is touched.
-const PANELS = { pieces: 'library', instruments: 'instrument', look: 'lookButton', rig: 'rigButton', more: 'moreButton' }, panel = (id: string | null) => { for (const [k, b] of Object.entries(PANELS)) { $(k).hidden = k !== id; $(b).setAttribute('aria-expanded', String(k === id)); } wakeUp(); if (!id) return (document.activeElement as HTMLElement | null)?.blur(); const o = $(id), find = o.querySelector<HTMLInputElement>('.find'); if (!find) return; find.value = ''; if (id === 'pieces') list(); else instruments();
+/** Whether notes played by hand skip the slow start some recorded rooms give them. Only offered where there is one. */
+const instant = (on = localStorage.getItem('instant') !== 'off') => { if (p.instant !== on) p.setInstant(on); press('instant', on); $('instant').hidden = hosted || !(p.sound && 'bloom' in p.sound && p.sound.bloom); }; $('instant').onclick = () => { localStorage.setItem('instant', p.instant ? 'off' : 'on'); instant(); };
+const PANELS = { pieces: 'library', instruments: 'instrument', look: 'lookButton', rig: 'rigButton', more: 'moreButton' }, panel = (id: string | null) => { for (const [k, b] of Object.entries(PANELS)) { $(k).hidden = k !== id; $(b).setAttribute('aria-expanded', String(k === id)); } wakeUp(); if (id === 'more') instant(); if (!id) return (document.activeElement as HTMLElement | null)?.blur(); const o = $(id), find = o.querySelector<HTMLInputElement>('.find'); if (!find) return; find.value = ''; if (id === 'pieces') list(); else instruments();
   o.style.setProperty('--at', `${Math.max(14, Math.min($(PANELS[id as keyof typeof PANELS]).getBoundingClientRect().left, innerWidth - o.offsetWidth - 14))}px`); o.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'center' }); if (!matchMedia('(pointer:coarse)').matches) find.focus({ preventScroll: true }); }, opened = () => Object.keys(PANELS).find(k => !$(k).hidden);
 for (const [k, b] of Object.entries(PANELS)) $(b).onclick = () => panel($(k).hidden ? k : null);
 /** Whether every word looked for is in there somewhere, whatever its accents and apostrophes. */
@@ -228,7 +230,7 @@ function swap(n: Piano) {
   looks(); boards(); dress(); instruments(); showHands(); address(now.tuned); frame(performance.now(), true); setTimeout(() => { if (o !== now) { o.at.room.className = 'room'; o.stage.park(); } }, 600); setTimeout(() => { if (o !== now) void o.p.ctx?.suspend(); }, 6000);
 }
 /** What the sound panel says about the sound. */
-const dress = () => { const s = SOUNDS.find(x => x.id === now.tuned); label(); $('presets').hidden = $('knobs').hidden = !!s; $('knobs2').hidden = !s; $('soundNote').hidden = !s; $('soundNote').textContent = s?.note ?? ''; };
+const dress = () => { const s = SOUNDS.find(x => x.id === now.tuned); label(); $('presets').hidden = $('knobs').hidden = !!s; $('knobs2').hidden = !s; $('soundNote').hidden = !s; $('soundNote').textContent = s?.note ?? ''; instant(); };
 async function sound(id: string) {
   const s = SOUNDS.find(x => x.id === id && x.kind === KIND), was = now.tuned, me = now; now.tuned = s ? id : ''; dress();
   try { body.classList.add('loading'); await p.setSound(s ? await fetchSound(id, stampV) : null); } catch (e) { toast((e as Error).message); if (s) return sound(''); } finally { body.classList.remove('loading'); }

@@ -19,7 +19,7 @@ export function filter(level: (f: number) => number, sr: number, n = 4096, keep 
 }
 /** Everything after the pickup. */
 export class Chain {
-  readonly room: Room; private tone: [Line, Line]; private L = new Float64Array(128); private R = new Float64Array(128); private a = new Float64Array(128); private b = new Float64Array(128); private fill = 0; private l = new Float64Array(128); private r = new Float64Array(128);
+  readonly room: Room; private tone: [Line, Line]; private dry = new Float64Array(128); private l = new Float64Array(128); private r = new Float64Array(128);
   level = 0;
   /** Vibrato, in cents either way: how far the pitch swings, `rate` times a second. The player on the record works it by hand, note by note. */
   vibrato = 0; rate = 5.5;
@@ -31,7 +31,7 @@ export class Chain {
   private bent = new Float64Array(128);
   /** One channel in, up to 128 samples, both ears out. */
   run(x: Float64Array, outL: Float32Array, outR: Float32Array, at: number, n: number, volume = 1) {
-    const { L, R, a, b, l, r, late } = this, d = this.s.drive;
+    const { dry, l, r, late } = this, d = this.s.drive;
     // A delay that swings bends the pitch: one and a bit milliseconds make half a semitone.
     if (this.vibrato || this.wide > 1e-3 || this.bends) {
       const soft = 1 - Math.exp(-1 / (this.sr * 0.012)), home = this.sr * 0.005, tie = 0.4 / this.sr, k = 1 - Math.exp(-n / (this.sr * 0.06)), w = 2 * Math.PI * this.rate / this.sr, from = this.wide, to = this.wide += (this.vibrato - this.wide) * k, deep = Math.LN2 / 1200 / w; let y = x === this.bent ? x : this.bent; if (y.length < n) y = this.bent = new Float64Array(n);
@@ -39,7 +39,7 @@ export class Chain {
       x = y;
     }
     if (this.swell || this.lift !== 1) { const to = 10 ** (this.swell / 20), soft = 1 - Math.exp(-1 / (this.sr * 0.01)); let y = x === this.bent ? x : this.bent; if (y.length < n) y = this.bent = new Float64Array(n); for (let j = 0; j < n; j++) y[j] = x[j] * (this.lift += (to - this.lift) * soft); if (!this.swell && Math.abs(this.lift - 1) < 1e-5) this.lift = 1; x = y; }
-    for (let k = 0; k < n; k++) { l[k] = a[this.fill]; r[k] = b[this.fill]; const y = d > 1e-3 ? Math.tanh(x[k] * d + 0.08 * d) / d - Math.tanh(0.08 * d) / d : x[k]; L[this.fill] = R[this.fill] = y; if (++this.fill === 128) { this.fill = 0; a.set(L); b.set(R); this.tone[0].run(a); this.tone[1].run(b); } }
+    for (let k = 0; k < n; k++) dry[k] = d > 1e-3 ? Math.tanh(x[k] * d + 0.08 * d) / d - Math.tanh(0.08 * d) / d : x[k]; l.fill(0); r.fill(0); this.tone[0].run(dry, l, n); this.tone[1].run(dry, r, n);
     this.room.run(l, r, outL, outR, at, n); let m = 0; for (let k = 0; k < n; k++) { outL[at + k] *= volume; outR[at + k] *= volume; m = Math.max(m, Math.abs(outL[at + k])); } this.level = Math.max(m, this.level * Math.exp(-n / 5760));
   }
 }
