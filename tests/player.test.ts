@@ -22,3 +22,10 @@ test('falling notes touch down when the engine strikes, at any tempo and after a
     }
   } finally { performance.now = real; }
 });
+test('a stopped song run past by hand goes where it is taken, sounds what it passes and plays on from there', async () => {
+  const { KEYS, MODES } = await import('../src/audio/engine.ts'), real = performance.now; performance.now = () => now; try {
+    const p = new Player(); p.load([{ t: 1, kind: 1, key: 60, v: 0.7 }, { t: 1.2, kind: 0, key: 60, v: 0 }, { t: 6, kind: 1, key: 62, v: 0.7 }], 8); await p.start(); const n = nodes.at(-1)!; n.run(0.1); p.update(1 / 60); expect(p.position).toBe(0);
+    for (let i = 1; i <= 30; i++) { p.scrub(p.position + 1 / 12); n.run(1 / 60); p.update(1 / 60); expect(p.position).toBeCloseTo(i / 12, 6); } expect(p.modes[KEYS * MODES * 2 + 32]).toBeLessThan(0.5); expect(p.modes[KEYS * MODES * 2 + 34]).toBeGreaterThan(5); expect(p.heldLive.some(v => v)).toBe(false);
+    p.seek(p.position); n.run(0.1); p.update(1 / 60); expect(p.position).toBeCloseTo(2.5, 2); p.scrub(4); await p.play(); n.run(0.5); expect(p.position).toBeGreaterThan(4.3); expect(p.position).toBeLessThan(4.8);
+  } finally { performance.now = real; }
+});
