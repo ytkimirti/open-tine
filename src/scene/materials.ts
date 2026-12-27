@@ -32,6 +32,7 @@ export const extruded = (color: number, roughness: number, along: 'x' | 'z' = 'x
   return solid(new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.9, side }), `extruded-${along}`, `${lines} diffuseColor.rgb*=1.+s*.07+cut*.06; rough=1.+s*.22+cut*.1;`, `${lines} normal=normalize(normal+(viewMatrix*vec4(0.,.8,.6,0.)).xyz*s*.022);`);
 };
 /** Pressed wool: matt, mottled, with loose fibres that catch the light at the edge. */
-export const felt = (color: number) => solid(new THREE.MeshStandardMaterial({ color, roughness: 1 }), 'felt',
-  `vec3 a=vObj*vec3(120.,210.,120.), b=vObj*34.; float s=(solidNoise(a)-.5)*far(a)+(solidNoise(b)-.5)*.5; diffuseColor.rgb*=1.+s*.75; float rim=1.-abs(dot(normalize(vNormal),normalize(vViewPosition))); diffuseColor.rgb*=1.+1.3*rim*rim*rim;`,
-  `vec3 a=vObj*150.; float f=far(a); normal=normalize(normal+(vec3(solidNoise(a),solidNoise(a+7.3),solidNoise(a+15.1))-.5)*.9*f);`);
+/** `fine` is how much finer its fibres are than on the pianos drawn in tenths of a metre. */
+export const felt = (color: number, fine = 1) => solid(new THREE.MeshStandardMaterial({ color, roughness: 1 }), 'felt' + fine,
+  `vec3 a=vObj*vec3(120.,210.,120.)*${fine.toFixed(1)}, b=${fine > 1 ? 'a*.4' : 'vObj*34.'}; float s=(solidNoise(a)-.5)*far(a)*${fine > 1 ? '.5' : '1.'}+(solidNoise(b)-.5)*${fine > 1 ? '.3*far(b)' : '.5'}; diffuseColor.rgb*=1.+s*.75; float rim=1.-abs(dot(normalize(vNormal),normalize(vViewPosition))); diffuseColor.rgb*=1.+1.3*rim*rim*rim;`,
+  `vec3 a=vObj*${(150 * fine).toFixed(1)}; float f=far(a); normal=normalize(normal+(vec3(solidNoise(a),solidNoise(a+7.3),solidNoise(a+15.1))-.5)*${fine > 1 ? '.35' : '.9'}*f);`);

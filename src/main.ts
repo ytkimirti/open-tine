@@ -26,6 +26,9 @@ let now = await bring(KIND0, null, true).catch(e => { $('cover').textContent = /
 now.at.room.classList.add('on'); now.at.graph.hidden = false; body.dataset.piano = KIND; hands.want = localStorage.getItem('hands') !== 'off'; man.want = localStorage.getItem('pianist') !== 'off';
 const showHands = () => { $('players').hidden = !hands.track; $('look').dataset.who = !hands.track || !hands.want ? 'none' : man.want ? 'man' : 'hands'; const who = !hands.want ? 'none' : man.want ? 'man' : 'hands'; document.querySelectorAll<HTMLElement>('[data-who]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.who === who))); stage.wake(1); };
 document.querySelectorAll<HTMLElement>('[data-who]').forEach(b => { b.onclick = () => { const who = b.dataset.who; hands.want = who !== 'none'; if (hands.want) man.want = who === 'man'; localStorage.setItem('hands', hands.want ? 'on' : 'off'); localStorage.setItem('pianist', man.want ? 'on' : 'off'); showHands(); }; });
+/** Whether the notes of a song come down onto the keys. Learn shows them anyway, for it is made of them. */
+const showNotes = (on: boolean) => { stage.fall.want = on; for (const b of document.querySelectorAll<HTMLElement>('[data-notes]')) b.setAttribute('aria-pressed', String(b.dataset.notes === (on ? 'on' : 'off'))); stage.wake(1); }, setNotes = (on: boolean) => { localStorage.setItem('notes', on ? 'on' : 'off'); showNotes(on); };
+$('fallen').hidden = hosted; showNotes(hosted || localStorage.getItem('notes') !== 'off'); document.querySelectorAll<HTMLElement>('[data-notes]').forEach(b => { b.onclick = () => setNotes(b.dataset.notes === 'on'); });
 const toast = (s: string, ms = 3200) => { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = window.setTimeout(() => { $('toast').hidden = true; }, ms); };
 const fill = (r: HTMLInputElement) => r.style.setProperty('--f', `${(+r.value - +r.min) / (+r.max - +r.min) * 100}%`);
 document.querySelectorAll<HTMLInputElement>('input[type=range]').forEach(r => { fill(r); r.addEventListener('input', () => fill(r)); });
@@ -104,7 +107,7 @@ function wire(n: Piano) {
 }
 // The computer's keys, and a real piano
 const slower = $<HTMLButtonElement>('speed'), tempo = (v: number, say = false) => { p.setRate(v); for (const k of knobs) k.draw!(); slower.hidden = v === 1; slower.textContent = `${Math.round(v * 100)}%`; if (!hosted) localStorage.setItem('rate', String(v)); if (say) toast(`Speed ${slower.textContent}`, 1200); }; slower.onclick = () => tempo(1);
-shortcuts({ player: () => p, toggle: () => { wakeUp(); void toggle(); }, speed: v => tempo(v, true), escape: () => { if (!opened() && view !== 'piano') go('piano'); panel(null); }, top: topView, find: panel, busy: () => $<HTMLDialogElement>('info').open, log });
+shortcuts({ player: () => p, toggle: () => { wakeUp(); void toggle(); }, speed: v => tempo(v, true), escape: () => { if (!opened() && view !== 'piano') go('piano'); panel(null); }, top: topView, notes: () => { if (hosted) return; setNotes(!stage.fall.want); toast(`Falling notes ${stage.fall.want ? 'on' : 'off'}`, 1200); }, find: panel, busy: () => $<HTMLDialogElement>('info').open, log });
 window.addEventListener('keydown', e => { if (e.code === 'Tab') wakeUp(); });
 /** Where the pedal of your own piano is. */
 let foot = 0;
@@ -260,7 +263,7 @@ async function pick(k: Kind, id = family(k) === family(KIND) ? now.tuned : here.
 /** Put a finished piano where the old one stands, and let it carry on from the same moment. */
 function swap(n: Piano) {
   const o = now, on = o.p.playing, t = waiting ? 0 : o.p.position, song = pieces[index]; letGo(); now = n; ({ p, stage, pickup, action, hands, man } = n); ({ FACTORY, FINISHES, HOME, KEYS, KIND, LOW, REED, STRING, VIEWS, flat } = n.of); body.dataset.piano = KIND; if (foot) p.sustain(foot);
-  n.at.room.className = 'room on'; o.at.room.className = 'room out'; n.at.graph.hidden = false; o.at.graph.hidden = true; n.of.setDay(body.classList.contains('day')); hands.want = o.hands.want; man.want = o.man.want; hands.shown = o.hands.shown; stage.fall.aid.value = o.stage.fall.aid.value; man.take(o.man);
+  n.at.room.className = 'room on'; o.at.room.className = 'room out'; n.at.graph.hidden = false; o.at.graph.hidden = true; n.of.setDay(body.classList.contains('day')); hands.want = o.hands.want; man.want = o.man.want; stage.fall.want = o.stage.fall.want; hands.shown = o.hands.shown; stage.fall.aid.value = o.stage.fall.aid.value; man.take(o.man);
   stage.resize(); stage.take(o.stage, n.edge, o.edge); action.velocity = o.action.velocity; action.near = o.action.near; action.key = Math.max(LOW, Math.min(LOW + KEYS - 1, o.action.key)); action.close = 0; o.action.leave(); if (action.slow !== o.action.slow) action.setSlow(o.action.slow);
   if (view === 'piano') { action.leave(); if (stage.untouched) stage.jump(stage.view); /* one picture dissolves into the other: gliding there would go right through whoever plays */ } else { action.enter(view === 'pickup'); stage.settle(); if (view === 'pickup') action.close = 1; }
   if (hosted) { void o.p.play(false); p.attach(); if (song.events) put(song); } else { p.rig.volume = o.p.rig.volume; p.setRig(now.mine ? { volume: p.rig.volume } : toneOf()); }

@@ -48,8 +48,9 @@ const SHARP = 10.5, GAP = 0.9;
 const LIP = 15; export const SLIP = 31;
 /** A black top: narrower above than below, its long edges rounded and its front sloping back, as it is on a Steinway. */
 function sharp() {
-  const rings = [[FRONT - 50.4, 50.4], [FRONT - 50.7, 52.2], [FRONT - 51.8, 54], [FRONT - 57.6, 59.4], [FRONT - 59.6, 60.7], [FRONT - 62.4, 61.4], [FRONT - 67, 61.6], [FALL - 6, 61.6]].map(([z, h]) => {
-    const w = SHARP / 2 + 0.2 - (h - 50) * 0.1, r = Math.min(2.2, h - 50.2), half: P[] = [[SHARP / 2 + 0.2, 38], [SHARP / 2 + 0.2, 50], ...[0, 0.25, 0.5, 0.75, 1].map((t): P => [w - r * (1 - Math.cos(t * Math.PI / 2)), h - r + r * Math.sin(t * Math.PI / 2)])]; return [...half, ...half.map(([u, y]): P => [-u, y]).reverse()].map(([u, y]) => [X(u), Y(y) - Y(BALANCE[1]), Z(z) - Z(BALANCE[0])]); }), pos: number[] = [], n = rings[0].length;
+  const slope = Array.from({ length: 19 }, (_, k): P => { const t = k / 18, s = 1 - t, at = (a: number, b: number, c: number, d: number) => s * s * s * a + 3 * s * s * t * b + 3 * s * t * t * c + t * t * t * d; return [FRONT - at(50.4, 51.3, 55, 67), at(50.4, 53.2, 61.6, 61.6)]; }), round = Array.from({ length: 9 }, (_, k) => k / 8); /* one curve from the foot of the front to the top */
+  const rings = [...slope, [FALL - 6, 61.6]].map(([z, h]) => {
+    const w = SHARP / 2 + 0.2 - (h - 50) * 0.1, r = Math.min(2.2, h - 50.2), half: P[] = [[SHARP / 2 + 0.2, 38], [SHARP / 2 + 0.2, 50], ...round.map((t): P => [w - r * (1 - Math.cos(t * Math.PI / 2)), h - r + r * Math.sin(t * Math.PI / 2)])]; return [...half, ...half.map(([u, y]): P => [-u, y]).reverse()].map(([u, y]) => [X(u), Y(y) - Y(BALANCE[1]), Z(z) - Z(BALANCE[0])]); }), pos: number[] = [], n = rings[0].length;
   for (let k = 1; k < rings.length; k++) for (let j = 0; j < n; j++) { const a = rings[k - 1][j], b = rings[k - 1][(j + 1) % n], c = rings[k][j], d = rings[k][(j + 1) % n]; pos.push(...a, ...c, ...b, ...b, ...c, ...d); }
   for (const [r, back] of [[rings[0], false], [rings[rings.length - 1], true]] as const) for (let j = 1; j < n - 1; j++) pos.push(...r[0], ...r[back ? j + 1 : j], ...r[back ? j : j + 1]);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); return soften(g);
