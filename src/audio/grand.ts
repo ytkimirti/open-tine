@@ -123,18 +123,20 @@ export class GrandEngine {
     // The dampers let go one after another, each leaving its string stirred.
     this.presses++; for (let i = 0; i < KEYS; i++) this.tug[i] = on && !this.held[i] && i + LOW < UNDAMPED ? this.clock + this.sr * (0.012 + 0.05 * (0.5 + 0.5 * wobble(i + 97 * this.presses, 12))) : 0; this.tugs = on;
   }
+  /** The pedal has two feet on it: the song's while it plays, and yours, which `foot` moves. It is as far down as the lower of them. While yours is down, notes no longer stop where the record's dampers fell. */
+  foot(v: number) { if (v > 0.5 && this.mine <= 0.5) for (let i = 0; i < KEYS; i++) if (this.until[i] > this.clock) this.until[i] = -1; this.mine = v; this.pedal = Math.max(v, this.song); } private mine = 0; private song = 0;
   load(events: Ev[]) {
     const c = events.find(e => e.kind === 5), w = c?.curve; this.tape = w ? new Tape(w, c.v, this.sr) : null;
     // Notes are given at the moment they are heard. The strings have to be struck as much earlier as the tape then runs behind.
     const early = (t: number) => { const x = Math.min(w!.length - 1.001, Math.max(0, t / c!.v)), i = Math.floor(x); return Math.max(0, t - w![i] - (w![i + 1] - w![i]) * (x - i)); };
     this.events = w ? events.map(e => e.kind > 3 ? e : { ...e, t: early(e.t), ...(e.end === undefined ? {} : { end: early(e.end) }) }).sort((a, b) => a.t - b.t) : events; this.seek(0);
   }
-  seek(t: number) { this.base = t; this.ran = 0; this.allOff(); let i = 0, down = 0, fade = 0; while (i < this.events.length && this.events[i].t < t) { if (this.events[i].kind === 2) down = this.events[i].v; else if (this.events[i].kind === 4) fade = this.events[i].v * 127; i++; } if (this.playing) this.fadeTo = this.fade = fade; this.pedal = this.playing ? down : 0; this.next = i; }
+  seek(t: number) { this.base = t; this.ran = 0; this.allOff(); let i = 0, down = 0, fade = 0; while (i < this.events.length && this.events[i].t < t) { if (this.events[i].kind === 2) down = this.events[i].v; else if (this.events[i].kind === 4) fade = this.events[i].v * 127; i++; } if (this.playing) this.fadeTo = this.fade = fade; this.song = this.playing ? down : 0; this.pedal = Math.max(this.mine, this.song); this.next = i; }
   get position() { return this.base + this.ran * this.rate / this.sr; }
   setRate(r: number) { this.base = this.position; this.ran = 0; this.rate = r; }
   play(on: boolean) { if (this.playing !== on) this.space?.tape(on); this.playing = on; if (!on) this.allOff(); }
-  allOff() { this.fadeTo = this.fade = 0; this.until.fill(-1); for (let i = 0; i < KEYS; i++) if (this.held[i]) this.up(i + LOW); this.pedal = 0; }
-  hush() { this.space?.hush(); this.held.fill(0); this.pedalAt = 0; for (let i = 0; i < KEYS; i++) { this.q[i].fill(0); this.p[i].fill(0); this.hq[i].fill(0); this.hp[i].fill(0); } this.contact.fill(0); this.live.fill(0); this.bq.fill(0); this.bp.fill(0); this.sq.fill(0); this.sp.fill(0); this.lq.fill(0); this.lp.fill(0); this.thuds = []; }
+  allOff() { this.fadeTo = this.fade = 0; this.until.fill(-1); for (let i = 0; i < KEYS; i++) if (this.held[i]) this.up(i + LOW); this.song = 0; this.pedal = this.mine; }
+  hush() { this.space?.hush(); this.held.fill(0); this.song = 0; this.pedalAt = this.mine; for (let i = 0; i < KEYS; i++) { this.q[i].fill(0); this.p[i].fill(0); this.hq[i].fill(0); this.hp[i].fill(0); } this.contact.fill(0); this.live.fill(0); this.bq.fill(0); this.bp.fill(0); this.sq.fill(0); this.sp.fill(0); this.lq.fill(0); this.lp.fill(0); this.thuds = []; }
 
   down(key: number, v: number, lean = 0, until = -1, shape?: number[], scored = false) {
     const i = key - LOW; if (i < 0 || i >= KEYS) return; const quick = this.instant && !scored && !!this.space?.soft; this.quick[i] = quick ? 1 : 0; if (this.sound) { v = Math.min(127, Math.max(3, this.sound.touch[0] + (v * 127 - 64) * this.sound.touch[1])) / 127; this.space!.blow(i, v * 127, this.knock, quick); }
@@ -205,7 +207,7 @@ export class GrandEngine {
     for (let at = 0; at < n;) {
       let m = Math.min(BLOCK, n - at);
       if (this.playing) {
-        for (; this.next < this.events.length && this.events[this.next].t <= this.position + 1e-9; this.next++) { const e = this.events[this.next]; if (e.kind === 1) this.down(e.key, e.v, e.lean, e.end === undefined ? -1 : this.clock + Math.max(0, e.end - e.t) * this.sr / this.rate, e.shape, true); else if (e.kind === 0) this.up(e.key); else if (e.kind === 2) this.pedal = e.v; else if (e.kind === 4) this.fadeTo = e.v * 127; }
+        for (; this.next < this.events.length && this.events[this.next].t <= this.position + 1e-9; this.next++) { const e = this.events[this.next]; if (e.kind === 1) this.down(e.key, e.v, e.lean, e.end === undefined || this.mine > 0.5 ? -1 : this.clock + Math.max(0, e.end - e.t) * this.sr / this.rate, e.shape, true); else if (e.kind === 0) this.up(e.key); else if (e.kind === 2) { this.song = e.v; this.pedal = Math.max(this.mine, e.v); } else if (e.kind === 4) this.fadeTo = e.v * 127; }
         if (this.next < this.events.length) m = Math.max(1, Math.min(m, Math.ceil((this.events[this.next].t - this.position) * this.sr / this.rate - 1e-6)));
         this.ran += m;
       }

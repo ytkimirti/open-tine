@@ -21,7 +21,7 @@ export class Player {
       await c.audioWorklet.addModule(HOME + 'worklet.js' + (document.documentElement.dataset.v ?? ''));
       const n = new AudioWorkletNode(c, 'open-tine', { numberOfInputs: 0, outputChannelCount: [2] }); n.connect(c.destination); this.node = n;
       n.port.onmessage = ({ data }: MessageEvent<Float32Array>) => this.take(data);
-      const init: Msg[] = [{ k: 'rig', r: this.rig }, { k: 'voicing', v: this.voicing }, { k: 'tap', v: this.tap }, { k: 'noise', v: this.noise }, { k: 'knock', v: this.knock }, { k: 'rate', v: this.rate }, { k: 'space', wet: this.wet, noise: this.hiss, vibrato: this.vibrato }, { k: 'extras', x: this.extras }, { k: 'instant', on: this.instant }]; for (const m of init) n.port.postMessage(m); this.flush(); if (this.sound) await this.setSound(this.sound);
+      const init: Msg[] = [{ k: 'rig', r: this.rig }, { k: 'voicing', v: this.voicing }, { k: 'tap', v: this.tap }, { k: 'noise', v: this.noise }, { k: 'knock', v: this.knock }, { k: 'rate', v: this.rate }, { k: 'space', wet: this.wet, noise: this.hiss, vibrato: this.vibrato }, { k: 'extras', x: this.extras }, { k: 'instant', on: this.instant }, { k: 'pedal', v: this.pedalLive }]; for (const m of init) n.port.postMessage(m); this.flush(); if (this.sound) await this.setSound(this.sound);
     })().catch(e => { this.starting = null; if (!this.node) { void this.ctx?.close(); this.ctx = null; } /* so that it can be tried again: a context remembers a file it could not get */ throw e; }).finally(() => { this.waking = false; });
   }
   private take(f: Float32Array) { if (f[5] >= this.serial && !this.byHand) { this.pos = f[0]; this.stamp = performance.now(); this.seen = f[5]; } this.pan = [f[1], f[2]]; this.level = f[3]; this.focus = f[4]; this.modes.set(f.subarray(HEAD)); this.motion.read(this.modes); for (let i = 0; i < KEYS; i++) if (!this.struck[i]) this.motion.mute(i); this.quiet = 0; }
@@ -39,6 +39,7 @@ export class Player {
   light(i: number) { this.struck[i] = 0.5; }
   private blow(i: number) { this.struck[i] = 0.5; this.hammer[i] = 1; this.hv[i] = -9; this.onstrike?.(i); }
   up(key: number) { const i = key - LOW; if (i < 0 || i >= KEYS || !this.live[i]) return; this.send({ k: 'up', key }); this.live[i] = 0; }
+  /** Your own pedal. It works beside the song's, and is the only one while no song plays. */
   sustain(v: number) { this.pedalLive = v; this.send({ k: 'pedal', v }); }
   setRig(r: Partial<Rig>) { Object.assign(this.rig, r); this.send({ k: 'rig', r }); }
   setVoicing(v: Partial<Voicing>) { Object.assign(this.voicing, v); this.send({ k: 'voicing', v }); }
@@ -78,7 +79,7 @@ export class Player {
   /** While true the engine does not know yet where the song has got to. */ private byHand = false;
   private reset(t: number) { this.pos = t; this.stamp = performance.now(); this.want.fill(0); this.pedalScore = 0; this.pre = this.hit = 0; for (const e of this.events) { if (e.t >= t) break; this.pre++; this.hit++; if (e.kind === 2) this.pedalScore = e.v; } }
   async play(on = true) { if (this.byHand) this.seek(this.pos); if (on) { await this.start(); if (this.position >= this.length - 0.05) this.seek(0); } this.pos = this.position; this.stamp = performance.now(); this.playing = on; this.send({ k: 'play', on }); if (!on) { this.want.fill(0); this.pedalScore = 0; } else this.reset(this.pos); }
-  hush() { this.send({ k: 'hush' }); this.live.fill(0); this.pedalLive = 0; }
+  hush() { this.send({ k: 'hush' }); this.live.fill(0); }
   get position() { return this.playing && this.seen >= this.serial ? Math.max(0, Math.min(this.length, this.pos + Math.min(0.25, (performance.now() - this.stamp) / 1000) * this.rate - (this.ctx?.outputLatency ?? 0) * this.rate)) : this.pos; }
   get heldLive() { return this.live; }
 

@@ -15,8 +15,8 @@ export const P = {
 };
 export type Weights = typeof P;
 const OFF = [0, -50, -24, 0, 23, 46];
-//               distance between two fingertips in mm: least, easy from, easy to, most
-const SPAN: Record<string, [number, number, number, number]> = { 12: [4, 18, 90, 145], 13: [14, 35, 125, 190], 14: [24, 55, 150, 202], 15: [40, 75, 172, 224], 23: [9, 18, 36, 78], 24: [20, 38, 62, 112], 25: [34, 55, 95, 150], 34: [9, 18, 33, 60], 35: [20, 38, 62, 105], 45: [9, 18, 36, 74] };
+//               distance between two fingertips in mm: least, easy from, easy to, most. B flat and B, or F and F sharp, are only 8.8 apart
+const SPAN: Record<string, [number, number, number, number]> = { 12: [4, 18, 90, 145], 13: [14, 35, 125, 190], 14: [24, 55, 150, 202], 15: [40, 75, 172, 224], 23: [6, 18, 36, 78], 24: [20, 38, 62, 112], 25: [34, 55, 95, 150], 34: [6, 18, 33, 60], 35: [20, 38, 62, 105], 45: [6, 18, 36, 74] };
 const S: [number, number, number, number][][] = Array.from({ length: 6 }, (_, a) => Array.from({ length: 6 }, (_, b) => SPAN[`${Math.min(a, b)}${Math.max(a, b)}`] ?? [0, 0, 0, 0]));
 
 type Hand = { key: Int16Array; on: Float64Array; off: Float64Array; note: Int32Array; c: number; t: number; id: string };

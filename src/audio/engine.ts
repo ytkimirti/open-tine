@@ -240,6 +240,8 @@ export class Engine {
     { const [at, n, peak, hz] = PEDAL.brush[down ? 0 : 1]; this.hear(at, n, peak, 3, hz); }
     ACTION.tread[down ? 0 : 1].forEach(([at, n, peak, hz], j) => this.hear(at, n, peak * (1 + 0.2 * wobble(this.presses, 13 + j)), j === 2 ? 2 : 1, hz));
     for (let i = 0; i < KEYS; i++) if (!this.held[i]) { this.tug[i] = this.clock + 1 + Math.round(this.sr * (when[0] + when[1] * (0.5 + 0.5 * wobble(i + 97 * this.presses, 12)))); this.tugs = true; } this.presses++; }
+  /** The pedal has two feet on it: the song's while it plays, and yours, which `foot` moves. It is as far down as the lower of them. */
+  foot(v: number) { this.mine = v; this.pedal = Math.max(v, this.song); } private mine = 0; private song = 0;
   setRig(r: Partial<Rig>) { this.fx.set(r); if (!this.clock) this.fx.jump(); }
 
   /** Load a performance. Playback time is separate from the audio clock. */
@@ -248,14 +250,14 @@ export class Engine {
     this.base = t; this.ran = 0; this.allOff();
     let i = 0, down = 0;
     while (i < this.events.length && this.events[i].t < t) { if (this.events[i].kind === 2) down = this.events[i].v; i++; }
-    this.pedal = this.playing ? down : 0;
+    this.song = this.playing ? down : 0; this.pedal = Math.max(this.mine, this.song);
     this.next = i;
   }
   /** Counted in whole samples, so events land identically whatever the block size. */
   get position() { return this.base + this.ran * this.rate / this.sr; }
   setRate(r: number) { this.base = this.position; this.ran = 0; this.rate = r; }
   play(on: boolean) { if (this.playing !== on) this.space?.tape(on); this.playing = on; if (!on) this.allOff(); }
-  allOff() { this.held.fill(0); this.pedal = 0; if (this.chain) this.chain.bend = this.chain.swell = 0; }
+  allOff() { this.held.fill(0); this.song = 0; this.pedal = this.mine; if (this.chain) this.chain.bend = this.chain.swell = 0; }
   /** Silence everything at once, for a hard stop. */
   hush() { this.allOff(); this.q.fill(0); this.p.fill(0); this.hq.fill(0); this.hp.fill(0); this.frame.fill(0); this.thuds = []; this.rattle = 0; this.live.fill(0); this.shaking.fill(0); this.contact.fill(0); this.tug.fill(0); this.tugs = false; }
 
@@ -380,7 +382,7 @@ export class Engine {
       if (this.playing) {
         for (; this.next < this.events.length && this.events[this.next].t <= this.position + 1e-9; this.next++) {
           const e = this.events[this.next];
-          if (e.kind === 1) this.down(e.key, e.v); else if (e.kind === 0) this.up(e.key); else if (e.kind === 2) this.pedal = e.v; else if (this.chain) this.chain[e.kind === 3 ? 'bend' : 'swell'] = e.v * 127;
+          if (e.kind === 1) this.down(e.key, e.v); else if (e.kind === 0) this.up(e.key); else if (e.kind === 2) { this.song = e.v; this.pedal = Math.max(this.mine, e.v); } else if (this.chain) this.chain[e.kind === 3 ? 'bend' : 'swell'] = e.v * 127;
         }
         // Stop the block exactly where the next event falls.
         if (this.next < this.events.length) m = Math.max(1, Math.min(m, Math.ceil((this.events[this.next].t - this.position) * this.sr / this.rate - 1e-6)));
