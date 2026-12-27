@@ -95,7 +95,10 @@ export class Stage {
     this.piano.layout(1, 0, 0); this.rise = Object.values(this.piano.groups).map(g => [g, g.position.y]);
     this.cyc = this.backdrop();
     this.film = new Film(r, this.scene, this.camera, this.key);
-    const inside = new Set(['strings', 'plate', 'board', 'action', 'dampers', 'harp', 'hammers', 'amp']); this.unseen = new Unseen(r, Object.entries(this.piano.groups).filter(([k]) => inside.has(k)).map(([, g]) => g)); 
+    const inside = new Set(['strings', 'plate', 'board', 'action', 'dampers', 'harp', 'hammers', 'amp']); this.unseen = new Unseen(r, Object.entries(this.piano.groups).filter(([k]) => inside.has(k)).map(([, g]) => g)); this.film.shaped = c => this.unseen.ask(c);
+    // What stands in front is drawn first, so that nothing behind it is worked out for nothing. Only a key held down has to be marked before the hands cover it.
+    const tops = new Set<unknown>((this.piano as unknown as { ivories: THREE.Material[] }).ivories); this.wall.userData.front = 9; this.piano.all.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && tops.has(m)) o.userData.front = 2; else if (m?.customProgramCacheKey?.().includes('lacquer') || m?.customProgramCacheKey?.().includes('veneer')) o.userData.front = 3; });
+    r.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || (this.held.on ? 0 : (a.object.userData.front ?? 5) - (b.object.userData.front ?? 5)) || a.renderOrder - b.renderOrder || a.material.id - b.material.id || a.z - b.z || a.id - b.id);
     this.controls = new OrbitControls(this.camera, canvas); Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, minDistance: 2.2, maxDistance: 75, maxPolarAngle: 1.68, zoomSpeed: 0.8 });
     this.controls.addEventListener('change', () => this.wake()); this.controls.addEventListener('start', () => { this.move = null; this.untouched = false; this.filming = false; });
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; }); canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.lit0 = -1; this.wake(); });
@@ -246,7 +249,7 @@ export class Stage {
     if (STRING) { const m = (this.piano as unknown as { around: Around }).around.u; m.uDay.value = d; m.uBand.value = this.band; m.uE.value = u.uE.value; m.uWhole.value = Math.max(0, 1 - this.shape[0] * 12) * (s ? 0 : 1); m.uKeyLit.value = 1.4 + 0.3 * d; m.uScreen.value = 1.4 + 0.4 * d; if ((this.piano as unknown as { seen(eye: THREE.Vector3): boolean }).seen(this.camera.position)) this.stale = true; }
     for (const p of [this.piano, one]) if (p) { p.pixel.value = 2 * Math.tan(this.camera.fov * Math.PI / 360) / this.tall; p.fanMat.uniforms.uGain.value = (1 - d * 0.35) * (p === one ? 1 - 0.8 * this.near : 1); }
     if (this.unseen.update(this.camera.position, !s && !this.shape[0] && !this.parting)) { this.stale = true; this.wake(0.1); }
-    if (this.stale) { this.renderer.shadowMap.needsUpdate = true; this.stale = false; } if (this.pacer.next(dt) && !this.fixedDpr) this.resize(); this.film.plain(() => this.sheen.draw(this.renderer, this.scene, this.camera, this.close)); this.hands?.cast(this.renderer); this.unseen.on = true; this.film.render(this.renderer); this.unseen.on = false; this.unseen.all(() => { this.dig(); if (STRING) this.mirror(); }); return true;
+    if (this.stale) { this.renderer.shadowMap.needsUpdate = true; this.stale = false; } if (this.pacer.next(dt) && !this.fixedDpr) this.resize(); this.film.plain(() => this.sheen.draw(this.renderer, this.scene, this.camera, this.close)); this.hands?.cast(this.renderer); this.film.render(this.renderer); this.unseen.all(() => { this.dig(); if (STRING) this.mirror(); }); return true;
   }
   /** Whatever stands in the room besides the piano and the lights: the backdrop, falling notes, the single key, hands. */
   private others() { return this.scene.children.filter(o => o !== this.piano.all && !(o instanceof THREE.Light)); }

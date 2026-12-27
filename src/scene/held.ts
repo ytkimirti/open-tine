@@ -5,7 +5,7 @@ import * as THREE from 'three';
 const GREEN = new THREE.Color('#3dff6e');
 type Lamp = { mark: THREE.Mesh; paint: THREE.Mesh; level: number };
 export class Held {
-  readonly group = new THREE.Group(); private lamps = new Map<number, Lamp>(); private day = { value: 0 };
+  readonly group = new THREE.Group(); /** Whether a key is marked. */ on = false; private lamps = new Map<number, Lamp>(); private day = { value: 0 };
   constructor(private caps: THREE.Mesh[]) { const l = this.lamp(0); l.mark.visible = l.paint.visible = false; /* so that the paint is mixed before the first note */ }
   private lamp(i: number): Lamp {
     const cap = this.caps[i], g = cap.geometry, stencil = { stencilWrite: true, stencilRef: i + 1, depthWrite: false } as const; if (!g.boundingBox) g.computeBoundingBox(); const { min, max } = g.boundingBox!;
@@ -21,9 +21,9 @@ export class Held {
   }
   /** `gain` takes them away while the piano is apart. The keys have to be where they are going to be drawn. Returns whether anything changed. */
   update(dt: number, held: ArrayLike<number>, gain: number, day: number) {
-    this.day.value = day; let moving = false; for (let i = 0; i < this.caps.length; i++) if (held[i] && !this.lamps.has(i)) this.lamp(i);
+    this.day.value = day; let moving = false; this.on = false; for (let i = 0; i < this.caps.length; i++) if (held[i] && !this.lamps.has(i)) this.lamp(i);
     for (const [i, l] of this.lamps) {
-      const goal = held[i] ? 1 : 0, was = l.level; l.level = goal ? 1 : Math.max(0, was - dt / 0.12); if (l.level !== was) moving = true; const on = l.level * gain; l.mark.visible = l.paint.visible = on > 0.004; if (!l.paint.visible) continue;
+      const goal = held[i] ? 1 : 0, was = l.level; l.level = goal ? 1 : Math.max(0, was - dt / 0.12); if (l.level !== was) moving = true; const on = l.level * gain; l.mark.visible = l.paint.visible = on > 0.004; if (!l.paint.visible) continue; this.on = true;
       const c = this.caps[i]; c.updateWorldMatrix(true, false); for (const m of [l.mark, l.paint]) { m.matrix.copy(c.matrixWorld); m.matrixWorldNeedsUpdate = true; } (l.paint.material as THREE.ShaderMaterial).uniforms.uLevel.value = on;
     }
     return moving;
