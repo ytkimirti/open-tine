@@ -17,7 +17,7 @@ export class Heard {
   constructor(file: ArrayBuffer, private sr: number) {
     const n = new DataView(file).getUint32(0, true), h = this.head = JSON.parse(String.fromCharCode(...new Uint8Array(file, 4, n))) as Head; for (const [k, [t, at, len]] of Object.entries(h.parts)) this.a[k] = new KINDS[t as keyof typeof KINDS](file, 4 + n + at, len);
     const sum = (c: ArrayLike<number>) => { const o = new Uint32Array(c.length + 1); for (let i = 0; i < c.length; i++) o[i + 1] = o[i] + c[i]; return o; }; this.first = sum(this.a.count); this.firstKey = sum(this.a.hkeys);
-    const w = Math.tan(Math.PI * 1700 / sr); this.soft = [15, 45, 75].map(x => { const c = 2 * Math.cos(x * Math.PI / 180), g = 1 / (1 + c * w + w * w); return [w * w * g, 2 * (w * w - 1) * g, (1 - c * w + w * w) * g]; }); this.wasm.memory.grow(3); this.ram = new Float32Array(this.wasm.memory.buffer); this.room = Math.floor((this.ram.length - SEAT) / ROW / 4) * 16; this.c = new Float64Array(this.room); this.s = new Float64Array(this.room); this.j = new Uint8Array(this.room);
+    const w = Math.tan(Math.PI * (h.top - 50) / sr); this.soft = [15, 45, 75].map(x => { const c = 2 * Math.cos(x * Math.PI / 180), g = 1 / (1 + c * w + w * w); return [w * w * g, 2 * (w * w - 1) * g, (1 - c * w + w * w) * g]; }); this.wasm.memory.grow(3); this.ram = new Float32Array(this.wasm.memory.buffer); this.room = Math.floor((this.ram.length - SEAT) / ROW / 4) * 16; this.c = new Float64Array(this.room); this.s = new Float64Array(this.room); this.j = new Uint8Array(this.room);
   }
   /** Everything stops, and the piece goes on from here. */
   seek(t: number) { this.quiet(); this.next = this.after(this.a.at, t); this.hit = this.after(this.a.hits, t); }

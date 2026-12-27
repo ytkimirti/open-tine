@@ -82,12 +82,12 @@ export class Room {
   blow(key: number, v: number, much = 1, high = false) { this.still = 0; this.halt = false; const x = Math.min(2, key / 29), z = Math.floor(x); this.s.knock.forEach((k, kind) => this.blows.push({ at: this.clock, z, kind, g: grow(v, k.power) * much, high })); }
   hush() { this.blows = []; }
   /** Get the upper part of the knocks ready before it is needed. */
-  split() { this.upper ??= upper(this.knocks, 1750, this.sr); }
+  split(f: number) { this.upper = upper(this.knocks, f, this.sr); }
   /** The tape runs while a performance plays and stops with it, until the next note played by hand. `now` skips the short fade. */
   tape(on: boolean, now = false) { if (this.rest === Infinity) return; this.still = on ? 0 : this.rest; this.halt = !on; if (now) this.hum = on ? 1 : 0; }
   /** The strings' sound in, what the tape holds out. 128 samples late when blocks are uneven. */
   run(L: Float64Array, R: Float64Array, out: Float32Array, out2: Float32Array, at: number, n: number) {
-    for (const b of this.blows) { const [p, q] = (b.high ? this.upper ??= upper(this.knocks, 1750, this.sr) : this.knocks)[b.kind][Math.min(b.z, 2)], g = b.g * this.knock * (b.kind ? this.extras.tick : this.extras.thump); for (let x = Math.max(0, b.at - this.clock); x < n; x++) { const z = this.clock + x - b.at; if (z >= p.length) break; L[x] += p[z] * g; R[x] += q[z] * g; } }
+    for (const b of this.blows) { const [p, q] = (b.high && this.upper || this.knocks)[b.kind][Math.min(b.z, 2)], g = b.g * this.knock * (b.kind ? this.extras.tick : this.extras.thump); for (let x = Math.max(0, b.at - this.clock); x < n; x++) { const z = this.clock + x - b.at; if (z >= p.length) break; L[x] += p[z] * g; R[x] += q[z] * g; } }
     this.blows = this.blows.filter(b => b.at + 16384 > this.clock + n); const { inL, inR, outL, outR, hiss: [h, k] } = this, H = h.length; const [gd, gf] = this.s.grain ?? [-200, 400], gk = 1 - Math.exp(-TAU * gf / this.sr), ga = 10 ** (gd / 20) * Math.sqrt(3 * (2 - gk) / gk) * this.noise * this.extras.grain; const far = 1 - Math.exp(-TAU * 2500 / this.sr), { gl, gr } = this; /* it stays near the overtone it belongs to, and never reaches the top on its own */ // white noise from -1 to 1 has a variance of a third, and the smoothing leaves k / (2 - k) of it
     this.still += n / this.sr; const hum = (this.hum += ((this.still < this.rest ? 1 : 0) - this.hum) * (this.rest === Infinity ? 1 : 1 - Math.exp(-n / this.sr / (this.still < this.rest ? 0.05 : this.halt ? 0.08 : 1.2)))) * this.noise * this.extras.hiss;
     for (let x = 0; x < n; x++) {

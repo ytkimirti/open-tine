@@ -78,7 +78,7 @@ export class GrandEngine {
   }
   /** Swings below this are dropped. */ faint = FAINT; sound: Sound | null = null; space: Room | null = null; private toned: Float64Array | null = null;
   /** Become the piano of a recording, or the measured grand again. */
-  setSound(s: Sound | null, made?: Made) { this.sound = s; this.fx.gain = s?.gain ?? 0; this.space = s ? new Room(s, this.sr, made) : null; this.faint = s ? FAINT * 15 : FAINT; if (this.heard) this.space?.split(); this.toned = s ? Float64Array.from({ length: room.modes.length * 2 }, (_, k) => 10 ** (curve(s.tone[k & 1], s.hz, room.modes[k >> 1][0]) / 20)) : null; this.voicing.hardness = s ? s.hard : GRAND.hardness; this.hush(); for (let i = 0; i < KEYS; i++) { const P = this.size(i); this.q[i] = new Float64Array(P * WAYS); this.p[i] = new Float64Array(P * WAYS); this.hq[i] = new Float64Array(P); this.hp[i] = new Float64Array(P); if (this.tone) this.tone[i] = new Float64Array(P).fill(1); this.notes[i] = this.fit(i); } this.retune(); }
+  setSound(s: Sound | null, made?: Made) { this.sound = s; this.fx.gain = s?.gain ?? 0; this.space = s ? new Room(s, this.sr, made) : null; this.faint = s ? FAINT * 15 : FAINT; if (this.heard) this.space?.split(this.heard.head.top); this.toned = s ? Float64Array.from({ length: room.modes.length * 2 }, (_, k) => 10 ** (curve(s.tone[k & 1], s.hz, room.modes[k >> 1][0]) / 20)) : null; this.voicing.hardness = s ? s.hard : GRAND.hardness; this.hush(); for (let i = 0; i < KEYS; i++) { const P = this.size(i); this.q[i] = new Float64Array(P * WAYS); this.p[i] = new Float64Array(P * WAYS); this.hq[i] = new Float64Array(P); this.hp[i] = new Float64Array(P); if (this.tone) this.tone[i] = new Float64Array(P).fill(1); this.notes[i] = this.fit(i); } this.retune(); }
   private size(i: number) { const k = strings[i]; let P = 0; while (P < k.board.length && this.pitch(i, P + 1) < Math.min(this.sr * 0.46, 15000)) P++; return Math.max(1, P); }
   private pitch(i: number, n: number) { const k = strings[i], s = this.sound; return s ? n * k.f0 * 2 ** (s.cents[i] / 1200) * Math.sqrt(1 + k.B * 2 ** s.stiff[i] * n * n) : n * k.f0 * Math.sqrt(1 + k.B * n * n); }
   private fit(i: number): Note {
@@ -112,7 +112,7 @@ export class GrandEngine {
   }
   /** The performance being played, as its record holds it below a certain pitch: its notes are then heard from there, and from the strings only above. */
   heard: Heard | null = null; private below = new Int32Array(KEYS); private whole = true;
-  setHeard(f: ArrayBuffer | null) { this.heard = f ? new Heard(f, this.sr) : null; this.heard?.seek(this.position); if (this.heard) this.space?.split(); }
+  setHeard(f: ArrayBuffer | null) { this.heard = f ? new Heard(f, this.sr) : null; this.heard?.seek(this.position); if (this.heard) this.space?.split(this.heard.head.top); }
   /** Only on the piano it was fitted with, left as it was recorded, and where the whole of it is listened to. */
   private get fitted() { const s = this.space; return !!this.heard && !!s && this.tapAt >= 2 && s.wet === 1 && this.voicing.hardness === this.sound!.hard && this.voicing.age === GRAND.age; }
   setVoicing(v: Partial<GrandVoicing>) { const age = this.voicing.age; Object.assign(this.voicing, v); if (this.voicing.age !== age) for (let i = 0; i < KEYS; i++) if (this.live[i]) this.due[i] = 1; else this.notes[i] = this.fit(i); }
