@@ -67,7 +67,7 @@ def ringed(path,shape,closed=False): # rings of points joined up; shape(i) gives
     return v,F
 def slab(c,e1,e2,w,h,k=12,p=3.2): # a rounded rectangle, w along e1 and h along e2
     a=np.arange(k)/k*2*np.pi; x=np.sign(np.cos(a))*np.abs(np.cos(a))**(2/p); y=np.sign(np.sin(a))*np.abs(np.sin(a))**(2/p); return c+np.outer(x*w/2,e1)+np.outer(y*h/2,e2)
-def glasses(skin):
+def glasses(skin,S):
     """Round-cornered lenses under a heavy brow, a keyhole over the nose, straight arms to the ears."""
     parts=[]; lens=[]; E=np.array([29.5,1667.5,161.]); tilt=rad(8); up=np.array([0,np.cos(tilt),np.sin(tilt)]); n=56
     for s in (1,-1):
@@ -77,8 +77,10 @@ def glasses(skin):
         pt=lambda i,o: c+out*(x[i]+nx[i]*o)+up*(y[i]+ny[i]*o)
         parts.append(ringed(range(n),lambda i: slab(pt(i,w[i]/2),out*nx[i]+up*ny[i],fw,w[i],4.4),True)); disc=np.stack([c]+[pt(i,.3) for i in range(n)]); disc[0]+=fw*1.4; lens.append((disc,[[0,i+1,(i+1)%n+1,(i+1)%n+1] for i in range(n)]))
         # the arm: from the hinge along the temple, over the ear and down behind it
-        h=c+out*25.5+up*11; X=lambda z,y: max(abs(h[0]),max([abs(k[0][0]) for k in [skin.ray_cast(V((s*140,y+dy,z)),V((-s,0,0)),110) for dy in(-3,0,3)] if k[0] is not None] or [0])+2.6)
-        zy=[(h[2]-1,h[1]),(h[2]-10,h[1])]+[(z,h[1]+(1683-h[1])*(h[2]-z)/(h[2]-44)) for z in np.linspace(h[2]-22,44,8)]+[(35,1680),(28,1671),(23,1659),(20,1646)]; xs=np.array([X(z,y) if z>50 else 0 for z,y in zy]); xs[xs==0]=xs[xs>0][-1]; xs=np.maximum.accumulate(np.r_[abs(h[0]),abs(h[0]),xs[2:]]); xs[-4:]-=np.array([.5,1.5,2.5,3.5]); path=np.array([[s*xx,y,z] for xx,(z,y) in zip(xs,zy)])
+        h=c+out*25.5+up*11
+        def X(z,y): # as far out as the temple, and what hair lies on it
+            hit=[abs(k[0][0]) for k in [skin.ray_cast(V((s*140,y+dy,z)),V((-s,0,0)),110) for dy in(-4,-2,0,2,4)] if k[0] is not None]; x=max(hit or [0]); (full,e),*_=look(S,(S['full'],S['edge']),np.array([[s*x,y,z]])); return x+2.4+.8*full[0]*sm(-2,4,e[0])
+        zy=[(h[2]-1,h[1]),(h[2]-10,h[1])]+[(z,h[1]+(1683-h[1])*(h[2]-z)/(h[2]-44)) for z in np.linspace(h[2]-22,44,8)]+[(35,1680),(28,1671),(23,1659),(20,1646)]; need=[(X(z,y)-abs(h[0]))/(h[2]-z) for z,y in zy[2:] if z>58]; slope=max(need); xs=np.array([abs(h[0])+slope*(h[2]-max(z,44)) for z,y in zy]); xs[:2]=abs(h[0]); xs[-4:]-=np.array([.5,2,4,6]); path=np.array([[s*xx,y,z] for xx,(z,y) in zip(xs,zy)])
         tg=np.gradient(path,axis=0); hh=np.r_[6.6,6.4,np.linspace(6,4.2,8),4.2,4.4,4.6,4.]; parts.append(ringed(path,lambda i:(lambda t:(lambda e:slab(path[i],e,np.cross(t,e),2.6,hh[i],10))(unit3(np.cross(t,[0,1,0]) if abs(t[1])<.8*np.linalg.norm(t) else np.cross(t,[0,0,-1]))))(unit3(tg[i]))))
         parts.append(ringed([0,1],lambda i: slab(h+out*(-1.5+i*3.2)-np.array([0,0,1.])*i*1.5,up,fw,7.5,4.6)))
     b=[E*[t,1,1]+up*(6.4+3.4*np.cos(np.pi*t/.32*.5))+np.array([0,0,1.8*(1-(t/.32)**2)]) for t in np.linspace(-.3,.3,9)]; parts.append(ringed(b,lambda i: slab(b[i],up,np.array([0,0,1.]),5.2,4.6)))

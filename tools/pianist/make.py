@@ -25,7 +25,8 @@ flesh=np.median(pic[front],0); pic=pic*np.array([.47,.25,.168])/flesh; wide=on.c
 for _ in range(6): wide[1:]|=wide[:-1]; wide[:-1]|=wide[1:]; wide[:,1:]|=wide[:,:-1]; wide[:,:-1]|=wide[:,1:]
 pic[~wide]=[.47,.25,.168]; save('face',pic); P=bend(v,W,KEEP,q); part('skin',P,F,(b['t'][np.concatenate(Ft)]-lo)/size,W)
 top=scalp(skull); hv,hF,huv,he=cap(top); part('hair',hold(hv),hF,None,None,'head',np.stack([he,np.zeros(len(he))],1)); o=parts[-1]; near={tuple(np.round(p,3)):i for i,p in enumerate(hold(hv))}; o['mm']=huv[[near[tuple(np.round(p,3))] for p in o['v']]]; sky=air(BVHTree.FromPolygons(tup,[tuple(t) for t in tr.tolist()]),top); locks=strands(top); locks['P']=hold(locks['P'].reshape(-1,3)).reshape(locks['P'].shape)
-(gv,gF),(lv,lF)=glasses(skull); part('horn',hold(gv),gF,None,None,'head'); part('lens',hold(lv),lF,None,None,'head'); cv,cF,ct,cz=cigarette(); part('cigarette',hold(cv),cF,None,None,'head',np.stack([ct,cz],1))
+skin_=BVHTree.FromPolygons(tup,[tuple(t) for t in tr.tolist()]); (gv,gF),(lv,lF)=glasses(skin_,top); clear=[(V(p)-l).dot(n) for p in gv if abs(p[0])>57 for l,n,_,_ in [skin_.find_nearest(V(p))]]; print('glasses clear of his temples by',round(min(clear),1)); assert min(clear)>1
+part('horn',hold(gv),gF,None,None,'head'); part('lens',hold(lv),lF,None,None,'head'); cv,cF,ct,cz=cigarette(); part('cigarette',hold(cv),cF,None,None,'head',np.stack([ct,cz],1))
 # the suit: its forearms become the sleeves the hands already wear, so that one can stand in for the other
 def fore(s):
     e,w=q['lowerarm01.'+s][2],WRIST[s]; m=np.diag([1.,1,1]) if s=='L' else np.diag([-1.,1,1]); d0=unit(np.array([-.164,-.082,1.])); d=unit(m@(e-w)); x=np.cross(d0,d); c=d0@d; X=np.array([[0,-x[2],x[1]],[x[2],0,-x[0]],[-x[1],x[0],0]]); return m@(np.eye(3)+X+X@X/(1+c))@m,w,m

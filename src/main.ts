@@ -47,6 +47,7 @@ function camera(name: string) { only('cameras', b => b.dataset.camera === name);
 for (const [k, v] of Object.entries(FINISHES)) { const b = button('', () => { stage.piano.finish(k as Finish); only('finishes', x => x === b || x === off && stage.coverOff); stage.reshadow(); }); b.className = 'dot'; b.title = v; b.setAttribute('aria-label', v); b.style.setProperty('--paint', PAINT[KIND][k]); $('finishes').append(b); }
 const off = button(STRING || REED ? 'Lid off' : 'Cover off', () => { off.setAttribute('aria-pressed', String(stage.toggleCover())); stage.reshadow(); }); $('finishes').append(off); only('finishes', b => b === $('finishes').firstChild); only('cameras', b => b.dataset.camera === 'hero');
 $<HTMLInputElement>('explode').oninput = e => stage.setShape(0, +(e.target as HTMLInputElement).value / 100);
+const stripes = (on: boolean) => { stage.rainbow = on; press('rainbow', on); stage.wake(1.5); }; stripes(localStorage.getItem('rainbow') === 'on'); $('rainbow').onclick = () => { stripes(!stage.rainbow); localStorage.setItem('rainbow', stage.rainbow ? 'on' : 'off'); };
 const daylight = (d: boolean) => { body.classList.toggle('day', d); setDay(d); stage.setLights(d); press('lights', d); }; $('lights').onclick = () => daylight(!body.classList.contains('day'));
 
 // The panels: one at a time. All but the sound and the view close when something else is touched.
