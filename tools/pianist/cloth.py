@@ -72,8 +72,9 @@ def smooth(v,o,n=3): # take out the crumbs, keep the folds
     for i in range(2*n):
         s=np.zeros_like(v); np.add.at(s,e[:,0],v[e[:,1]]); np.add.at(s,e[:,1],v[e[:,0]]); v=np.where(rim[:,None],v,v+(s/np.maximum(1,d)-v)*(.5 if i%2==0 else -.52))
     return v
+was={}
 if __name__=='__main__':
-    bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene; S.gravity=(0,-9.8,0); S.frame_end=N; S.render.fps=24; was={}
+    bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene; S.gravity=(0,-9.8,0); S.frame_end=N; S.render.fps=24
     b=body(); W=merged(b); q=bones(b['rig']); way=[sit(q,(f-1)/(N-1)) for f in range(1,N+1)]; P=bend(b['v'],W,KEEP,q); suit=Wear(A/'sys/clothes/male_elegantsuit01'); sv=suit.on(b['v']); sW=suit.weights(W)
     HEM=30 # cut this much shorter: sitting, his jacket ends where the bench begins
     p=np.arange(len(sv))
@@ -99,6 +100,6 @@ if __name__=='__main__':
         if name=='trousers': moves(o,path); hard(o,.003,12)
         if name=='trousers': film=o; o=o.copy(); o.data=film.data.copy(); o.modifiers.clear(); S.collection.objects.link(o)
         o.data.vertices.foreach_set('co',(v/1000).ravel()); v,w=finer(o)
-        fs=[list(x.vertices) for x in o.data.polygons]; uv=np.array([l.uv for l in o.data.uv_layers[0].data]); out|={name+'_v':v,name+'_f':np.array(fs),name+'_ff':np.array(rough),name+'_uv':uv.reshape(-1,4,2),name+'_w':w,name+'_lbs':at,name+'_film':np.array([path[int(f*(N-1))] for f in(.4,.5,.6,.7,.85)])}
+        fs=[list(x.vertices) for x in o.data.polygons]; uv=np.array([l.uv for l in o.data.uv_layers[0].data]); out|={name+'_v':v,name+'_f':np.array(fs),name+'_ff':np.array(rough),name+'_uv':uv.reshape(-1,4,2),name+'_w':w,name+'_path':np.array(path,np.float32),name+'_film':np.array([path[int(f*(N-1))] for f in(.4,.5,.6,.7,.85)])}
     out['body_film']=np.array([bend(b['v'],W,KEEP,way[int(f*(N-1))]) for f in(.4,.5,.6,.7,.85)]); out['body_f']=np.array([b['F'][i] for i in k])
     np.savez(__import__('human').W/'suit.npz',seat=y,**out); print('saved')

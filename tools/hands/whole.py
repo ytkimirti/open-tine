@@ -22,7 +22,7 @@ def leaps(N,ped):
                 a=l[i]; D=abs(c[i]-c[j]); need=max(0.,D-60)/1000*.8
                 if a['on']>b['on']-.06 or D<90 or a['off']<b['on']-.08-need: continue
                 if a['off']>b['on'] and D<125: continue
-                to=max(a['on']+.1,b['on']-.08-need); to=to if down(max(to,b['on']-.1)) else max(to,min(a['off'],b['on'])-.09)
+                to=max(a['on']+.1,b['on']-.08-need); to=to if down(max(to,b['on']-.1)) else max(to,min(a['off'],b['on'])-.09-.4*need)
                 if to<a['off']: a['off']=to; k+=1
     return k
 def job2(a):
@@ -35,8 +35,29 @@ def styles(N,T): # targets for both hands over the whole piece, brought back to 
         y,c=ask([(n['on'],n['off'],n['key'],n['v'],n['finger']-1) for n in N if n['hand']==h],h==1,T); a=np.zeros(len(y),bool)
         for n in N:
             if n['hand']==h: a[max(0,int((n['on']-.5)*30)):int((n['off']+.3)*30)]=True
-        g=np.clip(real*SC/(y[a].std(0)+1e-6),1.,1.6); m=gf(y,45,axis=0); y=m+(y-m)*g; out.append(gf(y,.6,axis=0))
-    return out
+        g=np.clip(real*SC/(y[a].std(0)+1e-6),1.,1.6); m=gf(y,45,axis=0); y=m+(y-m)*g; out.append((gf(y,.6,axis=0),c,np.median(y[a],0)))
+    return plan(N,out)
+def plan(N,Y,fps=30):
+    """What neither hand can know alone: when it waits and where, when it rests in the lap, and which hand is on top where both play the same keys. Outward millimetres, 30 a second."""
+    from keys import black; from scipy.ndimage import gaussian_filter1d as gf,maximum_filter1d as mf; F=len(Y[0][0]); t=np.arange(F)/fps; ss=lambda x:(lambda k:k*k*(3-2*k))(np.clip(x,0,1)); idle,out,down,busy,dark=[np.zeros((2,F)) for _ in range(5)]; C=[Y[h][1].copy() for h in (0,1)]
+    for h in (0,1):
+        l=sorted((n['on'],n['off'],black(n['key'])) for n in N if n['hand']==h); end=-9.; w=np.zeros(F)+1e-6
+        for a,b,k in l:
+            i=slice(max(0,int((a-.35)*fps)),int((b+.35)*fps)+1); busy[h,i]=1; w[i]+=1; dark[h,i]+=k
+        dark[h]/=w; ed=[(-9.,0.)]+[(a,b) for a,b,_ in l]+[(t[-1]+9,0.)]
+        for (a0,b0),(a1,_) in zip(ed,ed[1:]):
+            end=max(end,b0) if a0>-9 else -9.
+            if a1-end<.9: continue
+            idle[h]=np.maximum(idle[h],ss((t-end-.15)/.5)*ss((a1-.45-t)/.4))
+            if a0>-9 and a1<=t[-1]+8 and a1-end>5.: out[h]=np.maximum(out[h],ss((t-end-.5)/.8)*ss((a1-.5-t)/.8)); down[h]=np.maximum(down[h],ss((t-end-1.)/.9)*ss((a1-1.-t)/.9))
+    for h in (0,1): # a waiting hand stays on its own side of the other, and near the middle of the body when it rests
+        k=idle[h]*np.maximum(0,175-C[0]-C[1])*(1-.5*idle[1-h]); C[h]=C[h]+gf(k,4); C[h]=C[h]*(1-out[h])+(180,130)[h]*out[h]
+    s=mf(np.clip((118-C[0]-C[1])/45,0,1)*busy[0]*busy[1],int(.5*fps)); on=np.r_[0,(s>0)*1,0]; d=np.diff(on); top=np.zeros(F)
+    for a,b in zip(np.where(d==1)[0],np.where(d==-1)[0]): top[a:b]=1. if (dark[0,a:b]*s[a:b]).sum()>=(dark[1,a:b]*s[a:b]).sum() else -1. # the hand with more black keys goes over and further in
+    s=gf(s*top,4); r=[]
+    for h in (0,1):
+        y,_,m=Y[h]; y=y.copy(); rest=np.tile(m,(F,1)); rest[:,2]=3+.05*C[h]; rest[:,10]=m[10]; u=idle[h][:,None]; y[:,:11]=y[:,:11]*(1-u)+rest[:,:11]*u; r.append(np.c_[y,idle[h],out[h],down[h],s if h==0 else -s,C[h]+np.clip(y[:,10],-25,25)])
+    return r
 def cuts(N,T0,T1,L=13.):
     c=[T0]; 
     while T1-c[-1]>L*1.5:

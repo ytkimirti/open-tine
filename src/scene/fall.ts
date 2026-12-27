@@ -1,9 +1,10 @@
-// The performance on its way down to the keys. Every note is a bar of light over its own key; it lands when the hammer does and sinks into the key for as long as it is held.
-import * as THREE from 'three'; import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+// The performance on its way down to the keys, to be read like a score: every note is a slab of coloured glass as wide as its own key. It lights up when the hammer lands and
+// burns down into the key for as long as it is held. It stops a hair above its key and gives way to fingers, so it never touches anything. What it shines on is in shine.ts.
+import * as THREE from 'three'; import { BARS, beam, lit } from './shine.ts'; import type { Hollow } from './hollow.ts';
 import { LOW, zoneOf, type Ev } from '../audio/engine.ts'; import type { Player } from '../audio/player.ts'; import { ZONES } from '../palette.ts';
 export type Note = { i: number; a: number; b: number; v: number };
 /** World units a note falls in a second of the score, and how many seconds ahead it comes into sight. */
-export const SPEED = 2.3, AHEAD = 3.2; const TOP = SPEED * AHEAD, MOST = 512, SHORT = 0.09, GAP = 0.05;
+export const SPEED = 2.3, AHEAD = 3.2; const TOP = SPEED * AHEAD, MOST = 256, SHORT = 0.09, GAP = 0.05; /** How far above its key a note ends; half its width as a share of its key, white and black, and half its depth as a share of a white key. */ export const HOVER = 0.01, WIDE = 0.44, WIDE_BLACK = 0.55, DEEP = 0.12;
 export function notesOf(ev: readonly Ev[]): Note[] {
   const out: Note[] = [], held = new Map<number, Note>(); for (const e of ev) if (e.kind === 1) { const was = held.get(e.key), n = { i: e.key - LOW, a: e.t, b: Infinity, v: e.v }; if (was) was.b = e.t; held.set(e.key, n); out.push(n); } else if (e.kind === 0) { const n = held.get(e.key); if (n) { n.b = e.t; held.delete(e.key); } }
   for (const n of held.values()) n.b = n.a + 0.5; return out.sort((p, q) => p.a - q.a);
@@ -16,40 +17,64 @@ export const seen = (notes: readonly Note[], now: number) => { const out: Note[]
 export function landing(cap: THREE.BufferGeometry, black: boolean) {
   cap.computeBoundingBox(); const b = cap.boundingBox!, x = (b.min.x + b.max.x) / 2, z = b.max.z - (b.max.z - b.min.z) * (black ? 0.36 : 0.17), hit = new THREE.Raycaster(new THREE.Vector3(x, b.max.y + 1, z), new THREE.Vector3(0, -1, 0)).intersectObject(new THREE.Mesh(cap, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })))[0]; return { at: new THREE.Vector3(x, hit ? hit.point.y : b.max.y, z), w: b.max.x - b.min.x };
 }
+/** A note that ends at `h` and has to make way up to `over`: only its lower part moves, so what is far above stays in step. */
+export const yieldTo = (h: number, over: number) => h + over * Math.exp(-h / Math.max(0.9, over * 1.6));
+const ease = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** A flat slab with round corners and round edges, to be drawn out to any size: `position` is which corner a point belongs to and how far to the front it is, `normal` the way it leans out from there. */
+function slab() {
+  const pos: number[] = [], nor: number[] = [], ix: number[] = [], N = 6, M = 6, ring = 4 * (N + 1), corner = [[1, 1], [-1, 1], [-1, -1], [1, -1]]; for (let j = 0; j <= M; j++) { const f = (j / M - 0.5) * Math.PI; corner.forEach(([x, y], q) => { for (let i = 0; i <= N; i++) { const a = (q + i / N) * Math.PI / 2; pos.push(x, y, Math.sin(f)); nor.push(Math.cos(a), Math.sin(a), Math.cos(f)); } }); }
+  for (let j = 0; j < M; j++) for (let i = 0; i < ring; i++) { const a = j * ring + i, b = j * ring + (i + 1) % ring; ix.push(a, b, a + ring, b, b + ring, a + ring); } for (const [at, z] of [[0, -1], [M * ring, 1]]) { const c = pos.length / 3; pos.push(0, 0, z); nor.push(0, 0, 0); for (let i = 0; i < ring; i++) { const a = at + i, b = at + (i + 1) % ring; if (z > 0) ix.push(c, a, b); else ix.push(c, b, a); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(ix); return g;
+}
+/** One note as it stands: where its middle is, half its width and depth, from where to where, and how brightly it burns. */
+export type Bar = { i: number; x: number; z: number; w: number; d: number; low: number; high: number; lit: number };
 export class Fall {
-  readonly group = new THREE.Group(); /** Taken down while the piano is apart. */ gain = 1; /** While hands play, the bars come down behind the fingers: how much, 0 to 1, and the line they then keep to. */ back = 0; line = 0; shown: Note[] = []; private src: unknown = null; private notes: Note[] = []; private on = 0; private lands: ReturnType<typeof landing>[];
-  private at = this.many(3); private box = this.many(4); private hue = this.many(3); private lit = this.many(3); private bars: THREE.InstancedBufferGeometry; private spot = this.many(4); private tint = this.many(4); private pools: THREE.InstancedBufferGeometry; private u = { uGain: { value: 0 }, uDay: { value: 0 } }; private v = new THREE.Vector3(); private hues = ZONES.map(c => new THREE.Color(c));
+  readonly group = new THREE.Group(); /** Taken down while the piano is apart. */ gain = 1; /** How much of the hands is there to make way for, 0 to 1. */ hands = 0; shown: Note[] = []; bars: Bar[] = []; /** Half their depth, and the level they end on. */ deep = 0.03; level = 0; readonly light = beam(); /** What performance to show. */ of: Player | null = null; /** How high a hand reaches over a place, for something that thick. */ over: ((x: number, z: number, r: number) => number) | null = null;
+  /** How much a key that is down is coloured by itself: not at all while a note lights it. */ get dye() { return 1 - this.on * this.gain; }
+  private src: unknown = null; private notes: Note[] = []; private on = 0; private lands: ReturnType<typeof landing>[]; private lines = [0, 0]; private rest = new THREE.Vector3();
+  private at = this.many(3); private box = this.many(4); private hue = this.many(3); private lit = this.many(2); private glass = new THREE.InstancedBufferGeometry(); private u = { uGain: { value: 0 }, uDay: { value: 0 } }; private v = new THREE.Vector3(); private hues = ZONES.map(c => new THREE.Color(c));
   private many(n: number) { return new THREE.InstancedBufferAttribute(new Float32Array(MOST * n), n).setUsage(THREE.DynamicDrawUsage); }
-  constructor(readonly caps: THREE.Mesh[], isBlack: (i: number) => boolean) {
-    this.lands = caps.map((c, i) => landing(c.geometry, isBlack(i)));
-    const dress = (g: THREE.BufferGeometry, a: Record<string, THREE.InstancedBufferAttribute>) => { const o = new THREE.InstancedBufferGeometry(); o.index = g.index; for (const k of ['position', 'normal']) o.setAttribute(k, g.attributes[k]); for (const [k, q] of Object.entries(a)) o.setAttribute(k, q); o.instanceCount = 0; return o; }, mesh = (g: THREE.BufferGeometry, m: THREE.Material, order: number) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = order; this.group.add(o); };
-    this.bars = dress(new RoundedBoxGeometry(2, 2, 2, 2, 0.5), { aAt: this.at, aBox: this.box, aHue: this.hue, aLit: this.lit }); this.pools = dress(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), { aSpot: this.spot, aTint: this.tint });
-    mesh(this.pools, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u, polygonOffset: true, polygonOffsetFactor: -2, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      vertexShader: 'attribute vec4 aSpot; attribute vec4 aTint; varying vec2 vP; varying vec4 vC; void main(){ vP=position.xz; vC=aTint; gl_Position=projectionMatrix*viewMatrix*vec4(aSpot.xyz+position*vec3(aSpot.w,0.,aSpot.w*1.25),1.); }',
-      fragmentShader: 'varying vec2 vP; varying vec4 vC; uniform float uGain; uniform float uDay; void main(){ float r=dot(vP,vP), g=exp(-r*4.5)*(1.-smoothstep(.7,1.,r))*vC.a*uGain; gl_FragColor=vec4(vC.rgb*g*mix(1.5,1.,uDay),g*mix(.12,.8,uDay)); }' }), 7);
-    mesh(this.bars, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u,
-      vertexShader: `attribute vec3 aAt; attribute vec4 aBox; attribute vec3 aHue; attribute vec3 aLit; varying vec3 vN; varying vec3 vE; varying float vH; varying vec3 vHue; varying vec3 vLit;
-        void main(){ vec3 h=vec3(aBox.x,(aBox.w-aBox.z)*.5,aBox.y), p; float r=min(.022,min(h.x,min(h.y,h.z))); p=sign(position)*(h-r)+normal*r; p.y+=h.y+aBox.z; vH=p.y; vHue=aHue; vLit=aLit; vec4 w=vec4(aAt+p,1.); vN=normal; vE=cameraPosition-w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-      fragmentShader: `varying vec3 vN; varying vec3 vE; varying float vH; varying vec3 vHue; varying vec3 vLit; uniform float uGain; uniform float uDay;
-        void main(){ vec3 n=normalize(vN), e=normalize(vE); float f=pow(1.-abs(dot(n,e)),2.), up=.5+.5*n.y, side=.72+.28*max(0.,dot(n,normalize(vec3(-.5,.5,.8)))), far=1.-smoothstep(${(TOP * 0.5).toFixed(2)},${TOP.toFixed(2)},vH), foot=exp(-vH*3.2);
-          vec3 night=vHue*(.34+.5*vLit.y)*side*(1.+.6*up)+vHue*f*.6+vLit.x*(vHue*(.55+1.5*foot)+vec3(1.,.9,.75)*foot*foot*.8), day=mix(vHue*vHue,vHue,.62)*(.62+.4*side)*(1.+.35*vLit.x);
-          gl_FragColor=vec4(mix(night,day,uDay),far*far*uGain*mix(mix(.8,.95,f),.95,max(vLit.x,uDay*.7))); if(vLit.z>0.) gl_FragColor=vec4(mix(vHue*1.2,vHue*.7,uDay),uGain*vLit.z*mix(.45,.7,uDay)); }` }), 8);
-    this.group.visible = false;
+  constructor(readonly caps: THREE.Mesh[], private black: (i: number) => boolean) {
+    this.lands = caps.map((c, i) => landing(c.geometry, black(i))); const one = slab(), g = this.glass; g.index = one.index; for (const [k, a] of Object.entries({ ...one.attributes, aAt: this.at, aBox: this.box, aHue: this.hue, aLit: this.lit })) g.setAttribute(k, a as THREE.BufferAttribute); g.instanceCount = 0;
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u,
+      vertexShader: `attribute vec3 aAt; attribute vec4 aBox; attribute vec3 aHue; attribute vec2 aLit; varying vec3 vN; varying vec3 vE; varying float vH; varying vec2 vP; varying vec3 vSize; varying vec3 vHue; varying vec2 vLit;
+        void main(){ vec2 h=vec2(aBox.x,(aBox.w-aBox.z)*.5); float c=min(min(h.x*.55,.055),h.y), d=min(aBox.y,c); vec3 p=vec3(position.xy*(h-c)+normal.xy*(c-d+d*normal.z),position.z*d); vP=p.xy; vSize=vec3(h,c); vN=vec3(normal.xy*normal.z,position.z); vH=aBox.z+h.y+p.y;
+          vec3 w=aAt+vec3(p.x,vH,p.z); vE=cameraPosition-w; vHue=aHue; vLit=aLit; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
+      fragmentShader: `varying vec3 vN; varying vec3 vE; varying float vH; varying vec2 vP; varying vec3 vSize; varying vec3 vHue; varying vec2 vLit; uniform float uGain; uniform float uDay;
+        void main(){ vec3 n=normalize(vN), e=normalize(vE), r=reflect(-e,n); vec2 q=abs(vP)-vSize.xy+vSize.z; float in_=vSize.z-length(max(q,0.))-min(max(q.x,q.y),0.), rim=max(1e-4,min(vSize.x*.2,vSize.y*.4)), t=in_/rim, soft=max(.12,fwidth(t)), fill=smoothstep(1.-soft,1.+soft,t), mid=clamp(in_/vSize.x,0.,1.), far=1.-smoothstep(${(TOP * 0.55).toFixed(2)},${(TOP * 0.98).toFixed(2)},vH);
+          float turn=1.-abs(dot(n,e)), lamp=smoothstep(.93,.985,dot(r,normalize(vec3(-9.,8.,11.))))+.4*smoothstep(.95,.99,dot(r,normalize(vec3(10.,4.,-3.)))), burn=vLit.x*(.85+.45*exp(-(vP.y+vSize.y)*2.6)), edge=1.-smoothstep(0.,.45,t);
+          // Clear glass round a core of coloured light. The core is easy to read all the way down; when the note sounds it burns, and the glass round it fills with its light.
+          vec3 shell=vHue*(.14+.4*edge)+vec3(1.,.97,.92)*(lamp*.6+turn*turn*.25)+vHue*burn*.8, still=vHue*(.5+.2*mid), fire=vHue*(1.05+.55*mid)*burn+mix(vHue,vec3(1.,.9,.72),.4)*mid*mid*burn*.5;
+          vec3 night=mix(shell,mix(still,vHue*.3,min(1.,vLit.x))+fire+lamp*.12,fill), paint=mix(vHue*vHue,vHue,.55), day=mix(paint*(.8+.3*edge)+vHue*burn*.35+lamp*.6,paint*(.82+.2*mid)*(1.+.3*burn)+mix(vHue,vec3(1.),.4)*mid*burn*.35+lamp*.15,fill);
+          float line=smoothstep(.5,1.4,fwidth(t)), body=mix(mix(.35+.4*edge,.7,min(1.,vLit.x)),.95,fill); /* from far off it is all colour */ body=mix(max(body,min(1.,lamp)),.97,line); night=mix(night,vHue*(.6+1.2*burn),line); gl_FragColor=vec4(mix(night,day,uDay),far*uGain*mix(body,max(body,.75),uDay)); }` })); m.frustumCulled = false; m.renderOrder = 8; this.group.add(m); this.group.visible = false;
+    this.deep = DEEP * Math.max(...this.lands.map(l => l.w));
   }
-  /** Returns whether there is anything to see. */
-  update(dt: number, p: Player, day: boolean, eye: THREE.Vector3) {
-    if (this.src !== p.events) { this.src = p.events; this.notes = notesOf(p.events); }
-    this.on += ((p.playing ? 1 : 0) - this.on) * Math.min(1, dt * 7); if (!p.playing && this.on < 0.01) this.on = 0; const gain = this.u.uGain.value = this.on * this.gain; this.u.uDay.value = day ? 1 : 0; if (!(this.group.visible = gain > 0.004)) { this.shown = []; return false; }
-    // Far ones first, so that each is drawn over what is behind it.
-    const now = p.position, x = (n: Note) => Math.abs(this.v.copy(this.lands[n.i].at).applyMatrix4(this.caps[n.i].matrixWorld).x - eye.x), far = new Map<number, number>(); this.shown = seen(this.notes, now).slice(0, MOST / 2); for (const n of this.shown) if (!far.has(n.i)) far.set(n.i, x(n)); const list = [...this.shown].sort((a, b) => far.get(b.i)! - far.get(a.i)! || b.a - a.a); let k = 0, s = 0;
-    for (const n of list) {
-      const l = this.lands[n.i], c = this.hues[zoneOf(n.i + LOW)], on = n.a <= now, low = Math.max(0, height(n.a, now)), high = Math.min(TOP, Math.max(low + 0.02, height(Math.max(n.b, n.a + SHORT), now) - GAP)); this.v.copy(l.at).applyMatrix4(this.caps[n.i].matrixWorld);
-      // A thread of light shows where the next ones will land.
-      const z = this.v.z + (this.line - this.v.z) * this.back, soon = on ? 0 : 1 - (n.a - now) / 1.3; if (soon > 0 && low > 0.05 && k < MOST - 1) { this.at.setXYZ(k, this.v.x, this.v.y, z); this.box.setXYZW(k, 0.005, 0.005, 0, low); this.hue.setXYZ(k, c.r, c.g, c.b); this.lit.setXYZ(k, 0, n.v, soon); k++; }
-      this.at.setXYZ(k, this.v.x, this.v.y, z); this.box.setXYZW(k, l.w * 0.43, Math.min(0.045, l.w * 0.3), low, high); this.hue.setXYZ(k, c.r, c.g, c.b); this.lit.setXYZ(k, on ? 1 : 0, n.v, 0); k++;
-      // The key lights up under a note just before it lands, flashes, and stays lit while it is held.
-      const glow = on ? 0.42 + 0.9 * Math.exp((n.a - now) / 0.13) : 0.3 * Math.max(0, 1 - (n.a - now) / 0.35) ** 2; if (glow > 0.01) { this.spot.setXYZW(s, this.v.x, this.v.y + 0.006, this.v.z, 0.24 + 0.22 * Math.min(1, glow)); this.tint.setXYZW(s, c.r, c.g, c.b, glow * (0.5 + 0.5 * n.v)); s++; }
+  /** Where the notes stand: along this line across the keyboard, far from the player and behind the fingers if there are hands, on one level just above the black keys, so that each can be as wide as its key. Those of the black keys come down in front of the others: a note and its neighbour a semitone off never share a place. The keys have to be at rest. */
+  stand(line: number) { const b = new THREE.Box3(); this.level = -1e9; for (const c of this.caps) { c.updateWorldMatrix(true, false); this.level = Math.max(this.level, b.setFromObject(c, true).max.y + HOVER); } this.light.uThick.value = this.deep; this.lines = [line - this.deep * 1.9, line + this.deep * 0.9]; this.rest.setFromMatrixPosition(this.caps[0].matrixWorld); }
+  /** Everything close to the keys is lit by the notes: whatever of the piano comes near them, and the skin of the hands. */
+  shine(all: THREE.Object3D, deep: Hollow, skin: THREE.MeshStandardMaterial) {
+    const near = new THREE.Box3(), b = new THREE.Box3(), one = new THREE.Box3(); for (const c of this.caps) near.expandByObject(c); near.min.z -= 0.35; near.max.y += 1.2; near.expandByVector(new THREE.Vector3(0.3, 0, 0.1)); this.light.uHigh.value = deep.u.uHollow.value; this.light.uSunk = deep.u.uSunk; const keys = new Set<THREE.Object3D>(this.caps);
+    all.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh || Array.isArray(m.material) || !(m.material as THREE.MeshStandardMaterial).isMeshStandardMaterial) return; m.updateWorldMatrix(true, false); if ((m as unknown as THREE.BatchedMesh).isBatchedMesh || (m as THREE.InstancedMesh).isInstancedMesh) { (m as THREE.InstancedMesh).computeBoundingBox(); one.copy((m as THREE.InstancedMesh).boundingBox!); } else { m.geometry.computeBoundingBox(); one.copy(m.geometry.boundingBox!); } if (b.copy(one).applyMatrix4(m.matrixWorld).intersectsBox(near)) lit(m.material as THREE.MeshStandardMaterial, this.light, keys.has(m) || (m as unknown as THREE.BatchedMesh).isBatchedMesh ? deep : null); }); lit(skin, this.light, null, 0.3);
+  }
+  /** Whether they stay in sight while the song is stopped, to be read. */ stay = true; private was = '';
+  /** Returns whether the picture changes. The keys have to be where they are going to be drawn. */
+  update(dt: number, day: number, eye: THREE.Vector3) {
+    const p = this.of; if (!p) return false; if (this.src !== p.events) { this.src = p.events; this.notes = notesOf(p.events); }
+    const goal = p.playing || this.stay && this.notes.length ? 1 : 0; this.on += (goal - this.on) * Math.min(1, dt * 7); if (Math.abs(goal - this.on) < 0.01) this.on = goal;
+    const gain = this.u.uGain.value = this.on * this.gain, L = this.light; this.u.uDay.value = day; if (!(this.group.visible = gain > 0.004)) { this.shown = []; this.bars = []; L.uBars.value = 0; this.was = ''; return false; }
+    // When the piano is opened up its keyboard moves, and the notes with it.
+    this.caps[0].updateWorldMatrix(true, false); const { y: up, z: out } = this.v.setFromMatrixPosition(this.caps[0].matrixWorld).sub(this.rest), level = this.level + up;
+    const now = p.position, foot = new Map<number, { x: number; y: number; z: number; w: number; over: number }>(), d = this.deep; this.shown = seen(this.notes, now).slice(0, MOST); this.bars = [];
+    for (const n of this.shown) {
+      let f = foot.get(n.i); if (!f) { const c = this.caps[n.i], b = this.black(n.i), w = this.lands[n.i].w * (b ? WIDE_BLACK : WIDE); c.updateWorldMatrix(true, false); const x = this.v.copy(this.lands[n.i].at).applyMatrix4(c.matrixWorld).x, z = this.lines[b ? 1 : 0] + out; foot.set(n.i, f = { x, y: level, z, w, over: 0 }); if (this.hands && this.over) for (let k = -2; k <= 2; k++) f.over = Math.max(f.over, (this.over(x + w * k / 2, z, Math.max(d, w / 4)) - level) * ease(0, 0.6, this.hands)); }
+      const on = n.a <= now, low = yieldTo(Math.max(0, height(n.a, now)), f.over), high = Math.min(TOP, Math.max(low, yieldTo(Math.max(0, height(Math.max(n.b, n.a + SHORT), now) - GAP), f.over))); if (high - low < 0.002) continue;
+      // Struck, it flares and settles to a steady burn that slowly gives way, like the note. Just before, it begins to warm up.
+      const t = Math.abs(now - n.a), lit = on ? 0.22 + (0.38 + 0.2 * Math.exp(-t / 0.9) + 0.6 * Math.exp(-t / 0.11)) * ease(0, 0.025, t) : 0.22 * Math.max(0, 1 - t / 0.5) ** 2; this.bars.push({ i: n.i, x: f.x, z: f.z, w: f.w, d, low: f.y + low, high: f.y + high, lit: lit * (0.65 + 0.35 * n.v) });
     }
-    this.bars.instanceCount = k; this.pools.instanceCount = s; for (const a of [this.at, this.box, this.hue, this.lit, this.spot, this.tint]) a.needsUpdate = true; return true;
+    // Far ones first, so that each is drawn over what is behind it.
+    this.bars.sort((a, b) => Math.abs(b.z - eye.z) - Math.abs(a.z - eye.z) || Math.abs(b.x - eye.x) - Math.abs(a.x - eye.x) || (eye.y > a.low ? a.low - b.low : b.low - a.low)); let k = 0;
+    for (const q of this.bars) { const c = this.hues[zoneOf(q.i + LOW)], y = foot.get(q.i)!.y, s = this.black(q.i) ? 0.66 : 1; /* the black keys' notes are a deeper shade */ this.at.setXYZ(k, q.x, y, q.z); this.box.setXYZW(k, q.w, q.d, q.low - y, q.high - y); this.hue.setXYZ(k, c.r * s, c.g * s, c.b * s); this.lit.setXY(k, q.lit, 1); k++; } this.glass.instanceCount = k; for (const a of [this.at, this.box, this.hue, this.lit]) a.needsUpdate = true;
+    const best = this.bars.filter(q => q.lit > 0.002).sort((a, b) => b.lit - a.lit).slice(0, BARS), s = L.uSpan.value.set(1e3, -1e3, 1e3, -1e3); L.uBars.value = best.length; best.forEach((q, j) => { const c = this.hues[zoneOf(q.i + LOW)], w = q.lit * gain * Math.min(1, (q.high - q.low) / d) * (6.5 - 3 * day); L.uBar.value[j].set(q.x, q.z, q.low, q.high); L.uRay.value[j].set(c.r ** 1.7 * w, c.g ** 1.7 * w, c.b ** 1.7 * w, q.w); s.set(Math.min(s.x, q.x - 2.4), Math.max(s.y, q.x + 2.4), Math.min(s.z, q.z - 2.4), Math.max(s.w, q.z + 2.4)); });
+    const is = [now, gain, this.hands, day, up, out].join(), moved = p.playing || is !== this.was; this.was = is; return moved;
   }
 }

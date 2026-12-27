@@ -4,12 +4,13 @@ Bill Evans at the keys, for `src/scene/pianist.ts`. Built in Blender from MakeHu
 
 1. `shape.py` says which of MakeHuman's morph targets make the body his. `pose.py` sits it down: spine, neck, arms to the wrists, right foot to the pedal. The bends were fitted to two side views of him: the line of the back, crown, brow, nose and chin land within a few centimetres of both.
 2. `cloth.py` dresses him standing, then sits him down and bends him over with the suit on, so the folds are where a jacket cut like that has them. A minute and a half. The body pushes the cloth outwards only (`use_normal`): without that, shoulder blades slip through a tight back.
-3. `head.py` combs four thousand strands from the parting, over a dark cap that stands for the hair beneath, works out how far the air round his head is from it (for the smoke, `src/scene/smoke.ts`), bends the glasses' arms to the ears, lights the cigarette, and paints brows and beard onto the skin.
-4. `make.py` puts it together, works out how much light reaches each point, and writes `static/pianist/`. A minute.
+3. `sleeves.py` drapes the sleeves again, finer and touching themselves, for the folds inside the elbow. Five minutes. The left one is mirrored onto the right arm by `make.py`.
+4. `head.py` combs four thousand strands from the parting, over a dark cap that stands for the hair beneath, works out how far the air round his head is from it (for the smoke, `src/scene/smoke.ts`), bends the glasses' arms to the ears, lights the cigarette, and paints brows and beard onto the skin.
+5. `make.py` puts it together, works out how much light reaches each point, and writes `static/pianist/`. A minute.
 
 ```sh
 # in $EVANS (default ~/storage/evans): makehuman's data folder as mhsrc/makehuman/data, the CC0 system assets pack unpacked as mh/sys
-blender -b -P tools/pianist/cloth.py -- 36 && blender -b -P tools/pianist/make.py
+blender -b -P tools/pianist/cloth.py -- 60 && blender -b -P tools/pianist/sleeves.py && blender -b -P tools/pianist/make.py
 ```
 
 `headlook.py` and `seat.py` render quick looks. The page only moves the bones: `src/scene/pianist.ts` leans him with the hands, brings the forearms from the wrists to the elbows, and lets the smoke rise.

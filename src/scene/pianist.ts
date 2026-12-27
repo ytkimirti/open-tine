@@ -23,23 +23,27 @@ function joint(a: THREE.Vector3, b: THREE.Vector3, l1: number, l2: number, pole:
 const GRAIN = 'uniform float uHere; varying vec3 vTag; varying vec2 vMm;\n', FADE = 'if(uHere<.999&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=uHere) discard;', NOISE = 'float h1(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); } float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+vec2(1.,1.)),f.x),f.y); }\n';
 const SHADE = (warm: string) => `#include <aomap_fragment>\n{ float a=vTag.x; vec3 t=pow(vec3(a),${warm}); reflectedLight.indirectDiffuse*=t; reflectedLight.indirectSpecular*=a*a; reflectedLight.directDiffuse*=mix(vec3(1.),t,.5); reflectedLight.directSpecular*=mix(1.,a,.75); }`;
 
+/** Where the ball of the right foot rests on the pedal: across, away from the keys' back end, and how high off the floor with the pedal up and down. Millimetres. */
+export type Toe = [x: number, z: number, up: number, down: number];
 export class Pianist {
   readonly group = new THREE.Group(); want = true; /** How much of him is there, 0 to 1. */ here = 0; private u = { uHere: { value: 0 }, uGlow: { value: 0.5 }, uDay: { value: 0 } }; private smoke: Smoke | null = null;
-  private man: Man | null = null; private bones: THREE.Bone[] = []; private P: THREE.Vector3[] = []; private R: THREE.Quaternion[] = []; private at: THREE.Vector3[] = []; private id = new Map<string, number>(); private loading: Promise<void> | null = null; private feel: ReturnType<typeof feel> | null = null; private of: Track | null = null; private solid: THREE.Object3D[] = []; private bench = new THREE.Group(); private floor = 0; private toe: [number, number] = [90, 400];
+  private man: Man | null = null; private bones: THREE.Bone[] = []; private P: THREE.Vector3[] = []; private R: THREE.Quaternion[] = []; private at: THREE.Vector3[] = []; private id = new Map<string, number>(); private loading: Promise<void> | null = null; private feel: ReturnType<typeof feel> | null = null; private of: Track | null = null; private solid: THREE.Object3D[] = []; private bench = new THREE.Group(); private floor = 0; private toe: Toe = [90, 400, 0, 0]; private sole: Partial<Record<'L' | 'R', { heel: THREE.Vector3; ball: THREE.Vector3 }>> = {};
   private toBody = new M4(); private toHand = new M4(); private bind: Partial<Record<'L' | 'R', { back: THREE.Matrix4 }>> = {}; private last = ''; private line = [new V(), new V(), new V(), new V()];
   constructor(private hands: Hands, private stamp = '') { this.group.visible = false; hands.player = this; }
 
   /** Sit down: at the front edge of the white keys, feet on this floor (world height). */
-  place(floor: number, /** Where the ball of the right foot goes, across and away from the keys' back end. */ toe: [number, number]) {
+  place(floor: number, toe: Toe) {
     this.toe = toe;
     const h = this.hands.group, u = h.scale.x, a = this.hands.spot(0, 50, 554); this.group.scale.setScalar(u); this.group.position.set(a[0], a[1] - 50 * u, a[2] - 554 * u); this.group.updateMatrixWorld(true); this.floor = (floor - this.group.position.y) / u;
     this.toBody.copy(this.group.matrixWorld).invert().multiply(h.matrixWorld); this.toHand.copy(this.toBody).invert();
   }
   spot(x: number, y: number, z: number): V3 { return new V(x, y, z).applyMatrix4(this.group.matrixWorld).toArray() as V3; }
 
-  private ready() {
+  /** Sit where the one at another piano sat, without coming in again. */ take(o: { here: number }) { this.here = this.man ? o.here : 0; this.last = ''; }
+  /** Asked to make a thing ready to be drawn before it is shown. */ prepare: ((o: THREE.Object3D) => Promise<void>) | null = null;
+  ready() {
     return this.loading ??= (async () => {
-      const get = (f: string) => fetch(`pianist/${f}${this.stamp}`), [j, b] = await Promise.all([get('man.json').then(r => r.json() as Promise<Man>), get('man.bin').then(r => r.arrayBuffer())]), L = new THREE.TextureLoader(), tex = async (f: string) => { const t = await L.loadAsync(`pianist/${f}.webp${this.stamp}`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+      const get = (f: string) => fetch(`pianist/${f}${this.stamp}`, { priority: 'low' }), [j, b] = await Promise.all([get('man.json').then(r => r.json() as Promise<Man>), get('man.bin').then(r => r.arrayBuffer())]), L = new THREE.TextureLoader(), tex = async (f: string) => { const t = await L.loadAsync(`pianist/${f}.webp${this.stamp}`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
       const [face, suit, shoes] = await Promise.all(['face', 'suit', 'shoes'].map(tex)); this.at = j.bones.map(b => new V(...b.at)); this.P = this.at.map(a => a.clone()); this.R = this.at.map(() => new Q()); j.bones.forEach((b, i) => this.id.set(b.name, i));
       this.bones = j.bones.map(b => { const o = new THREE.Bone(); o.name = b.name; o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false; return o; }); const rig = new THREE.Skeleton(this.bones, this.bones.map(() => new M4())), paint = this.paints(face, suit, shoes);
       for (const p of j.parts) {
@@ -48,7 +52,8 @@ export class Pianist {
         g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(b, p.ix, p.index) : new Uint16Array(b, p.ix, p.index), 1)); const m = new THREE.SkinnedMesh(g, paint[p.name]); m.name = p.name; m.bindMode = THREE.DetachedBindMode; m.bind(rig, new M4()); m.frustumCulled = false; m.castShadow = p.name !== 'lens'; m.receiveShadow = p.name !== 'lens'; m.renderOrder = p.name === 'lens' ? 7 : 4; this.group.add(m); if (m.castShadow) this.solid.push(m);
       }
       for (const s of ['L', 'R'] as const) { const e = this.at[this.id.get('lowerarm01.' + s)!], w = new V(...j.wrist[s]), m = s === 'L' ? 1 : -1, d = e.clone().sub(w).normalize(); d.x *= m; const q = new Q().setFromUnitVectors(ARM, d); this.bind[s] = { back: new M4().compose(new V(w.x * m, w.y, w.z), q, new V(1, 1, 1)).premultiply(new M4().makeScale(m, 1, 1)).multiply(new M4().makeScale(m, 1, 1)).invert() }; }
-      this.stool(j.seat); this.strands(b, j, paint.strands, rig); this.smoke = new Smoke(j.air, new Int8Array(b, j.air.data, j.air.size[0] * j.air.size[1] * j.air.size[2])); this.group.add(this.smoke.mesh); this.man = j;
+      const shoe = this.group.getObjectByName('shoes') as THREE.Mesh, sp = shoe.geometry.attributes.position; for (const s of ['L', 'R'] as const) { const a = this.at[this.id.get('foot.' + s)!], low = (from: number, to: number) => { const o = new V(0, 1e9, 0), p = new V(); for (let i = 0; i < sp.count; i++) { p.fromBufferAttribute(sp, i).sub(a); if (Math.abs(p.x) < 90 && p.z > from && p.z < to && p.y < o.y) o.copy(p); } return o; }; this.sole[s] = { heel: low(15, 90), ball: low(-160, -125) }; }
+      this.stool(j.seat); this.strands(b, j, paint.strands, rig); this.smoke = new Smoke(j.air, new Int8Array(b, j.air.data, j.air.size[0] * j.air.size[1] * j.air.size[2])); this.group.add(this.smoke.mesh); await this.prepare?.(this.group); this.man = j;
     })();
   }
   /** A plain black bench, its legs as long as this piano needs. */
@@ -122,7 +127,8 @@ export class Pianist {
       // The forearm in the hand's own frame, from the wrist towards this elbow.
       const E = P[lo].clone().applyMatrix4(this.toHand).applyMatrix4(flip), r = k.R[n], a = ARM.clone().applyQuaternion(r), d = E.sub(k.P[n]).normalize(), to = new Q().setFromUnitVectors(a, d).multiply(r); r.slerp(to, ease(this.here)); k.M[n].compose(k.P[n], r, new V(1, 1, 1));
       this.bones[lo].matrixWorld.copy(this.toBody).multiply(flip).multiply(k.M[n]).multiply(flip).multiply(this.bind[S]!.back); this.arms.add(lo);
-      const hip = i('upperleg01.' + S), kn = i('lowerleg01.' + S), an = i('foot.' + S), foot = at[an].clone(); foot.y += this.floor - man.floor; if (s) { foot.x = this.toe[0] + 12; foot.z = this.toe[1] + 175; foot.y -= 7 * this.pedal; foot.z -= 2 * this.pedal; } bone(hip, null); limb(hip, kn, foot, at[an], new V(...man.knee[S])); P[an].copy(foot); R[an].setFromAxisAngle(new V(1, 0, 0), s ? -0.13 * this.pedal : 0);
+      const hip = i('upperleg01.' + S), kn = i('lowerleg01.' + S), an = i('foot.' + S), foot = at[an].clone(), { heel, ball } = this.sole[S]!, high = s ? this.toe[2] + (this.toe[3] - this.toe[2]) * this.pedal : 0, tilt = Math.asin(Math.min(0.7, high / Math.hypot(ball.y - heel.y, ball.z - heel.z))) - Math.atan2(ball.y - heel.y, heel.z - ball.z), turned = new Q().setFromAxisAngle(new V(1, 0, 0), tilt); foot.y = this.floor - v.copy(heel).applyQuaternion(turned).y; if (s) { foot.x = this.toe[0] - ball.x; foot.z = this.toe[1] - v.copy(ball).applyQuaternion(turned).z; } else foot.x = Math.min(foot.x, this.toe[0] - 128 - ball.x); // the heel on the floor, the ball of the right foot on the pedal
+      bone(hip, null); limb(hip, kn, foot, at[an], new V(...man.knee[S])); P[an].copy(foot); R[an].copy(turned);
       R[kn].setFromUnitVectors(at[an].clone().sub(at[kn]).normalize(), foot.clone().sub(P[kn]).normalize());
     }
     const T = new M4(); this.bones.forEach((b, n) => { if (!this.arms.has(n)) b.matrixWorld.compose(P[n], R[n], ONE).multiply(T.makeTranslation(-at[n].x, -at[n].y, -at[n].z)); });

@@ -34,6 +34,7 @@ export class Motion {
     }
   }
   still() { this.size.fill(0); }
+  mute(i: number) { this.size.fill(0, i * N, i * N + N); }
   update(dt: number) {
     const k = 1 - Math.exp(-dt / 0.16), t = Math.max(1e-4, dt) * this.speed;
     for (let i = 0; i < KEYS; i++) {

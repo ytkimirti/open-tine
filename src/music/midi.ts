@@ -1,4 +1,4 @@
-import { KEYS, LOW, type Ev } from '../audio/engine.ts';
+import type { Ev } from '../audio/engine.ts';
 export type Note = { t: number; d: number; key: number; v: number; tick: number; track: number };
 /** Standard MIDI file to notes and pedal, in seconds. */
 export function parse(buf: ArrayBuffer) {
@@ -33,8 +33,8 @@ export function parse(buf: ArrayBuffer) {
   if (!notes.length) throw new Error('No notes found in this file.');
   return { notes, pedal, div, title };
 }
-/** Notes and pedal to sorted engine events. Out-of-range notes fold into the 73 keys. */
-export function events(notes: { t: number; d: number; key: number; v: number }[], pedal: { t: number; v: number }[] = []) {
+/** Notes and pedal to sorted engine events. Notes past either end of the keyboard move in by an octave. */
+export function events(notes: { t: number; d: number; key: number; v: number }[], pedal: { t: number; v: number }[] = [], LOW = 21, KEYS = 88) {
   const ev: Ev[] = pedal.map(p => ({ t: p.t, kind: 2 as const, key: 0, v: p.v }));
   const sorted = [...notes].sort((a, b) => a.t - b.t), next = new Map<number, number>();
   for (let i = sorted.length - 1; i >= 0; i--) {

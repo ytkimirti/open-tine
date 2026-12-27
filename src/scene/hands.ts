@@ -43,7 +43,7 @@ export class Skeleton {
 const ORIGIN = new V();
 
 /** Balls that stand in for a hand where it keeps light off the keys and off itself: which bone each rides on, where, how big. Millimetres. */
-function balls(body: Body): [number, THREE.Vector3, number][] {
+export function balls(body: Body): [number, THREE.Vector3, number][] {
   const o: [number, THREE.Vector3, number][] = [], at = (name: string) => { const i = body.bones.findIndex(b => b.name === name); return [i, new V(...body.bones[i].at as [number, number, number])] as const; };
   body.balls.forEach(([bone, x, y, z, r], f) => { const n = FINGERS[f], [a, p] = at(n + '0'), [b, q] = at(n + '1'), [c, u] = at(n + '2'); o.push([a, p.clone().lerp(q, 0.5), f ? 9.5 : 12], [b, q.clone().lerp(u, 0.12), f ? 9 : 10.5], [c, u, f ? 7.8 : 10], [bone, new V(x, y, z), r]); if (f) o.push([0, new V(0, -4, -4).lerp(p, 0.55), 13]); });
   return o;
@@ -82,9 +82,10 @@ export class Hands {
   spot(x: number, y: number, z: number): [number, number, number] { const p = this.v.set(x, y, z).applyMatrix4(this.group.matrixWorld); return [p.x, p.y, p.z]; }
   private shade(s: { uniforms: Record<string, THREE.IUniform>; fragmentShader: string }, warm: string) { s.uniforms.uBalls = this.uBalls; s.uniforms.uReach = this.uReach; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + SHADE).replace('#include <aomap_fragment>', APPLY(warm)); }
 
+  /** Asked to make a thing ready to be drawn before it is shown. */ prepare: ((o: THREE.Object3D) => Promise<void>) | null = null;
   private ready() {
     return this.loading ??= (async () => {
-      const get = (f: string) => fetch(`hands/${f}${this.stamp}`), [j, b] = await Promise.all([get('hand.json').then(r => r.json() as Promise<Body>), get('hand.bin').then(r => r.arrayBuffer())]), n = j.verts; let o = 0;
+      const get = (f: string) => fetch(`hands/${f}${this.stamp}`, { priority: 'low' }), [j, b] = await Promise.all([get('hand.json').then(r => r.json() as Promise<Body>), get('hand.bin').then(r => r.arrayBuffer())]), n = j.verts; let o = 0;
       const take = <T extends { length: number }>(A: { new(b: ArrayBuffer, o: number, n: number): T; BYTES_PER_ELEMENT: number }, k: number) => { const a = new A(b, o, k); o += k * A.BYTES_PER_ELEMENT; return a; };
       const p = Float32Array.from(take(Int16Array, n * 3), x => x * 0.008), nr = take(Int8Array, n * 3).slice(); if (o % 2) o++; const uv = take(Uint16Array, n * 2), si = take(Uint8Array, n * 4), sw = take(Uint8Array, n * 4); if (o % 2) o++; const ix = take(Uint16Array, j.index), g = new THREE.BufferGeometry();
       for (const [name, a, k] of [['position', p, 3], ['normal', Float32Array.from(nr, x => x / 127), 3], ['uv', Float32Array.from(uv, x => x / 65535), 2], ['skinWeight', Float32Array.from(sw, x => x / 255), 4], ['skinIndex', Uint16Array.from(si), 4]] as const) g.setAttribute(name, new THREE.BufferAttribute(a, k));
@@ -96,7 +97,7 @@ export class Hands {
         const m = new THREE.SkinnedMesh(g, this.skin); m.bindMode = THREE.DetachedBindMode; m.bind(rig, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.renderOrder = 5; h.add(m);
         this.arms.push(parts.map(([geo, mat]) => { const a = new THREE.Mesh(geo, mat); a.matrixAutoUpdate = false; a.castShadow = a.receiveShadow = true; a.frustumCulled = false; a.renderOrder = 9; h.add(a); return a; })); // after the light on the keys, which would otherwise shine over the part that fades
       }
-      this.group.updateMatrixWorld(true);
+      this.group.updateMatrixWorld(true); await this.prepare?.(this.group);
     })();
   }
   /** Skin: light goes a little way in and comes out redder, most where the light turns away. The scan's own colours are quiet; here knuckles, veins and nails come forward again. */
@@ -113,7 +114,9 @@ export class Hands {
     };
   }
   /** The hands for a piece, if they were worked out for it. If its notes have changed since, they would play the wrong keys, so they stay away. */
-  async load(id: string | null, notes?: number, folder = 'takes') { const a = this.asked = id; let tr: Track | null = null; if (id) { let w = this.tracks.get(id); if (!w) this.tracks.set(id, w = fetch(`${folder}/${id}.hands${this.stamp}`).then(async r => r.ok && !(r.headers.get('content-type') ?? '').includes('html') ? unpack(await r.arrayBuffer()) : null).catch(() => null)); tr = await w; if (tr && notes && notes !== tr.touches.length) tr = null; if (tr) await this.ready(); } if (a === this.asked) { this.track = tr; this.last = -1; } return !!tr; }
+  /** Fetch how a song is played, also ahead of time. */
+  ask(id: string, folder = 'takes') { let w = this.tracks.get(id); if (!w) this.tracks.set(id, w = fetch(`${folder}/${id}.hands${this.stamp}`, { priority: 'low' }).then(async r => r.ok && !(r.headers.get('content-type') ?? '').includes('html') ? unpack(await r.arrayBuffer()) : null).catch(() => null)); return w; }
+  async load(id: string | null, notes?: number, folder = 'takes') { if (this.asked !== id) this.track = null; /* they do not play one song to the notes of another */ const a = this.asked = id; let tr: Track | null = null; if (id) { tr = await this.ask(id, folder); if (tr && notes && notes !== tr.touches.length) tr = null; if (tr) await this.ready(); } if (a === this.asked) { this.track = tr; this.last = -1; } return !!tr; }
   private asked: string | null = null;
   get on() { return this.want && !!this.track; }
   /** How far each key is down under the hands, 0 to 1, and which keys are being held. */
@@ -123,6 +126,12 @@ export class Hands {
     const { M } = this.sk[s], u = this.group.scale.x, all = this.uBalls.value, near = this.uReach.value[s];
     this.balls.forEach(([bone, at, r], i) => { const p = this.v.copy(at).applyMatrix4(M[bone]); if (s) p.x = -p.x; p.applyMatrix4(this.group.matrixWorld); all[s * PER + i].set(p.x, p.y, p.z, r * u); });
     const p = this.v.set(0, -20, -75).applyMatrix4(M[0]); if (s) p.x = -p.x; p.applyMatrix4(this.group.matrixWorld); near.set(p.x, p.y, p.z, this.shown > 0.02 ? 190 * u : 0);
+  }
+  /** How high the hands reach over a place on the keyboard, with room for something `r` thick to stand there. It falls off steeply but evenly beside a finger, so that what stands on it can slide off. */
+  over(x: number, z: number, r: number) {
+    let top = -1e3; const all = this.uBalls.value, u = this.group.scale.x, B = this.balls; if (!this.group.visible) return top;
+    for (const s of [0, 1]) { const n = this.uReach.value[s]; if (Math.abs(x - n.x) > n.w || !n.w) continue; for (let i = 1; i < B.length; i++) { if (B[i][0] === 0) continue; /* the palm is no finger */ const b = all[s * PER + i], prev = B[i - 1][0] === 0 ? null : all[s * PER + i - 1], steps = prev && Math.hypot(b.x - prev.x, b.y - prev.y, b.z - prev.z) < 70 * u ? 6 : 1;
+      for (let k = 0; k < steps; k++) { const f = k / steps, q = prev ?? b, w = b.w + (q.w - b.w) * f + r + 4 * u, d = Math.hypot(b.x + (q.x - b.x) * f - x, b.z + (q.z - b.z) * f - z), y = b.y + (q.y - b.y) * f; top = Math.max(top, d < w ? y + Math.sqrt(w * w - d * d) : y - (d - w) * 4); } } } return top;
   }
   update(dt: number, t: number, room: number) {
     const goal = this.on && this.sk.length ? room : 0, was = this.shown; this.shown += (goal - this.shown) * Math.min(1, dt * 7); if (Math.abs(goal - this.shown) < 0.004) this.shown = goal; this.seen.value = this.shown; this.group.visible = this.shown > 0; if (!this.group.visible || !this.track) { for (const r of this.uReach.value) r.w = 0; return was !== this.shown; }

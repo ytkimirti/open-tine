@@ -12,3 +12,6 @@ test('the smoke goes round his head, never through it, and rises past it', () =>
   expect(deep).toBeGreaterThan(0); expect(close).toBeGreaterThan(1000); expect(top).toBeGreaterThan(at('head')[1] + 300);
   const a = p.slice(); s.update(2, tip, head, 1, 0); s.update(30, tip, head, 1, 0); const b = p.slice(); s.update(5, tip, head, 1, 0); s.update(30, tip, head, 1, 0); expect(a.length).toBe(b.length); expect(p.slice()).toEqual(b); // the same moment looks the same however it is reached
 });
+test('the soles are there to stand on: a heel and the ball of the foot, on the ground side of each shoe', () => {
+  const p = man.parts.find((q: { name: string }) => q.name === 'shoes'), v = new Int16Array(bin, p.pos, p.verts * 3); for (const s of ['L', 'R']) { const a = at('foot.' + s); let heel = 0, ball = 0; for (let i = 0; i < p.verts; i++) { const [x, y, z] = [0, 1, 2].map(k => v[i * 3 + k] * man.step - a[k]) as [number, number, number]; if (Math.abs(x) > 90) continue; if (z > 15 && z < 90) heel = Math.min(heel, y); if (z > -160 && z < -125) ball = Math.min(ball, y); } expect(heel).toBeLessThan(-50); expect(ball).toBeLessThan(-40); }
+});
