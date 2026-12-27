@@ -1,6 +1,6 @@
 // The man at the keys: a body bent over the hands that play, a cigarette in the corner of his mouth. Modelled after photographs and films of Bill Evans (tools/pianist).
 // His frame is that of the hands, in millimetres, but stands upright where the keyboard slopes. Everything he does follows from the moment in the piece, so it is the same every time.
-import * as THREE from 'three'; import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { rough, tidy } from './coarse.ts'; import * as THREE from 'three'; import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Smoke } from './smoke.ts'; import { WEAVE } from './sleeve.ts'; import { pose, SOAK, type Hands, type Skeleton, type Track } from './hands.ts';
 const V = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4; type V3 = [number, number, number];
 type Part = { name: string; verts: number; index: number; pos: number; nor: number; uv: number; tag: number; bone: number; weight: number; ix: number };
@@ -51,6 +51,7 @@ export class Pianist {
         set('position', Float32Array.from(new Int16Array(b, p.pos, n * 3), x => x * j.step), 3); set('normal', new Int8Array(b, p.nor, n * 3), 3, true); set('uv', Float32Array.from(new Uint16Array(b, p.uv, n * 2), x => hair ? x / 40 - 700 : x / 65535), 2); set('tag', new Uint8Array(b, p.tag, n * 3), 3, true); set('skinIndex', new Uint8Array(b, p.bone, n * 4), 4); set('skinWeight', new Uint8Array(b, p.weight, n * 4), 4, true);
         g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(b, p.ix, p.index) : new Uint16Array(b, p.ix, p.index), 1)); const m = new THREE.SkinnedMesh(g, paint[p.name]); m.name = p.name; m.bindMode = THREE.DetachedBindMode; m.bind(rig, new M4()); m.frustumCulled = false; m.castShadow = p.name !== 'lens'; m.receiveShadow = p.name !== 'lens'; m.renderOrder = p.name === 'lens' ? 7 : 4; this.group.add(m); if (m.castShadow) this.solid.push(m); if (p.name === 'jacket') this.group.add(this.cut(m, rig)); this.body.push(m);
       }
+      for (const o of this.solid as THREE.Mesh[]) { const g = o.geometry; g.setIndex(new THREE.BufferAttribute(tidy(g.index!.array, g.attributes.position.count), 1)); o.userData.rough = rough(g, 6); }
       for (const s of ['L', 'R'] as const) { const e = this.at[this.id.get('lowerarm01.' + s)!], w = new V(...j.wrist[s]), m = s === 'L' ? 1 : -1, d = e.clone().sub(w).normalize(); d.x *= m; const q = new Q().setFromUnitVectors(ARM, d); this.bind[s] = { back: new M4().compose(new V(w.x * m, w.y, w.z), q, new V(1, 1, 1)).premultiply(new M4().makeScale(m, 1, 1)).multiply(new M4().makeScale(m, 1, 1)).invert() }; }
       const shoe = this.group.getObjectByName('shoes') as THREE.Mesh, sp = shoe.geometry.attributes.position; for (const s of ['L', 'R'] as const) { const a = this.at[this.id.get('foot.' + s)!], low = (from: number, to: number) => { const o = new V(0, 1e9, 0), p = new V(); for (let i = 0; i < sp.count; i++) { p.fromBufferAttribute(sp, i).sub(a); if (Math.abs(p.x) < 90 && p.z > from && p.z < to && p.y < o.y) o.copy(p); } return o; }; this.sole[s] = { heel: low(15, 90), ball: low(-160, -125) }; }
       this.stool(j.seat); this.strands(b, j, paint.strands, rig); this.smoke = new Smoke(j.air, new Int8Array(b, j.air.data, j.air.size[0] * j.air.size[1] * j.air.size[2])); this.group.add(this.smoke.mesh); this.body.push(this.smoke.mesh, this.bench); await this.prepare?.(this.group); this.man = j;
@@ -101,7 +102,7 @@ export class Pianist {
       if (g < k - 1) { const v = o * 2; ix.set([v, v + 1, v + 2, v + 1, v + 3, v + 2], q); q += 6; }
     }
     const g = new THREE.BufferGeometry(); for (const [name, a, w, norm] of [['position', pos, 3, false], ['normal', nor, 3, false], ['tangent', tan, 4, false], ['uv', uv, 2, false], ['tag', tag, 3, false], ['skinIndex', si, 4, false], ['skinWeight', sw, 4, true]] as const) g.setAttribute(name, new THREE.BufferAttribute(a, w, norm)); g.setIndex(new THREE.BufferAttribute(ix, 1));
-    const o = new THREE.SkinnedMesh(g, m); o.name = 'strands'; o.bindMode = THREE.DetachedBindMode; o.bind(rig, new M4()); o.frustumCulled = false; o.receiveShadow = true; o.renderOrder = 4; this.group.add(o); this.body.push(o);
+    const o = new THREE.SkinnedMesh(g, m); o.name = 'strands'; o.bindMode = THREE.DetachedBindMode; o.bind(rig, new M4()); o.frustumCulled = false; o.receiveShadow = true; o.renderOrder = 4; o.userData.loose = true; this.group.add(o); this.body.push(o);
   }
 
   /** Whether the view is meant for the keys and he sits in the way of it. */

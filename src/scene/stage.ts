@@ -1,13 +1,10 @@
 // Renderer, studio light, painted backdrop and cameras.
 import * as THREE from 'three'; import { spread } from './shade.ts'; // before any material is made
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'; import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { building as tine, type Pose } from './piano.ts'; import { building as reed } from './reed/piano.ts'; import { whole } from './slices.ts';
 import { slot as tineSlot } from './parts.ts'; import { slot as reedSlot } from './reed/parts.ts'; import { KEYS, REED, STRING } from '../audio/engine.ts'; import * as piano from './piano.ts'; import type { Around } from '../string/lacquer.ts'; import type { Hollow } from './hollow.ts';
-import { ZONES } from '../palette.ts'; import { FLIGHT, along, flight, fling, omit, type Move } from './flight.ts'; import { Fall } from './fall.ts'; import { Held } from './held.ts'; import { GROUND } from './floor.ts'; import { isBlack } from './parts.ts'; import { Film, PRINT } from './lens.ts'; import { Mirror, polish, SHEEN } from './mirror.ts'; import { SHOTS, film as reel, path, stand, type Path } from './shots.ts'; import type { Hands, Track } from './hands.ts';
+import { ZONES } from '../palette.ts'; import { FLIGHT, along, flight, fling, omit, type Move } from './flight.ts'; import { Fall } from './fall.ts'; import { Held } from './held.ts'; import { GROUND } from './floor.ts'; import { isBlack } from './parts.ts'; import { Film } from './lens.ts'; import { Unseen } from './unseen.ts'; import { Pace } from './pace.ts'; import { Mirror, polish, SHEEN } from './mirror.ts'; import { SHOTS, film as reel, path, stand, type Path } from './shots.ts'; import type { Hands, Track } from './hands.ts';
 
 const slot = REED ? reedSlot : tineSlot;
 /** Builds this kind of piano, piece by piece. */
@@ -39,7 +36,7 @@ const GREY = [new THREE.Color(0x1c1c1d), new THREE.Color(0xc8c5c0)], PAPER = new
 const still = (x: number) => Math.min(1, Math.max(0, 1 - x * 25, x * 10 - 9));
 export class Stage {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(28, 1, 0.1, 200); controls: OrbitControls;
-  private composer: EffectComposer; private film: Film; private print: ShaderPass; private sheen = new Mirror(); private bloom: UnrealBloomPass; private key: THREE.DirectionalLight; private fill: THREE.DirectionalLight; private rim: THREE.DirectionalLight; private cyc: THREE.ShaderMaterial; private wall!: THREE.Mesh; private paper = [new THREE.Color(0x21161a), new THREE.Color(0xd9c096), new THREE.Color(0.0065, 0.0038, 0.0045)];
+  private film: Film; private sheen = new Mirror(); private unseen: Unseen; private pacer = new Pace(); private key: THREE.DirectionalLight; private fill: THREE.DirectionalLight; private rim: THREE.DirectionalLight; private cyc: THREE.ShaderMaterial; private wall!: THREE.Mesh; private paper = [new THREE.Color(0x21161a), new THREE.Color(0xd9c096), new THREE.Color(0.0065, 0.0038, 0.0045)];
   private move: Move | null = null; private rise: [THREE.Object3D, number][] = []; private left = -1;
   /** The one key that stays when the rest leaves: a second piano, of which only that key is ever drawn. `apart` is how far the way there has gone, `near` how close the picture is to the metal, 0 to 1. */
   private lone: Piano | null = null; get one() { return this.lone ?? this.second(whole(building())); }
@@ -79,8 +76,8 @@ export class Stage {
     this.close = this.apart ? 0 : (1 - soft(820, 1750, this.board.distanceToPoint(this.camera.position) / u)) * (1 - soft(130, 420, this.board.distanceToPoint(this.controls.target) / u)) * Math.max(0, 1 - 12 * Math.max(e[0], STRING ? e[1] : 0)); if (this.close < 0.004) this.close = 0; if (!was && this.close) { this.fingers(); this.lamp = this.wanted(); }
     const now = this.fresh || !was; this.fresh = false; const side = this.wanted(), old = this.lamp; this.lamp += (side - old) * (now ? 1 : Math.min(1, dt * 2.4)); if (Math.abs(side - this.lamp) < 0.004) this.lamp = side; if (this.close && old !== this.lamp) this.wake(0.2); this.steep = Math.round(soft(0.45, 0.8, -this.eye.set(0, 0, -1).transformDirection(this.camera.matrixWorld).y) * 200) / 200;
     // Sharp are the hands, the nearer one a little more, or whatever stands in the middle where there are none.
-    const c = this.camera, ahead = new THREE.Vector3(0, 0, -1).transformDirection(c.matrixWorld), v = new THREE.Vector3(), s = this.shot ? SHOTS[this.shot] : undefined, d = h.shown > 0.3 ? ([0, 1] as const).filter(k => s?.hand === undefined || s.hand === k).map(k => { h.palm(k, v); v.y -= 18 * u; v.z -= 34 * u; return v.sub(c.position).dot(ahead); }).filter(x => x > 60 * u).sort((a, b) => a - b) : [], mid = v.copy(this.controls.target).sub(c.position).dot(ahead), want = d.length ? d[0] + ((d[1] ?? d[0]) - d[0]) * 0.32 : mid, f = this.film;
-    f.focus += (Math.min(want, mid + 260 * u) - f.focus) * (now ? 1 : Math.min(1, dt * 5)); const open = s?.open ?? 13; f.open += (open - f.open) * (now ? 1 : Math.min(1, dt * 4)); f.near = this.close; this.print.uniforms.uNear.value = this.close; this.print.enabled = this.close > 0; this.print.uniforms.uTick.value = (this.print.uniforms.uTick.value + 1) % 97; this.key.shadow.intensity = this.close ? 1 + (1 + this.print.uniforms.uTick.value % 63) / 64 : 1; /* see shade.ts */ this.print.uniforms.uDay.value = this.lit;
+    const c = this.camera, ahead = new THREE.Vector3(0, 0, -1).transformDirection(c.matrixWorld), v = new THREE.Vector3(), s = this.shot ? SHOTS[this.shot] : undefined, d = h.shown > 0.3 ? ([0, 1] as const).filter(k => s?.hand === undefined || s.hand === k).map(k => { h.palm(k, v); v.y -= 18 * u; v.z -= 34 * u; return v.sub(c.position).dot(ahead); }).filter(x => x > 60 * u).sort((a, b) => a - b) : [], mid = v.copy(this.controls.target).sub(c.position).dot(ahead), want = d.length ? d[0] + ((d[1] ?? d[0]) - d[0]) * 0.2 : mid, f = this.film;
+    f.focus += (Math.min(want, mid + 260 * u) - f.focus) * (now ? 1 : Math.min(1, dt * 5)); const open = s?.open ?? 13; f.open += (open - f.open) * (now ? 1 : Math.min(1, dt * 4)); f.near = this.close; f.day = this.lit;
     this.deep.u.uSun.value = 1 - this.close; h.watch(this.close, this.key.shadow.camera.far - this.key.shadow.camera.near, this.tall);
   }
 
@@ -97,10 +94,8 @@ export class Stage {
     this.scene.add(this.key, this.key.target, this.rim, this.fill, this.piano.all, this.fall.group, this.held.group);
     this.piano.layout(1, 0, 0); this.rise = Object.values(this.piano.groups).map(g => [g, g.position.y]);
     this.cyc = this.backdrop();
-    const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, stencilBuffer: true, samples: new URLSearchParams(location.search).has('still') ? 0 : 4 });
-    this.composer = new EffectComposer(r, target); this.composer.addPass(this.film = new Film(this.scene, this.camera)); // Keep pinpoint reflections, and points darker than black, from flooding the bloom.
-    this.composer.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 u; uniform sampler2D tDiffuse; void main(){ vec3 c=max(texture2D(tDiffuse,u).rgb,0.); if(!(c.r+c.g+c.b<1e5)) c=vec3(0.); float m=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*(min(m,1.45)/max(m,1e-4)),1.); }' }));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.3, 0.55, 1.0); this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass()); this.composer.addPass(this.print = new ShaderPass(PRINT)); this.print.enabled = false;
+    this.film = new Film(r, this.scene, this.camera, this.key);
+    const inside = new Set(['strings', 'plate', 'board', 'action', 'dampers', 'harp', 'hammers', 'amp']); this.unseen = new Unseen(r, Object.entries(this.piano.groups).filter(([k]) => inside.has(k)).map(([, g]) => g)); 
     this.controls = new OrbitControls(this.camera, canvas); Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, minDistance: 2.2, maxDistance: 75, maxPolarAngle: 1.68, zoomSpeed: 0.8 });
     this.controls.addEventListener('change', () => this.wake()); this.controls.addEventListener('start', () => { this.move = null; this.untouched = false; if (this.filming) { this.filming = false; this.onhand(); } });
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; }); canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.lit0 = -1; this.wake(); });
@@ -139,7 +134,7 @@ export class Stage {
       fragmentShader: `#include <common>\n#include <packing>\n#include <lights_pars_begin>\n#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>\nvarying vec2 vS; varying vec3 vW; uniform float uAway, uDim; uniform vec3 uPaper;\n${GROUND}
         float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
         void main(){ float sh=mix(1.,getShadowMask(),.85), wall=smoothstep(-13.,-24.,vW.z), glow=exp(-pow(length(vec2(vW.x+3.,(vW.y-2.)*1.2))/17.,2.))*wall;
-          vec3 lit=ground(vS,vW.xz,fwidth(band(vS)),sh,wall,glow); lit+=(hash(gl_FragCoord.xy)-.5)*.004; // without the stripes the room has no edges: the floor and the wall thin out into the grey behind them
+          vec3 lit=ground(vS,vW.xz,fwidth(band(vS)),sh,wall,glow); lit+=(hash(gl_FragCoord.xy)-.5)*(.004+lit*.03); /* or the film would show its steps */ // without the stripes the room has no edges: the floor and the wall thin out into the grey behind them
           float end=max(max(smoothstep(12.,29.,vW.z),smoothstep(30.,58.,abs(vW.x))),smoothstep(12.,34.,vW.y))*(1.-uBand); gl_FragColor=vec4(mix(lit,uPaper,max(uAway,end))*(1.-uDim),1.); }`,
     });
     const o = this.wall = new THREE.Mesh(g, m); o.receiveShadow = true; o.frustumCulled = false; this.scene.add(o); return m;
@@ -178,21 +173,21 @@ export class Stage {
   take(o: Stage, at: { p: number[]; u: number }, was: { p: number[]; u: number }) {
     const k = at.u / was.u, to = (v: THREE.Vector3) => new THREE.Vector3(...v.toArray().map((x, i) => at.p[i] + (x - was.p[i]) * k)); this.move = null; this.goal = this.apart = this.near = 0; this.nudge.set(0, 0, 0); this.moved = {};
     if (!o.apart) { this.camera.position.copy(to(o.camera.position)); this.controls.target.copy(to(o.controls.target)); this.camera.fov = o.camera.fov; this.untouched = o.untouched; this.view = o.view in VIEWS ? o.view : 'hero'; this.shape = [...o.shape]; } else this.jump(o.view in VIEWS ? o.view : 'hero');
-    this.camera.updateProjectionMatrix(); this.controls.update(); this.coverOff = o.coverOff; this.lights = o.lights; this.lit = o.lit; this.rainbow = o.rainbow; this.band = o.band; this.filming = o.filming; this.cut = -1; this.stood = null; this.fresh = true; this.reshadow();
+    this.camera.updateProjectionMatrix(); this.controls.update(); this.coverOff = o.coverOff; this.lights = o.lights; this.lit = o.lit; this.rainbow = o.rainbow; this.band = o.band; this.filming = o.filming; this.pacer.take(o.pacer); this.cut = -1; this.stood = null; this.fresh = true; this.reshadow();
   }
   /** Has the graphics card make ready all it needs for this, without anyone waiting: the shaders for the picture the light and the glow are added to. */
-  async ready(o: THREE.Object3D = this.scene) { const r = this.renderer, was = r.getRenderTarget(); r.setRenderTarget(this.composer.readBuffer); const w = r.compileAsync(o, this.camera, this.scene); r.setRenderTarget(was); await w; }
+  async ready(o: THREE.Object3D = this.scene) { const r = this.renderer, was = r.getRenderTarget(); r.setRenderTarget(this.film.film); const w = r.compileAsync(o, this.camera, this.scene); r.setRenderTarget(was); await w; }
   /** For the first pictures of this piano, which nobody sees: shows a few of its things at a time, so that no single picture takes long. */
   *parts(): Generator<void> {
     if (STRING) (this.piano as unknown as { seen(eye: THREE.Vector3): boolean }).seen(this.camera.position);
-    const all: THREE.Object3D[] = [], seen = new Set<string>(); this.scene.traverse(o => { if ((o as THREE.Mesh).isMesh && o.visible) all.push(o); }); const by = all.filter(o => { const k = [(o as THREE.Mesh).material].flat().map(m => m.uuid).join(); return !seen.has(k) && seen.add(k); }); this.dug = true;
-    try { for (let k = 0; k < by.length; k += 4) { const on = new Set(by.slice(k, k + 4)); for (const o of all) o.visible = on.has(o); this.reshadow(); yield; } } finally { for (const o of all) o.visible = true; this.dug = false; this.reshadow(); }
+    const all: THREE.Object3D[] = [], seen = new Set<string>(); this.scene.traverse(o => { if ((o as THREE.Mesh).isMesh && o.visible) all.push(o); }); const by = all.filter(o => { const k = [(o as THREE.Mesh).material].flat().map(m => m.uuid).join(); return !seen.has(k) && seen.add(k); }); this.dug = this.parting = true;
+    try { for (let k = 0; k < by.length; k += 4) { const on = new Set(by.slice(k, k + 4)); for (const o of all) o.visible = on.has(o); this.reshadow(); yield; } } finally { for (const o of all) o.visible = true; this.dug = this.parting = false; this.reshadow(); }
   }
   /** Let go of the big pictures while another piano is on the page. */
-  park() { this.renderer.setPixelRatio(1); this.renderer.setSize(8, 8, false); this.composer.setPixelRatio(1); this.composer.setSize(8, 8); this.parked = true; } parked = false;
+  park() { this.renderer.setPixelRatio(1); this.renderer.setSize(8, 8, false); this.film.setSize(8, 8); this.parked = true; } parked = false;
   jump(name: string) { this.view = name; this.stood = null; this.fresh = true; const v = this.target(name); this.camera.position.copy(v.p); this.controls?.target.copy(v.t); this.camera.fov = v.f; this.shape = v.l; this.camera.lookAt(v.t); this.camera.updateProjectionMatrix(); this.oncut(); this.wake(); }
   /** To one of the cameras. From a single key, the piano comes together on the way. */
-  go(name: string, d = 1.9) { this.view = name; this.stood = null; this.untouched = true; const v = this.target(name), back = this.apart > 0; this.goal = 0; this.glide(v.p, v.t, v.f, v.l, back ? Math.max(1.2, this.apart * FLIGHT) : d, back ? -1 : undefined); }
+  go(name: string, d = 1.9) { this.pacer.anew(); this.view = name; this.stood = null; this.untouched = true; const v = this.target(name), back = this.apart > 0; this.goal = 0; this.glide(v.p, v.t, v.f, v.l, back ? Math.max(1.2, this.apart * FLIGHT) : d, back ? -1 : undefined); }
   /** Bring out key i. The camera is sent along with `focus`. */
   open(i: number) { if (this.one.solo !== i) this.one.setSolo(i); this.goal = 1; this.reshadow(); }
   private glide(p: THREE.Vector3, t: THREE.Vector3, f: number, l: number[], d: number, way?: number) { this.move = { a: this.camera.position.clone(), b: p, ta: this.controls.target.clone(), tb: t, fa: this.camera.fov, fb: f, la: [...this.shape], lb: l, t: 0, d, way }; this.wake(d + 1); }
@@ -213,14 +208,12 @@ export class Stage {
   toggleCover() { this.coverOff = !this.coverOff; this.glide(this.camera.position.clone(), this.controls.target.clone(), this.camera.fov, [this.shape[0], this.shape[1], this.coverOff ? 1 : 0], 1); return this.coverOff; }
   setShape(k: number, v: number) { this.move = null; this.shape[k] = v; this.wake(); }
 
-  untouched = true; private slowFrames = 0; private scale = 1;
-  /** Drop the render resolution a step if the machine keeps missing frames. */
-  private pace(dt: number) { this.slowFrames = dt > 0.026 && dt < 0.099 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - 0.5); if (this.slowFrames > 45 && this.scale > 0.5) { this.scale *= 0.8; this.slowFrames = 0; this.resize(); } }
+  untouched = true; 
   /** Finish any camera move, light change or shift at once. */
   settle() { this.fresh = true; if (this.move) this.move.t = 0.999999; this.apart = this.goal; this.lit = this.lights; }
   resize() {
-    const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1, dpr = this.fixedDpr || Math.min(devicePixelRatio, w * h > 1.6e6 ? 1.5 : 2) * this.scale;
-    this.parked = false; this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(dpr); this.composer.setSize(w, h); this.sheen.size(w * dpr, h * dpr); this.camera.aspect = w / h; this.tall = h * dpr; this.camera.updateProjectionMatrix(); if (this.untouched && !this.move && !this.apart) this.jump(this.view); this.wake();
+    const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1, dpr = this.fixedDpr || Math.min(devicePixelRatio, w * h > 1.6e6 ? 1.5 : 2), k = this.fixedDpr ? 1 : this.pacer.scale = Math.max(this.pacer.scale, this.pacer.least = Math.min(0.8, Math.max(0.55, 1.1 / dpr))), a = Math.round(w * dpr * k), b = Math.round(h * dpr * k);
+    this.parked = false; this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false); this.film.setSize(a, b, k < 1); this.sheen.size(a, b); this.camera.aspect = w / h; this.tall = b; this.camera.updateProjectionMatrix(); if (this.untouched && !this.move && !this.apart) this.jump(this.view); this.wake();
   }
   private tall = 900;
   private ray = (() => { const r = new THREE.Raycaster(); r.layers.enableAll(); return r; })(); private xy = new THREE.Vector2();
@@ -242,18 +235,19 @@ export class Stage {
     if (one) { one.all.visible = s > 0; if (s > 0) { one.layout(0, 0, 1); for (const [k, y] of Object.entries(this.moved)) (one.groups as Record<string, THREE.Object3D>)[k].position.y += y; moved = one.pose(lone, dt) || moved; const w = Math.max(0.02, f.grow); one.all.scale.x = w; one.all.position.set(slot(one.solo) * (1 - w), 0, 0).add(this.nudge); one.cloth.opacity = f.light; } }
     const layout = this.shape.join() + this.nudge.toArray().join(); if (moved) { this.wake(0.3); this.stale = true; } if (layout !== this.posed) { this.posed = layout; this.stale = true; }
     if (this.fall.update(dt, this.lit, this.camera.position)) this.wake(0.1); if (this.mine && this.fall.of && this.held.update(dt, this.fall.of.heldLive, f.notes, this.lit)) this.wake(0.2);
-    if (this.awake <= 0) return false; this.awake -= dt;
+    if (this.awake <= 0) { this.pacer.idle(dt); return false; } this.awake -= dt;
     const d = this.lit, l = f.light, u = this.cyc.uniforms, mix = (a: number, b: number) => a + (b - a) * l; u.uDay.value = d; const n = this.band += (+this.rainbow - this.band) * Math.min(1, dt * 6); if (Math.abs(+this.rainbow - n) < 0.004) this.band = +this.rainbow; u.uBand.value = this.band; for (let i = 0; i < 5; i++) u.uE.value[i] += (this.zones[i] - u.uE.value[i]) * Math.min(1, dt * 9);
     this.relight(l); this.wall.visible = l < 1; this.back.copy(this.paper[2]).lerp(PAPER.copy(GREY[0]).lerp(this.paper[0], this.band), l).lerp(PAPER.copy(GREY[1]).lerp(this.paper[1], this.band), d); this.scene.background = this.back; u.uAway.value = l; u.uPaper.value.copy(this.back); one?.cloth.color.setHex(0x34262a).lerp(PAPER, d);
-    this.key.intensity = mix(2.5 + d * 1.1, 2.9 - d * 0.8); this.rim.intensity = mix(0.8 - d * 0.3, 1.1 - d * 0.5) * (STRING ? 1 : 0.8); this.fill.intensity = mix(0.8, 0.5) * (STRING ? 1 : 0.65); this.scene.environmentIntensity = mix(0.78 + d * 0.3, 0.8 + d * 0.12); if (REED) { this.key.intensity *= 1 - 0.72 * this.near; this.fill.intensity *= 1 - 0.6 * this.near; this.scene.environmentIntensity *= 1 - (0.62 - d * 0.3) * this.near; } /* the field in the slot shows against the dark */ this.bloom.strength = (0.3 - d * 0.2) * (1 - 0.55 * this.close); for (const m of this.gilt) m.envMapIntensity = 1 + d * 0.15; this.renderer.toneMappingExposure = 1.14 - d * 0.1; { const c = this.close, to = (a: number, b: number) => a + (b - a) * c; u.uDim.value = c * (0.72 - 0.5 * d); this.back.multiplyScalar(1 - u.uDim.value); this.key.intensity = to(this.key.intensity, 5.4 - d * 1.5); this.rim.intensity = to(this.rim.intensity, 0.55); this.fill.intensity = to(this.fill.intensity, 0.3 + d * 0.3); this.scene.environmentIntensity = to(this.scene.environmentIntensity, 0.42 + d * 0.4); }
+    this.key.intensity = mix(2.5 + d * 1.1, 2.9 - d * 0.8); this.rim.intensity = mix(0.8 - d * 0.3, 1.1 - d * 0.5) * (STRING ? 1 : 0.8); this.fill.intensity = mix(0.8, 0.5) * (STRING ? 1 : 0.65); this.scene.environmentIntensity = mix(0.78 + d * 0.3, 0.8 + d * 0.12); if (REED) { this.key.intensity *= 1 - 0.72 * this.near; this.fill.intensity *= 1 - 0.6 * this.near; this.scene.environmentIntensity *= 1 - (0.62 - d * 0.3) * this.near; } /* the field in the slot shows against the dark */ this.film.glow = (0.3 - d * 0.2) * (1 - 0.55 * this.close); for (const m of this.gilt) m.envMapIntensity = 1 + d * 0.15; this.renderer.toneMappingExposure = 1.14 - d * 0.1; { const c = this.close, to = (a: number, b: number) => a + (b - a) * c; u.uDim.value = c * (0.72 - 0.5 * d); this.back.multiplyScalar(1 - u.uDim.value); this.key.intensity = to(this.key.intensity, 5.4 - d * 1.5); this.rim.intensity = to(this.rim.intensity, 0.55); this.fill.intensity = to(this.fill.intensity, 0.3 + d * 0.3); this.scene.environmentIntensity = to(this.scene.environmentIntensity, 0.42 + d * 0.4); }
     this.deep.u.uSunk.value = this.dug && !s ? Math.max(0, 1 - 12 * Math.max(this.shape[0], ...(STRING ? [] : this.shape))) : 0;
     if (STRING) { const m = (this.piano as unknown as { around: Around }).around.u; m.uDay.value = d; m.uBand.value = this.band; m.uE.value = u.uE.value; m.uWhole.value = Math.max(0, 1 - this.shape[0] * 12) * (s ? 0 : 1); m.uKeyLit.value = 1.4 + 0.3 * d; m.uScreen.value = 1.4 + 0.4 * d; if ((this.piano as unknown as { seen(eye: THREE.Vector3): boolean }).seen(this.camera.position)) this.stale = true; }
     for (const p of [this.piano, one]) if (p) { p.pixel.value = 2 * Math.tan(this.camera.fov * Math.PI / 360) / this.tall; p.fanMat.uniforms.uGain.value = (1 - d * 0.35) * (p === one ? 1 - 0.8 * this.near : 1); }
-    if (this.stale) { this.renderer.shadowMap.needsUpdate = true; this.stale = false; } this.pace(dt); this.sheen.draw(this.renderer, this.scene, this.camera, this.close); this.composer.render(dt); this.dig(); if (STRING) this.mirror(); return true;
+    if (this.unseen.update(this.camera.position, !s && !this.shape[0] && !this.parting)) { this.stale = true; this.wake(0.1); }
+    if (this.stale) { this.renderer.shadowMap.needsUpdate = true; this.stale = false; } if (this.pacer.next(dt) && !this.fixedDpr) this.resize(); this.film.plain(() => this.sheen.draw(this.renderer, this.scene, this.camera, this.close)); this.unseen.on = true; this.film.render(this.renderer); this.unseen.on = false; this.unseen.all(() => { this.dig(); if (STRING) this.mirror(); }); return true;
   }
   /** Whatever stands in the room besides the piano and the lights: the backdrop, falling notes, the single key, hands. */
   private others() { return this.scene.children.filter(o => o !== this.piano.all && !(o instanceof THREE.Light)); }
-  private dug = false; private get deep() { return (this.piano as unknown as { deep: Hollow }).deep; }
+  private dug = false; /** Things are shown a few at a time. */ private parting = false; private get deep() { return (this.piano as unknown as { deep: Hollow }).deep; }
   /** Takes the heights of the piano from above, once, as soon as it stands there whole. Of the grand only what lies in the case. */
   private dig() {
     if (this.dug || this.apart || this.shape.some(v => v > 0.001)) return; this.dug = true; const low = new Set(['plate', 'board', 'dampers', 'keys', 'case']), off = [...(STRING ? Object.entries(this.piano.groups).filter(([k]) => !low.has(k)).map(([, g]) => g) : []), ...this.others()], was = off.map(o => o.visible);
