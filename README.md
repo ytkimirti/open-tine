@@ -16,7 +16,7 @@ Inspired by [Open Grand](https://github.com/o-zhu/open_grand), which does this f
 
 ## Instruments
 
-The **Instrument** menu holds all three pianos, and versions of them matched to a record: the grand to Bill Evans’s “A Time for Love”, “Here’s That Rainy Day” and “Peace Piece” and to Keith Jarrett’s Köln Concert and “Be My Love”, the reed piano to the electric piano in “For My Ladies”, and the tine piano to the Rhodes in Alfa Mist’s “Keep On”. A matched sound is a small file of numbers in `static/sounds` (tuning, the level and fade of every overtone, hammer, room, tape) that the same physical model plays with. It holds no audio.
+Any song plays on any instrument. Pick the song at the bottom left and the piano at the bottom right: a grand, a Rhodes or a Wurlitzer, as it was measured or tuned to a record. The grand comes tuned to Bill Evans’s solo records and to Keith Jarrett, the reed piano to the electric piano in “For My Ladies”, and the tine piano to the Rhodes in Alfa Mist’s “Keep On” and Chick Corea’s “Crystal Silence”. A matched sound is a small file of numbers in `static/sounds` (tuning, the level and fade of every overtone, hammer, room, tape) that the same physical model plays with. It holds no audio.
 
 ## Views
 
@@ -32,7 +32,7 @@ The metal moves the way the sound engine says it is moving. Every mode of every 
 
 Colours always mean the same thing: the five hardness zones of the hammer tips, from soft rubber in the bass to wrapped wood in the treble.
 
-Keys: `A` to `K` play, `Z` and `X` change octave, `Shift` is the pedal, `Space` plays or pauses. MIDI keyboards work, and you can drop a MIDI file on the page.
+Keys: `A` to `K` play, `Z` and `X` change octave, `Shift` is the pedal, `Space` plays or pauses. MIDI keyboards work, and you can drop a MIDI file on the page. While a song plays and the mouse rests, the controls fade away.
 
 ## Run it
 
