@@ -55,8 +55,8 @@ export class Stage {
     this.piano.layout(1, 0, 0); this.rise = Object.values(this.piano.groups).map(g => [g, g.position.y]);
     this.cyc = this.backdrop();
     const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: new URLSearchParams(location.search).has('still') ? 0 : 4 });
-    this.composer = new EffectComposer(r, target); this.composer.addPass(new RenderPass(this.scene, this.camera)); // Keep pinpoint reflections from flooding the bloom.
-    this.composer.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 u; uniform sampler2D tDiffuse; void main(){ vec3 c=texture2D(tDiffuse,u).rgb; float m=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*(min(m,1.45)/max(m,1e-4)),1.); }' }));
+    this.composer = new EffectComposer(r, target); this.composer.addPass(new RenderPass(this.scene, this.camera)); // Keep pinpoint reflections, and points darker than black, from flooding the bloom.
+    this.composer.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 u; uniform sampler2D tDiffuse; void main(){ vec3 c=max(texture2D(tDiffuse,u).rgb,0.); if(!(c.r+c.g+c.b<1e5)) c=vec3(0.); float m=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*(min(m,1.45)/max(m,1e-4)),1.); }' }));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.3, 0.55, 1.0); this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
     this.controls = new OrbitControls(this.camera, canvas); Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, minDistance: 2.2, maxDistance: 75, maxPolarAngle: 1.68, zoomSpeed: 0.8 });
     this.controls.addEventListener('change', () => this.wake()); this.controls.addEventListener('start', () => { this.move = null; this.untouched = false; });

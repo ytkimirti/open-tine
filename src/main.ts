@@ -16,7 +16,7 @@ stage.piano.pose({ press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow,
 stage.fall.line = hands.spot(0, 50, 421)[2]; VIEWS.hands = { name: 'Hands', p: hands.spot(17, 801, 1306), t: hands.spot(0, 51, 418), tall: hands.spot(17, 991, 944), ...(STRING ? { lift: 1 } : {}) };
 // And the man they belong to, on a bench at this piano, his right foot at its pedal.
 const man = new Pianist(hands, document.documentElement.dataset.v ?? ''); stage.scene.add(man.group); man.want = localStorage.getItem('pianist') !== 'off'; man.place(stage.piano.floor, STRING ? [58, 440] : REED ? [-50, 470] : [90, 450]);
-{ const s = STRING ? 1 : -1; VIEWS.bill = { name: 'Bill Evans', p: STRING ? man.spot(1180, 640, 300) : man.spot(-1330, 470, 250), t: man.spot(0, 170, 640), tall: man.spot(s * 1500, 560, 60), fov: 34, ...(STRING ? { lift: 1 } : {}) }; }
+{ VIEWS.bill = { name: 'Bill Evans', p: STRING ? man.spot(1180, 640, 300) : man.spot(-1330, 470, 250), t: man.spot(0, 170, 640), tall: STRING ? man.spot(1330, 900, 230) : man.spot(-1500, 560, 60), fov: 34, ...(STRING ? { lift: 1 } : {}) }; }
 const showHands = () => { $('hands').hidden = !hands.track; $('man').hidden = !hands.track || !hands.want; press('hands', hands.want); press('man', man.want); stage.wake(1); };
 const toast = (s: string, ms = 3200) => { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = window.setTimeout(() => { $('toast').hidden = true; }, ms); };
 const fill = (r: HTMLInputElement) => r.style.setProperty('--f', `${(+r.value - +r.min) / (+r.max - +r.min) * 100}%`);

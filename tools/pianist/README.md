@@ -2,9 +2,9 @@
 
 Bill Evans at the keys, for `src/scene/pianist.ts`. Built in Blender from MakeHuman's CC0 body, suit, shoes and skin; the hair, glasses, cigarette and pose are made here, by eye, from photographs and films of 1961 to 1966 (none are included).
 
-1. `shape.py` says which of MakeHuman's morph targets make the body his. `pose.py` sits it down: spine, neck, arms to the wrists, right foot to the pedal.
-2. `cloth.py` lets the suit settle on the bent body, so the folds are where a jacket cut like that has them. A minute and a half.
-3. `head.py` combs the hair from its parting, bends the glasses' arms to the ears, lights the cigarette, and paints brows and beard onto the skin.
+1. `shape.py` says which of MakeHuman's morph targets make the body his. `pose.py` sits it down: spine, neck, arms to the wrists, right foot to the pedal. The bends were fitted to two side views of him: the line of the back, crown, brow, nose and chin land within a few centimetres of both.
+2. `cloth.py` dresses him standing, then sits him down and bends him over with the suit on, so the folds are where a jacket cut like that has them. A minute and a half. The body pushes the cloth outwards only (`use_normal`): without that, shoulder blades slip through a tight back.
+3. `head.py` combs four thousand strands from the parting, over a dark cap that stands for the hair beneath, works out how far the air round his head is from it (for the smoke, `src/scene/smoke.ts`), bends the glasses' arms to the ears, lights the cigarette, and paints brows and beard onto the skin.
 4. `make.py` puts it together, works out how much light reaches each point, and writes `static/pianist/`. A minute.
 
 ```sh

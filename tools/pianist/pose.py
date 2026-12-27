@@ -1,4 +1,4 @@
-"""Sits the body at the keys the way he sat: pelvis rolled back, the back one long curve, chin on the chest, face over the hands. Frame of the hands: x to the right, y up, z towards the player, white keys' top at y = 50, their front at z = 554."""
+"""Sits the body at the keys the way he sat, measured off two side views of the sixties (seat to collar 630, collar 150 in front of the hips, the face 14 degrees off level): pelvis rolled back, upright to the shoulder blades, then over, the head hanging from a level neck. Frame of the hands: x to the right, y up, z towards the player, white keys' top at y = 50, their front at z = 554."""
 import numpy as np
 from human import *; from shape import MIX
 TALL=1790; FLOOR=-660
@@ -9,8 +9,8 @@ unit=lambda v: v/np.linalg.norm(v)
 def frame(d,n): d=unit(d); n=unit(n-d*(n@d)); return np.stack([d,n,np.cross(d,n)],1)
 FACE=ry(180) # he looks towards -z
 # How much each bone bends forward, degrees, on top of the one below.
-BEND=dict(root=2,spine05=5,spine04=17,spine03=14,spine02=13,spine01=13,neck01=12,neck02=8,neck03=5,head=-9)
-HIP=np.array([0,-78,985.]); WRIST=dict(L=np.array([-190.,92,626]),R=np.array([150.,92,626])); POLE=dict(L=np.array([-.75,-.55,.35]),R=np.array([.75,-.55,.35]))
+BEND=dict(root=-21,spine05=11.5,spine04=10,spine03=13,spine02=15.5,spine01=22.5,neck01=23,neck02=14,neck03=9,head=-17)
+HIP=np.array([0,-118,978.]); WRIST=dict(L=np.array([-190.,92,626]),R=np.array([150.,92,626])); POLE=dict(L=np.array([-.5,-.75,.4]),R=np.array([.5,-.75,.4]))
 ANKLE=dict(L=np.array([-165.,FLOOR+92,700]),R=np.array([95.,FLOOR+104,560])); KNEE=dict(L=np.array([-.35,1,-.6]),R=np.array([.18,1,-.6])); FOOT=dict(L=(-14,0),R=(6,9))
 def ik(a,b,l1,l2,pole):
     d=b-a; L=min(np.linalg.norm(d),(l1+l2)*.9995); u=unit(d); c=(l1*l1+L*L-l2*l2)/(2*l1*L); p=unit(pole-u*(pole@u)); return a+u*l1*c+p*l1*np.sqrt(max(0,1-c*c))

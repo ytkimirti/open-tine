@@ -27,6 +27,6 @@ S.world=bpy.data.worlds.new('w'); S.world.use_nodes=True; S.world.node_tree.node
 S.render.engine='CYCLES'; S.cycles.samples=10; S.cycles.use_denoising=True; S.render.threads_mode='FIXED'; S.render.threads=12; X,Z=420,420; S.render.resolution_x=X; S.render.resolution_y=Z; S.view_settings.view_transform='Standard'
 c=bpy.data.cameras.new('c'); cam=bpy.data.objects.new('c',c); S.collection.objects.link(cam); S.camera=cam; c.lens=50; c.sensor_width=20; R=[]
 V=mathutils.Vector
-for i,(p,t) in enumerate((((-3.6,.1,.75),(0,-.15,.75)),((-1.5,.35,.1),(0,.3,.62)),((-2.4,.9,2.4),(0,-.05,.65)),((.6,.7,-1.2),(0,.25,.6)))):
+for i,(p,t) in enumerate((((-3.4,.15,.8),(0,-.08,.8)),((-1.6,.55,2.9),(0,.05,.75)),((-1.9,.8,-.9),(0,.0,.75)),((1.7,.5,2.5),(0,.05,.75)))):
     cam.location=V((p[0],-p[2],p[1])); tg=V((t[0],-t[2],t[1])); cam.rotation_euler=(tg-cam.location).to_track_quat('-Z','Y').to_euler(); S.render.filepath=f'/tmp/seat{i}.png'; bpy.ops.render.render(write_still=True); im=bpy.data.images.load(S.render.filepath); R.append(np.array(im.pixels[:]).reshape(Z,X,4))
 o=np.concatenate(R,1); im=bpy.data.images.new('o',o.shape[1],Z); im.pixels=o.ravel(); im.filepath_raw=out; im.file_format='PNG'; im.save()
