@@ -3,12 +3,6 @@ import type { Sound } from './sound.ts'; import type { KeySound } from './keys.t
 export type AnySound = Sound | KeySound; export type Kind = 'tine' | 'reed' | 'string';
 /** `album`: the heading it stands under in the list, when it came with a whole record. */
 export type Pick = { id: string; kind: Kind; name: string; note: string; album?: string };
-/** Where each instrument's page is, and the name of its own sound. */
-export const KINDS: Record<Kind, { page: string; group: string; own: string; note: string }> = {
-  string: { page: 'string/', group: 'Piano', own: 'Concert grand', note: 'The measured concert grand, as it is.' },
-  tine: { page: '', group: 'Rhodes', own: 'Tine piano', note: 'The measured tine piano, as it is.' },
-  reed: { page: 'reed/', group: 'Wurlitzer', own: 'Reed piano', note: 'The measured reed piano, as it is.' },
-};
 export const SOUNDS: Pick[] = [
   { id: 'fml', kind: 'reed', name: 'For My Ladies', note: 'Matched to the Wurlitzer alone in “For My Ladies”, live in Copenhagen.' },
   { id: 'keepon', kind: 'tine', name: 'Keep On', note: 'Matched to the Rhodes alone at the start of Alfa Mist’s “Keep On”.' },

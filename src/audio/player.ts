@@ -1,49 +1,59 @@
 // Page side of the instrument: talks to the worklet and keeps a drawable copy of its state.
-import { EXTRAS, type Extras } from './extras.ts'; import { BAR, FACTORY, KEYS, LOW, MODES, STRING, tines, hears, zoneOf, type Ev, type Voicing } from './engine.ts'; import { flat, type Rig } from './fx.ts'; import type { Msg } from './worklet.ts'; import { Host, hosted, type Settings } from './host.ts'; import type { Made } from '../match/room.ts'; import type { AnySound } from '../match/sounds.ts'; import { Motion, STATE } from '../scene/motion.ts';
-const HEAD = 6;
+import { EXTRAS, type Extras } from './extras.ts'; import { BAR, FACTORY, KEYS, LOW, MODES, REED, STRING, tines, hears, zoneOf, type Ev, type Voicing } from './engine.ts'; import { flat, type Rig } from './fx.ts'; import type { Msg } from './worklet.ts'; import { Host, type Settings } from './host.ts'; import { hosted } from './hosted.ts'; import type { Made } from '../match/room.ts'; import type { AnySound } from '../match/sounds.ts'; import { Motion, STATE } from '../scene/motion.ts';
+const HEAD = 6, HOME = STRING ? 'string/' : REED ? 'reed/' : ''; // where this piano's own sound engine is
 export class Player {
-  ctx: AudioContext | null = null; node: { port: { postMessage: (m: Msg) => void } } | null = null; private host: Host | null = null; onsettings: ((s: Settings) => void) | null = null; private ages = new Float32Array(KEYS).fill(1e3); private queue: Msg[] = []; private starting: Promise<void> | null = null;
+  /** `ctx` can be made beforehand: a browser only lets it sound if that happened in a click. */
+  constructor(public ctx: AudioContext | null = null) {}
+  node: { port: { postMessage: (m: Msg) => void } } | null = null; private host: Host | null = null; onsettings: ((s: Settings) => void) | null = null; private ages = new Float32Array(KEYS).fill(1e3); private queue: Msg[] = []; private starting: Promise<void> | null = null;
   rig: Rig = { ...flat }; voicing: Voicing = { ...FACTORY }; tap = 3; noise = 0.35; knock = 1; rate = 1; sound: AnySound | null = null; wet = 1; hiss = 1; vibrato = 0; extras: Extras = { ...EXTRAS }; private maker: Worker | null = null; private asked = 0; playing = false; events: Ev[] = []; length = 0;
   /** Modal state from the engine: every mode's position, then velocity, in metres. */
   modes = new Float32Array(STATE); motion = new Motion(); focus = 32; level = 0; pan = [1, 1];
   press = new Float32Array(KEYS); hammer = new Float32Array(KEYS); damp = new Float32Array(KEYS); amp = new Float32Array(KEYS); amp2 = new Float32Array(KEYS); glow = new Float32Array(KEYS); zones = new Float32Array(5); pedal = 0; time = 0;
-  private pv = new Float32Array(KEYS); private hv = new Float32Array(KEYS); private dv = new Float32Array(KEYS); private want = new Uint8Array(KEYS); private live = new Uint8Array(KEYS); private pedalLive = 0; private pedalScore = 0; private pos = 0; private stamp = 0; private serial = 0; private seen = 0; private pre = 0; private hit = 0; private quiet = 0;
-  freeze = false; onend: (() => void) | null = null; onstrike: ((i: number) => void) | null = null; /** While hands play the piece, keys go down and up exactly under their fingers. */ hands: { on: boolean; keys: (t: number, press: Float32Array, held: Uint8Array) => void } | null = null; private under = new Float32Array(KEYS); private led = false;
+  private pv = new Float32Array(KEYS); private hv = new Float32Array(KEYS); private dv = new Float32Array(KEYS); private want = new Uint8Array(KEYS); /** Above zero for a note its hammer has hit, until that has faded. With the pedal down all the others ring along, which is heard but not shown. */ private struck = new Float32Array(KEYS); private live = new Uint8Array(KEYS); private pedalLive = 0; private pedalScore = 0; private pos = 0; private stamp = 0; private serial = 0; private seen = 0; private pre = 0; private hit = 0; private quiet = 0;
+  freeze = false; onend: (() => void) | null = null; onstrike: ((i: number) => void) | null = null; /** The music program has changed to the other piano. */ onother: (() => void) | null = null; /** While hands play the piece, keys go down and up exactly under their fingers. */ hands: { on: boolean; keys: (t: number, press: Float32Array, held: Uint8Array) => void } | null = null; private under = new Float32Array(KEYS); private led = false;
 
   async start() {
-    if (hosted) { this.attach(); return; }
+    if (hosted) { if (!this.host) this.attach(); return; }
     if (!('AudioWorkletNode' in globalThis)) return;
     if (this.starting) { await this.starting; if (this.ctx!.state === 'suspended') await this.ctx!.resume(); return; }
     return this.starting = (async () => {
-      const nav = navigator as { audioSession?: { type: string } }; if (nav.audioSession) nav.audioSession.type = 'playback'; /* an iPhone set to silent would mute it */ const c = this.ctx = new AudioContext({ latencyHint: 'interactive' }); void c.resume();
-      await c.audioWorklet.addModule('worklet.js' + (document.documentElement.dataset.v ?? ''));
+      const nav = navigator as { audioSession?: { type: string } }; if (nav.audioSession) nav.audioSession.type = 'playback'; /* an iPhone set to silent would mute it */ const c = this.ctx ??= new AudioContext({ latencyHint: 'interactive' }); void c.resume();
+      await c.audioWorklet.addModule(HOME + 'worklet.js' + (document.documentElement.dataset.v ?? ''));
       const n = new AudioWorkletNode(c, 'open-tine', { numberOfInputs: 0, outputChannelCount: [2] }); n.connect(c.destination); this.node = n;
       n.port.onmessage = ({ data }: MessageEvent<Float32Array>) => this.take(data);
       const init: Msg[] = [{ k: 'rig', r: this.rig }, { k: 'voicing', v: this.voicing }, { k: 'tap', v: this.tap }, { k: 'noise', v: this.noise }, { k: 'knock', v: this.knock }, { k: 'rate', v: this.rate }, { k: 'space', wet: this.wet, noise: this.hiss, vibrato: this.vibrato }, { k: 'extras', x: this.extras }]; for (const m of init) n.port.postMessage(m); this.flush(); if (this.sound) await this.setSound(this.sound);
     })();
   }
-  private take(f: Float32Array) { if (f[5] >= this.serial) { this.pos = f[0]; this.stamp = performance.now(); this.seen = f[5]; } this.pan = [f[1], f[2]]; this.level = f[3]; this.focus = f[4]; this.modes.set(f.subarray(HEAD)); this.motion.read(this.modes); this.quiet = 0; }
+  private take(f: Float32Array) { if (f[5] >= this.serial) { this.pos = f[0]; this.stamp = performance.now(); this.seen = f[5]; } this.pan = [f[1], f[2]]; this.level = f[3]; this.focus = f[4]; this.modes.set(f.subarray(HEAD)); this.motion.read(this.modes); for (let i = 0; i < KEYS; i++) if (!this.struck[i]) this.motion.mute(i); this.quiet = 0; }
   /** Inside the plugin: the host plays too, so keys follow what the plugin says is held. */
   attach() {
-    if (this.host) return; const o = KEYS * MODES * 2;
-    this.host = this.node = new Host(f => { this.take(f); for (let i = 0; i < KEYS; i++) { const age = this.modes[o + i]; if (age < this.ages[i] - 1e-4 && age < 0.2 && !this.playing) this.blow(i); this.ages[i] = age; if (!this.playing) this.live[i] = this.host!.held[i]; } if (!this.playing) this.pedalLive = this.host!.pedal; }, s => { Object.assign(this.rig, s.rig); Object.assign(this.voicing, s.voicing); this.noise = s.noise; this.knock = s.knock; this.onsettings?.(s); });
+    if (this.host) { this.host.hello(); return; } const o = KEYS * MODES * 2;
+    this.host = this.node = new Host(f => { this.take(f); for (let i = 0; i < KEYS; i++) { const age = this.modes[o + i]; if (age < this.ages[i] - 1e-4 && age < 0.2 && !this.playing) this.blow(i); this.ages[i] = age; if (!this.playing) this.live[i] = this.host!.held[i]; } if (!this.playing) this.pedalLive = this.host!.pedal; }, s => { Object.assign(this.rig, s.rig); Object.assign(this.voicing, s.voicing); this.noise = s.noise; this.knock = s.knock; this.onsettings?.(s); }, () => this.onother?.());
     this.flush();
   }
   /** Hand over what was asked for before there was sound. Of several pieces only the last is still waiting, and both sides must count the same. */
   private flush() { this.serial = this.queue.filter(m => m.k === 'load' || m.k === 'seek').length; for (const m of this.queue) this.node!.port.postMessage(m); this.queue = []; }
   private send(m: Msg) { if (this.node) this.node.port.postMessage(m); else if (m.k === 'load' || m.k === 'seek' || m.k === 'play') { if (m.k === 'load') this.queue = []; this.queue.push(m); } }
   down(key: number, v: number) { const i = key - LOW; if (i < 0 || i >= KEYS) return; void this.start(); this.send({ k: 'down', key, v }); this.live[i] = 1; this.blow(i); this.press[i] = Math.max(this.press[i], 0.6); }
-  private blow(i: number) { this.hammer[i] = 1; this.hv[i] = -9; this.onstrike?.(i); }
+  /** Show note i as ringing. */
+  light(i: number) { this.struck[i] = 0.5; }
+  private blow(i: number) { this.struck[i] = 0.5; this.hammer[i] = 1; this.hv[i] = -9; this.onstrike?.(i); }
   up(key: number) { const i = key - LOW; if (i < 0 || i >= KEYS || !this.live[i]) return; this.send({ k: 'up', key }); this.live[i] = 0; }
   sustain(v: number) { this.pedalLive = v; this.send({ k: 'pedal', v }); }
   setRig(r: Partial<Rig>) { Object.assign(this.rig, r); this.send({ k: 'rig', r }); }
   setVoicing(v: Partial<Voicing>) { Object.assign(this.voicing, v); this.send({ k: 'voicing', v }); }
+  private rooms = new Map<AnySound, { sr: number; made: Promise<Made> }>(); private rung = 0;
   /** Become a recorded instrument, or the measured one again with null. Its room is worked out on another thread first. */
   async setSound(s: AnySound | null) {
     this.sound = s; const ask = ++this.asked; this.voicing.hardness = s && 'hard' in s ? s.hard : FACTORY.hardness; if (!this.node || !this.ctx) return; if (!s) { this.send({ k: 'sound', s: null }); this.again(); return; }
-    this.maker ??= new Worker('room-worker.js' + (document.documentElement.dataset.v ?? ''), { type: 'module' }); const w = this.maker, sr = this.ctx.sampleRate;
-    const made = await new Promise<Made>((done, fail) => { const hear = ({ data }: MessageEvent<{ ask: number; made: Made }>) => { if (data.ask !== ask) return; w.removeEventListener('message', hear); done(data.made); }; w.addEventListener('message', hear); w.addEventListener('error', () => fail(new Error('The room could not be worked out.')), { once: true }); w.postMessage({ ask, s, sr }); });
+    const made = await this.room(s, this.ctx.sampleRate);
     if (ask === this.asked) { this.send({ k: 'sound', s, made }); this.again(); }
+  }
+  /** The room of a recorded instrument. The last few are kept, so it can be asked for ahead of time. */
+  room(s: AnySound, sr: number) {
+    const had = this.rooms.get(s); if (had?.sr === sr) return had.made; this.maker ??= new Worker(HOME + 'room-worker.js' + (document.documentElement.dataset.v ?? ''), { type: 'module' }); const w = this.maker, ask = ++this.rung;
+    const made = new Promise<Made>((done, fail) => { const hear = ({ data }: MessageEvent<{ ask: number; made: Made }>) => { if (data.ask !== ask) return; w.removeEventListener('message', hear); done(data.made); }; w.addEventListener('message', hear); w.addEventListener('error', () => fail(new Error('The room could not be worked out.')), { once: true }); w.postMessage({ ask, s, sr }); });
+    this.rooms.set(s, { sr, made }); made.catch(() => this.rooms.delete(s)); if (this.rooms.size > 6) this.rooms.delete(this.rooms.keys().next().value!); return made;
   }
   /** The engine forgets what was held and its rig when it changes: say it again. */
   private again() { this.send({ k: 'voicing', v: this.voicing }); this.live.fill(0); if (this.playing) this.send({ k: 'seek', t: this.position }); }
@@ -87,7 +97,7 @@ export class Player {
       if (!on && this.press[i] < 1e-3 && this.hammer[i] < 2e-3 && Math.abs(this.hv[i]) < 0.05) this.press[i] = this.hammer[i] = this.pv[i] = this.hv[i] = 0; if (this.pedal < 1e-3 && !this.hammer[i] && this.damp[i] < 2e-3 && Math.abs(this.dv[i]) < 0.1) this.damp[i] = this.dv[i] = 0;
       if (led && !this.live[i]) { this.press[i] = this.under[i]; this.pv[i] = 0; }
       const o = i * MODES, a = Math.hypot(this.modes[o], this.modes[M + o]), b = Math.hypot(this.modes[o + 1], this.modes[M + o + 1]); this.amp[i] = a; this.amp2[i] = b;
-      const g = Math.min(1, 1.2 * Math.pow(a / ((STRING ? 0.0011 : 0.0055) * Math.exp((STRING ? -4.6 : -3.3) * i / (KEYS - 1))), 0.55)), s = g > this.glow[i] ? 1 : k(0.05); this.glow[i] += (g - this.glow[i]) * s; if (this.glow[i] < 2e-3) this.glow[i] = 0;
+      const g = !this.struck[i] ? 0 : Math.min(1, 1.2 * Math.pow(a / ((STRING ? 0.0011 : 0.0055) * Math.exp((STRING ? -4.6 : -3.3) * i / (KEYS - 1))), 0.55)), s = g > this.glow[i] ? 1 : k(0.05); this.glow[i] += (g - this.glow[i]) * s; if (this.glow[i] < 2e-3) this.glow[i] = 0; if (this.struck[i] && g < 0.06) this.struck[i] = Math.max(0, this.struck[i] - dt);
       const z = zoneOf(i + LOW); this.zones[z] = Math.min(1, this.zones[z] + this.glow[i] * 0.42);
     }
   }
