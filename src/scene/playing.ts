@@ -13,7 +13,8 @@ export function whose(notes: readonly Note[], touches: readonly Touch[] | null, 
 export type Sung = { level: Float32Array; hue: THREE.Color[] };
 
 const BONES = 21, PARTS = ['thumb', 'index', 'middle', 'ring', 'little'], /** The tip of a finger is tinted most, its root hardly. */ SHARE = [0.3, 0.9, 1], /** How much of the skin's own colour gives way: a hint, so that the notes and keys stay the brightest. */ TINT = 0.48;
-export const fingers = () => ({ /** 1 where fingers look like fingers: up close the notes light them, and paint would hide the skin. */ uPlain: { value: 0 }, uPlay: { value: Array.from({ length: BONES * 2 }, () => new THREE.Vector4()) } });
+/** `uAid` is how much of this is shown, 0 to 1. */
+export const fingers = () => ({ uAid: { value: 0 }, uPlay: { value: Array.from({ length: BONES * 2 }, () => new THREE.Vector4()) } });
 /** Colours the fingers that hold a key down, each of their bones. `depth` is how far down a touch is at that moment. */
 export function point(u: ReturnType<typeof fingers>, bones: readonly { name: string }[], touches: readonly Touch[], t: number, depth: (n: Touch, t: number) => number, black: (i: number) => boolean) {
   const all = u.uPlay.value; for (const v of all) v.set(0, 0, 0, 0);
@@ -22,9 +23,9 @@ export function point(u: ReturnType<typeof fingers>, bones: readonly { name: str
 /** Lets the skin be coloured finger by finger. The right hand is the left one mirrored, which is how the two are told apart. */
 export function dyed(m: THREE.MeshPhysicalMaterial, u: ReturnType<typeof fingers>) {
   const before = m.onBeforeCompile, id = m.customProgramCacheKey(); m.customProgramCacheKey = () => `played-${id}`;
-  m.onBeforeCompile = (s, r) => { before.call(m, s, r); s.uniforms.uPlay = u.uPlay; s.uniforms.uPlain = u.uPlain;
+  m.onBeforeCompile = (s, r) => { before.call(m, s, r); Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform vec4 uPlay[${BONES * 2}]; varying vec4 vPlay;`).replace('#include <begin_vertex>', `#include <begin_vertex>\n{ int o=determinant(mat3(modelMatrix))<0.?${BONES}:0; vPlay=vec4(0.); for(int k=0;k<4;k++) vPlay+=skinWeight[k]*uPlay[o+int(skinIndex[k])]; }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vPlay; uniform float uPlain;')
-      .replace('#include <color_fragment>', `#include <color_fragment>\n{ vec3 playedIn=vPlay.rgb/max(vPlay.a,1e-3); float grey=dot(diffuseColor.rgb,vec3(.3,.55,.15)); diffuseColor.rgb=mix(diffuseColor.rgb,playedIn*(.3+2.1*grey),clamp(vPlay.a,0.,1.)*${TINT}*(1.-uPlain)); }`); };
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vPlay; uniform float uAid;')
+      .replace('#include <color_fragment>', `#include <color_fragment>\n{ vec3 playedIn=vPlay.rgb/max(vPlay.a,1e-3); float grey=dot(diffuseColor.rgb,vec3(.3,.55,.15)); diffuseColor.rgb=mix(diffuseColor.rgb,playedIn*(.3+2.1*grey),clamp(vPlay.a,0.,1.)*uAid*${TINT}); }`); };
   m.needsUpdate = true;
 }

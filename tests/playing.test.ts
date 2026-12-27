@@ -15,7 +15,7 @@ describe('who plays what', () => {
   });
   test('only the keys of the song are coloured, and only while they are down', () => {
     const keys = Array.from({ length: 30 }, (_, i) => new THREE.Mesh(tine.keyTop(i))), fall = new Fall(keys, tine.isBlack), p = { playing: true, events: [on(1, LOW + 4), off(2, LOW + 4), on(1, LOW + 9), off(2, LOW + 9)], position: 1.5 }, press = new Float32Array(30); fall.of = p as never; press[4] = press[9] = press[12] = 1;
-    const a = fall.keys(press)!; expect([4, 9, 12].map(i => a.level[i])).toEqual([1, 1, 0]); expect(a.hue[4]).toBe(hueOf(0, tine.isBlack(4))); press[4] = 0; expect(fall.keys(press)!.level[4]).toBe(0); p.position = 5; expect(Math.max(...fall.keys(press)!.level)).toBe(0); p.events = []; expect(fall.keys(press)).toBeUndefined();
+    fall.help = true; fall.update(9, 0, new THREE.Vector3(0, 9, 9)); const a = fall.keys(press)!; expect([4, 9, 12].map(i => a.level[i])).toEqual([1, 1, 0]); expect(a.hue[4]).toBe(hueOf(0, tine.isBlack(4))); press[4] = 0; expect(fall.keys(press)!.level[4]).toBe(0); fall.help = false; fall.update(9, 0, new THREE.Vector3(0, 9, 9)); press[4] = 1; expect(Math.max(...fall.keys(press)!.level)).toBe(0); /* without the guides the notes alone light the keys */ p.position = 5; expect(Math.max(...fall.keys(press)!.level)).toBe(0); p.events = []; expect(fall.keys(press)).toBeUndefined();
   });
   test('light for white keys and deep for black ones, on either hand', () => { const y = (c: THREE.Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; for (const h of [0, 1]) expect((y(hueOf(h, false)) + 0.05) / (y(hueOf(h, true)) + 0.05)).toBeGreaterThan(2); });
 });

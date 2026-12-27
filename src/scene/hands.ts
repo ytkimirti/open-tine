@@ -77,11 +77,11 @@ export class Hands {
   player: { here: number; seat(t: number, sk: Skeleton[], tr: Track): void } | null = null; private alone = { value: 1 };
   /** What the skin has to know of the lamp and of how close the camera is. */ readonly light: SkinLight = { uLampDeep: { value: 42 }, uMm: { value: 0.0058 }, uSkinNear: { value: 0 } }; /** Height of the picture in pixels, for hair. */ private tall = { value: 1080 }; private fuzz: THREE.SkinnedMesh[] = [];
   /** Tells the hands how the picture is being taken. */
-  watch(near: number, span: number, tall: number, plain = 0) { if (this.play.uPlain.value !== plain) { this.play.uPlain.value = plain; this.stir(); } this.light.uSkinNear.value = near; this.light.uLampDeep.value = span; this.tall.value = tall; for (const f of this.fuzz) f.visible = near > 0.02; }
+  watch(near: number, span: number, tall: number) { this.light.uSkinNear.value = near; this.light.uLampDeep.value = span; this.tall.value = tall; for (const f of this.fuzz) f.visible = near > 0.02; }
   /** Where the middle of a hand is, in the room: the knuckle of its middle finger. */
   palm(s: 0 | 1, out: THREE.Vector3) { const k = this.sk[s]; if (!k) return out.set(0, -1e3, 0); out.copy(k.P[k.body.bones.findIndex(b => b.name === 'middle0')]); if (s) out.x = -out.x; return out.applyMatrix4(this.group.matrixWorld); }
   constructor(private stamp = '') { this.group.visible = false; }
-  /** Which of the 88 keys are black. */ black: (i: number) => boolean = () => false; private play = fingers();
+  /** Which of the 88 keys are black. */ black: (i: number) => boolean = () => false; readonly play = fingers();
   /** Draw again even if the moment is the same. */
   stir() { this.last = -1; }
 

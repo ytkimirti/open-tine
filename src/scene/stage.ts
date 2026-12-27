@@ -45,7 +45,7 @@ export class Stage {
   shape = [0, 0, 0]; view = 'hero'; zones = new Float32Array(5); lights = 0; private lit = 0; coverOff = false; awake = 0; lost = false;
   fixedDpr = 0; private gilt: THREE.MeshStandardMaterial[] = []; private back = new THREE.Color(); private stale = true; private posed = ''; /** The light the picture of the plate was last taken in. */ private seen = -1;
 
-  /** How close the camera is to keys that are being played, 0 to 1. Light, lens and keys all go by it. */ close = 0; private lamp = -1; /** In a view of the hands, the closer the less the keys and fingers are painted: there the notes light them. */ private plain = 0;
+  /** How close the camera is to keys that are being played, 0 to 1. Light, lens and keys all go by it. */ close = 0; private lamp = -1;
   /** The hands that play, their way along the keyboard, and the moment in the piece. */ private hands: Hands | null = null; private of: Track | null = null; private way: Path | null = null; private cuts: ReturnType<typeof reel> = []; private cut = -1; private now = 0; private stood: { p: THREE.Vector3; t: THREE.Vector3 } | null = null; /** Called when the camera has jumped somewhere else, before the picture is taken. */ oncut = () => {}; private filming = false; /** The camera is somewhere else at once: nothing glides there. */ private fresh = true;
   /** Lets the keys be seen from close by, with these hands on them. */
   meet(h: Hands) {
@@ -78,7 +78,7 @@ export class Stage {
     // Sharp are the hands, the nearer one a little more, or whatever stands in the middle where there are none.
     const c = this.camera, ahead = new THREE.Vector3(0, 0, -1).transformDirection(c.matrixWorld), v = new THREE.Vector3(), s = this.shot ? SHOTS[this.shot] : undefined, d = h.shown > 0.3 ? ([0, 1] as const).filter(k => s?.hand === undefined || s.hand === k).map(k => { h.palm(k, v); v.y -= 18 * u; v.z -= 34 * u; return v.sub(c.position).dot(ahead); }).filter(x => x > 60 * u).sort((a, b) => a - b) : [], mid = v.copy(this.controls.target).sub(c.position).dot(ahead), want = d.length ? d[0] + ((d[1] ?? d[0]) - d[0]) * 0.2 : mid, f = this.film;
     f.focus += (Math.min(want, mid + 260 * u) - f.focus) * (now ? 1 : Math.min(1, dt * 5)); const open = s?.open ?? 13; f.open += (open - f.open) * (now ? 1 : Math.min(1, dt * 4)); f.near = this.close; f.day = this.lit;
-    this.deep.u.uSun.value = 1 - this.close; h.watch(this.close, this.key.shadow.camera.far - this.key.shadow.camera.near, this.tall, this.plain); this.fall.plain = this.plain;
+    this.deep.u.uSun.value = 1 - this.close; h.watch(this.close, this.key.shadow.camera.far - this.key.shadow.camera.near, this.tall);
   }
 
   constructor(readonly canvas: HTMLCanvasElement, readonly piano: Piano) {
@@ -233,7 +233,7 @@ export class Stage {
     if (this.lost) return false; this.track(dt, at);
     if (this.move) { const m = this.move; m.t = Math.min(1, m.t + dt / m.d); const k = along(m, this.camera.position, this.controls.target); this.camera.fov = m.fa + (m.fb - m.fa) * k; this.camera.updateProjectionMatrix(); this.shape = m.la.map((a, i) => a + (m.lb[i] - a) * k); if (m.t === 1) this.move = null; this.wake(); }
     if (this.apart !== this.goal) { const d = dt / FLIGHT; this.apart = this.goal ? Math.min(1, this.apart + d) : Math.max(0, this.apart - d); this.stale = true; this.wake(); } const s = this.apart, f = flight(s), one = this.lone; this.fall.gain = f.notes * still(this.shape[0]) * still(this.shape[1]);
-    this.controls.minDistance = s ? 0.2 : 2.2 - 1.3 * this.close; this.controls.update(); this.camera.updateMatrixWorld(); this.approach(dt); { const to = this.shot ? this.close : 0, d = to - this.plain; this.plain = Math.abs(d) < 0.004 ? to : this.plain + d * Math.min(1, dt * 6); if (this.plain && pose.sung) for (let i = 0; i < pose.sung.level.length; i++) pose.sung.level[i] *= 1 - this.plain; } this.lit += (this.lights - this.lit) * Math.min(1, dt * 4); if (Math.abs(this.lights - this.lit) > 0.002) this.wake();
+    this.controls.minDistance = s ? 0.2 : 2.2 - 1.3 * this.close; this.controls.update(); this.camera.updateMatrixWorld(); this.approach(dt); this.lit += (this.lights - this.lit) * Math.min(1, dt * 4); if (Math.abs(this.lights - this.lit) > 0.002) this.wake();
     let moved = false; if (this.piano.all.visible = f.away < 1) {
       const [e, flip, off] = this.shape, stay = f.grow === 1 && one ? one.solo : -1; if (this.left >= 0 && this.left !== stay) this.piano.setSolo(-1); this.left = stay;
       this.piano.layout(e + (1 - e) * f.open, flip, off); this.rise.forEach(([g, y], n) => fling(g, y, n, f.away)); moved = this.piano.pose(pose, dt); if (stay >= 0) omit(this.piano.all, stay, KEYS);
