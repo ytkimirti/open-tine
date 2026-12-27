@@ -114,10 +114,12 @@ The hammers' speed and weight, the grommets' stiffness, the rails' mass and the 
 | `bun tools/music.ts` | `src/music/pieces.json`, the setlist |
 | `bun tools/render.ts out` | Every piece as a WAV |
 | `tools/hands` | `static/hands/*.hands`, how two hands play each piece on each of the three pianos, and the same for the takes; see its README |
+| `tools/pianist` | `static/pianist/`, the man on the bench; see its README |
 | `bun tools/collide.ts` | A list of moving parts that pass through each other, if any do |
 
 ## Credits
 
+- The pianist's body, suit and shoes: [MakeHuman](https://static.makehumancommunity.org) (CC0), shaped after photographs and films of Bill Evans.
 - Mechanism drawings, tine lengths and hammer tip zones: Rhodes service manual (1979), via [fenderrhodes.com](https://www.fenderrhodes.com).
 - Tone bar resonances and high-speed camera observations: M. Münster and F. Pfeifle, *Non-Linear Behaviour in Sound Production of the Rhodes Piano*, ISMA 2014.
 - Reed piano mechanism and circuit: Wurlitzer Series 200 service manual. Reed and pickup measurements gathered by [OpenWurli](https://github.com/hal0zer0/openwurli).
