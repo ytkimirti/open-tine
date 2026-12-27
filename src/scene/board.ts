@@ -45,3 +45,8 @@ export class Names {
   write(note: number, x: number, y: number, z: number, size: number, on: boolean) { if (this.n >= this.most) return; this.at.setXYZW(this.n, x, y, z, size); this.look.setXY(this.n++, note, on ? 1 : 0); }
   show(gain: number, day: number) { this.mesh.visible = gain > 0.004 && this.n > 0; if (!this.mesh.visible) return; if (typeof document !== 'undefined') this.u.tName.value ??= sheet(); this.u.uGain.value = gain; this.u.uDay.value = day; this.g.instanceCount = this.n; this.at.needsUpdate = this.look.needsUpdate = true; }
 }
+/** Between and under the keys there is wood, felt and steel. While a song is being learned that is only in the way: everything but the tops of the keys goes one plain dark, so that a gap is a line. */
+export function plain(keys: THREE.Object3D, tops: ReadonlySet<THREE.Material>, much: { value: number }) {
+  const done = new Set<THREE.Material>(tops); keys.traverse(o => { for (const m of [(o as THREE.Mesh).material ?? []].flat()) { if (done.has(m) || !(m as THREE.MeshStandardMaterial).isMeshStandardMaterial) continue; done.add(m); const before = m.onBeforeCompile, id = m.customProgramCacheKey(); m.customProgramCacheKey = () => `plain-${id}`;
+    m.onBeforeCompile = (s, r) => { before.call(m, s, r); s.uniforms.uPlain = much; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uPlain;').replace('#include <opaque_fragment>', 'outgoingLight=mix(outgoingLight,vec3(.006),uPlain);\n#include <opaque_fragment>'); }; m.needsUpdate = true; } }); return done.size - tops.size;
+}
