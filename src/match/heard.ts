@@ -41,15 +41,17 @@ export class Heard {
   }
   /** The roughness of loud low notes must not spill into the treble, where the strings and the room have their own. */
   private under(x: number, o: number) { const m = this.kept; for (const [b, a1, a2] of this.soft) { const y = x * b + m[o]; m[o] = 2 * x * b - a1 * y + m[o + 1]; m[o + 1] = x * b - a2 * y; x = Math.abs(y) < 1e-20 ? 0 : y; o += 2; } return x; }
+  /** How far a note's damper has quietened it by then, as a natural logarithm. A very short note may begin after its damper has fallen. */
+  private fallen(v: Voice, at: number) { const [D0, D1, DT] = this.head.damp, t = (at - v.end) / this.sr; return t > 0 && v.key + 21 < 89 ? (1 + 1.6 * v.key / 68) * (D1 * t + D0 * DT * (1 - Math.exp(-t / DT))) : 0; }
   /** Blows that land within the next n samples. */
   private begin(t: number, by: number, n: number) {
-    const { a, sr, head: { ways: K, row: W } } = this, P = a.parts, pair = K * 2;
+    const { a, sr, head: { ways: K, row: W, damp: [, , , DL] } } = this, P = a.parts, pair = K * 2;
     for (; this.next < a.at.length && a.at[this.next] < t + by * n; this.next++) {
       const b = this.next, from = this.clock + (a.at[b] - t) / by, v: Voice = { key: a.key[b], from, end: from + (a.end[b] - a.at[b]) / by, again: from + (a.again[b] - a.at[b]) / by, stop: 0, hit: false }; v.stop = Math.min(from + 8 * sr, v.end + 0.5 * sr, v.again + 0.4 * sr); this.voices.push(v);
       for (let q = this.first[b]; q < this.first[b + 1]; q++) {
         const p = a.index[q] * W, f = P[p + 2], o = P[p + 3], r = P[p + 4], start = Math.ceil(from + o * sr), z = new Float64Array(K * 2), turn = new Float64Array(K * 2), w = new Float64Array(K * 4); let m = 0;
         for (let k = 0; k < K; k++) {
-          const s = a.size[q * pair + k * 2]; if (!s) continue; const size = 10 ** ((s / 2 - 100) / 20), ph = a.size[q * pair + k * 2 + 1] * Math.PI / 128, w0 = TAU * (f + P[p + 5 + k]) / sr, d = P[p + 5 + K + k] / sr, u = start - from, e = Math.exp(-d), g = size * Math.exp(-d * u), y = ph + w0 * u;
+          const s = a.size[q * pair + k * 2]; if (!s) continue; const size = 10 ** ((s / 2 - 100) / 20), ph = a.size[q * pair + k * 2 + 1] * Math.PI / 128, w0 = TAU * (f + P[p + 5 + k]) / sr, d = P[p + 5 + K + k] / sr, u = start - from, e = Math.exp(-d), g = size * Math.exp(-d * u - this.fallen(v, start) * (1 + DL * P[p + 1])), y = ph + w0 * u;
           z[m * 2] = g * Math.cos(y); z[m * 2 + 1] = g * Math.sin(y); turn[m * 2] = e * Math.cos(w0); turn[m * 2 + 1] = e * Math.sin(w0); for (let x = 0; x < 4; x++) w[m * 4 + x] = P[p + 5 + 2 * K + k * 4 + x]; m++;
         }
         if (m) this.coming.push({ v, at: start, len: Math.max(1, Math.round(r * sr)), z, turn, w, ways: m, j: P[p + 1], x: 0 });
@@ -61,9 +63,9 @@ export class Heard {
     const { ram, clock } = this; let kept = 0;
     for (const c of this.coming) {
       const a = Math.max(0, c.at - clock); if (a >= n) { this.coming[kept++] = c; continue; }
-      const { z, turn, w, ways } = c, q = Math.PI / c.len;
+      const { z, turn, w, ways } = c, q = Math.PI / c.len, hush = Math.exp((this.fallen(c.v, clock + a) - this.fallen(c.v, clock + n)) * (1 + this.head.damp[3] * c.j) / (n - a));
       for (let y = 0; y < ways; y++) {
-        let p = z[y * 2], s = z[y * 2 + 1]; const tc = turn[y * 2], ts = turn[y * 2 + 1], a0 = w[y * 4], a1 = w[y * 4 + 1], b0 = w[y * 4 + 2], b1 = w[y * 4 + 3];
+        let p = z[y * 2], s = z[y * 2 + 1]; const tc = turn[y * 2] * hush, ts = turn[y * 2 + 1] * hush, a0 = w[y * 4], a1 = w[y * 4 + 1], b0 = w[y * 4 + 2], b1 = w[y * 4 + 3];
         for (let x = a, i = c.x; x < n; x++, i++) { const g = i < c.len ? 0.5 - 0.5 * Math.cos(q * i) : 1; ram[x] += g * (p * a0 - s * a1); ram[128 + x] += g * (p * b0 - s * b1); const t = p * tc - s * ts; s = s * tc + p * ts; p = t; }
         z[y * 2] = p; z[y * 2 + 1] = s;
       }
