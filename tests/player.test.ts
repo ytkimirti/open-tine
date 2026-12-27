@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { STATE } from '../src/scene/motion.ts'; import { KEYS } from '../src/audio/engine.ts'; import { expect, test } from 'bun:test';
 // The page's player talking to the real worklet, with only the browser's audio classes stood in for.
 const G = globalThis as Record<string, unknown>; let Piano: new () => { port: Port; process(i: unknown, o: Float32Array[][]): boolean }, now = 0; const nodes: { run(seconds: number): void }[] = [];
 class Port { onmessage: ((e: { data: unknown }) => void) | null = null; other: Port | null = null; postMessage(data: unknown) { this.other!.onmessage?.({ data }); } }
@@ -21,4 +21,10 @@ test('falling notes touch down when the engine strikes, at any tempo and after a
       expect(down.size).toBe(4); for (const [i, t] of down) { expect(Math.abs(t - struck.get(i)!)).toBeLessThan(26); expect(Math.abs(t - pressed.get(i)!)).toBeLessThan(40); }
     }
   } finally { performance.now = real; }
+});
+
+test('with the pedal down only the notes that were hit light up', () => {
+  const p = new Player(), all = new Float32Array(6 + STATE).fill(1e-3); all.fill(9, 6 + STATE - KEYS); const heard = (p as unknown as { take(f: Float32Array): void }).take.bind(p); p.sustain(1); (p as unknown as { blow(i: number): void }).blow(30);
+  for (let n = 0; n < 60; n++) { heard(all.slice()); p.update(1 / 60); } expect(p.pedal).toBeGreaterThan(0.9); expect(p.glow[30]).toBeGreaterThan(0.1); expect(p.glow.filter(g => g > 0).length).toBe(1); expect(p.motion.size[31 * 8]).toBe(0);
+  for (let n = 0; n < 120; n++) { heard(all.slice().fill(0, 6, 6 + STATE - KEYS)); p.update(1 / 60); } expect(p.glow[30]).toBe(0); for (let n = 0; n < 5; n++) { heard(all.slice()); p.update(1 / 60); } expect(p.glow[30]).toBe(0); // it has died away, so what stirs it now is the others
 });

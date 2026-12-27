@@ -13,7 +13,7 @@ export class Player {
   freeze = false; onend: (() => void) | null = null; onstrike: ((i: number) => void) | null = null; /** The music program has changed to the other piano. */ onother: (() => void) | null = null; /** While hands play the piece, keys go down and up exactly under their fingers. */ hands: { on: boolean; keys: (t: number, press: Float32Array, held: Uint8Array) => void } | null = null; private under = new Float32Array(KEYS); private led = false;
 
   async start() {
-    if (hosted) { this.attach(); return; }
+    if (hosted) { if (!this.host) this.attach(); return; }
     if (!('AudioWorkletNode' in globalThis)) return;
     if (this.starting) { await this.starting; if (this.ctx!.state === 'suspended') await this.ctx!.resume(); return; }
     return this.starting = (async () => {
