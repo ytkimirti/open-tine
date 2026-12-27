@@ -19,9 +19,9 @@ export class Film {
     void main(){ vec2 e=uPx; vec3 P=at(u), a=at(u+vec2(e.x,0.))-P, b=P-at(u-vec2(e.x,0.)), c=at(u+vec2(0.,e.y))-P, d=P-at(u-vec2(0.,e.y)), X=abs(a.z)<abs(b.z)?a:b, Y=abs(c.z)<abs(d.z)?c:d, n=normalize(cross(X,Y)); float noise=four(gl_FragCoord.xy), turn=noise*6.2831853, sky=1.;
       vec3 N=mat3(uWorld)*n; float to=dot(N,uSun); vec2 lamp=vec2(0.);
       if(-P.z<uClip.y*.98){ vec3 q=(uToMap*(uWorld*vec4(P,1.)+vec4(N*uBias.y,0.))).xyz, x=(uToMap*vec4(mat3(uWorld)*X,0.)).xyz, y=(uToMap*vec4(mat3(uWorld)*Y,0.)).xyz; float det=x.x*y.y-x.y*y.x; vec2 tilt=abs(det)>1e-14?vec2(y.y*x.z-x.y*y.z,x.x*y.z-y.x*x.z)/det:vec2(0.);
-        q.z+=uBias.x-uUnit/uDeep*mix(.3,7.,uNear*(1.-smoothstep(0.,.5,to))*(1.-smoothstep(.08,.4,max(abs(a.z-b.z),abs(c.z-d.z))/uUnit))); /* light goes some way into what turns away from it, unless that is where it ends */ lamp=lampAt(tMap,uMapSize,uRadius,q,tilt,turn,uNear>.5?16:8); }
+        q.z+=uBias.x-uUnit/uDeep*mix(.3,7.,uNear*(1.-smoothstep(0.,.5,to))*(1.-smoothstep(.08,.4,max(abs(a.z-b.z),abs(c.z-d.z))/uUnit))); /* light goes some way into what turns away from it, unless that is where it ends */ lamp=lampAt(tMap,uMapSize,uRadius,q,tilt,turn,uNear>.5?12:8); }
       if(uNear>.004){ float lost=0., all=0.; vec2 asp=uProj*.5/-P.z, way=vec2(cos(turn),sin(turn)); P+=n*uUnit*.35;
-        for(int i=0;i<16;i++){ float s=(float(i)+.5)/16., big=mod(float(i),2.), R=uUnit*mix(13.,62.,big), r=R*s*(.35+.65*s); vec3 v=at(u+way*r*asp)-P; way=GOLD*way; float l=dot(v,v), k=max(0.,dot(v,n)/sqrt(l+1e-9)-.06)/(1.+l*5./(R*R)), w=mix(1.,1.25,big); lost+=k*w; all+=w; } sky=clamp(1.-2.5*lost/all,0.,1.); }
+        for(int i=0;i<12;i++){ float s=(float(i)+.5)/12., big=mod(float(i),2.), R=uUnit*mix(13.,62.,big), r=R*s*(.35+.65*s); vec3 v=at(u+way*r*asp)-P; way=GOLD*way; float l=dot(v,v), k=max(0.,dot(v,n)/sqrt(l+1e-9)-.06)/(1.+l*5./(R*R)), w=mix(1.,1.25,big); lost+=k*w; all+=w; } sky=clamp(1.-2.5*lost/all,0.,1.); }
       gl_FragColor=vec4(lamp.x,sky,far(u),clamp(lamp.y*.25,0.,1.)); }`, this.u);
   /** The noise of it repeats every four points, so four by four of them hold none. A sharp shadow has none to begin with and stays as it is. */
   private even = quad(`varying vec2 u; uniform sampler2D tRaw; uniform vec2 uPx;

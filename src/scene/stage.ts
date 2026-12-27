@@ -36,7 +36,7 @@ const GREY = [new THREE.Color(0x1c1c1d), new THREE.Color(0xc8c5c0)], PAPER = new
 const still = (x: number) => Math.min(1, Math.max(0, 1 - x * 25, x * 10 - 9));
 export class Stage {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(28, 1, 0.1, 200); controls: OrbitControls;
-  private film: Film; private sheen = new Mirror(); private unseen: Unseen; private pacer = new Pace(); private key: THREE.DirectionalLight; private fill: THREE.DirectionalLight; private rim: THREE.DirectionalLight; private cyc: THREE.ShaderMaterial; private wall!: THREE.Mesh; private paper = [new THREE.Color(0x21161a), new THREE.Color(0xd9c096), new THREE.Color(0.0065, 0.0038, 0.0045)];
+  private film: Film; private sheen = new Mirror(); private odd = false; private unseen: Unseen; private pacer = new Pace(); private key: THREE.DirectionalLight; private fill: THREE.DirectionalLight; private rim: THREE.DirectionalLight; private cyc: THREE.ShaderMaterial; private wall!: THREE.Mesh; private paper = [new THREE.Color(0x21161a), new THREE.Color(0xd9c096), new THREE.Color(0.0065, 0.0038, 0.0045)];
   private move: Move | null = null; private rise: [THREE.Object3D, number][] = []; private left = -1;
   /** The one key that stays when the rest leaves: a second piano, of which only that key is ever drawn. `apart` is how far the way there has gone, `near` how close the picture is to the metal, 0 to 1. */
   private lone: Piano | null = null; get one() { return this.lone ?? this.second(whole(building())); }
@@ -74,7 +74,7 @@ export class Stage {
   private approach(dt: number) {
     const h = this.hands; if (!h) return; const u = this.film.unit, e = this.shape, was = this.close; if (this.board.isEmpty()) for (const c of this.piano.caps) this.board.expandByObject(c); const soft = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     this.close = this.apart ? 0 : (1 - soft(820, 1750, this.board.distanceToPoint(this.camera.position) / u)) * (1 - soft(130, 420, this.board.distanceToPoint(this.controls.target) / u)) * Math.max(0, 1 - 12 * Math.max(e[0], STRING ? e[1] : 0)); if (this.close < 0.004) this.close = 0; if (!was && this.close) { this.fingers(); this.lamp = this.wanted(); }
-    const now = this.fresh || !was; this.fresh = false; const side = this.wanted(), old = this.lamp; this.lamp += (side - old) * (now ? 1 : Math.min(1, dt * 2.4)); if (Math.abs(side - this.lamp) < 0.004) this.lamp = side; if (this.close && old !== this.lamp) this.wake(0.2); this.steep = Math.round(soft(0.45, 0.8, -this.eye.set(0, 0, -1).transformDirection(this.camera.matrixWorld).y) * 200) / 200;
+    const now = this.fresh || !was; if (this.fresh) this.odd = false; this.fresh = false; const side = this.wanted(), old = this.lamp; this.lamp += (side - old) * (now ? 1 : Math.min(1, dt * 2.4)); if (Math.abs(side - this.lamp) < 0.004) this.lamp = side; if (this.close && old !== this.lamp) this.wake(0.2); this.steep = Math.round(soft(0.45, 0.8, -this.eye.set(0, 0, -1).transformDirection(this.camera.matrixWorld).y) * 200) / 200;
     // Sharp are the hands, the nearer one a little more, or whatever stands in the middle where there are none.
     const c = this.camera, ahead = new THREE.Vector3(0, 0, -1).transformDirection(c.matrixWorld), v = new THREE.Vector3(), s = this.shot ? SHOTS[this.shot] : undefined, d = h.shown > 0.3 ? ([0, 1] as const).filter(k => s?.hand === undefined || s.hand === k).map(k => { h.palm(k, v); v.y -= 18 * u; v.z -= 34 * u; return v.sub(c.position).dot(ahead); }).filter(x => x > 60 * u).sort((a, b) => a - b) : [], mid = v.copy(this.controls.target).sub(c.position).dot(ahead), want = d.length ? d[0] + ((d[1] ?? d[0]) - d[0]) * 0.2 : mid, f = this.film;
     f.focus += (Math.min(want, mid + 260 * u) - f.focus) * (now ? 1 : Math.min(1, dt * 5)); const open = s?.open ?? 13; f.open += (open - f.open) * (now ? 1 : Math.min(1, dt * 4)); f.near = this.close; f.day = this.lit;
@@ -83,7 +83,7 @@ export class Stage {
 
   constructor(readonly canvas: HTMLCanvasElement, readonly piano: Piano) {
     this.fall = new Fall(piano.caps, isBlack); this.held = new Held(piano.caps);
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, context: canvas.getContext('webgl2', { alpha: false, depth: false, stencil: false, antialias: false, powerPreference: 'high-performance' })! /* only the finished picture is put on it, and nothing shows through */ });
     r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; /* the soft one is gone from three.js, and asking for it makes every shader twice */ r.shadowMap.autoUpdate = false; r.setClearColor(0x120c10);
     this.envs = [this.studio(), this.studio(true)]; this.env = this.blank(); this.scene.environment = this.env.texture; this.scene.environmentIntensity = 0.62;
     if (STRING) this.gild(this.piano, this.dome());
@@ -249,7 +249,7 @@ export class Stage {
     if (STRING) { const m = (this.piano as unknown as { around: Around }).around.u; m.uDay.value = d; m.uBand.value = this.band; m.uE.value = u.uE.value; m.uWhole.value = Math.max(0, 1 - this.shape[0] * 12) * (s ? 0 : 1); m.uKeyLit.value = 1.4 + 0.3 * d; m.uScreen.value = 1.4 + 0.4 * d; if ((this.piano as unknown as { seen(eye: THREE.Vector3): boolean }).seen(this.camera.position)) this.stale = true; }
     for (const p of [this.piano, one]) if (p) { p.pixel.value = 2 * Math.tan(this.camera.fov * Math.PI / 360) / this.tall; p.fanMat.uniforms.uGain.value = (1 - d * 0.35) * (p === one ? 1 - 0.8 * this.near : 1); }
     if (this.unseen.update(this.camera.position, !s && !this.shape[0] && !this.parting)) { this.stale = true; this.wake(0.1); }
-    if (this.stale) { this.renderer.shadowMap.needsUpdate = true; this.stale = false; } if (this.pacer.next(dt) && !this.fixedDpr) this.resize(); this.film.plain(() => this.sheen.draw(this.renderer, this.scene, this.camera, this.close)); this.hands?.cast(this.renderer); this.film.render(this.renderer); this.unseen.all(() => { this.dig(); if (STRING) this.mirror(); }); return true;
+    if (this.stale) { this.renderer.shadowMap.needsUpdate = true; this.stale = false; } if (this.pacer.next(dt) && !this.fixedDpr) this.resize(); this.odd = !this.odd; const both = this.pacer.beat * this.pacer.every > 0.012; /* on a fast screen what the keys mirror and the shade on them may be a picture old, and take turns */ if (both || this.odd) this.film.plain(() => this.sheen.draw(this.renderer, this.scene, this.camera, this.close)); if (both || !this.odd) this.hands?.cast(this.renderer); this.film.render(this.renderer); this.unseen.all(() => { this.dig(); if (STRING) this.mirror(); }); return true;
   }
   /** Whatever stands in the room besides the piano and the lights: the backdrop, falling notes, the single key, hands. */
   private others() { return this.scene.children.filter(o => o !== this.piano.all && !(o instanceof THREE.Light)); }
