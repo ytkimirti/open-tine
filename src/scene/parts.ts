@@ -214,6 +214,6 @@ export function pickup() {
 
 /** Key bed: front rail with its felts, balance rail, back rail. */
 export const bed: P[] = [[108, 393.2], [252, 393.2], [262, 420], [530, 420], [530, 398.5], [652, 401], [652, 420], [1070, 420], [1070, 447], [108, 447]];
-export const nameRail: P[] = [[474, 300], [482, 240], [500, 232], [514, 236], [514, 304]], nameFelt: P[] = [[470, 298], [474, 298], [474, 306], [470, 306]], frontRail: P[] = [[57, 352], [66, 340], [98, 340], [98, 447], [57, 475]], cheek: P[] = [[96, 349], [500, 262], [500, 446], [96, 446]];
+export const nameRail: P[] = [[474, 300], [482, 240], [500, 232], [514, 236], [514, 304]], nameFelt: P[] = [[469, 299], [474, 299], [474, 332], [469, 332]], frontRail: P[] = [[57, 352], [66, 340], [98, 340], [98, 447], [57, 475]], cheek: P[] = [[96, 349], [500, 262], [500, 446], [96, 446]];
 /** The parts that keys move past, for tools/collide.ts. */
 export const fixtures = () => ({ 'key bed': prof(bed, 10.12), 'action rail': prof(actionRail, 10.3, { holes: actionHoles }), 'release bar': prof(releaseBar, 10.3, { holes: releaseHole }), 'name rail': prof(nameRail, 10.24), 'name rail felt': prof(nameFelt, 10.2), 'front rail': prof(frontRail, 11), 'cheek blocks': merge([-1, 1].map(s => prof(cheek, 0.46).translate(s * (HALF - 0.44), 0, 0))) });
