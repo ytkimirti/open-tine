@@ -2,9 +2,9 @@
 import os
 for k_ in ("OMP_NUM_THREADS","OPENBLAS_NUM_THREADS"): os.environ.setdefault(k_,"1")
 import torch, json, numpy as np
-from keys import *; from keys import W
+from keys import *; from keys import W,STATIC
 torch.set_default_dtype(torch.float64); torch.set_num_threads(int(__import__("os").environ.get("TH","1")))
-H=json.load(open('hand.json')); DOF=H['dof']; B=H['bones']; F=['thumb','index','middle','ring','little']; ND=6+len(DOF)
+H=json.load(open(STATIC/'hands/hand.json')); F=['thumb','index','middle','ring','little']; H['balls']={f:x[1:] for f,x in zip(F,H['balls'])}; DOF=H['dof']; B=H['bones']; ND=6+len(DOF)
 di={d:6+i for i,d in enumerate(DOF)}; bi={b['name']:i for i,b in enumerate(B)}
 at=torch.tensor([b['at'] for b in B]); FLAT=[(i,b['parent'],[(torch.tensor(a[:3]),6+a[3],a[4]) for a in b['axes']]) for i,b in enumerate(B)]
 def rot(a,t): # Rodrigues; a unit axis (3), t scalar
