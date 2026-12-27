@@ -1,7 +1,7 @@
 // Assembles the grand piano and moves every part of it from the playing state.
-import * as THREE from 'three'; import { whole } from '../scene/slices.ts'; import { KEYS, LOW, MODES, BASS, strings, zoneOf } from './engine.ts'; import { ZONES } from '../palette.ts'; import type { Motion } from '../scene/motion.ts'; import type { Sung } from '../scene/playing.ts'; import { felt as woollen, ply, solid, wood } from '../scene/materials.ts';
+import * as THREE from 'three'; import { whole } from '../scene/slices.ts'; import { KEYS, LOW, MODES, BASS, zoneOf } from './engine.ts'; import { ZONES } from '../palette.ts'; import type { Motion } from '../scene/motion.ts'; import type { Sung } from '../scene/playing.ts'; import { felt as woollen, ply, solid, wood } from '../scene/materials.ts';
 import { DAMPED, EDGE, FALL, FLOOR, K, SPACE, TOP, X, Y, Z, count, far, isBlack, keyBody, keyTop, merge, near, slot, soften, thick } from './parts.ts';
-import { PIN, damper, flanges, frameOf, lift, rails, solids, shared, type Finish as Stuff, type Part, type Rides } from './solo.ts'; import * as C from './case.ts'; import { inlay } from './letters.ts'; import { around, lacquer, lay, type Around, type Way } from './lacquer.ts'; import { ends as tails, plates } from './plate.ts'; import { hollow, sunk } from '../scene/hollow.ts';
+import { PIN, damper, flanges, frameOf, lift, rails, solids, shared, type Finish as Stuff, type Part, type Rides } from './solo.ts'; import * as C from './case.ts'; import { inlay } from './letters.ts'; import { around, lacquer, lay, type Around, type Way } from './lacquer.ts'; import { ends as tails, plates } from './plate.ts'; import { hollow, sunk } from '../scene/hollow.ts'; import { swinging } from './wires.ts'; import { batch, keyboard } from './keyboard.ts';
 
 export type Pose = { press: Float32Array; hammer: Float32Array; damp: Float32Array; glow: Float32Array; pedal: number; motion: Motion; squash?: number; exact?: boolean; sung?: Sung };
 export const FINISHES = { ebony: 'Satin ebony', black: 'Polished ebony', walnut: 'Walnut', cream: 'Cream lacquer', tomato: 'Tomato lacquer', teal: 'Teal lacquer' } as const;
@@ -41,44 +41,17 @@ export function* building() {
   yield;
   const small = /pins|Coils|Agraffes|slots|panel|Name|Crest/; for (const p of yield* plates()) add(p.name.startsWith('Bridge') ? boardG : plateG, p.geo, mat[p.finish], !small.test(p.name) || p.name === 'Tuning pins').name = p.name;
 
-  // Strings: every one of them, front, speaking and back lengths. The speaking length bends the way the engine says it is bending.
-  const total = strings.reduce((s, _, i) => s + count(i), 0), A = new Float32Array(total * 3), B = new Float32Array(total * 3), who = new Float32Array(total * 2), hue = new Float32Array(total * 3); let at = 0; const copper = new THREE.Color(0x866750), steel = new THREE.Color(0xa9abad);
-  for (let i = 0; i < KEYS; i++) for (let k = 0, n = count(i); k < n; k++, at++) {
-    const o = (k - (n - 1) / 2) * SPACE, a = near(i), b = far(i), r = thick(i);
-    A.set([X(a[0] + o), Y(a[1]), Z(a[2])], at * 3); B.set([X(b[0] + o), Y(b[1]), Z(b[2])], at * 3); who.set([i, r * K], at * 2); (i < BASS ? copper : steel).toArray(hue, at * 3);
-  }
+  // Strings: every one of them, front, speaking and back lengths.
+  const { T, table, uSolo, uGlow, pixel, fanMat } = yield* swinging(stringsG, { near, far, count, thick, space: SPACE, wrapped: BASS, K, at: p => [X(p[0]), Y(p[1]), Z(p[2])] });
   const ends = add(stringsG, merge(Array.from({ length: KEYS }, (_, i) => tails(i)).flat()), mat.wire, false);
   yield;
-  const table = new THREE.DataTexture(new Float32Array(KEYS * MODES * 4), MODES, KEYS, THREE.RGBAFormat, THREE.FloatType); table.needsUpdate = true; const T = table.image.data as Float32Array, uSolo = { value: -1 }, uGlow = { value: new Float32Array(KEYS) }, pixel = { value: 0.0006 }, uGain = { value: 1 }, uZone = { value: zoneColor }, uOf = { value: new Float32Array(Array.from({ length: KEYS }, (_, i) => zoneOf(i + LOW))) };
-  const HEAD = `attribute vec3 aFrom, aTo; attribute vec2 aWho; uniform sampler2D uTable; uniform float uSolo, uPx, uGlow[${KEYS}]; varying float vGlow;
-    vec2 swing(float s){ vec2 w=vec2(0.); for(int m=0;m<${MODES};m++){ vec4 t=texelFetch(uTable,ivec2(m,int(aWho.x+.5)),0); float q=sin(3.14159265*float(m+1)*s); w+=vec2(t.x*q,t.y*t.y*q*q); } return vec2(w.x,sqrt(w.y)); }`;
-  const wires = (geo: THREE.BufferGeometry, n: number, a: Float32Array, b: Float32Array, w: Float32Array) => { const g = new THREE.InstancedBufferGeometry(); g.index = geo.index; for (const k of Object.keys(geo.attributes)) g.setAttribute(k, geo.attributes[k]); g.instanceCount = n; g.setAttribute('aFrom', new THREE.InstancedBufferAttribute(a, 3)); g.setAttribute('aTo', new THREE.InstancedBufferAttribute(b, 3)); g.setAttribute('aWho', new THREE.InstancedBufferAttribute(w, 2)); return g; };
-  const tube = wires(new THREE.CylinderGeometry(1, 1, 1, 7, 56, true).translate(0, 0.5, 0), total, A, B, who); tube.setAttribute('aHue', new THREE.InstancedBufferAttribute(hue, 3));
-  yield;
-  const wireM = new S({ color: 0xffffff, roughness: 0.3, metalness: 0.95, transparent: true }); wireM.customProgramCacheKey = () => 'grand-wire';
-  wireM.onBeforeCompile = s => { Object.assign(s.uniforms, { uTable: { value: table }, uSolo, uPx: pixel, uGlow, uZone, uOf });
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${HEAD}\nattribute vec3 aHue; varying vec3 vHue; varying vec3 vZone; varying float vThin; uniform vec3 uZone[5]; uniform float uOf[${KEYS}];`)
-      .replace('#include <beginnormal_vertex>', 'vec3 dir=normalize(aTo-aFrom), sideW=normalize(cross(dir,vec3(0.,1.,0.))), upW=cross(sideW,dir); vec3 objectNormal=sideW*position.x+upW*position.z;')
-      .replace('#include <begin_vertex>', `int key=int(aWho.x+.5); vec2 w=swing(position.y); vec3 mid=mix(aFrom,aTo,position.y)+(upW*.8+sideW*.6)*w.x; float away=distance((modelViewMatrix*vec4(mid,1.)).xyz,vec3(0.)); float r=max(aWho.y,uPx*away*.42); vThin=aWho.y/r; if(uSolo>=0.&&abs(uSolo-aWho.x)>.5) r=0.; vec3 transformed=mid+objectNormal*r; vGlow=uGlow[key]; vHue=aHue; vZone=uZone[int(uOf[key]+.5)];`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHue; varying vec3 vZone; varying float vGlow; varying float vThin;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=mix(vHue,vZone,min(.75,vGlow)); diffuseColor.a=min(1.,vThin+vGlow*2.);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vZone*vGlow*.55;'); };
-  const wire = new THREE.Mesh(tube, wireM); wire.frustumCulled = false; stringsG.add(wire);
-  yield;
-  // The blur of whatever swings too fast to be seen, as a sheet of light along the string.
-  const one = (f: (i: number) => readonly number[]) => Float32Array.from({ length: KEYS * 3 }, (_, k) => { const p = f(Math.floor(k / 3)); return [X(p[0]), Y(p[1]), Z(p[2])][k % 3]; }), sheet = wires(new THREE.PlaneGeometry(2, 1, 8, 56).translate(0, 0.5, 0), KEYS, one(near), one(far), Float32Array.from({ length: KEYS * 2 }, (_, k) => k % 2 ? thick(k >> 1) * K : k >> 1));
-  const fanMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTable: { value: table }, uSolo, uPx: pixel, uGlow, uGain, uZone, uOf },
-    vertexShader: `${HEAD} uniform vec3 uZone[5]; uniform float uOf[${KEYS}]; varying float vX; varying float vWide; varying vec3 vC; void main(){ vec3 d=normalize(aTo-aFrom), a=normalize(cross(d,vec3(0.,1.,0.))), u=cross(a,d); int key=int(aWho.x+.5); vec2 w=swing(uv.y); float half_=w.y*1.45+aWho.y*2.2; vGlow=uGlow[key]; if((uSolo>=0.&&abs(uSolo-aWho.x)>.5)||vGlow<.004) half_=0.; vWide=half_/max(aWho.y,1e-4); vX=position.x; vC=uZone[int(uOf[key]+.5)]; gl_Position=projectionMatrix*modelViewMatrix*vec4(mix(aFrom,aTo,uv.y)+(u*.8+a*.6)*(w.x+position.x*half_),1.); }`,
-    fragmentShader: 'varying float vX; varying float vWide; varying float vGlow; varying vec3 vC; uniform float uGain; void main(){ float e=abs(vX), k=.35+.65*smoothstep(.55,.96,e); gl_FragColor=vec4(vC*vGlow*uGain*k*(1.-smoothstep(.96,1.,e))*min(1.4,5./max(vWide,3.)+.16),1.); }' });
-  const fan = new THREE.Mesh(sheet, fanMat); fan.frustumCulled = false; fan.renderOrder = 3; stringsG.add(fan);
   yield;
 
   // Keys, one by one, so they can be picked.
   const caps = Array.from({ length: KEYS }, (_, i) => { const m = (isBlack(i) ? mat.ebony : mat.ivory).clone() as THREE.MeshStandardMaterial; m.emissive = zoneColor[zoneOf(i + LOW)].clone(); m.emissiveIntensity = 0; const o = add(keysG, keyTop(i), m); o.matrixAutoUpdate = false; o.userData.key = i; add(o, keyBody(i), mat.key); return o; });
   yield;
   // The whole keyboard is drawn at once, and so is each kind of damper part. The single keys above are there to be picked, and to be seen when one stands alone.
-  const batch = (g: THREE.Object3D, geos: THREE.BufferGeometry[], m: THREE.Material) => { const q = geos.map(x => x.index ? x.toNonIndexed() : x), b = new THREE.BatchedMesh(q.length, q.reduce((n, x) => n + x.attributes.position.count, 0), 1, m); for (const x of q) b.addInstance(b.addGeometry(x)); Object.assign(b, { castShadow: true, receiveShadow: true, frustumCulled: false, perObjectFrustumCulled: false, sortObjects: false }); g.add(b); return b; };
-  const board = new S({ color: 0xffffff, roughness: 0.2, envMapIntensity: 0.6 }); board.onBeforeCompile = s => { // `vKeyUv.x` is 1 on a black key; alpha says how far a key is down, which makes it glow
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vKeyUv;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvKeyUv=uv;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vKeyUv;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.34,vKeyUv.x);')
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n{ vec3 still=mix(vec3(${(mat.ivory as THREE.MeshStandardMaterial).color.toArray()}),vec3(${(mat.ebony as THREE.MeshStandardMaterial).color.toArray()}),vKeyUv.x); totalEmissiveRadiance+=max(vec3(0.),vColor.rgb-still*(1.-.94*vColor.a))/.5828*mix(.16,.5,vKeyUv.x); }`); }; board.customProgramCacheKey = () => 'keyboard';
+  const board = keyboard(mat.ivory as THREE.MeshStandardMaterial, mat.ebony as THREE.MeshStandardMaterial);
   yield;
   const tops = batch(keysG, caps.map((c, i) => { const g = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone(); (g.attributes.uv.array as Float32Array).fill(isBlack(i) ? 1 : 0); return g; }), sunk(board, deep)), sticks = batch(keysG, caps.map(c => (c.children[0] as THREE.Mesh).geometry), sunk(wood('spruce', 0xeed9b0, 0xb98a55, 0.0175), deep)); const down = new Float32Array(KEYS).fill(-1), hue4 = new THREE.Vector4();
   yield;

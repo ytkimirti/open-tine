@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Physically modelled pianos, tine, reed and grand, for the browser and as a plugin.",
+  "description": "Physically modelled pianos, tine, reed, grand and upright, for the browser and as a plugin.",
   "scripts": {
     "dev": "bun tools/dev.ts",
     "build": "bun tools/build.ts",

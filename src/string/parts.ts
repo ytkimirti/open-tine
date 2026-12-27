@@ -113,3 +113,5 @@ export const inset = (d: number, line = RIM): P[] => line.map((p, i) => { const 
 export const band = (d0: number, d1: number, y0: number, y1: number, bevel = 0, line = RIM) => plan([...inset(d0, line), ...inset(d1, line).reverse()], y0, y1, { bevel });
 /** Top and bottom of the rim, the underside of the keybed, and the thickness of the rim. */
 export const TOP = 342, BOTTOM = 36, BED = -40, SKIN = 37;
+/** What string i ends on, cut out for the view of one string: a bit of bridge, of the soundboard, and the wire going on over it. */
+export const bridge = (i: number) => { const f = far(i), low = f[1] - 34, s = Math.sin(turned(i)), c = Math.cos(turned(i)); return [side([[f[2] + 13, low], [f[2] + 9, f[1] - 1.5], [f[2] - 9, f[1] - 1.5], [f[2] - 13, low]], 44, f[0], { round: 1, bevel: 0.6 }), side([[f[2] + 70, low - 9], [f[2] + 70, low], [f[2] - 70, low], [f[2] - 70, low - 9]], 44, f[0], { bevel: 0.6 }), bar([f[0], f[1], f[2]], [f[0] + s * 34, f[1] - 3, f[2] - c * 34], 0.7)]; };
