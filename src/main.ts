@@ -55,7 +55,7 @@ function camera(name: string) { if (view === 'piano') stage.go(name); else { sta
 let before: { n: Piano; spot: Piano['stage']['spot'] } | null = null; const special = (v?: string) => v === 'top' || v === 'learn' || v === 'film', turn = (to: 'top' | 'learn' | 'film') => {
   if (aim() !== to) { if (!special(aim())) before = view === 'piano' ? { n: now, spot: stage.spot } : null; return camera(to); }
   const b = before; before = null; if (b?.n === now) stage.restore(b.spot); else camera(b?.spot.untouched && b.spot.view in VIEWS && !special(b.spot.view) ? b.spot.view : 'hero'); slide('explode', (b?.n === now ? b.spot.l[0] : 0) * 100);
-}, topView = () => turn('top'), cinema = () => turn('film'); $('topView').onclick = topView; $('learn').onclick = () => turn('learn'); $('learn').hidden = hosted; $('cinema').onclick = cinema;
+}, topView = () => turn('top'), cinema = () => { if (!hosted) turn('film'); }; $('topView').onclick = topView; $('learn').onclick = () => turn('learn'); $('learn').hidden = $('cinema').hidden = hosted; $('cinema').onclick = cinema;
 /** The camera in use, or nothing once it was moved by hand. */
 const aim = () => view === 'piano' && stage.untouched ? stage.view : ''; let aimed: string | null = null; const showAim = () => { const a = aim(); if (a === aimed) return; aimed = a; press('topView', a === 'top'); press('learn', a === 'learn'); press('cinema', a === 'film'); body.classList.toggle('cinema', a === 'film'); for (const box of ['cameras', 'closeups']) only(box, b => b.dataset.camera === a); };
 /** The few worth a button. The others are still there for a link: ?camera= and a name from VIEWS. */
