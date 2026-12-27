@@ -113,7 +113,7 @@ export class GrandEngine {
   setVoicing(v: Partial<GrandVoicing>) { const age = this.voicing.age; Object.assign(this.voicing, v); if (this.voicing.age !== age) for (let i = 0; i < KEYS; i++) if (this.live[i]) this.due[i] = 1; else this.notes[i] = this.fit(i); }
   revoice() { for (let i = 0; i < KEYS; i++) this.notes[i] = this.fit(i); }
   setRig(r: Partial<GrandRig>) { this.fx.set(r); if (!this.clock) this.fx.jump(); }
-  get tap() { return this.tapAt; } set tap(v: number) { this.tapAt = v; }
+  get tap() { return this.tapAt; } set tap(v: number) { if (this.tapAt < 2) this.space?.hush(); /* knocks nobody heard */ this.tapAt = v; }
   get pedal() { return this.pedalAt; }
   set pedal(v: number) {
     const was = this.pedalAt > 0.5, on = v > 0.5; this.pedalAt = v; if (was === on) return;
@@ -133,10 +133,10 @@ export class GrandEngine {
   setRate(r: number) { this.base = this.position; this.ran = 0; this.rate = r; }
   play(on: boolean) { if (this.playing !== on) this.space?.tape(on); this.playing = on; if (!on) this.allOff(); }
   allOff() { this.fadeTo = this.fade = 0; this.until.fill(-1); for (let i = 0; i < KEYS; i++) if (this.held[i]) this.up(i + LOW); this.pedal = 0; }
-  hush() { this.held.fill(0); this.pedalAt = 0; for (let i = 0; i < KEYS; i++) { this.q[i].fill(0); this.p[i].fill(0); this.hq[i].fill(0); this.hp[i].fill(0); } this.contact.fill(0); this.live.fill(0); this.bq.fill(0); this.bp.fill(0); this.sq.fill(0); this.sp.fill(0); this.lq.fill(0); this.lp.fill(0); this.thuds = []; }
+  hush() { this.space?.hush(); this.held.fill(0); this.pedalAt = 0; for (let i = 0; i < KEYS; i++) { this.q[i].fill(0); this.p[i].fill(0); this.hq[i].fill(0); this.hp[i].fill(0); } this.contact.fill(0); this.live.fill(0); this.bq.fill(0); this.bp.fill(0); this.sq.fill(0); this.sp.fill(0); this.lq.fill(0); this.lp.fill(0); this.thuds = []; }
 
   down(key: number, v: number, lean = 0, until = -1, shape?: number[]) {
-    const i = key - LOW; if (i < 0 || i >= KEYS) return; if (this.sound) { v = Math.min(127, Math.max(3, this.sound.touch[0] + (v * 127 - 64) * this.sound.touch[1])) / 127; this.space!.blow(this.clock, i, v * 127, this.knock); }
+    const i = key - LOW; if (i < 0 || i >= KEYS) return; if (this.sound) { v = Math.min(127, Math.max(3, this.sound.touch[0] + (v * 127 - 64) * this.sound.touch[1])) / 127; this.space!.blow(i, v * 127, this.knock); }
     if (this.contact[i]) this.release(i);
     if (this.live[i] && this.strikes[i]) { const e = room.again; for (let j = 0; j < this.q[i].length; j++) { this.q[i][j] *= e; this.p[i][j] *= e; } } // a hammer landing on ringing strings stops some of what they were doing
     this.held[i] = 1; this.live[i] = 1; this.landed[i] = -1; this.until[i] = until; this.strikes[i]++; this.velocity[i] = v; this.force[i] = 0; this.struck[i] = this.time; this.top[i] = this.notes[i].P;

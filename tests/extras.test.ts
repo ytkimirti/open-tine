@@ -7,3 +7,11 @@ const note = (e: GrandEngine) => { e.pedal = 1; e.down(50, 0.7); }, foot = (e: G
 test('every one of them changes the sound', () => { const full = go({}, note); for (const k of Object.keys(EXTRAS) as (keyof Extras)[]) expect([k, far(full, go({ [k]: 0 }, note)) > 1e-7]).toEqual([k, true]); }, 60000);
 test('with all of them off, a pedal pressed alone is silent, and a note still sounds', () => { expect(rms(go({}, foot))).toBeGreaterThan(1e-6); expect(rms(go(OFF, foot))).toBeLessThan(1e-9); const all = rms(go({}, note)), none = rms(go(OFF, note)); expect(none / all).toBeGreaterThan(0.8); expect(none / all).toBeLessThan(1.1); }, 60000);
 test('the plain grand has separate keys and pedal', () => { const a = go({}, foot, false), b = go({ keys: 0 }, foot, false), c = go({ pedal: 0 }, foot, false); expect(far(a, b)).toBe(0); expect(rms(c)).toBeLessThan(rms(a) * 0.01); expect(far(go({}, lift, false), go({ keys: 0 }, lift, false))).toBeGreaterThan(1e-7); }, 60000);
+test('a knock comes with its note however long the piano had been running, and none is left after a stop', async () => {
+  const { Engine } = await import('../src/audio/engine.ts'), pick = async (id: string) => JSON.parse(await Bun.file(new URL(`../static/sounds/${id}.json`, import.meta.url)).text());
+  for (const [make, sound] of [[() => new GrandEngine(SR), S], [() => new Engine(SR), await pick('fml')]] as [() => GrandEngine, unknown][]) {
+    const play = (e: GrandEngine, s: number) => { const n = Math.round(s * SR / 128) * 128, L = new Float32Array(n), R = new Float32Array(n); for (let i = 0; i < n; i += 128) e.render(L.subarray(i, i + 128), R.subarray(i, i + 128)); return L; };
+    const knock = (idle: number) => { const [a, b] = [1, 0].map(k => { const e = make(); if (idle) play(e, idle); e.setSound(sound as never); e.space!.extras = { ...EXTRAS, thump: k, tick: k, hiss: 0, grain: 0 }; e.load([{ t: 0, kind: 1, key: 60, v: 0.7 }]); e.play(true); const x = play(e, 0.5); e.play(false); return [x, play(e, idle + 5)]; }); return [0, 1].map(i => a[i].map((v, z) => v - b[i][z])); };
+    const [now] = knock(0), [late, after] = knock(2); expect(rms(late.slice(0, 4800))).toBeGreaterThan(1e-5); expect(rms(late.slice(0, 4800)) / rms(now.slice(0, 4800))).toBeCloseTo(1, 1); expect(rms(after.slice(4 * SR))).toBeLessThan(rms(late) * 0.001);
+  }
+}, 60000);
