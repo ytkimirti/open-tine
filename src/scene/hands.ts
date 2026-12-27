@@ -68,7 +68,7 @@ export class Hands {
   /** Whoever the hands belong to. He is asked, with both hands set for the moment, where the forearms come from. */
   player: { here: number; seat(t: number, sk: Skeleton[], tr: Track): void } | null = null; private alone = { value: 1 };
   constructor(private stamp = '') { this.group.visible = false; }
-  /** Which of the 88 keys are black. */ black: (i: number) => boolean = () => false; private play = fingers();
+  /** Which of the 88 keys are black. */ black: (i: number) => boolean = () => false; readonly play = fingers();
   /** Draw again even if the moment is the same. */
   stir() { this.last = -1; }
 

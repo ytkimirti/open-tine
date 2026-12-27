@@ -38,11 +38,12 @@ function slab() {
 export type Bar = { i: number; x: number; z: number; w: number; d: number; low: number; high: number; lit: number; /** Left 0, right 1. */ hand: number };
 export class Fall {
   readonly group = new THREE.Group(); /** Taken down while the piano is apart. */ gain = 1; /** How much of the hands is there to make way for, 0 to 1. */ hands = 0; shown: Note[] = []; bars: Bar[] = []; /** Half their depth, and the level they end on. */ deep = 0.03; level = 0; readonly light = beam(); /** What performance to show. */ of: Player | null = null; /** How high a hand reaches over a place, for something that thick. */ over: ((x: number, z: number, r: number) => number) | null = null;
+  /** Help with reading, off unless asked for: a line up from every key, the keys that are down in colour, and the fingers on them tinted. `aid` is how much of it is there just now. */ help = false; aid = { value: 0 };
   /** What the hands were worked out to do, if they were. */ touches: () => readonly Touch[] | null = () => null; private hand: Uint8Array = new Uint8Array(); private from: unknown = null; private sung!: Sung;
   /** The keys the song has down, in the colour of the hand that plays them. `press` is how far down each key is. */
   keys(press: ArrayLike<number>): Sung | undefined {
-    const p = this.of; if (!p) return; this.read(p); if (!this.notes.length) return; const { level, hue } = this.sung, now = p.position; level.fill(0);
-    for (let k = 0; k < this.notes.length; k++) { const n = this.notes[k]; if (n.a > now + 0.3) break; if (n.b + 0.4 < now || n.a > now && level[n.i]) continue; level[n.i] = Math.min(1, press[n.i] * 1.3); hue[n.i] = hueOf(this.hand[k], this.black(n.i)); } return this.sung;
+    const p = this.of; if (!p) return; this.read(p); if (!this.notes.length) return; const { level, hue } = this.sung, now = p.position, much = Math.max(this.aid.value, 1 - this.on * this.gain); /* without the notes there is nothing else to show what is played */ level.fill(0);
+    for (let k = 0; k < this.notes.length; k++) { const n = this.notes[k]; if (n.a > now + 0.3) break; if (n.b + 0.4 < now || n.a > now && level[n.i]) continue; level[n.i] = Math.min(1, press[n.i] * 1.3) * much; hue[n.i] = hueOf(this.hand[k], this.black(n.i)); } return this.sung;
   }
   private read(p: Player) { const t = this.touches(); if (this.src === p.events && this.from === t) return; const all = notesOf(p.events); this.src = p.events; this.from = t; this.was = ''; this.hand = whose(all, t, LOW); this.notes = stay(all, this.hand, p.events); this.side = new Map(this.notes.map((n, k) => [n, this.hand[k]])); } private side = new Map<Note, number>();
   private src: unknown = null; private notes: Note[] = []; private on = 0; private lands: ReturnType<typeof landing>[]; private lines = [0, 0]; private rest = new THREE.Vector3();
@@ -75,7 +76,7 @@ export class Fall {
   /** Returns whether the picture changes. The keys have to be where they are going to be drawn. */
   update(dt: number, day: number, eye: THREE.Vector3) {
     const p = this.of; if (!p) return false; this.read(p);
-    const goal = p.playing || this.stay && this.notes.length ? 1 : 0; this.on += (goal - this.on) * Math.min(1, dt * 7); if (Math.abs(goal - this.on) < 0.01) this.on = goal;
+    const goal = p.playing || this.stay && this.notes.length ? 1 : 0; this.on += (goal - this.on) * Math.min(1, dt * 7); if (Math.abs(goal - this.on) < 0.01) this.on = goal; const aid = this.aid, want = +this.help; aid.value += (want - aid.value) * Math.min(1, dt * 9); if (Math.abs(want - aid.value) < 0.01) aid.value = want;
     const gain = this.u.uGain.value = this.on * this.gain, L = this.light; this.u.uDay.value = day; if (!(this.group.visible = gain > 0.004)) { this.shown = []; this.bars = []; L.uBars.value = 0; this.was = ''; return false; }
     // When the piano is opened up its keyboard moves, and the notes with it.
     this.caps[0].updateWorldMatrix(true, false); const { y: up, z: out } = this.v.setFromMatrixPosition(this.caps[0].matrixWorld).sub(this.rest), level = this.level + up;
@@ -83,7 +84,7 @@ export class Fall {
     const near = new Set(this.shown.map(n => n.i)); this.caps.forEach((c, i) => {
       const b = this.black(i), w = this.lands[i].w * (b ? WIDE_BLACK : WIDE); c.updateWorldMatrix(true, false); const x = this.v.copy(this.lands[i].at).applyMatrix4(c.matrixWorld).x, z = this.lines[b ? 1 : 0] + out, f = { x, y: level, z, w, over: 0 }; foot.set(i, f);
       if (this.hands && this.over) for (let k = -2; k <= 2; k++) if (!k || near.has(i)) f.over = Math.max(f.over, (this.over(x + w * k / 2, z, Math.max(d, w / 4)) - level) * ease(0, 0.6, this.hands)); this.guides.put(i, x, level, z, f.over);
-    }); this.guides.show(gain);
+    }); this.guides.show(gain * aid.value);
     for (const n of this.shown) {
       const f = foot.get(n.i)!;
       const on = n.a <= now, low = yieldTo(Math.max(0, height(n.a, now)), f.over), high = Math.min(TOP, Math.max(low, yieldTo(Math.max(0, height(Math.max(n.b, n.a + SHORT), now) - GAP), f.over))); if (high - low < 0.002) continue;
@@ -94,6 +95,6 @@ export class Fall {
     this.bars.sort((a, b) => Math.abs(b.z - eye.z) - Math.abs(a.z - eye.z) || Math.abs(b.x - eye.x) - Math.abs(a.x - eye.x) || (eye.y > a.low ? a.low - b.low : b.low - a.low)); let k = 0;
     for (const q of this.bars) { const b = this.black(q.i), c = hueOf(q.hand, b), y = foot.get(q.i)!.y; this.at.setXYZ(k, q.x, y, q.z); this.box.setXYZW(k, q.w, q.d, q.low - y, q.high - y); this.hue.setXYZ(k, c.r, c.g, c.b); this.lit.setXY(k, q.lit, b ? 1 : 0); k++; } this.glass.instanceCount = k; for (const a of [this.at, this.box, this.hue, this.lit]) a.needsUpdate = true;
     const best = this.bars.filter(q => q.lit > 0.002).sort((a, b) => b.lit - a.lit).slice(0, BARS), s = L.uSpan.value.set(1e3, -1e3, 1e3, -1e3); L.uBars.value = best.length; best.forEach((q, j) => { const c = hueOf(q.hand, this.black(q.i)), w = q.lit * gain * Math.min(1, (q.high - q.low) / d) * (6.5 - 3 * day); L.uBar.value[j].set(q.x, q.z, q.low, q.high); L.uRay.value[j].set(c.r ** 1.7 * w, c.g ** 1.7 * w, c.b ** 1.7 * w, q.w); s.set(Math.min(s.x, q.x - 2.4), Math.max(s.y, q.x + 2.4), Math.min(s.z, q.z - 2.4), Math.max(s.w, q.z + 2.4)); });
-    const is = [now, gain, this.hands, day, up, out].join(), moved = p.playing || is !== this.was; this.was = is; return moved;
+    const is = [now, gain, aid.value, this.hands, day, up, out].join(), moved = p.playing || is !== this.was; this.was = is; return moved;
   }
 }
