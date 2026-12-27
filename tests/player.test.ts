@@ -30,7 +30,7 @@ test('a stopped song run past by hand goes where it is taken, sounds what it pas
   } finally { performance.now = real; }
 });
 test('with the pedal down only the notes that were hit light up', () => {
-  const p = new Player(), all = new Float32Array(6 + STATE).fill(1e-3); all.fill(9, 6 + STATE - KEYS); const heard = (p as unknown as { take(f: Float32Array): void }).take.bind(p); p.sustain(1); (p as unknown as { blow(i: number): void }).blow(30);
+  const p = new Player(), all = new Float32Array(6 + STATE).fill(1e-3); all.fill(9, 6 + STATE - KEYS); const heard = (p as unknown as { take(f: Float32Array): void }).take.bind(p); p.foot(1); (p as unknown as { blow(i: number): void }).blow(30);
   for (let n = 0; n < 60; n++) { heard(all.slice()); p.update(1 / 60); } expect(p.pedal).toBeGreaterThan(0.9); expect(p.glow[30]).toBeGreaterThan(0.1); expect(p.glow.filter(g => g > 0).length).toBe(1); expect(p.motion.size[31 * 8]).toBe(0);
   for (let n = 0; n < 120; n++) { heard(all.slice().fill(0, 6, 6 + STATE - KEYS)); p.update(1 / 60); } expect(p.glow[30]).toBe(0); for (let n = 0; n < 5; n++) { heard(all.slice()); p.update(1 / 60); } expect(p.glow[30]).toBe(0); // it has died away, so what stirs it now is the others
 });
