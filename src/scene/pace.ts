@@ -3,7 +3,7 @@
 const STEP = 0.88, SOME = 24, LATE = 1.2, NOW_AND_THEN = 1.05;
 export class Pace {
   /** Points of the picture for one of the screen, each way. */ scale = 1; /** The least that is still worth looking at. */ least = 0.55; /** What the screen leaves for one picture, seconds. */ beat = 1 / 60;
-  /** 2 when a picture for every second beat is all this machine can do: better sharp than hopelessly late. */ every = 1; private hope = 0; private rest = 8; /** What size did for every second one. */ private half = 1;
+  /** 2 when a picture for every second beat is all this machine can do: better sharp than hopelessly late. */ every = 1; private hope = 0; private rest = 20; /** What size did for every second one. */ private half = 1;
   private seen: number[] = []; private slower = 0; private took: number[] = []; private long: number[] = []; private skip = 0; private fine = 0; private wait = 2; private grown = 0; private top = 0;
   /** While nothing has to be drawn, the screen's own beat shows. */
   idle(dt: number) { this.learn(dt, true); this.took = []; }
@@ -19,7 +19,7 @@ export class Pace {
     if (this.every > 1 && (this.hope -= dt) < 0) { this.every = 1; this.half = this.scale; this.top = 0; return this.to(this.least); }
     if (this.skip > 0) { this.skip--; return false; } this.took.push(dt); this.fine += dt; this.grown = Math.max(0, this.grown - dt); const n = this.took.length, sum = this.took.reduce((a, b) => a + b); if (n < SOME && (n < 8 || sum < 0.5)) return false;
     const mean = sum / n, goal = this.beat * this.every; this.took = []; this.long.push(mean); if (mean > goal * LATE) return this.late(mean, goal); if (this.long.length > 4) this.long.shift(); if (this.long.length === 4 && this.long.reduce((a, b) => a + b) / 4 > goal * NOW_AND_THEN) return this.late(mean, goal);
-    this.top = 0; if (this.scale === 1 || this.fine < this.wait) return false; this.grown = 3; return this.to(this.scale / STEP);
+    if (this.every === 1 && this.fine > 2) this.rest = 8; /* it can be done, so what comes in between will pass */ this.top = 0; if (this.scale === 1 || this.fine < this.wait) return false; this.grown = 3; return this.to(this.scale / STEP);
   }
   private late(mean: number, goal: number) {
     if (this.grown) { this.grown = 0; this.wait = Math.min(60, this.wait * 2.5); } this.top ||= mean; if (this.scale > this.least) return this.to(this.scale * Math.min(STEP, Math.max(0.7, Math.sqrt(goal / mean)))); const top = this.top; this.top = 0;

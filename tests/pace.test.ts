@@ -9,3 +9,4 @@ test('they come back when there is less to do, and it does not go back and forth
 test('one that never makes the beat shows every second one, sharp', () => { const p = new Pace(), r = play(p, 18, 120, 9, 6); expect(p.every).toBe(2); expect(p.scale).toBe(1); expect(r.fps).toBeGreaterThan(57); });
 test('lateness that size does not help is left alone', () => { const p = new Pace(); play(p, 14, 60, 40, 0.5); expect(p.scale).toBe(1); });
 test('a slower screen is noticed while nothing moves', () => { const p = new Pace(); play(p, 5, 120, 2, 2); for (let i = 0; i < 200; i++) p.idle(1 / 60); expect(Math.abs(p.beat - 1 / 60)).toBeLessThan(1e-4); play(p, 10, 60, 6, 6); expect(p.scale).toBe(1); });
+test('after another app has had the graphics card for a while, every beat is tried again soon', () => { const p = new Pace(); play(p, 12, 120, 3, 5); expect(p.every).toBe(1); play(p, 8, 120, 14, 14); expect(p.every).toBe(2); play(p, 12, 120, 3, 5); expect(p.every).toBe(1); });
