@@ -126,7 +126,6 @@ The hammers' speed and weight, the grommets' stiffness, the rails' mass and the 
 - Reed piano mechanism and circuit: Wurlitzer Series 200 service manual. Reed and pickup measurements gathered by [OpenWurli](https://github.com/hal0zer0/openwurli).
 - Reference recordings, used for comparison only and not included: the electric piano of the [RWC Music Database](https://zenodo.org/records/17170844), CC BY-NC 4.0, [jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d) by Jeff Learman, CC BY 4.0, and [E-Pianos](https://github.com/sfzinstruments/GregSullivan.E-Pianos) by Greg Sullivan, CC BY 3.0.
 - Satie, *Gymnopédie No. 1* (typeset by Evin Robertson), Debussy, *Clair de lune* (Keith OHara) and Bach, *Prelude BWV 847*: public domain editions from the [Mutopia Project](https://www.mutopiaproject.org). Timing, dynamics and pedal were added here.
-- *Suitcase Weather*, *Rubber Grommet* and *After the Last Set* were written for this project.
 - The hands: skin from [hand](https://sketchfab.com/3d-models/a43c9c9059b24e2aa4af08d1a76f0916) by kevinruiz, CC BY 4.0, re-rigged. How they move was learnt in part from [FürElise](https://for-elise.github.io) (R. Wang et al., 2024), CC BY-NC 4.0, whose films are not included. The `static/hands/*.hands` files made with it are therefore for non-commercial use too, and not under this repository's license.
 - [three.js](https://threejs.org) (MIT). [JUCE](https://juce.com) (AGPLv3) in the plugin. Caprasimo and Figtree (SIL Open Font License).
 

@@ -12,6 +12,6 @@ def keyx(m): return (_w[m]-OFF)*W+W/2 if not black(m) else (m-MID)*STEP if STEP 
 def bal(b): return BALB if b else BALW
 def dip(b): return DIPB if b else DIPW
 from pathlib import Path; STATIC=Path(__file__).resolve().parents[2]/'static'
-def score(n): # a take, or a piece of the setlist as scores.ts wrote it out: "clair.reed"
+def score(n): # a take on its own piano, or anything else as scores.ts wrote it out: "clair.reed", "evans-alone.tine"
     import json; f=STATIC/'takes'/f'{n}.json'; return json.load(open(f if f.exists() else f'out/{n}.score.json'))
-def target(n): return str(STATIC/('takes' if (STATIC/'takes'/f'{n}.json').exists() else 'hands')/f'{n}.hands')
+def target(n): return str(STATIC/('takes' if (STATIC/'takes'/f"{n.split('.')[0]}.json").exists() else 'hands')/f'{n}.hands')
