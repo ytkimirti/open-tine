@@ -48,9 +48,11 @@ const SHARP = 10.5, GAP = 0.9;
 const LIP = 15; export const SLIP = 31;
 /** A black top: narrower above than below, its long edges rounded and its front sloping back, as it is on a Steinway. */
 function sharp() {
-  const slope = Array.from({ length: 19 }, (_, k): P => { const t = k / 18, s = 1 - t, at = (a: number, b: number, c: number, d: number) => s * s * s * a + 3 * s * s * t * b + 3 * s * t * t * c + t * t * t * d; return [FRONT - at(50.4, 51.3, 55, 67), at(50.4, 53.2, 61.6, 61.6)]; }), round = Array.from({ length: 9 }, (_, k) => k / 8); /* one curve from the foot of the front to the top */
+  // A flat front that leans back, a flat top, and a round edge of three millimetres between them.
+  const lean = 21 * Math.PI / 180, R = 3.2, top = 61.6, foot = 50.4, turn = Math.PI / 2 - lean, z0 = (top - foot) * Math.tan(lean), cut = R * Math.tan(turn / 2), end = z0 + cut, arc = Array.from({ length: 11 }, (_, k): P => { const f = k / 10 * turn; return [end - R * Math.sin(turn - f), top - R + R * Math.cos(turn - f)]; }), up = arc[0];
+  const slope = [...[0, 0.12, 0.3, 0.5, 0.7, 0.85, 0.95].map((t): P => [up[0] * t, foot + (up[1] - foot) * t]), ...arc, [end + 1.5, top], [end + 6, top]].map(([z, h]): P => [FRONT - 50.4 - z, h]), round = Array.from({ length: 9 }, (_, k) => k / 8);
   const rings = [...slope, [FALL - 6, 61.6]].map(([z, h]) => {
-    const w = SHARP / 2 + 0.2 - (h - 50) * 0.1, r = Math.min(2.2, h - 50.2), half: P[] = [[SHARP / 2 + 0.2, 38], [SHARP / 2 + 0.2, 50], ...round.map((t): P => [w - r * (1 - Math.cos(t * Math.PI / 2)), h - r + r * Math.sin(t * Math.PI / 2)])]; return [...half, ...half.map(([u, y]): P => [-u, y]).reverse()].map(([u, y]) => [X(u), Y(y) - Y(BALANCE[1]), Z(z) - Z(BALANCE[0])]); }), pos: number[] = [], n = rings[0].length;
+    const w = SHARP / 2 + 0.2 - (h - 50) * 0.1, r = Math.min(1.1, h - 50.2), half: P[] = [[SHARP / 2 + 0.2, 38], [SHARP / 2 + 0.2, 50], ...round.map((t): P => [w - r * (1 - Math.cos(t * Math.PI / 2)), h - r + r * Math.sin(t * Math.PI / 2)])]; return [...half, ...half.map(([u, y]): P => [-u, y]).reverse()].map(([u, y]) => [X(u), Y(y) - Y(BALANCE[1]), Z(z) - Z(BALANCE[0])]); }), pos: number[] = [], n = rings[0].length;
   for (let k = 1; k < rings.length; k++) for (let j = 0; j < n; j++) { const a = rings[k - 1][j], b = rings[k - 1][(j + 1) % n], c = rings[k][j], d = rings[k][(j + 1) % n]; pos.push(...a, ...c, ...b, ...b, ...c, ...d); }
   for (const [r, back] of [[rings[0], false], [rings[rings.length - 1], true]] as const) for (let j = 1; j < n - 1; j++) pos.push(...r[0], ...r[back ? j + 1 : j], ...r[back ? j : j + 1]);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); return soften(g);
@@ -114,3 +116,5 @@ export const inset = (d: number, line = RIM): P[] => line.map((p, i) => { const 
 export const band = (d0: number, d1: number, y0: number, y1: number, bevel = 0, line = RIM) => plan([...inset(d0, line), ...inset(d1, line).reverse()], y0, y1, { bevel });
 /** Top and bottom of the rim, the underside of the keybed, and the thickness of the rim. */
 export const TOP = 342, BOTTOM = 36, BED = -40, SKIN = 37;
+/** What string i ends on, cut out for the view of one string: a bit of bridge, of the soundboard, and the wire going on over it. */
+export const bridge = (i: number) => { const f = far(i), low = f[1] - 34, s = Math.sin(turned(i)), c = Math.cos(turned(i)); return [side([[f[2] + 13, low], [f[2] + 9, f[1] - 1.5], [f[2] - 9, f[1] - 1.5], [f[2] - 13, low]], 44, f[0], { round: 1, bevel: 0.6 }), side([[f[2] + 70, low - 9], [f[2] + 70, low], [f[2] - 70, low], [f[2] - 70, low - 9]], 44, f[0], { bevel: 0.6 }), bar([f[0], f[1], f[2]], [f[0] + s * 34, f[1] - 3, f[2] - c * 34], 0.7)]; };

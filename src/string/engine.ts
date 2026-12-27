@@ -3,7 +3,7 @@
 import { GrandEngine, GRAND, KEYS, LOW, MODES, hammerSpeed, strings, type GrandVoicing } from '../audio/grand.ts';
 export { GrandEngine as Engine, KEYS, LOW, MODES, hammerSpeed, strings, type Ev } from '../audio/grand.ts';
 export type Voicing = GrandVoicing;
-export const STRING = true as boolean, REED = false as boolean, FACTORY = GRAND, BAR = MODES, hears = (_: number) => 0;
+export const STRING = true as boolean, REED = false as boolean, /** The same strings and hammers, standing up. */ UPRIGHT = process.env.INSTRUMENT === 'upright', FACTORY = GRAND, BAR = MODES, hears = (_: number) => 0;
 
 /** The struts of the plate part the strings into five runs: the wrapped ones over the bass bridge, then four of plain wire. */
 export const BASS = 20, SECTIONS = [BASS, 35, 53, 71, KEYS], ZONE_ENDS = SECTIONS;

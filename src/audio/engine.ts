@@ -6,7 +6,7 @@ import scale from '../model/scale.json'; import reedScale from '../model/reeds.j
 import actions from '../model/action.json';
 import { FX, type Rig } from './fx.ts'; import { Chain, type KeySound } from '../match/keys.ts'; import type { Made, Room } from '../match/room.ts';
 
-export const REED = process.env.INSTRUMENT === 'reed', STRING = false as boolean; // the grand piano has its own engine, see tools/build.ts
+export const REED = process.env.INSTRUMENT === 'reed', STRING = false as boolean, UPRIGHT = false as boolean; // the grand piano has its own engine, see tools/build.ts
 export const LOW = REED ? 33 : 28, KEYS = REED ? 64 : 73, MODES = 8, BAR = 5; // Tine and tone bar move as one structure. Four modes live mostly in the wire, one is its sideways swing, and from BAR on three live mostly in the bar
 export type TineSpec = (typeof scale)[number];
 export const reeds = reedScale;

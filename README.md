@@ -1,22 +1,23 @@
 # Open Tine
 
-Two electric pianos and a grand you can play, pull apart while they play, and watch from the inside. Every sound comes from a physical model running live. There are no samples.
+Two electric pianos, a grand and an upright you can play, pull apart while they play, and watch from the inside. Every sound comes from a physical model running live. There are no samples.
 
 - **[Rhodes](https://open-tine.vercel.app/?piano=rhodes)**: 73 keys. A rubber tip strikes a steel tine in front of a magnetic pickup.
 - **[Wurlitzer](https://open-tine.vercel.app/?piano=wurlitzer)**: 64 keys, after the 200 series. A felt hammer strikes a steel reed that swings through a slot in a charged plate.
 - **[Grand piano](https://open-tine.vercel.app/?piano=grand)**: 88 keys, after a concert-size grand. A felt hammer strikes one, two or three steel strings over a wooden soundboard. In the browser only for now.
+- **[Upright piano](https://open-tine.vercel.app/?piano=upright)**: 88 keys and no front panel, so its whole action shows. The body is [OpenPiano](https://github.com/qiao/openpiano)'s; the strings, the sound and the hands are the grand's. In the browser only for now.
 
 Play them in the browser, or **[download the plugin](https://github.com/ytkimirti/open-tine/releases/latest)** (VST3, Audio Unit and a standalone app, for macOS, Windows and Linux). It holds the two electric pianos and shows the same live 3D view.
 
-| Rhodes | Wurlitzer | Grand piano |
-| --- | --- | --- |
-| ![The tine piano](static/open-tine.jpg) | ![The reed piano](static/wurlitzer.jpg) | ![The grand piano](static/grand.jpg) |
+| Rhodes | Wurlitzer | Grand piano | Upright piano |
+| --- | --- | --- | --- |
+| ![The tine piano](static/open-tine.jpg) | ![The reed piano](static/wurlitzer.jpg) | ![The grand piano](static/grand.jpg) | ![The upright piano](static/upright.jpg) |
 
 Inspired by [Open Grand](https://github.com/o-zhu/open_grand), which does this for a concert grand.
 
 ## Instruments
 
-Any song plays on any instrument. Pick the song and the piano next to each other at the bottom left; both lists can be searched and used with the arrow keys and Enter (/ opens the songs, P the pianos). A song from a record brings the piano that was tuned to it, and you can change it after that: a grand, a Rhodes or a Wurlitzer, as it was measured or tuned to a record. The piano changes in place: the song plays on and the camera stays where it is. The grand comes tuned to Bill Evans’s solo records and to Keith Jarrett, the reed piano to the electric piano in “For My Ladies”, and the tine piano to the Rhodes in Alfa Mist’s “Keep On” and Chick Corea’s “Crystal Silence”. A matched sound is a small file of numbers in `static/sounds` (tuning, the level and fade of every overtone, hammer, room, tape) that the same physical model plays with. It holds no audio.
+Any song plays on any instrument. Pick the song and the piano next to each other at the bottom left; both lists can be searched and used with the arrow keys and Enter (/ opens the songs, P the pianos). A song from a record brings the piano that was tuned to it, and you can change it after that: a grand, an upright, a Rhodes or a Wurlitzer, as it was measured or tuned to a record. The piano changes in place: the song plays on and the camera stays where it is. The grand comes tuned to Bill Evans’s solo records and to Keith Jarrett, the reed piano to the electric piano in “For My Ladies”, and the tine piano to the Rhodes in Alfa Mist’s “Keep On” and Chick Corea’s “Crystal Silence”. A matched sound is a small file of numbers in `static/sounds` (tuning, the level and fade of every overtone, hammer, room, tape) that the same physical model plays with. It holds no audio.
 
 ## Views
 
@@ -24,7 +25,7 @@ All of them are one 3D scene, and going from one to the next is one camera move.
 
 | View | What it shows |
 | --- | --- |
-| **Piano** | The whole instrument in 3D. **Top view** (or T) shows the keys from above for learning a song, and a second press goes back. There are cameras for the whole piano, the hands, the works and the pianist, and a slider takes the piano apart. When a piece plays, its notes come down from above as slabs of coloured glass, stand on their keys, light up as they land and shine on the keys and the lacquer around them. The left hand is blue and the right hand yellow to orange, light for a white key and deep for a black one. They can be turned off in the view menu, or with N. **Learn** is for reading a song: seen from so far away that nothing gets smaller with distance, the notes fall down a plain board like a piano roll, flat, each with its name, in a lane that goes up from its key and is darker for a black one. You look almost straight down on the keys, with plain dark gaps between them, and the hands are a little see-through. The keys and fingers that play the notes take on the same colours, and a second press goes back. |
+| **Piano** | The whole instrument in 3D. **Top view** (or T) shows the keys from above for learning a song, and a second press goes back. There are cameras for the whole piano, the hands, the works and the pianist, and a slider takes the piano apart. When a piece plays, its notes come down from above as slabs of coloured glass, stand on their keys, light up as they land and shine on the keys and the lacquer around them. The left hand is blue and the right hand yellow to orange, light for a white key and deep for a black one. They can be turned off in the view menu, or with N. The view menu also has six lights: a lamp beside the keys, a studio, a concert stage, the evening sun, moonlight and a bright day. L goes to the next one. **Learn** is for reading a song: seen from so far away that nothing gets smaller with distance, the notes fall down a plain board like a piano roll, flat, each with its name, in a lane that goes up from its key and is darker for a black one. You look almost straight down on the keys, with plain dark gaps between them, and the hands are a little see-through. The keys and fingers that play the notes take on the same colours, and a second press goes back. |
 | **Close up** | Six cameras that follow the hands, and Film, which cuts between them with the music. Near the keys the lamp comes down beside them, shadows are sharp where a finger touches and soft further away, the keys mirror the hands, light shines through the edges of the skin, and only the hands are in focus. |
 | **Action** | The piano comes apart around one key, left standing with the rails that carry it and cut open at its pins, following whatever you play in real time. *Slow motion* replays each strike with contact force, tine position and pickup voltage. *Close-up* moves in on the tine, the block that holds it and the tone bar. |
 | **Pickup** | On to the end of that key's tine in the magnet's field, at its true size, with the flux curve, the voltage and its harmonics beside it. Drag the tine to voice the piano. |
@@ -99,6 +100,10 @@ Above 2.2 kHz, and for anything you play yourself, the strings, board and room g
 
 Every control glides, so turning one while notes ring does not click.
 
+### The upright
+
+It plays the grand's model, note for note, so any record the grand is tuned to works here too. Only what you see is its own. `src/upright/` reads OpenPiano's parts and turns each key, wippen, hammer and damper about its own pin.
+
 ### How close it is
 
 Both pianos were tuned against Spectrasonics Keyscape: the tine piano against Rhodes Classic, an early-1970s Mark I, and the reed piano against its Wurlitzer 140B, each with Keyscape's own effects turned off. Every key was played at ten strengths or more, and the pedal and the mechanism were recorded on their own. Only measurements were taken: no recording is included here or used to make a sound.
@@ -125,7 +130,8 @@ The hammers' speed and weight, the grommets' stiffness, the rails' mass and the 
 | `bun tools/music.ts` | `src/music/pieces.json`, the setlist |
 | `bun tools/log.ts` | `usage/events.jsonl`, what the owner of the site played and pressed (`src/usage.ts`); nobody else is recorded |
 | `bun tools/render.ts out` | Every piece as a WAV |
-| `tools/hands` | `static/hands/*.hands`, how two hands play each piece on each of the three pianos, and the same for the takes; see its README |
+| `tools/hands` | `static/hands/*.hands`, how two hands play each piece on each of the three kinds of keyboard (the upright has the grand's), and the same for the takes; see its README |
+| `tools/upright/export.py` | `static/upright/piano.bin`, the body of the upright, from a copy of [OpenPiano](https://github.com/qiao/openpiano) and Blender: the command is at its top |
 | `tools/pianist` | `static/pianist/`, the man on the bench; see its README |
 | `bun tools/collide.ts` | A list of moving parts that pass through each other, if any do |
 
@@ -133,6 +139,7 @@ The hammers' speed and weight, the grommets' stiffness, the rails' mass and the 
 
 - The pianist's body, suit and shoes: [MakeHuman](https://static.makehumancommunity.org) (CC0), shaped after photographs and films of Bill Evans.
 - Mechanism drawings, tine lengths and hammer tip zones: Rhodes service manual (1979), via [fenderrhodes.com](https://www.fenderrhodes.com).
+- The upright piano: [OpenPiano](https://github.com/qiao/openpiano) (MIT), all of its case, plate, keys and action. The keys were made as wide as the grand's here; the pedals and the strings below the keys were added.
 - Tone bar resonances and high-speed camera observations: M. Münster and F. Pfeifle, *Non-Linear Behaviour in Sound Production of the Rhodes Piano*, ISMA 2014.
 - Reed piano mechanism and circuit: Wurlitzer Series 200 service manual. Reed and pickup measurements gathered by [OpenWurli](https://github.com/hal0zer0/openwurli).
 - Reference recordings, used for comparison only and not included: the electric piano of the [RWC Music Database](https://zenodo.org/records/17170844), CC BY-NC 4.0, [jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d) by Jeff Learman, CC BY 4.0, and [E-Pianos](https://github.com/sfzinstruments/GregSullivan.E-Pianos) by Greg Sullivan, CC BY 3.0.

@@ -1,6 +1,8 @@
 // The sounds you can pick, for every instrument. The measured pianos are built in; the recorded ones are files of numbers, fetched when chosen.
 import type { Sound } from './sound.ts'; import type { KeySound } from './keys.ts';
-export type AnySound = Sound | KeySound; export type Kind = 'tine' | 'reed' | 'string';
+export type AnySound = Sound | KeySound; export type Kind = 'tine' | 'reed' | 'string' | 'upright';
+/** Whose sounds and hands a piano uses. The upright shares the grand's. */
+export const family = (k: Kind): Kind => k === 'upright' ? 'string' : k;
 /** `album`: the heading it stands under in the list, when it came with a whole record. */
 export type Pick = { id: string; kind: Kind; name: string; note: string; album?: string };
 export const SOUNDS: Pick[] = [
