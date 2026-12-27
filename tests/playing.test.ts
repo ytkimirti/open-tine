@@ -9,7 +9,7 @@ describe('who plays what', () => {
     notes.forEach((n, k) => { const same = tr.touches.filter(t => t.i + 21 - LOW === n.i && t.hand === hand[k]); expect(Math.min(...same.map(t => Math.abs(t.b - n.a)))).toBeLessThan(0.15); }); expect(new Set(hand).size).toBe(2);
   });
   test('without hands it is split at middle C', () => { const n = [48, 59, 60, 72].map(k => ({ i: k - LOW, a: 0, b: 1, v: 1 }) as Note); expect([...whose(n, null, LOW)]).toEqual([0, 0, 1, 1]); });
-  test('the fingers that are down are coloured, to the root and no further, like their note', () => {
+  test('the fingers that are down are tinted at the tip, like their note, and the hand is not', () => {
     const u = fingers(), [, tr] = tracks[0]; let seen = 0; for (const n of tr.touches.slice(0, 200)) { const t = (n.b + n.e) / 2; if (n.e <= n.b) continue; point(u, body.bones, tr.touches, t, depth, black); const name = ['thumb', 'index', 'middle', 'ring', 'little'][n.finger - 1], at = (b: string) => u.uPlay.value[n.hand * 21 + body.bones.findIndex(x => x.name === b)], c = hueOf(n.hand, black(n.i)), tip = at(name + '2');
       expect(tip.w).toBe(1); expect(tr.touches.some(m => m.hand === n.hand && m.finger === n.finger && hueOf(m.hand, black(m.i)).b === tip.z)).toBe(true); if (Math.abs(tip.x - c.r) < 1e-6) seen++; expect(at('hand').w).toBe(0); for (const b of body.bones) if (b.name.startsWith('palm')) expect(at(b.name).w).toBe(0); } expect(seen).toBeGreaterThan(150);
   });

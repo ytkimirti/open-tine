@@ -1,6 +1,6 @@
 // The performance on its way down to the keys, to be read like a score: every note is a slab of coloured glass as wide as its own key. It lights up when the hammer lands and
 // burns down into the key for as long as it is held. It stops a hair above its key and gives way to fingers, so it never touches anything. What it shines on is in shine.ts.
-import * as THREE from 'three'; import { BARS, beam, lit } from './shine.ts'; import type { Hollow } from './hollow.ts';
+import * as THREE from 'three'; import { BARS, beam, lit } from './shine.ts'; import { Lines } from './lines.ts'; import type { Hollow } from './hollow.ts';
 import { LOW, type Ev } from '../audio/engine.ts'; import type { Player } from '../audio/player.ts'; import { hueOf, whose, type Sung } from './playing.ts'; import type { Touch } from './hands.ts';
 export type Note = { i: number; a: number; b: number; v: number };
 /** World units a note falls in a second of the score, and how many seconds ahead it comes into sight. */
@@ -39,6 +39,7 @@ export class Fall {
   private read(p: Player) { const t = this.touches(); if (this.src === p.events && this.from === t) return; if (this.src !== p.events) this.notes = notesOf(p.events); this.src = p.events; this.from = t; this.was = ''; this.hand = whose(this.notes, t, LOW); this.side = new Map(this.notes.map((n, k) => [n, this.hand[k]])); } private side = new Map<Note, number>();
   private src: unknown = null; private notes: Note[] = []; private on = 0; private lands: ReturnType<typeof landing>[]; private lines = [0, 0]; private rest = new THREE.Vector3();
   private at = this.many(3); private box = this.many(4); private hue = this.many(3); private lit = this.many(2); private glass = new THREE.InstancedBufferGeometry(); private u = { uGain: { value: 0 }, uDay: { value: 0 } }; private v = new THREE.Vector3();
+  /** The line each key's notes come down along. */ readonly guides: Lines;
   private many(n: number) { return new THREE.InstancedBufferAttribute(new Float32Array(MOST * n), n).setUsage(THREE.DynamicDrawUsage); }
   constructor(readonly caps: THREE.Mesh[], private black: (i: number) => boolean) {
     this.sung = { level: new Float32Array(caps.length), hue: caps.map((_, i) => hueOf(1, black(i))) }; this.lands = caps.map((c, i) => landing(c.geometry, black(i))); const one = slab(), g = this.glass; g.index = one.index; for (const [k, a] of Object.entries({ ...one.attributes, aAt: this.at, aBox: this.box, aHue: this.hue, aLit: this.lit })) g.setAttribute(k, a as THREE.BufferAttribute); g.instanceCount = 0;
@@ -52,7 +53,7 @@ export class Fall {
           // Clear glass round a core of coloured light. The core is easy to read all the way down; when the note sounds it burns, and the glass round it fills with its light.
           vec3 shell=vHue*(.14+.4*edge)+vec3(1.,.97,.92)*(lamp*.6+turn*turn*.25)+vHue*burn*.8, still=vHue*(.5+.2*mid), fire=(vHue*(1.05+.55*mid)*burn+mix(vHue,vec3(1.,.9,.72),.18)*mid*mid*burn*.4)*mix(.85,.62,vLit.y); // a deep one stays deep
           vec3 night=mix(shell,mix(still,vHue*.3,min(1.,vLit.x))+fire+lamp*.12,fill), paint=mix(vHue*vHue,vHue,.55), day=mix(paint*(.8+.3*edge)+vHue*burn*.35+lamp*.6,paint*(.82+.2*mid)*(1.+.3*burn)+mix(vHue,vec3(1.),.2)*mid*burn*mix(.35,.15,vLit.y)+lamp*.15,fill);
-          float line=smoothstep(.5,1.4,fwidth(t)), body=mix(mix(.35+.4*edge,.7,min(1.,vLit.x)),.95,fill); /* from far off it is all colour */ body=mix(max(body,min(1.,lamp)),.97,line); night=mix(night,vHue*(.6+1.2*burn),line); gl_FragColor=vec4(mix(night,day,uDay),far*uGain*mix(body,max(body,.75),uDay)); }` })); m.frustumCulled = false; m.renderOrder = 8; this.group.add(m); this.group.visible = false;
+          float line=smoothstep(.5,1.4,fwidth(t)), body=mix(mix(.35+.4*edge,.7,min(1.,vLit.x)),.95,fill); /* from far off it is all colour */ body=mix(max(body,min(1.,lamp)),.97,line); night=mix(night,vHue*(.6+1.2*burn),line); gl_FragColor=vec4(mix(night,day,uDay),far*uGain*mix(body,max(body,.75),uDay)); }` })); m.frustumCulled = false; m.renderOrder = 8; this.guides = new Lines(caps.length, i => (i + LOW) % 12 === 0 ? 2 : black(i) ? 1 : 0, Math.max(...this.lands.map(l => l.w)), TOP); this.group.add(m, this.guides.mesh); this.group.visible = false;
     this.deep = DEEP * Math.max(...this.lands.map(l => l.w));
   }
   /** Where the notes stand: along this line across the keyboard, far from the player and behind the fingers if there are hands, on one level just above the black keys, so that each can be as wide as its key. Those of the black keys come down in front of the others: a note and its neighbour a semitone off never share a place. The keys have to be at rest. */
@@ -71,8 +72,12 @@ export class Fall {
     // When the piano is opened up its keyboard moves, and the notes with it.
     this.caps[0].updateWorldMatrix(true, false); const { y: up, z: out } = this.v.setFromMatrixPosition(this.caps[0].matrixWorld).sub(this.rest), level = this.level + up;
     const now = p.position, foot = new Map<number, { x: number; y: number; z: number; w: number; over: number }>(), d = this.deep; this.shown = seen(this.notes, now).slice(0, MOST); this.bars = [];
+    const near = new Set(this.shown.map(n => n.i)); this.caps.forEach((c, i) => {
+      const b = this.black(i), w = this.lands[i].w * (b ? WIDE_BLACK : WIDE); c.updateWorldMatrix(true, false); const x = this.v.copy(this.lands[i].at).applyMatrix4(c.matrixWorld).x, z = this.lines[b ? 1 : 0] + out, f = { x, y: level, z, w, over: 0 }; foot.set(i, f);
+      if (this.hands && this.over) for (let k = -2; k <= 2; k++) if (!k || near.has(i)) f.over = Math.max(f.over, (this.over(x + w * k / 2, z, Math.max(d, w / 4)) - level) * ease(0, 0.6, this.hands)); this.guides.put(i, x, level, z, f.over);
+    }); this.guides.show(gain);
     for (const n of this.shown) {
-      let f = foot.get(n.i); if (!f) { const c = this.caps[n.i], b = this.black(n.i), w = this.lands[n.i].w * (b ? WIDE_BLACK : WIDE); c.updateWorldMatrix(true, false); const x = this.v.copy(this.lands[n.i].at).applyMatrix4(c.matrixWorld).x, z = this.lines[b ? 1 : 0] + out; foot.set(n.i, f = { x, y: level, z, w, over: 0 }); if (this.hands && this.over) for (let k = -2; k <= 2; k++) f.over = Math.max(f.over, (this.over(x + w * k / 2, z, Math.max(d, w / 4)) - level) * ease(0, 0.6, this.hands)); }
+      const f = foot.get(n.i)!;
       const on = n.a <= now, low = yieldTo(Math.max(0, height(n.a, now)), f.over), high = Math.min(TOP, Math.max(low, yieldTo(Math.max(0, height(Math.max(n.b, n.a + SHORT), now) - GAP), f.over))); if (high - low < 0.002) continue;
       // Struck, it flares and settles to a steady burn that slowly gives way, like the note. Just before, it begins to warm up.
       const t = Math.abs(now - n.a), lit = on ? 0.22 + (0.38 + 0.2 * Math.exp(-t / 0.9) + 0.6 * Math.exp(-t / 0.11)) * ease(0, 0.025, t) : 0.22 * Math.max(0, 1 - t / 0.5) ** 2; this.bars.push({ i: n.i, x: f.x, z: f.z, w: f.w, d, low: f.y + low, high: f.y + high, lit: lit * (0.65 + 0.35 * n.v), hand: this.side.get(n)! });
