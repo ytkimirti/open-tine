@@ -38,6 +38,15 @@ def alike(): # the left sleeve fell well: the right one is its mirror image, ben
     from mathutils.kdtree import KDTree
     r0=Z['jacket_rest']; arm=lambda s: jw[:,K('upperarm01.'+s)]+jw[:,K('lowerarm01.'+s)]; l,r=np.where(arm('L')>.2)[0],np.where(arm('R')>.35)[0]; kd=KDTree(len(l)); [kd.insert(tuple(r0[i]*[-1,1,1]),int(i)) for i in l]; kd.balance(); m=[kd.find_n(tuple(r0[i]),6) for i in r]; j=np.array([[x[1] for x in y] for y in m]); g=1/(np.array([[x[2] for x in y] for y in m])+.3)**2; g/=g.sum(1)[:,None]; cut=lambda x: (x-(q['root'][2]-FACE@q['root'][0]))@FACE # as it was cut, before he sat down
     A_,t=skinned(jw); fell=np.zeros_like(jv); fell[l]=np.linalg.solve(A_[l],(jv[l]-t[l])[...,None])[...,0]-cut(r0[l]); up=cut(r0[r])+(fell[j]*g[...,None]).sum(1)*[-1,1,1]; print('mirrored',len(r)); swap=[K(n[:-2]+('.R' if n.endswith('.L') else '.L')) if n[-2:] in('.L','.R') else i for i,n in enumerate(KEEP)]; near=(jw[j]*g[...,None]).sum(1)[:,swap]; B_,u=skinned(near); a=sm(.4,.8,arm('R')[r])[:,None]; jv[r]=jv[r]*(1-a)+(np.einsum('ikl,il->ik',B_,up)+u)*a; jw[r]=jw[r]*(1-a)+near*a
+def iron(n=7): # the side of the sleeve towards his body came out pleated
+    global jv
+    F_=Z['jacket_f']; e=np.unique(np.sort(np.concatenate([F_[:,[i,(i+1)%4]] for i in range(4)]),1),axis=0); deg=np.maximum(1,np.bincount(e.ravel(),minlength=len(jv)))[:,None]; g=jw[:,K('upperarm01.L')]+jw[:,K('lowerarm01.L')]
+    def mean(x): o=np.zeros_like(x); np.add.at(o,e[:,0],x[e[:,1]]); np.add.at(o,e[:,1],x[e[:,0]]); return o/deg
+    S_,E_,w_=q['upperarm01.L'][2],q['lowerarm01.L'][2],WRIST['L']; ax=np.where((jw[:,K('lowerarm01.L')]>.5)[:,None],unit(w_-E_),unit(E_-S_)); d=jv-E_; d=d-ax*(d*ax).sum(1)[:,None]; d/=np.maximum(1e-6,np.linalg.norm(d,axis=1))[:,None]; inside=sm(-.25,.35,d[:,0])
+    for _ in range(4): inside=mean(inside[:,None])[:,0]
+    k=(sm(.5,.8,g)*(.12+.88*inside))[:,None]
+    for i in range(n): jv=jv+(mean(jv)-jv)*.6*k
+iron()
 alike(); jf=Z['jacket_f']; ju=Z['jacket_uv']; tex=load(A/'sys/clothes/male_elegantsuit01/male_elegantsuit01_diffuse.png'); mid=ju.mean(1); at=tex[np.clip((mid[:,1]*2048).astype(int),0,2047),np.clip((mid[:,0]*2048).astype(int),0,2047)]; white=at.min(1)>.2
 cz=jv[jf].mean(1); wrist=np.zeros(len(jf),bool)
 for s in 'LR':
