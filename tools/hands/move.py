@@ -65,10 +65,9 @@ def solve(T0,T1,tch,other=None,q0=None,iters=22,log=print,right=False,style=None
     for i,n in enumerate(tch):
         for j in range(i+1,len(tch)):
             m=tch[j]
-            if m['s']>n['e']+.4: break
-            if n['finger']==m['finger'] or m['s']>n['e']+.02 or n['s']>m['e']+.02: continue
-            p,r=(i,j) if n['finger']<m['finger'] else (j,i); d=x[p]-x[r]; mx=SPAN[tch[p]['finger'],tch[r]['finger']][1]
-            if d<mx*1.07 and d>-60: continue
+            if min(n['e'],m['e'])-max(n['s'],m['s'])<.015 or n['finger']==m['finger'] or abs(cen[i]-cen[j])<110: continue
+            p,r=(i,j) if n['finger']<m['finger'] else (j,i)
+            if -60<x[p]-x[r]<SPAN[tch[p]['finger'],tch[r]['finger']][1]*1.07: continue
             near=[sum(min(1.,abs(o['e']-o['s'])/.1) for k,o in enumerate(tch) if abs(o['s']-n['s'])<.3 and abs(cen[k]-cen[z])<70) for z in (i,j)]; give[i if near[0]<near[1] else j]=.04
     GV=torch.tensor(np.where(on,give[eng],1.)); GN=torch.tensor(np.where(nxt>=0,give[nxt],1.))
     # how far the hand is opened: 0 up to an easy span, 1 at the most two fingers reach
