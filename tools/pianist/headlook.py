@@ -21,7 +21,7 @@ for p,w_ in zip(P_,H_['width']):
     T=np.gradient(p,axis=0); s=np.cross(T,p-C); s/=np.maximum(1e-6,np.linalg.norm(s,axis=1))[:,None]
     for k in range(4): sp=cu.splines.new('POLY'); sp.points.add(len(p)-1); q_=p+s*w_*(rr.random()-.5)*np.linspace(1,.6,len(p))[:,None]; sp.points.foreach_set('co',np.c_[q_/1000,np.ones(len(p))].ravel())
 ho=bpy.data.objects.new('h',cu); ho.matrix_world=Y; S.collection.objects.link(ho); cu.materials.append(mat('hair',(.022,.013,.008),.42))
-(gv,gF),(lv,lF)=glasses(skull); add('horn',gv,gF,mat('horn',(.012,.008,.006),.22)); add('lens',lv,lF,mat('lens',(1,1,1),.02,**{'Transmission Weight':1.,'Alpha':.12,'IOR':1.5}))
+(gv,gF),(lv,lF)=glasses(full,S_); add('horn',gv,gF,mat('horn',(.012,.008,.006),.22)); add('lens',lv,lF,mat('lens',(1,1,1),.02,**{'Transmission Weight':1.,'Alpha':.12,'IOR':1.5}))
 cv,cF,ct,_=cigarette(); add('cig',cv,cF,mat('cig',(.8,.78,.72),.8)); suit=Wear(A/'sys/clothes/male_elegantsuit01'); s_=add('suit',suit.on(v),suit.F,mat('suit',(.03,.032,.038),.9))
 for (x,y,z),p,s in (((-1.2,2.4,1.6),500,1.),((1.6,2,1.2),160,1.),((0,2.6,-1.5),320,1.)):
     l=bpy.data.lights.new('l','AREA'); l.energy=p/9; l.size=s; ob=bpy.data.objects.new('l',l); ob.location=(x,-z,y); S.collection.objects.link(ob); ob.rotation_euler=(V((0,0,1.65))-ob.location).to_track_quat('-Z','Y').to_euler()

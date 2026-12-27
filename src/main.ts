@@ -42,6 +42,7 @@ cam.onchange = () => camera(cam.value); fin.onchange = () => { const off = fin.v
 $<HTMLInputElement>('explode').oninput = e => stage.setShape(0, +(e.target as HTMLInputElement).value / 100);
 $('hands').onclick = () => { hands.want = !hands.want; localStorage.setItem('hands', hands.want ? 'on' : 'off'); showHands(); };
 $('man').onclick = () => { man.want = !man.want; localStorage.setItem('pianist', man.want ? 'on' : 'off'); showHands(); };
+const stripes = (on: boolean) => { stage.rainbow = on; press('rainbow', on); stage.wake(1.5); }; stripes(localStorage.getItem('rainbow') === 'on'); $('rainbow').onclick = () => { stripes(!stage.rainbow); localStorage.setItem('rainbow', stage.rainbow ? 'on' : 'off'); };
 $('lights').onclick = () => { const d = body.classList.toggle('day'); setDay(d); stage.setLights(d); press('lights', d); };
 
 // Playing by hand
