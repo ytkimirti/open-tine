@@ -1,6 +1,6 @@
 // Two hands that play the piece. Their whole movement was worked out beforehand (tools/hands), one set of joint angles every 1/60 s,
 // together with when each key goes down and up under which finger. Here they are only posed and drawn.
-import * as THREE from 'three'; import { LOW } from '../audio/engine.ts'; import { sleeve } from './sleeve.ts';
+import * as THREE from 'three'; import { LOW } from '../audio/engine.ts'; import { sleeve } from './sleeve.ts'; import { dyed, fingers, point } from './playing.ts';
 type Bone = { name: string; parent: number; at: number[]; axes: number[][] };
 type Body = { verts: number; index: number; bones: Bone[]; arm: number[]; dof: string[]; balls: number[][] };
 /** key 0 to 87, hand 0 left 1 right, finger 1 to 5; seconds: starts down, lands, starts up, is up. */
@@ -68,6 +68,7 @@ export class Hands {
   /** Whoever the hands belong to. He is asked, with both hands set for the moment, where the forearms come from. */
   player: { here: number; seat(t: number, sk: Skeleton[], tr: Track): void } | null = null; private alone = { value: 1 };
   constructor(private stamp = '') { this.group.visible = false; }
+  /** Which of the 88 keys are black. */ black: (i: number) => boolean = () => false; private play = fingers();
   /** Draw again even if the moment is the same. */
   stir() { this.last = -1; }
 
@@ -91,7 +92,7 @@ export class Hands {
       for (const [name, a, k] of [['position', p, 3], ['normal', Float32Array.from(nr, x => x / 127), 3], ['uv', Float32Array.from(uv, x => x / 65535), 2], ['skinWeight', Float32Array.from(sw, x => x / 255), 4], ['skinIndex', Uint16Array.from(si), 4]] as const) g.setAttribute(name, new THREE.BufferAttribute(a, k));
       const keep: number[] = []; for (let t = 0; t < ix.length; t += 3) if (Math.min(p[ix[t] * 3 + 2], p[ix[t + 1] * 3 + 2], p[ix[t + 2] * 3 + 2]) < 42) keep.push(ix[t], ix[t + 1], ix[t + 2]); g.setIndex(keep); // the rest of the arm is inside the sleeve
       const L = new THREE.TextureLoader(), tex = async (f: string, c = false) => { const t = await L.loadAsync(`hands/${f}.webp${this.stamp}`); if (c) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = THREE.RepeatWrapping; return t; }; [this.skin.map, this.skin.normalMap, this.skin.roughnessMap] = await Promise.all([tex('skin', true), tex('bumps'), tex('shine')]); this.skin.normalScale.set(1.35, 1.35);
-      this.look(this.skin); this.balls = balls(j); const parts = sleeve(this.seen, this.alone);
+      this.look(this.skin); dyed(this.skin, this.play); this.balls = balls(j); const parts = sleeve(this.seen, this.alone);
       for (const side of [0, 1]) {
         const bones = [...j.bones.map(b => b.name), 'arm'].map(name => { const b = new THREE.Bone(); b.name = name; b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; }), rig = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), h = new THREE.Group(); if (side) h.scale.x = -1; this.group.add(h); this.sk.push(new Skeleton(j)); this.bones.push(bones);
         const m = new THREE.SkinnedMesh(g, this.skin); m.bindMode = THREE.DetachedBindMode; m.bind(rig, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.renderOrder = 5; h.add(m);
@@ -137,7 +138,7 @@ export class Hands {
     const goal = this.on && this.sk.length ? room : 0, was = this.shown; this.shown += (goal - this.shown) * Math.min(1, dt * 7); if (Math.abs(goal - this.shown) < 0.004) this.shown = goal; this.seen.value = this.shown; this.group.visible = this.shown > 0; if (!this.group.visible || !this.track) { for (const r of this.uReach.value) r.w = 0; return was !== this.shown; }
     if (t === this.last && was === this.shown) return false; this.last = t;
     for (const s of [0, 1] as const) { pose(this.track, s, t, this.q); this.q[1] += (1 - ease(this.shown)) * 60; this.sk[s].set(this.q); }
-    this.player?.seat(t, this.sk, this.track); this.alone.value = 1 - (this.player?.here ?? 0);
+    point(this.play, this.sk[0].body.bones, this.track.touches, t, depth, this.black); this.player?.seat(t, this.sk, this.track); this.alone.value = 1 - (this.player?.here ?? 0);
     for (const s of [0, 1] as const) { const sk = this.sk[s]; this.arms[s][1].visible = this.alone.value > 0; this.bones[s].forEach((b, i) => { b.matrixWorld.copy(sk.M[i]); }); for (const a of this.arms[s]) { a.matrix.copy(sk.M[sk.M.length - 1]); a.matrixWorldNeedsUpdate = true; } this.ball(s); }
     return true;
   }

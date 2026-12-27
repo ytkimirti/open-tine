@@ -16,7 +16,7 @@ Inspired by [Open Grand](https://github.com/o-zhu/open_grand), which does this f
 
 ## Instruments
 
-Any song plays on any instrument. Pick the song and the piano next to each other at the bottom left; both lists can be searched. A song from a record brings the piano that was tuned to it, and you can change it after that: a grand, a Rhodes or a Wurlitzer, as it was measured or tuned to a record. The piano changes in place: the song plays on and the camera stays where it is. The grand comes tuned to Bill Evans’s solo records and to Keith Jarrett, the reed piano to the electric piano in “For My Ladies”, and the tine piano to the Rhodes in Alfa Mist’s “Keep On” and Chick Corea’s “Crystal Silence”. A matched sound is a small file of numbers in `static/sounds` (tuning, the level and fade of every overtone, hammer, room, tape) that the same physical model plays with. It holds no audio.
+Any song plays on any instrument. Pick the song and the piano next to each other at the bottom left; both lists can be searched and used with the arrow keys and Enter (/ opens the songs, P the pianos). A song from a record brings the piano that was tuned to it, and you can change it after that: a grand, a Rhodes or a Wurlitzer, as it was measured or tuned to a record. The piano changes in place: the song plays on and the camera stays where it is. The grand comes tuned to Bill Evans’s solo records and to Keith Jarrett, the reed piano to the electric piano in “For My Ladies”, and the tine piano to the Rhodes in Alfa Mist’s “Keep On” and Chick Corea’s “Crystal Silence”. A matched sound is a small file of numbers in `static/sounds` (tuning, the level and fade of every overtone, hammer, room, tape) that the same physical model plays with. It holds no audio.
 
 ## Views
 
@@ -24,7 +24,7 @@ All of them are one 3D scene, and going from one to the next is one camera move.
 
 | View | What it shows |
 | --- | --- |
-| **Piano** | The whole instrument in 3D, playable with the mouse. Eight cameras, including one beside the ringing tines, an exploded view and the harp tilted up to its service position. When a piece plays, its notes come down from above as slabs of coloured glass as wide as their keys, light up as they land and shine on the keys and the lacquer around them. |
+| **Piano** | The whole instrument in 3D, playable with the mouse. **Top view** (or T) shows the keys from above for learning a song, and a second press goes back. There are cameras for the whole piano, the hands, the works and the pianist, and a slider takes the piano apart. When a piece plays, its notes come down from above as slabs of coloured glass as wide as their keys, light up as they land and shine on the keys and the lacquer around them. The left hand is blue and the right hand yellow to orange, light for a white key and deep for a black one, and the key and the finger that play a note take on its colour. |
 | **Action** | The piano comes apart around one key, left standing with the rails that carry it and cut open at its pins, following whatever you play in real time. *Slow motion* replays each strike with contact force, tine position and pickup voltage. *Close-up* moves in on the tine, the block that holds it and the tone bar. |
 | **Pickup** | On to the end of that key's tine in the magnet's field, at its true size, with the flux curve, the voltage and its harmonics beside it. Drag the tine to voice the piano. |
 
@@ -126,7 +126,6 @@ The hammers' speed and weight, the grommets' stiffness, the rails' mass and the 
 - Reed piano mechanism and circuit: Wurlitzer Series 200 service manual. Reed and pickup measurements gathered by [OpenWurli](https://github.com/hal0zer0/openwurli).
 - Reference recordings, used for comparison only and not included: the electric piano of the [RWC Music Database](https://zenodo.org/records/17170844), CC BY-NC 4.0, [jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d) by Jeff Learman, CC BY 4.0, and [E-Pianos](https://github.com/sfzinstruments/GregSullivan.E-Pianos) by Greg Sullivan, CC BY 3.0.
 - Satie, *Gymnopédie No. 1* (typeset by Evin Robertson), Debussy, *Clair de lune* (Keith OHara) and Bach, *Prelude BWV 847*: public domain editions from the [Mutopia Project](https://www.mutopiaproject.org). Timing, dynamics and pedal were added here.
-- *Suitcase Weather*, *Rubber Grommet* and *After the Last Set* were written for this project.
 - The hands: skin from [hand](https://sketchfab.com/3d-models/a43c9c9059b24e2aa4af08d1a76f0916) by kevinruiz, CC BY 4.0, re-rigged. How they move was learnt in part from [FürElise](https://for-elise.github.io) (R. Wang et al., 2024), CC BY-NC 4.0, whose films are not included. The `static/hands/*.hands` files made with it are therefore for non-commercial use too, and not under this repository's license.
 - [three.js](https://threejs.org) (MIT). [JUCE](https://juce.com) (AGPLv3) in the plugin. Caprasimo and Figtree (SIL Open Font License).
 
