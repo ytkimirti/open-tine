@@ -7,6 +7,8 @@ type Head = { ways: number; row: number; cut: number[]; damp: [number, number, n
 const KINDS = { f4: Float32Array, f8: Float64Array, u1: Uint8Array, u2: Uint16Array };
 /** A note under way: when it starts, when its damper falls and when it is struck again, in samples of the piano's clock. */
 type Voice = { key: number; from: number; end: number; again: number; stop: number; /** Samples left of its being quietened by the next blow. */ calm: number };
+/** A picture is noise in windows of 21 ms, and such a window reaches to before the blow it belongs to, where the record has nothing: the hammer's landing is over in 2 ms. So it opens with the blow, and frames that lose by it are louder for what is left. */
+const OPEN = 0.002, LEFT = Float64Array.from({ length: 16 }, (_, f) => { let a = 0, b = 0; for (let x = 0; x < N; x++) { const w = (0.5 - 0.5 * Math.cos(TAU * x / N)) ** 2; b += w; if (x - N / 2 + f * 256 - 192 > OPEN * 24000) a += w; } return Math.sqrt(b / Math.max(a, b * 0.12)); });
 /** From here on, seconds after its blow, a wave fades no faster than its string does. The waves were solved for over the first moments of many notes, which say little about how the few long ones end. */
 const LATE = 1;
 export class Heard {
@@ -106,7 +108,7 @@ export class Heard {
         const start = Math.round(c.at + (c.f * 256 - 192) * sr / 48000 - N / 2); if (start >= clock + n) break; if (start < clock - 2048) continue; re.fill(0); im.fill(0);
         for (let q = 1; q < N / 2; q++) { const x = q / bin, y = Math.floor(x), r = x - y; if (y + 1 >= B) break; const o = c.f * B + y, e = c.p[o] * (1 - r) + c.p[o + 1] * r; if (!(e > 0)) continue;
           const a = Math.sqrt(e * ear[y * 2] * sr / 48000), b = Math.sqrt(e * ear[y * 2 + 1] * sr / 48000), f = this.random() * TAU, g = this.random() * TAU, ar = a * Math.cos(f), ai = a * Math.sin(f), br = b * Math.cos(g), bi = b * Math.sin(g); re[q] += ar - bi; im[q] += ai + br; re[N - q] += ar + bi; im[N - q] += br - ai; }
-        this.fft.run(re, im, 1); for (let x = 0; x < N; x++) { const z = start + x; if (z < clock) continue; const g = win[x] * 1.28 / N; L[z & 4095] += re[x] * g; R[z & 4095] += im[x] * g; }
+        this.fft.run(re, im, 1); for (let x = 0; x < N; x++) { const z = start + x; if (z < clock) continue; const y = (z - c.at) / sr / OPEN; if (y <= 0) continue; const g = win[x] * 1.28 / N * LEFT[c.f] * (y < 1 ? 0.5 - 0.5 * Math.cos(Math.PI * y) : 1); L[z & 4095] += re[x] * g; R[z & 4095] += im[x] * g; }
       }
       if (c.f < F) this.pictures[kept++] = c;
     }

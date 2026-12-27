@@ -31,7 +31,7 @@ class Tape {
 /** Notes above this have no dampers, as on a real grand. */
 export const UNDAMPED = 89;
 const wobble = (k: number, s: number) => { const x = Math.sin(k * 12.9898 + s * 78.233) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
-const TAU = Math.PI * 2, BLOCK = 128, SUB = 4, TILT = 4.5, SEAT = 512, ROW = 36, FAINT = 4e-7, LEAD = 128 / 48000, CALM = 0.003; /* the performances were timed when the room still answered 128 samples late */ // SEAT: where the swings sit in the inner loop's memory
+const TAU = Math.PI * 2, BLOCK = 128, SUB = 4, TILT = 4.5, SEAT = 512, ROW = 36, FAINT = 4e-7, CALM = 0.003; // SEAT: where the swings sit in the inner loop's memory
 /** Speed of the hammer as it lands, m/s, for a key pressed this hard. */
 export const hammerSpeed = (v: number) => { const x = Math.min(127, Math.max(1, v * 127)), S = data.speed; if (x <= S[0][0]) return S[0][1] * (0.35 + 0.65 * x / S[0][0]); let k = 1; while (k < S.length - 1 && S[k][0] < x) k++; const [a, y] = S[k - 1], [b, z] = S[k]; return Math.exp(Math.log(y) + (Math.log(z) - Math.log(y)) * (x - a) / (b - a)); };
 
@@ -245,7 +245,7 @@ export class GrandEngine {
     const w0 = Math.tan(Math.PI * 24 / sr), h0 = 1 / (1 + Math.SQRT2 * w0 + w0 * w0), h1 = 2 * (w0 * w0 - 1) * h0, h2 = (1 - Math.SQRT2 * w0 + w0 * w0) * h0, m = this.low;
     for (const [e, y] of (own && some ? [L, R, ...own] : [L, R]).entries()) { let a = m[e * 2], b = m[e * 2 + 1]; for (let x = 0; x < n; x++) { const i = y[x], o = i * h0 + a; a = -2 * i * h0 - h1 * o + b; b = i * h0 - h2 * o; y[x] = o; } m[e * 2] = Math.abs(a) < 1e-20 ? 0 : a; m[e * 2 + 1] = Math.abs(b) < 1e-20 ? 0 : b; }
     const f = this.fx;
-    if (this.space && this.tapAt >= 2) { this.space.run(L, R, outL, outR, at, n, some ? own : null); if (!this.whole) { this.fading(outL, outR, at, n); const h = this.heard!, x = this.extras; h.strike = x.thump * this.knock; h.haze = x.grain * this.space.noise; h.run(outL, outR, at, n, this.from + LEAD * this.rate, this.rate / sr, this.playing); } f.after(outL, outR, at, n); } else if (this.tapAt >= 2) f.run(L, R, outL, outR, at, n); else { f.idle(n); for (let x = 0; x < n; x++) { outL[at + x] = L[x]; outR[at + x] = R[x]; } }
+    if (this.space && this.tapAt >= 2) { this.space.run(L, R, outL, outR, at, n, some ? own : null); if (!this.whole) { this.fading(outL, outR, at, n); const h = this.heard!, x = this.extras; h.strike = x.thump * this.knock; h.haze = x.grain * this.space.noise; h.run(outL, outR, at, n, this.from, this.rate / sr, this.playing); } f.after(outL, outR, at, n); } else if (this.tapAt >= 2) f.run(L, R, outL, outR, at, n); else { f.idle(n); for (let x = 0; x < n; x++) { outL[at + x] = L[x]; outR[at + x] = R[x]; } }
     this.clock += n; this.time = this.clock / sr;
   }
   /** The struck strings: those that skip the bloom (1), the others (0) or all (-1). */
