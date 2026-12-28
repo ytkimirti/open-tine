@@ -1,5 +1,5 @@
 // A performance played from what its record holds: the file is read right, and it only takes over where it should.
-import { expect, test } from 'bun:test'; import { GrandEngine } from '../src/audio/grand.ts'; import { Heard } from '../src/match/heard.ts'; import { EXTRAS } from '../src/audio/extras.ts';
+import { readdirSync } from 'node:fs'; import { expect, test } from 'bun:test'; import { GrandEngine } from '../src/audio/grand.ts'; import { Heard } from '../src/match/heard.ts'; import { EXTRAS } from '../src/audio/extras.ts';
 const SR = 48000, TAU = Math.PI * 2, S = JSON.parse(await Bun.file(new URL('../static/sounds/evans-alone.json', import.meta.url)).text());
 const rms = (a: Float32Array, i = 0, j = a.length) => { let s = 0; i = Math.round(i); j = Math.round(j); for (let k = i; k < j; k++) s += a[k] ** 2; return Math.sqrt(s / (j - i)); };
 /** Middle C at 1 s with one overtone of one wave, its damper falling at 2 s, and a blow whose picture is empty but for one line. */
@@ -49,3 +49,15 @@ test('no high overtone of a recorded piano rings without end, and its fitted fad
   const fall = (slow: number) => { const e = new GrandEngine(SR) as any; e.setSound({ ...S, slow: S.slow.map((k: number[]) => k.map(() => slow)), quick: S.quick.map((k: number[]) => k.map(() => slow)) }); return e.notes.flatMap((n: any) => Array.from({ length: n.own }, (_, j) => { const W = n.c.length / n.P, hz = n.w[j] / TAU, r = Array.from({ length: W }, (_, y) => -SR * Math.log(Math.hypot(n.c[j * W + y], n.s[j * W + y])) * 20 * Math.log10(Math.E)); return { hz, least: Math.min(...r) }; })).filter((x: { hz: number }) => x.hz > 5600); };
   const a = fall(0), b = fall(2); expect(a.length).toBeGreaterThan(500); for (const x of a) expect(x.least).toBeGreaterThan(11.9); b.forEach((x: { least: number }, i: number) => expect(x.least / a[i].least).toBeCloseTo(4, 1));
 });
+test('no tone of any piano stands far over the ones around it on its string, also where its own song never plays it', async () => {
+  const dir = new URL('../static/sounds/', import.meta.url).pathname, e = new GrandEngine(SR) as any, loud: string[] = []; let pianos = 0;
+  for (const f of readdirSync(dir)) {
+    const s = await Bun.file(dir + f).json(); if (s.level?.length !== 88) continue; e.sound = s; pianos++;
+    for (let i = 0; i < 88; i++) {
+      // How much of every overtone there is 50 ms after a blow.
+      const n = e.fit(i), W = n.c.length / n.P, v = Array.from({ length: n.own }, (_, j) => { let q = 0; for (let y = j * W; y < j * W + W; y++) { const a = -SR * Math.log(Math.hypot(n.c[y], n.s[y])); q += (n.lv[y] ** 2 + n.lu[y] ** 2 + n.rv[y] ** 2 + n.ru[y] ** 2) / Math.max(a, 1) * Math.exp(-a * 0.1); } return 10 * Math.log10(q * n.kick[j] ** 2 + 1e-60); });
+      for (let j = 3; j < v.length; j++) { const z = [...v.slice(Math.max(0, j - 5), j), ...v.slice(j + 1, j + 6)].sort((a, b) => b - a); if (z.length > 4 && v[j] - z[1] > 20) loud.push(`${f} key ${i + 21}, ${Math.round(n.w[j] / TAU)} Hz: ${Math.round(v[j] - z[1])} dB`); }
+    }
+  }
+  expect(pianos).toBeGreaterThan(50); expect(loud).toEqual([]);
+}, 90000);
