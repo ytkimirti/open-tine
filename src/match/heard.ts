@@ -6,7 +6,7 @@ const TAU = Math.PI * 2, SEAT = 512, ROW = 36, N = 1024; // SEAT: where the wave
 type Head = { ways: number; row: number; cut: number[]; damp: [number, number, number, number]; haze: [number, number]; low: number; bands: number[]; keys: number; frames: number; bins: number; top: number; parts: Record<string, [string, number, number]> };
 const KINDS = { f4: Float32Array, f8: Float64Array, u1: Uint8Array, u2: Uint16Array };
 /** A note under way: when it starts, when its damper falls and when it is struck again, in samples of the piano's clock. */
-type Voice = { key: number; from: number; end: number; again: number; stop: number; /** Samples left of its being quietened by the next blow. */ calm: number };
+type Voice = { key: number; from: number; end: number; again: number; stop: number; /** Samples left of its being quietened by the next blow. */ calm: number; /** How fast its damper works, against the others'. */ fall: number };
 /** A picture is noise in windows of 21 ms, and such a window reaches to before the blow it belongs to, where the record has nothing: the hammer's landing is over in 2 ms. So it opens with the blow, and frames that lose by it are louder for what is left. */
 const OPEN = 0.002, LEFT = Float64Array.from({ length: 16 }, (_, f) => { let a = 0, b = 0; for (let x = 0; x < N; x++) { const w = (0.5 - 0.5 * Math.cos(TAU * x / N)) ** 2; b += w; if (x - N / 2 + f * 256 - 192 > OPEN * 24000) a += w; } return Math.sqrt(b / Math.max(a, b * 0.12)); });
 /** From here on, seconds after its blow, a wave fades no faster than its string does. The waves were solved for over the first moments of many notes, which say little about how the few long ones end. */
@@ -47,12 +47,12 @@ export class Heard {
   /** The roughness of loud low notes must not spill into the treble, where the strings and the room have their own. */
   private under(x: number, o: number) { const m = this.kept; for (const [b, a1, a2] of this.soft) { const y = x * b + m[o]; m[o] = 2 * x * b - a1 * y + m[o + 1]; m[o + 1] = x * b - a2 * y; x = Math.abs(y) < 1e-20 ? 0 : y; o += 2; } return x; }
   /** How far a note's damper has quietened it by then, as a natural logarithm. A very short note may begin after its damper has fallen. */
-  private fallen(v: Voice, at: number) { const [D0, D1, DT] = this.head.damp, t = (at - v.end) / this.sr; return t > 0 && v.key + 21 < 89 ? (1 + 1.6 * v.key / 68) * (D1 * t + D0 * DT * (1 - Math.exp(-t / DT))) : 0; }
+  private fallen(v: Voice, at: number) { const [D0, D1, DT] = this.head.damp, t = (at - v.end) / this.sr; return t > 0 && v.key + 21 < 89 ? v.fall * (1 + 1.6 * v.key / 68) * (D1 * t + D0 * DT * (1 - Math.exp(-t / DT))) : 0; }
   /** Blows that land within the next n samples. */
   private begin(t: number, by: number, n: number) {
     const { a, sr, head: { ways: K, row: W, damp: [, , , DL] } } = this, P = a.parts, pair = K * 2;
     for (; this.next < a.at.length && a.at[this.next] < t + by * n; this.next++) {
-      const b = this.next, from = this.clock + (a.at[b] - t) / by, v: Voice = { key: a.key[b], from, end: from + (a.end[b] - a.at[b]) / by, again: from + (a.again[b] - a.at[b]) / by, stop: 0, calm: 0.003 * sr }; v.stop = Math.min(from + 20 * sr, v.end + 0.5 * sr, v.again + 0.4 * sr); this.voices.push(v);
+      const b = this.next, from = this.clock + (a.at[b] - t) / by, v: Voice = { key: a.key[b], from, end: from + (a.end[b] - a.at[b]) / by, again: from + (a.again[b] - a.at[b]) / by, stop: 0, calm: 0.003 * sr, fall: a.fall ? 2 ** ((a.fall[b] - 128) / 32) : 1 }; v.stop = Math.min(from + 20 * sr, v.end + 0.5 * sr / Math.min(1, v.fall), v.again + 0.4 * sr); this.voices.push(v);
       for (let q = this.first[b]; q < this.first[b + 1]; q++) {
         const p = a.index[q] * W, f = P[p + 2], o = P[p + 3], r = P[p + 4], start = Math.ceil(from + o * sr), z = new Float64Array(K * 2), turn = new Float64Array(K * 2), w = new Float64Array(K * 4), late = new Float64Array(K), slow = this.slow(v.key, P[p + 1]) / sr; let m = 0;
         for (let k = 0; k < K; k++) {
@@ -82,7 +82,7 @@ export class Heard {
   /** Those that ring freely, and what the dampers do to them. */
   private ring(n: number) {
     const { ram, clock, sr, c, s, of, j, late, head: { damp: [D0, D1, DT, DL] } } = this, hush = new Map<Voice, number>(); let m = this.n;
-    for (const v of this.voices) { let x = 0; if (clock > v.end && v.key + 21 < 89) x += (1 + 1.6 * v.key / 68) * (D1 + D0 * Math.exp(-(clock - v.end) / sr / DT)) / sr; if (clock > v.again) { x += 8 / sr; if (v.calm > 0) { const y = Math.min(n, v.calm); x += Math.LN2 * y / (0.003 * sr) / n; v.calm -= y; } /* not all at once, that would be a click */ } if (x) hush.set(v, x); }
+    for (const v of this.voices) { let x = 0; if (clock > v.end && v.key + 21 < 89) x += v.fall * (1 + 1.6 * v.key / 68) * (D1 + D0 * Math.exp(-(clock - v.end) / sr / DT)) / sr; if (clock > v.again) { x += 8 / sr; if (v.calm > 0) { const y = Math.min(n, v.calm); x += Math.LN2 * y / (0.003 * sr) / n; v.calm -= y; } /* not all at once, that would be a click */ } if (x) hush.set(v, x); }
     for (let i = 0; i < m;) {
       const k = SEAT + (i >> 2) * ROW + (i & 3), v = of[i], dead = clock > v.stop || (Math.abs(ram[k]) + Math.abs(ram[k + 4])) * (Math.abs(ram[k + 16]) + Math.abs(ram[k + 20]) + Math.abs(ram[k + 28]) + Math.abs(ram[k + 32])) < 2e-7;
       if (dead) { m--; const e = SEAT + (m >> 2) * ROW + (m & 3); if (e !== k) { for (let y = 0; y < ROW; y += 4) ram[k + y] = ram[e + y]; c[i] = c[m]; s[i] = s[m]; of[i] = of[m]; j[i] = j[m]; late[i] = late[m]; } for (let y = 0; y < ROW; y += 4) ram[e + y] = 0; continue; }

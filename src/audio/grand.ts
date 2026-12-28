@@ -9,8 +9,8 @@ export const strings: StringSpec[] = data.keys;
 export type GrandVoicing = { offset: number; gap: number; hardness: number; age: number };
 /** hardness: how hard the felt is, in doublings. age: how far the unisons have drifted. offset and gap belong to the electric pianos and do nothing here. */
 export const GRAND: GrandVoicing = { offset: 0, gap: 1, hardness: 0, age: 0.3 };
-/** A transcribed blow may also say how much brighter it was than its strength alone makes it (`lean`, dB an octave) how its tone was shaped besides (`shape`, dB at 80 Hz and every 1.17 octaves up), and when its damper really fell (`end`, seconds), whatever key and pedal say. Kind 4 is the record being faded, dB over 127. One of kind 5 says how the tape machine's speed wandered: `curve` is how many seconds it was behind a steady one, every `v` seconds. */
-export type Ev = { t: number; kind: 0 | 1 | 2 | 3 | 4 | 5; key: number; v: number; lean?: number; end?: number; shape?: number[]; curve?: number[] };
+/** A transcribed blow may also say how much brighter it was than its strength alone makes it (`lean`, dB an octave) how its tone was shaped besides (`shape`, dB at 80 Hz and every 1.17 octaves up), when its damper really fell (`end`, seconds), whatever key and pedal say, and how much louder than usual the hammer's noise was (`tap`, dB up to 3.2 kHz, up to 5 kHz and above). Kind 4 is the record being faded, dB over 127. One of kind 5 says how the tape machine's speed wandered: `curve` is how many seconds it was behind a steady one, every `v` seconds. */
+export type Ev = { t: number; kind: 0 | 1 | 2 | 3 | 4 | 5; key: number; v: number; lean?: number; end?: number; shape?: number[]; tap?: number[]; curve?: number[] };
 const shaped = (s: number[], f: number) => { const x = Math.min(s.length - 1.0001, Math.max(0, Math.log2(f / 80) / 1.17)), i = Math.floor(x); return s[i] + (s[i + 1] - s[i]) * (x - i); };
 /** A tape machine whose speed wanders: what goes in comes out a little later, now more, now less. */
 class Tape {
@@ -151,8 +151,8 @@ export class GrandEngine {
   allOff() { this.fadeTo = this.fade = 0; this.until.fill(-1); for (let i = 0; i < KEYS; i++) if (this.held[i]) this.up(i + LOW); this.song = 0; this.pedal = this.mine; }
   hush() { this.space?.hush(); this.heard?.quiet(); this.held.fill(0); this.song = 0; this.pedalAt = this.mine; for (let i = 0; i < KEYS; i++) { this.q[i].fill(0); this.p[i].fill(0); this.hq[i].fill(0); this.hp[i].fill(0); } this.contact.fill(0); this.live.fill(0); this.bq.fill(0); this.bp.fill(0); this.sq.fill(0); this.sp.fill(0); this.lq.fill(0); this.lp.fill(0); this.thuds = []; }
 
-  down(key: number, v: number, lean = 0, until = -1, shape?: number[], scored = false) {
-    const i = key - LOW; if (i < 0 || i >= KEYS) return; const quick = this.instant && !scored && !!this.space?.soft; this.quick[i] = quick ? 1 : 0; if (this.sound) { v = Math.min(127, Math.max(3, this.sound.touch[0] + (v * 127 - 64) * this.sound.touch[1])) / 127; this.space!.blow(i, v * 127, this.knock, quick, scored && !this.whole); }
+  down(key: number, v: number, lean = 0, until = -1, shape?: number[], scored = false, tap?: number[]) {
+    const i = key - LOW; if (i < 0 || i >= KEYS) return; const quick = this.instant && !scored && !!this.space?.soft; this.quick[i] = quick ? 1 : 0; if (this.sound) { v = Math.min(127, Math.max(3, this.sound.touch[0] + (v * 127 - 64) * this.sound.touch[1])) / 127; this.space!.blow(i, v * 127, this.knock, quick, scored && !this.whole, tap); }
     if (this.contact[i]) this.release(i);
     if (this.live[i] && this.strikes[i]) this.calm[i] = CALM * this.sr; // a hammer landing on ringing strings stops some of what they were doing: within a few milliseconds, as all at once would be a click
     this.below[i] = scored && this.heard ? this.heard.head.cut[i] : 0; this.held[i] = 1; this.live[i] = 1; this.landed[i] = -1; this.until[i] = until; this.strikes[i]++; this.velocity[i] = v; this.force[i] = 0; this.struck[i] = this.time; this.top[i] = this.notes[i].P;
@@ -222,7 +222,7 @@ export class GrandEngine {
     for (let at = 0; at < n;) {
       let m = Math.min(BLOCK, n - at);
       if (this.playing) {
-        for (; this.next < this.events.length && this.events[this.next].t <= this.position + 1e-9; this.next++) { const e = this.events[this.next]; if (e.kind === 1) this.down(e.key, e.v, e.lean, e.end === undefined || this.mine > 0.5 ? -1 : this.clock + Math.max(0, e.end - e.t) * this.sr / this.rate, e.shape, true); else if (e.kind === 0) this.up(e.key); else if (e.kind === 2) { this.song = e.v; this.pedal = Math.max(this.mine, e.v); } else if (e.kind === 4) this.fadeTo = e.v * 127; }
+        for (; this.next < this.events.length && this.events[this.next].t <= this.position + 1e-9; this.next++) { const e = this.events[this.next]; if (e.kind === 1) this.down(e.key, e.v, e.lean, e.end === undefined || this.mine > 0.5 ? -1 : this.clock + Math.max(0, e.end - e.t) * this.sr / this.rate, e.shape, true, e.tap); else if (e.kind === 0) this.up(e.key); else if (e.kind === 2) { this.song = e.v; this.pedal = Math.max(this.mine, e.v); } else if (e.kind === 4) this.fadeTo = e.v * 127; }
         if (this.next < this.events.length) m = Math.max(1, Math.min(m, Math.ceil((this.events[this.next].t - this.position) * this.sr / this.rate - 1e-6)));
         this.ran += m;
       }

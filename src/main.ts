@@ -234,8 +234,8 @@ $('export').onclick = () => { const s = pieces[index]; if (!s.events) return; co
 const ownRecord = async (id: string) => { if (!records.get(id)) records.set(id, await fetch(`takes/${id}.heard${stampV}`).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)); };
 const scores = new Map<string, Promise<Ev[]>>(), notes = (id: string) => { let f = scores.get(id); if (!f) { scores.set(id, f = Promise.all([read(id), ownRecord(id)]).then(r => r[0])); f.catch(() => scores.delete(id)); } return f; };
 async function read(id: string): Promise<Ev[]> {
-  const r = await fetch(`takes/${id}.json${stampV}`); if (!r.ok) throw new Error('missing'); const t = await r.json() as { ev: [number, number, number, number, number?, number?, number[]?][] };
-  return t.ev.map(([m, kind, key, v, lean, end, shape]) => kind === 5 ? { t: 0, kind, key: 0, v: v / 1000, curve: shape!.map(x => x / 1000) } : ({ t: m / 1000, kind: kind as Ev['kind'], key, v: v / 127, ...(end === undefined ? {} : { lean, end: end / 1000, shape }) }));
+  const r = await fetch(`takes/${id}.json${stampV}`); if (!r.ok) throw new Error('missing'); const t = await r.json() as { ev: [number, number, number, number, number?, number?, number[]?, number[]?][] };
+  return t.ev.map(([m, kind, key, v, lean, end, shape, tap]) => kind === 5 ? { t: 0, kind, key: 0, v: v / 1000, curve: shape!.map(x => x / 1000) } : ({ t: m / 1000, kind: kind as Ev['kind'], key, v: v / 127, ...(end === undefined ? {} : { lean, end: end / 1000, shape, tap }) }));
 }
 /** The settings a piece is heard with. A matched sound is left as its record had it. */
 const toneOf = () => ({ ...flat, ...(STRING || p.sound ? {} : pieces[index].rig), volume: p.rig.volume });
