@@ -17,6 +17,8 @@ export type Sound = {
   drift: number[];
   /** Per key, how much louder or softer its strings ring along with other notes than its own tone's level says, dB. */
   kin?: number[];
+  /** Per key, tones at the sum of two overtones, which the pull along the string adds: which overtone they come to together, the level for the left and right microphone in dB, how much faster than the string's own they fade (doublings), and the lower of the two, unless they are neighbours. And how much more than an overtone they grow with strength, dB per step of 127. */
+  sums?: [n: number, left: number, right: number, fade: number, low?: number][][]; grow?: number;
   /** And per overtone on top of that: how much faster or slower it beats. */
   beat?: number[][];
   /** How far every overtone lies from where the key's tuning and stiffness put it, Hz. */
