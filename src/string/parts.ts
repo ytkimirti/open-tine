@@ -15,15 +15,17 @@ const SIDE = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THRE
 const path = <T extends THREE.Path>(s: T, q: THREE.Vector2[], r: number) => { // corners rounded by r
   const n = q.length; q.forEach((p, i) => { const a = q[(i + n - 1) % n], b = q[(i + 1) % n], s1 = p.clone().add(a.clone().sub(p).setLength(Math.min(r, p.distanceTo(a) / 2.05))), s2 = p.clone().add(b.clone().sub(p).setLength(Math.min(r, p.distanceTo(b) / 2.05))); if (i) s.lineTo(s1.x, s1.y); else s.moveTo(s1.x, s1.y); if (r > 0) s.quadraticCurveTo(p.x, p.y, s2.x, s2.y); }); s.closePath(); return s;
 };
+/** Moves a shape. What three.js has for it also works out every normal again, which moving does not change. */
+export const shift = <G extends THREE.BufferGeometry>(g: G, x: number, y: number, z: number): G => { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 3) { a[i] += x; a[i + 1] += y; a[i + 2] += z; } return g; };
 type Cut = { round?: number; bevel?: number; holes?: (readonly P[])[]; at?: P };
 const solid = (q: THREE.Vector2[], depth: number, { round = 0, bevel = 0, holes = [] }: Cut, f: (p: P) => THREE.Vector2) => {
   const s = path(new THREE.Shape(), q, round * K); for (const h of holes) s.holes.push(path(new THREE.Path(), h.map(f), round * K)); const b = bevel * K;
-  return new THREE.ExtrudeGeometry(s, { depth: Math.max(1e-4, depth * K - 2 * b), bevelEnabled: b > 0, bevelSize: b, bevelOffset: -b, bevelThickness: b, bevelSegments: 2, curveSegments: 5 }).translate(0, 0, b);
+  return shift(new THREE.ExtrudeGeometry(s, { depth: Math.max(1e-4, depth * K - 2 * b), bevelEnabled: b > 0, bevelSize: b, bevelOffset: -b, bevelThickness: b, bevelSegments: 2, curveSegments: 5 }), 0, 0, b);
 };
 /** A side profile [z, y] cut out of a board `width` thick, centred on x. `at` is the point of the drawing that ends up at the origin. */
-export function side(pts: readonly P[], width: number, x = 0, o: Cut = {}) { const f = ([z, y]: P) => o.at ? new THREE.Vector2(-(z - o.at[0]) * K, (y - o.at[1]) * K) : new THREE.Vector2(-Z(z), Y(y)); return solid(pts.map(f), width, o, f).translate(0, 0, X(x - width / 2)).applyMatrix4(SIDE); }
+export function side(pts: readonly P[], width: number, x = 0, o: Cut = {}) { const f = ([z, y]: P) => o.at ? new THREE.Vector2(-(z - o.at[0]) * K, (y - o.at[1]) * K) : new THREE.Vector2(-Z(z), Y(y)); return shift(solid(pts.map(f), width, o, f), 0, 0, X(x - width / 2)).applyMatrix4(SIDE); }
 /** A plan [x, z] cut out of a board that reaches from y0 to y1. */
-export function plan(pts: readonly P[], y0: number, y1: number, o: Cut = {}) { const f = ([x, z]: P) => new THREE.Vector2(X(x), -Z(z)); return solid(pts.map(f), y1 - y0, o, f).rotateX(-Math.PI / 2).translate(0, Y(y0), 0); }
+export function plan(pts: readonly P[], y0: number, y1: number, o: Cut = {}) { const f = ([x, z]: P) => new THREE.Vector2(X(x), -Z(z)); return shift(solid(pts.map(f), y1 - y0, o, f).rotateX(-Math.PI / 2), 0, Y(y0), 0); }
 /** Normals that keep the flats flat and roll over the small bevels between them: every face counts by its size, up to `most` radians apart. */
 export function soften(g: THREE.BufferGeometry, most = 0.88) {
   const q = g.index ? g.toNonIndexed() : g, P = q.attributes.position.array, n = q.attributes.position.count, N = new Float32Array(n * 3), F = new Float32Array(n), limit = Math.cos(most);
@@ -41,7 +43,9 @@ export function soften(g: THREE.BufferGeometry, most = 0.88) {
   q.setAttribute('normal', new THREE.BufferAttribute(out, 3)); return q;
 }
 export const block = (z0: number, y0: number, z1: number, y1: number): P[] => [[z0, y0], [z1, y0], [z1, y1], [z0, y1]];
-export const rod = (r: number, len: number, n = 20, top = r) => new THREE.CylinderGeometry(top * K, r * K, len * K, n);
+const rods = new Map<string, THREE.BufferGeometry>();
+/** An upright round bar. Hundreds of pins are the same one. */
+export const rod = (r: number, len: number, n = 20, top = r) => { const id = `${r},${len},${n},${top}`; let g = rods.get(id); if (!g) rods.set(id, g = new THREE.CylinderGeometry(top * K, r * K, len * K, n).toNonIndexed()); return g.clone(); };
 /** A straight round bar between two points in millimetres. */
 export function bar(a: readonly number[], b: readonly number[], r: number, n = 8, top = r) { const p = new THREE.Vector3(X(a[0]), Y(a[1]), Z(a[2])), q = new THREE.Vector3(X(b[0]), Y(b[1]), Z(b[2])), d = q.clone().sub(p); return new THREE.CylinderGeometry(top * K, r * K, d.length(), n).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2); }
 export const merge = (l: THREE.BufferGeometry[]) => mergeGeometries(l.map(g => g.index ? g.toNonIndexed() : g))!;
@@ -70,11 +74,11 @@ function sharp() {
 let black: THREE.BufferGeometry | null = null;
 export function keyTop(i: number) {
   const at = BALANCE, x = keyX(i), s = lane(i);
-  if (isBlack(i)) return (black ??= sharp()).clone().translate(X(x - s), 0, 0);
+  if (isBlack(i)) return shift((black ??= sharp()).clone(), X(x - s), 0, 0);
   const l = i > 0 && isBlack(i - 1) ? keyX(i - 1) + SHARP / 2 + 1.4 : x - WHITE / 2 + GAP / 2, r = i < KEYS - 1 && isBlack(i + 1) ? keyX(i + 1) - SHARP / 2 - 1.4 : x + WHITE / 2 - GAP / 2, a = x - WHITE / 2 + GAP / 2, b = x + WHITE / 2 - GAP / 2;
   const q: P[] = [[a, FRONT], [b, FRONT], [b, FRONT - 49], ...(r < b ? [[r, FRONT - 49] as P] : []), [r, FALL - 6], [l, FALL - 6], ...(l > a ? [[l, FRONT - 49] as P] : []), [a, FRONT - 49]];
   /* the front is a plate that hangs down before the wood, a hair ahead of the top so that no seam shows */ const g = merge([plan(q.map(([u, z]) => [u - s, z === FRONT ? z - 0.05 : z] as P), 38.2, 50, { bevel: 0.9 }), plan([[a - s, FRONT], [b - s, FRONT], [b - s, FRONT - 6], [a - s, FRONT - 6]], LIP, 49, { bevel: 0.6 })]);
-  return soften(g).translate(0, -Y(at[1]), -Z(at[0]));
+  return shift(soften(g), 0, -Y(at[1]), -Z(at[0]));
 }
 /** The wooden lever under it, cranked across from the key you play to its own hammer. */
 export function keyBody(i: number) {

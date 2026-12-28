@@ -2,8 +2,8 @@
 export class FFT {
   /** The turns of every pass one after the other, as they are needed: cosine and sine of one, two and three times the angle. */ private turns: Float64Array; private swaps: Uint32Array; private odd: boolean;
   constructor(readonly n: number) {
-    const b = Math.round(Math.log2(n)), w: number[] = [], swaps: number[] = []; this.odd = b % 2 === 1;
-    for (let h = this.odd ? 2 : 1; h < n; h *= 4) for (let k = 0; k < h; k++) for (const m of [1, 2, 3]) { const a = 2 * Math.PI * m * k / (h * 4); w.push(Math.cos(a), Math.sin(a)); } this.turns = Float64Array.from(w);
+    const b = Math.round(Math.log2(n)), swaps: number[] = []; this.odd = b % 2 === 1; let size = 0, at = 0; for (let h = this.odd ? 2 : 1; h < n; h *= 4) size += h * 6; const w = this.turns = new Float64Array(size);
+    for (let h = this.odd ? 2 : 1; h < n; h *= 4) for (let k = 0; k < h; k++) for (const m of [1, 2, 3]) { const a = 2 * Math.PI * m * k / (h * 4); w[at++] = Math.cos(a); w[at++] = Math.sin(a); }
     for (let i = 0; i < n; i++) { let r = 0; for (let k = 0; k < b; k++) r = r << 1 | i >> k & 1; r >>>= 0; if (r > i) swaps.push(i, r); } this.swaps = Uint32Array.from(swaps);
   }
   run(re: Float64Array, im: Float64Array, sign: 1 | -1) {

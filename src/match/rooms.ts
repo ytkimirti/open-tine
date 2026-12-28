@@ -1,12 +1,12 @@
 // The rooms of recorded instruments, worked out by a few threads that share the parts of each. There is one of these for all pianos.
-import { fileAt } from '../files.ts'; import { join, parts, type Made, type Plan } from './room.ts';
+import { fileAt } from '../files.ts'; import { HIGH, join, parts, type Made, type Plan } from './room.ts';
 type Job = { s: Plan; sr: number; /** Nobody waits for it yet. */ early: boolean; next: number; got: Partial<Made>[]; left: number; made: Promise<Made>; done: (m: Made) => void; fail: (e: Error) => void };
 type Hand = { w: Worker; on: { job: Job; at: number } | null };
 /** How many finished rooms are kept, 5 MB each, and how many that were only hinted at may wait their turn. */
-const KEEP = 6, HINTS = 2;
+const KEEP = 6, HINTS = 2, /** Threads that may work on hints at a time: the rest stay free, and so does the page, which is busy itself when it opens. */ SPARE = 2;
 export class Rooms {
   private hands: Hand[] = []; private jobs: Job[] = []; private kept = new Map<Plan, Job>();
-  constructor(private hire = () => new Worker(fileAt('room-worker.js'), { type: 'module' }), private most = Math.max(1, Math.min(4, (globalThis.navigator?.hardwareConcurrency ?? 2) - 1))) {}
+  constructor(private hire = () => new Worker(fileAt('room-worker.js'), { type: 'module' }), private most = Math.max(1, Math.min(6, (globalThis.navigator?.hardwareConcurrency ?? 3) - 2))) {}
   /** Get the threads ready before there is work for them. */
   near() { while (this.hands.length < this.most) this.add(); }
   private add() {
@@ -24,8 +24,8 @@ export class Rooms {
     for (const [k, x] of this.kept) { if (this.kept.size <= KEEP) break; if (!x.left) this.kept.delete(k); } this.near(); this.go(); return made;
   }
   private go() {
-    for (const h of this.hands) { if (h.on) continue; const open = this.jobs.filter(j => j.next < j.got.length), job = open.filter(j => !j.early).pop() ?? open.pop(); if (!job) return;
-      const at = job.next++, { hz, wide, room, knock, floor, grain, top, alike, far, bloom, echo } = job.s; h.on = { job, at }; h.w.postMessage({ s: { hz, wide, room, knock, floor, grain, top, alike, far, bloom, echo }, sr: job.sr, at }); }
+    for (const h of this.hands) { if (h.on) continue; const open = this.jobs.filter(j => j.next < j.got.length), job = open.filter(j => !j.early).pop() ?? (this.hands.filter(x => x.on?.job.early).length < SPARE ? open.pop() : undefined); if (!job) return;
+      const at = job.next++, { hz, wide, room, knock, floor, grain, top, alike, far, bloom, echo } = job.s; h.on = { job, at }; h.w.postMessage({ s: { hz, wide, room, knock, floor, grain, top, alike, far, bloom, echo, high: 'stiff' in job.s ? HIGH : undefined }, sr: job.sr, at }); }
   }
 }
 const G = globalThis as { openTineRooms?: Rooms };

@@ -2,12 +2,12 @@
 // a photograph taken from straight above. Millimetres, as in parts.ts.
 import * as THREE from 'three'; import { whole } from '../scene/slices.ts'; import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BASS, KEYS } from './engine.ts';
-import { K, SPACE, X, Y, Z, aliquot, bar, count, curve, far, hitch, inset, merge, near, onLine, plan, rod, tuner, turned, type P } from './parts.ts';
+import { K, SPACE, X, Y, Z, aliquot, bar, count, curve, far, hitch, inset, merge, near, onLine, plan, rod, shift, tuner, turned, type P } from './parts.ts';
 import type { Finish } from './solo.ts'; import { cast, lyre, word } from './letters.ts';
 
 export type Piece = { name: string; finish: Finish; geo: THREE.BufferGeometry };
 type Spine = readonly (readonly [x: number, z: number, top: number, low: number, wide?: number])[];
-const line = (pts: readonly P[]): P[] => curve(pts, pts.length * 5), at = (g: THREE.BufferGeometry, x: number, y: number, z: number) => g.translate(X(x), Y(y), Z(z));
+const line = (pts: readonly P[]): P[] => curve(pts, pts.length * 5), at = (g: THREE.BufferGeometry, x: number, y: number, z: number) => shift(g, X(x), Y(y), Z(z));
 /** Half of what you see when a strut is cut across: a tall web with a rounded top that gets wider on the way down. Sideways as a part of the width, down from the top in millimetres. */
 const WALL: P[] = [[0.3, 0], [0.4, -0.7], [0.45, -2.2], [0.47, -4.6], [0.46, -22], [0.5, -58]], SOFT: P[] = [[0.12, 0], [0.3, -1], [0.44, -3], [0.5, -6]], FLATTOP: P[] = [[0.4, 0], [0.48, -0.8], [0.5, -2]];
 /** A strut cast along a line. `smooth` bends it through its points; the ends are closed. */
