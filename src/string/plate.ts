@@ -103,7 +103,7 @@ export function* plates(): Generator<void, Piece[]> {
   yield;
   add('Front bars', 'gold', ...saw.map(([a, b, c, d]) => strut([[a, b - 4, 210.2, 194], [c, d - 4, 210.2, 194]], 7, false, SOFT)), strut([[-662, 220 - 14, 203, 194], [-558, 204, 203, 194], [-479, 193, 203, 194], [-411, 168, 203, 194], [-382, 146, 203, 194]], 12, true, SOFT));
   yield;
-  add('Tuning pins', 'pin', ...each(0, KEYS, (i, k) => { const [x, z] = tuner(i, k); return merge([at(rod(3.5, 36, 9), x, 211, z), at(rod(2.7, 12, 4, 2.2), x, 233, z)]); }));
+  add('Tuning pins', 'pin', ...each(0, KEYS, (i, k) => { const [x, z] = tuner(i, k); return merge([at(rod(3.5, 36, 9), x, 211, z), at(rod(3.3, 11, 9, 3.2), x, 234, z), at(rod(3.2, 1.4, 9, 1.8), x, 240, z)]); }));
   yield;
   add('Coils', 'steel', ...each(0, KEYS, (i, k) => { const [x, z] = tuner(i, k); return at(rod(4.7, 4.6, 9), x, 209, z); }));
   yield;
