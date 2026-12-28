@@ -161,7 +161,7 @@ export class Pianist {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('comb', new THREE.BufferAttribute(comb, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('tag', new THREE.BufferAttribute(tag, 4, true)); g.setAttribute('down', new THREE.BufferAttribute(lock, 1, true)); g.setIndex(new THREE.BufferAttribute(ix, 1));
       const o = new THREE.Mesh(g, paint[name]); o.name = name; o.frustumCulled = false; o.receiveShadow = true; o.renderOrder = 4; o.userData.loose = true; this.crown.add(o); this.body.push(o);
     }, [head, burn, brow] = [count[0], count[0] + count[1], all];
-    grow(0, head, 'strands', () => 3, () => 1.7, () => 0.72); grow(head, burn, 'strands', () => 1, () => 0, () => 0.2, 3); grow(burn, brow, 'brows', () => 1, () => 0, i => i < burn + count[2] ? 0.095 : 0.075, 3);
+    grow(0, head, 'strands', () => 3, () => 1.7, () => 0.72); grow(head, burn, 'strands', () => 1, () => 0, () => 0.17, 3); grow(burn, brow, 'brows', () => 1, () => 0, i => i < burn + count[2] ? 0.095 : 0.075, 3);
   }
 
   /** Whether the view is meant for the keys and he sits in the way of it. */
