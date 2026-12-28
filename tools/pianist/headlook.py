@@ -1,7 +1,7 @@
 """Quick look at the head, upright: blender -b -P headlook.py -- out.png"""
 import bpy, sys, math, time; sys.path.insert(0,str(__import__('pathlib').Path(__file__).parent)); from pose import *; from head import *
 out=sys.argv[sys.argv.index('--')+1]; bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene; Y=mathutils.Matrix.Rotation(math.pi/2,4,'X'); T0=time.time()
-b=body(); v=b['v']; keep=[i for i in range(len(b['F'])) if b['G'][i]=='body' and v[b['F'][i]][:,1].min()>1470 and np.abs(v[b['F'][i]][:,0]).max()<130]
+b=body(); b['v']=v=b['v']-[0,UP,0]; keep=[i for i in range(len(b['F'])) if b['G'][i]=='body' and v[b['F'][i]][:,1].min()>1470 and np.abs(v[b['F'][i]][:,0]).max()<130]
 tri=lambda F: np.array([t for f in F for t in ([f[0],f[1],f[2]],[f[0],f[2],f[3]]) if len(set(t))==3])
 F=[b['F'][i] for i in keep]; Ft=[b['Ft'][i] for i in keep]; tr=tri(F); tu=np.array([t for f in Ft for t in ([f[0],f[1],f[2]],[f[0],f[2],f[3]])]); E=ears(v); full=BVHTree.FromPolygons([tuple(x) for x in v],[tuple(t) for t in tr.tolist()]); skull=BVHTree.FromPolygons([tuple(x) for x in v],[tuple(t) for t in tr.tolist() if not any(c in E for c in t)])
 im=bpy.data.images.load(str(A/'sys/skins/young_caucasian_male/young_lightskinned_male_diffuse.png')); a=np.array(im.pixels[:]).reshape(2048,2048,-1)[...,:3]; a=np.where(a<.04045,a/12.92,((a+.055)/1.055)**2.4)

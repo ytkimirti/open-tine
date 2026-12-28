@@ -7,10 +7,10 @@ C=np.array([0,1650.,40.]) # between the ears: the hair runs in circles round the
 PART=29.
 def grain(x,seed=0): # smooth noise in one dimension
     r=np.random.default_rng(seed).random(4096); i=np.floor(x).astype(int); f=x-i; f=f*f*(3-2*f); return (r[i%4096]*(1-f)+r[(i+1)%4096]*f)*2-1
-FRONT=[(0,46),(12,46),(22,51),(32,62),(40,61),(48,47),(55,26),(61,8),(66,-6),(72,-24),(80,-24)]; BACK=[(0,209),(25,209),(42,206),(54,199),(63,183),(70,162),(76,130),(80,110)]
-def scalp(skull,cols=150,rows=104):
+FRONT=[(0,46),(12,46),(22,51),(32,62),(40,61),(48,47),(53,28),(57,0),(59,-32),(61,-56),(66,-58),(80,-58)]; BACK=[(0,222),(25,222),(42,217),(54,208),(63,188),(70,162),(76,130),(80,110)]
+def scalp(skull,cols=150,rows=116):
     """The skull round C: how far out it is in every direction, how far the hairline, and how high the hair stands."""
-    ph=np.linspace(-79,79,cols); ps=np.linspace(-30,232,rows); A,B=np.meshgrid(ph,ps); d=np.stack([np.sin(rad(A)),np.cos(rad(A))*np.sin(rad(B)),np.cos(rad(A))*np.cos(rad(B))],-1); R=np.full(A.shape,np.nan)
+    ph=np.linspace(-79,79,cols); ps=np.linspace(-62,232,rows); A,B=np.meshgrid(ph,ps); d=np.stack([np.sin(rad(A)),np.cos(rad(A))*np.sin(rad(B)),np.cos(rad(A))*np.cos(rad(B))],-1); R=np.full(A.shape,np.nan)
     for i in np.ndindex(A.shape):
         h=skull.ray_cast(V(C+d[i]*320),V(-d[i]),260)
         if h[0] is not None: R[i]=np.linalg.norm(np.array(h[0])-C)
@@ -24,19 +24,19 @@ def scalp(skull,cols=150,rows=104):
     a=np.abs(A); lo=np.interp(a,*zip(*FRONT)); hi=np.interp(a,*zip(*BACK)); ring=np.maximum(R*np.cos(rad(A)),30); edge=np.minimum(np.minimum(rad(B-lo),rad(hi-B))*ring,rad(78-a)*R)
     q=C+d*R[...,None]; edge=np.where(a>40,np.minimum(edge,ringear(q[...,1],q[...,2])),edge) # cut short round the ears
     gap=rad(np.abs(A-PART))*R+60*sm(98,120,B); top=sm(64,34,a)*sm(205,120,B); over=sm(2,16,rad(PART-A)*R)
-    full=np.where(A<PART,3.6+top*(5.5+5.5*sm(125,70,B)),3.4+1.6*top)*(.45+.55*sm(0,14,edge)); full=np.where(gap<14,full*(.42+.58*sm(0,9,gap)),full); full*=1-.5*sm(150,205,B); full*=1-.72*sm(46,4,edge)*sm(120,150,B) # cut close towards the collar
+    full=np.where(A<PART,4.6+top*(6.5+6.*sm(125,70,B)),4.2+2.2*top)*(.45+.55*sm(0,14,edge)); full=np.where(gap<14,full*(.42+.58*sm(0,9,gap)),full); full*=1-.15*sm(150,205,B); full*=1-.4*sm(30,2,edge)*sm(120,150,B) # down to the collar, as worn in 1970
     return dict(A=A,B=B,d=d,R=R,edge=edge,gap=gap,full=full)
 def cap(S):
     """What is under the strands: hair too deep to tell apart."""
     e=np.minimum(S['edge'],S['gap']-.25); P=C+S['d']*(S['R']+S['full']*.4*sm(1,16,e)*(1-.45*sm(170,200,S['B']))-1.1*sm(2,-3,e))[...,None]; r,c=S['A'].shape; ix=np.arange(r*c).reshape(r,c); keep=np.stack([e[:-1,:-1],e[1:,:-1],e[:-1,1:],e[1:,1:]],-1).max(-1)>-3
     F=np.stack([ix[:-1,:-1],ix[:-1,1:],ix[1:,1:],ix[1:,:-1]],-1)[keep]; return P.reshape(-1,3),F,np.stack([rad(S['A'])*S['R'],rad(S['B'])*S['R']],-1).reshape(-1,2),e.reshape(-1)
 def look(S,g,p): # a field of the scalp, seen from C towards p
-    d=p-C+1e-6; d=d/np.linalg.norm(d,axis=-1,keepdims=True); A=np.degrees(np.arcsin(np.clip(d[...,0],-1,1))); B=np.degrees(np.arctan2(d[...,1],d[...,2])); B=np.where(B<-64,B+360,B); r,c=S['A'].shape; x=np.clip((A+79)/158*(c-1),0,c-1.001); y=np.clip((B+30)/262*(r-1),0,r-1.001); i,j=y.astype(int),x.astype(int); u,v=x-j,y-i
+    d=p-C+1e-6; d=d/np.linalg.norm(d,axis=-1,keepdims=True); A=np.degrees(np.arcsin(np.clip(d[...,0],-1,1))); B=np.degrees(np.arctan2(d[...,1],d[...,2])); B=np.where(B<-70,B+360,B); r,c=S['A'].shape; x=np.clip((A+79)/158*(c-1),0,c-1.001); y=np.clip((B+62)/294*(r-1),0,r-1.001); i,j=y.astype(int),x.astype(int); u,v=x-j,y-i
     return [(G[i,j]*(1-u)*(1-v)+G[i,j+1]*u*(1-v)+G[i+1,j]*(1-u)*v+G[i+1,j+1]*u*v) for G in g],A,B,d
 def comb(p,A,B):
     """Which way it was combed: from a parting on his left over to the right and back, the sides straight back, the nape down."""
     b=lambda *x: np.array(x,float); right=(A<PART)[...,None]; w=lambda x: x[...,None]; front=w(sm(105,55,B)); down=w(sm(135,190,B)); side=w(sm(38,62,np.abs(A))); near=w(np.exp(-np.abs(rad(A-PART))*95/22)*sm(140,115,B))
-    f=np.where(right,b(-.42,.0,-.9)*(1-front)+b(-.72,.3,-.62)*front,b(.2,-.35,-.92)); f=f*(1-side)+b(0,-.42,-.9)*side; f=f*(1-down)+(b(0,-1,-.12)+np.stack([-p[...,0]*.0035,0*A,0*A],-1))*down; return f+np.where(right,b(-1.,0,0),b(.9,-.4,0))*near
+    f=np.where(right,b(-.42,.0,-.9)*(1-front)+b(-.72,.3,-.62)*front,b(.2,-.35,-.92)); f=f*(1-side)+b(0,-.42,-.9)*side; f=f*(1-down)+(b(0,-1,-.12)+np.stack([-p[...,0]*.0035,0*A,0*A],-1))*down; burn=w(sm(12,-12,B)*sm(48,54,np.abs(A))); f=f*(1-burn)+b(0,-1,-.1)*burn; return f+np.where(right,b(-1.,0,0),b(.9,-.4,0))*near
 SEG=9
 def grow(S,p0,L,rng,wave):
     n=len(p0); q=p0.copy(); out=[q.copy()]; cut=np.ones(n); on=np.ones(n,bool); st=L/(SEG-1); sub=3
@@ -51,9 +51,9 @@ def strands(S,n=4200,seed=4):
     def roots(m,rim=1e9):
         o=[]
         while sum(map(len,o))<m:
-            a=np.degrees(np.arcsin(rng.uniform(-.978,.978,m*4))); b_=rng.uniform(-30,232,m*4); d=np.stack([np.sin(rad(a)),np.cos(rad(a))*np.sin(rad(b_)),np.cos(rad(a))*np.cos(rad(b_))],-1); (R,e,g),*_=look(S,(S['R'],S['edge'],S['gap']),C+d*90); o.append((C+d*R[:,None])[(e>rng.random(len(e))*4.5-.3)&(e<rim)&(g>.15+rng.random(len(e))*.5)])
+            a=np.degrees(np.arcsin(rng.uniform(-.978,.978,m*4))); b_=rng.uniform(-62,232,m*4); d=np.stack([np.sin(rad(a)),np.cos(rad(a))*np.sin(rad(b_)),np.cos(rad(a))*np.cos(rad(b_))],-1); (R,e,g),*_=look(S,(S['R'],S['edge'],S['gap']),C+d*90); o.append((C+d*R[:,None])[(e>rng.random(len(e))*4.5-.3)&(e<rim)&(g>.15+rng.random(len(e))*.5)])
         return np.concatenate(o)[:m]
-    def length(p): (e,),A,B,_=look(S,(S['edge'],),p); t=sm(58,36,np.abs(A))*sm(185,120,B); l=np.where(A<PART,34+62*t,34+16*t); return l*(1-.62*sm(160,205,B))*np.where(B>120,.45+.55*sm(0,22,e),1)*np.where(np.abs(A)>56,.55+.45*sm(0,16,e),1)
+    def length(p): (e,),A,B,_=look(S,(S['edge'],),p); t=sm(58,36,np.abs(A))*sm(185,120,B); l=np.where(A<PART,42+66*t,42+18*t); return l*(1-.25*sm(160,205,B))*(1-.55*sm(10,-20,B)*sm(50,56,np.abs(A)))*np.where(B>120,.45+.55*sm(0,22,e),1)*np.where(np.abs(A)>56,.55+.45*sm(0,16,e),1)
     g0=roots(300); gl=length(g0); m=len(g0); wv=(rng.normal(size=m)*.16,rng.uniform(3,7,m),rng.uniform(0,6.3,m)); G=grow(S,g0,gl,rng,wv); p0=np.concatenate([roots(n-n//4),roots(n//4,15)]); D=np.linalg.norm(p0[:,None]-g0[None],axis=2); (_g,),A0,B0,_=look(S,(S['gap'],),p0); (_g,),A1,B1,_=look(S,(S['gap'],),g0); D+=1e3*((A0[:,None]<PART)!=(A1[None]<PART))*(B0[:,None]<130); k=D.argmin(1); l=length(p0)*rng.uniform(.72,1.08,n); P=grow(S,p0,l,rng,(wv[0][k]+rng.normal(size=n)*.05,wv[1][k],wv[2][k]))
     t=np.linspace(0,1,SEG); near=np.linalg.norm(p0-g0[k],axis=1); pull=(.62*t[None]**1.1)*sm(24,8,near)[:,None]; P=P+(G[k]-P)*pull[...,None]; rank=rng.random(n)**.5; loose=rng.random(n)<.025; (R,full),A,B,d=look(S,(S['R'],S['full']),P); s=t[None]*l[:,None]; lift=rng.random(300)[k]
     top=sm(60,36,np.abs(A))*sm(190,130,B); h=full*(.3+.7*rank[:,None])*(1-np.exp(-s/(5+7*rank[:,None])))*(.86+.3*lift[:,None]); h+=top*np.where(A<PART,1,.3)*(1.7*np.sin(s*.085+lift[:,None]*21)+1.1*lift[:,None])*sm(.12,.5,t)[None]; h+=np.where(loose,rng.uniform(.8,2.6,n),0)[:,None]*sm(.35,1,t)[None]*(.35+.65*top); h=np.maximum(h,.25+rank[:,None]*.8); h[:,0]=-.6
@@ -79,7 +79,7 @@ def glasses(skin,S):
         # the arm: from the hinge along the temple, over the ear and down behind it
         h=c+out*25.5+up*11
         def X(z,y): # as far out as the temple, and what hair lies on it
-            hit=[abs(k[0][0]) for k in [skin.ray_cast(V((s*140,y+dy,z)),V((-s,0,0)),110) for dy in(-4,-2,0,2,4)] if k[0] is not None]; x=max(hit or [0]); (full,e),*_=look(S,(S['full'],S['edge']),np.array([[s*x,y,z]])); return x+2.4+.8*full[0]*sm(-2,4,e[0])
+            hit=[abs(k[0][0]) for k in [skin.ray_cast(V((s*140,y+dy,z)),V((-s,0,0)),110) for dy in(-4,-2,0,2,4)] if k[0] is not None]; x=max(hit or [0]); (full,e),*_=look(S,(S['full'],S['edge']),np.array([[s*x,y,z]])); return x+3.+.8*full[0]*sm(-2,4,e[0])
         zy=[(h[2]-1,h[1]),(h[2]-10,h[1])]+[(z,h[1]+(1683-h[1])*(h[2]-z)/(h[2]-44)) for z in np.linspace(h[2]-22,44,8)]+[(35,1680),(28,1671),(23,1659),(20,1646)]; need=[(X(z,y)-abs(h[0]))/(h[2]-z) for z,y in zy[2:] if z>58]; slope=max(need); xs=np.array([abs(h[0])+slope*(h[2]-max(z,44)) for z,y in zy]); xs[:2]=abs(h[0]); xs[-4:]-=np.array([.5,2,4,6]); path=np.array([[s*xx,y,z] for xx,(z,y) in zip(xs,zy)])
         tg=np.gradient(path,axis=0); hh=np.r_[6.6,6.4,np.linspace(6,4.2,8),4.2,4.4,4.6,4.]; parts.append(ringed(path,lambda i:(lambda t:(lambda e:slab(path[i],e,np.cross(t,e),2.6,hh[i],10))(unit3(np.cross(t,[0,1,0]) if abs(t[1])<.8*np.linalg.norm(t) else np.cross(t,[0,0,-1]))))(unit3(tg[i]))))
         parts.append(ringed([0,1],lambda i: slab(h+out*(-1.5+i*3.2)-np.array([0,0,1.])*i*1.5,up,fw,7.5,4.6)))
@@ -115,7 +115,7 @@ def paint(img,uv0,size,b,tris,tuv,skin):
         if g.any(): pos[Y.ravel()[g],X.ravel()[g]]=(w[:,g].T@v[T])
     x,y,z=np.nan_to_num(pos,nan=0.).transpose(2,0,1); on=np.isfinite(pos[...,0]); rng=np.random.default_rng(1); spots=rng.random((H,Wd)); mul=np.ones((H,Wd,3))
     beard=on*sm(1612,1596,y+np.abs(x)*.12)*sm(45,70,z)*sm(1532,1556,y); lip=sm(1.,.0,((x/27)**2+((y-1594)/8.5)**2)); beard=np.maximum(beard,on*sm(1602,1605,y)*sm(1616,1612,y)*sm(30,22,np.abs(x))*(z>120))*(1-lip); mul*=1-(beard*(.16+.2*(spots>.72)))[...,None]*[1.,.9,.72]
-    ph=np.degrees(np.arctan2(np.abs(x),np.hypot(y-C[1],z-C[2]))); ps=np.degrees(np.arctan2(y-C[1],z-C[2])); ps=np.where(ps<-60,ps+360,ps); r=np.linalg.norm(np.stack([x,y,z],-1)-C,axis=-1); e=np.minimum(rad(ps-np.interp(ph,*zip(*FRONT))),rad(np.interp(ph,*zip(*BACK))-ps))*r*np.cos(rad(ph)); e=np.where(np.abs(x)>48,np.minimum(e,ringear(y,z)),e); line=rad(np.abs(np.degrees(np.arcsin(np.clip(x/np.maximum(r,1),-1,1)))-PART))*r+60*sm(98,120,ps); root=on*sm(-7,5,e+(spots-.5)*7)*(y>1560)*np.where(x>0,.3+.7*sm(.3,1.5,line+(spots-.5)*1.2),1); img=img*mul; img=img*(1-root[...,None])+np.array([.028,.017,.011])*root[...,None]
+    ph=np.degrees(np.arctan2(np.abs(x),np.hypot(y-C[1],z-C[2]))); ps=np.degrees(np.arctan2(y-C[1],z-C[2])); ps=np.where(ps<-70,ps+360,ps); r=np.linalg.norm(np.stack([x,y,z],-1)-C,axis=-1); e=np.minimum(rad(ps-np.interp(ph,*zip(*FRONT))),rad(np.interp(ph,*zip(*BACK))-ps))*r*np.cos(rad(ph)); e=np.where(np.abs(x)>48,np.minimum(e,ringear(y,z)),e); line=rad(np.abs(np.degrees(np.arcsin(np.clip(x/np.maximum(r,1),-1,1)))-PART))*r+60*sm(98,120,ps); root=on*sm(-7,5,e+(spots-.5)*7)*(y>1560)*np.where(x>0,.3+.7*sm(.3,1.5,line+(spots-.5)*1.2),1); img=img*mul; img=img*(1-root[...,None])+np.array([.028,.017,.011])*root[...,None]
     tr=BVHTree.FromPolygons([tuple(p) for p in v],[tuple(int(c) for c in T) for T in tris]); ink=np.zeros((H,Wd))
     def at(p):
         l,_,i,_=tr.find_nearest(V(p)); T,U=tris[i],tuv[i]; A_=np.stack([v[T[1]]-v[T[0]],v[T[2]]-v[T[0]]],1); st=np.linalg.lstsq(A_,np.array(l)-v[T[0]],rcond=None)[0]; return (U[0]+(U[1]-U[0])*st[0]+(U[2]-U[0])*st[1]-uv0)/size*[Wd,H]
