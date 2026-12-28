@@ -1,6 +1,6 @@
 // The film of a performance: which camera, for how long, and how it moves. All of it follows from the notes, so that the same moment of a song always looks the same.
 // It is cut the way a concert film is: on a note that begins something, sooner when there is much going on, from far to near and back, and never twice from the same side.
-import { along, type Path } from './shots.ts'; import type { Track } from './hands.ts';
+import { along, type Path } from './shots.ts'; import type { Track } from './hands.ts'; import { draws } from './breath.ts';
 export type V3 = [number, number, number]; export type Kind = 'tine' | 'reed' | 'grand' | 'upright';
 /** What a camera goes along with: the middle between the hands, one of them, his face as it nods and sways, the end of his cigarette, the foot on the pedal, or nothing. */
 export type On = 'hands' | 'left' | 'right' | 'face' | 'ember' | 'foot' | 'room';
@@ -70,15 +70,17 @@ function heat(t: Track, end: number) {
 export function direct(t: Track | null, p: Path | null, kind: Kind, man: boolean, takes: Record<string, Take> = TAKES): Cut[] {
   const end = t ? t.frames / t.fps : 900, on = t ? t.touches.map(k => k.b).sort((a, b) => a - b) : [], { at: hot, peak } = t ? heat(t, end) : { at: () => 0.4, peak: 0 }, can = Object.entries(takes).filter(([, k]) => (k.for ?? ALL).includes(kind) && (k.who === 'any' || (t ? man || k.who !== 'man' : k.who === 'arms' && k.on === 'hands'))), out: Cut[] = [], used: string[] = [];
   let seed = 1 + (on.length * 7919 + Math.round(end * 31)) % 2147483646; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647; rnd(); let at = 0, i = 0;
+  // Where he smokes, the film would like to see it: the end of the draw, and the smoke he blows out.
+  const smokes = t && man ? draws(t).map(d => [d.at + d.pull * 0.5, d.at + d.pull + d.hold + d.out] as const) : [], sees = (at: number) => smokes.some(([a, b]) => at < a + 1 && at + 6 > b - 1);
   const one = (when: Take['when']) => { const l = can.filter(([, s]) => s.when === when).map(([k]) => k); return l[Math.floor(rnd() * l.length)]; }; let full = end < 80 || !t;
-  const pick = (at: number, h: number) => { let best = '', most = -1e9; const last = takes[used[used.length - 1]]; for (const [k, s] of can) { if (s.when) continue;
+  const pick = (at: number, h: number) => { let best = '', most = -1e9; const puff = sees(at); const last = takes[used[used.length - 1]]; for (const [k, s] of can) { if (s.when) continue;
     const ago = used.length - used.lastIndexOf(k), seen = used.includes(k); if (seen && ago < 3) continue; let v = -1.1 * Math.abs(s.heat - h) + 0.8 * rnd() - (seen ? 3.2 / ago : 0) + (seen ? 0 : 0.25);
     if (last) { if (last.size === s.size) v -= s.size === 'close' ? 0.35 : 1.4; if (last.side && last.side === s.side) v -= 0.35; if (last.who !== 'arms' && s.who === 'arms') v += 0.3; } if (s.size === 'wide' && used.slice(-4).some(x => takes[x].size === 'wide')) v -= 0.9; if (s.size === 'works' && used.slice(-6).some(x => takes[x].size === 'works')) v -= 3;
-    if (p) { const wide = along(p, 3, at + 3); if (s.on === 'hands' && s.size === 'close' && wide > 430) v -= 0.8; } if (v > most) { most = v; best = k; } } return best || can[0][0]; };
+    if (puff && s.who === 'man' && (s.on === 'face' || s.on === 'ember') && !s.to) v += 1.6; if (p) { const wide = along(p, 3, at + 3); if (s.on === 'hands' && s.size === 'close' && wide > 430) v -= 0.8; } if (v > most) { most = v; best = k; } } return best || can[0][0]; };
   while (at < end) {
     const h = hot(at + 2.5), rest = end - at, top = !full && at > peak - 9 && at < peak + 4 && rest > 30, take = !out.length ? (rnd() < 0.3 ? 'room' : one('first') ?? 'room') : rest < 16 ? one('last') ?? 'room' : top ? one('peak') ?? pick(at, h) : pick(at, h); if (top) full = true; const again = used.includes(take), s = takes[take], gap = on.length ? at + 0.045 - (on.filter(b => b < at).pop() ?? 0) : 1; used.push(take); if (out.length) out[out.length - 1].end = at; out.push({ at, end, take, ...(again && !s.when ? { other: { turn: (rnd() - 0.5) * 0.2, near: 0.95 + rnd() * 0.16, high: 0.9 + rnd() * 0.25, back: !Array.isArray(s.sharp) && !s.to && rnd() < 0.5 } } : {}), ...(out.length && (rest < 16 || h < 0.45 && gap > 0.5) ? { soft: rest < 16 ? 1.8 : 1.2 } : {}) }); if (rest < 16) break;
     // A cut waits for a note that begins something: after a breath, or where many are struck at once.
-    const goal = at + Math.max(4.5, 10.5 - 5 * h + (takes[take].hold ?? 0)), a = Math.max(at + 4.2, goal - 2.6), b = goal + 3; let best = goal, most = -1e9; while (i < on.length && on[i] < a) i++; for (let j = Math.max(1, i); j < on.length && on[j] < b; j++) { let many = 0; for (let k = j; k < on.length && on[k] < on[j] + 0.05; k++) many++; const gap = on[j] - on[j - 1], v = Math.min(1.5, gap) * 1.6 + Math.min(5, many) * 0.18 - Math.abs(on[j] - goal) * 0.13; if (v > most) { most = v; best = on[j]; } } at = best - 0.045;
+    const goal = at + Math.max(4.5, 10.5 - 5 * h + (takes[take].hold ?? 0)), a = Math.max(at + 4.2, goal - 2.6), b = goal + 3; let best = goal, most = -1e9; while (i < on.length && on[i] < a) i++; for (let j = Math.max(1, i); j < on.length && on[j] < b; j++) { let many = 0; /* not in the middle of a breath */ const cuts = smokes.some(([a, b]) => at < a + 1 && on[j] > a + 1 && on[j] < b + 0.6) || smokes.some(([a, b]) => on[j] > a + 1 && on[j] < b - 1); for (let k = j; k < on.length && on[k] < on[j] + 0.05; k++) many++; const gap = on[j] - on[j - 1], v = Math.min(1.5, gap) * 1.6 + Math.min(5, many) * 0.18 - Math.abs(on[j] - goal) * 0.13 - (cuts ? 0.9 : 0); if (v > most) { most = v; best = on[j]; } } at = best - 0.045;
   }
   return out;
 }

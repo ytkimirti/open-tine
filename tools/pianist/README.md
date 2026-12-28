@@ -13,4 +13,4 @@ Bill Evans at the keys, for `src/scene/pianist.ts`. Built in Blender from MakeHu
 blender -b -P tools/pianist/cloth.py -- 60 && blender -b -P tools/pianist/sleeves.py && blender -b -P tools/pianist/make.py
 ```
 
-`headlook.py` and `seat.py` render quick looks. The page only moves the bones: `src/scene/pianist.ts` leans him with the hands, brings the forearms from the wrists to the elbows, and lets the smoke rise.
+`headlook.py` and `seat.py` render quick looks. The page only moves the bones: `src/scene/pianist.ts` leans him with the hands, brings the forearms from the wrists to the elbows, and lets the smoke rise. Now and then he draws on the cigarette, holds it and blows the smoke out: `src/scene/breath.ts`, which needs `mouth`, `along` and `face` from `man.json`.
