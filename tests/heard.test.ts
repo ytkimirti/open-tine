@@ -61,3 +61,8 @@ test('no tone of any piano stands far over the ones around it on its string, als
   }
   expect(pianos).toBeGreaterThan(50); expect(loud).toEqual([]);
 }, 90000);
+test('a string that rings along louder than its own tone says does so in its lowest swing only, unless each overtone has its own number', () => {
+  const e = new GrandEngine(SR) as any, near = (kin?: (number | number[])[]) => { e.sound = { ...S, kin }; const x: number[] = Array.from(e.near(0)); return { x, N: x.length / 88 }; }, by = (a: { x: number[]; N: number }, b: { x: number[] }, i: number, y: number) => 20 * Math.log10(a.x[i * a.N + y] / b.x[i * a.N + y]);
+  const none = near(Array(88).fill(0)), up = near(Array(88).fill(12)), down = near(Array(88).fill(-12)), own = near(Array(88).fill([6, -3, 2]));
+  expect(near()).toEqual(none); for (const i of [0, 40, 87]) { expect([0, 1, 2, 3].map(y => Math.round(by(up, none, i, y)))).toEqual([12, 0, 0, 0]); expect([0, 1, 2, 3].map(y => Math.round(by(down, none, i, y)))).toEqual([-12, -12, -12, -12]); expect([0, 1, 2, 3].map(y => Math.round(by(own, none, i, y)))).toEqual([6, -3, 2, 0]); }
+});

@@ -69,7 +69,8 @@ export class GrandEngine {
   private thuds: { at: number; n: number; peak: number; foot?: boolean }[] = [];
   private pedalAt = 0; private events: Ev[] = []; private next = 0; private base = 0; private ran = 0; private rate = 1; playing = false; private tapAt = 3; private due = new Uint8Array(KEYS);
 
-  private near = (ear: 0 | 1) => { const N = room.along, o = new Float64Array(KEYS * N); for (let i = 0; i < KEYS; i++) for (let y = 0; y < N; y++) o[i * N + y] = 10 ** ((strings[i].board[Math.min(y, strings[i].board.length - 1)][ear] + (this.sound?.level[i][y]?.[ear] ?? 0) + (this.sound?.kin?.[i] ?? 0) + (this.sound ? curve(this.sound.along, this.sound.hz, this.pitch(i, y + 1)) : 0)) / 20); return o; };
+  /** How loud each string rings along with the others. One number for a string comes from its lowest swing alone: its overtones are never louder for it. */
+  private near = (ear: 0 | 1) => { const N = room.along, o = new Float64Array(KEYS * N), kin = (i: number, y: number) => { const k = this.sound?.kin?.[i] ?? 0; return typeof k === 'number' ? (y ? Math.min(0, k) : k) : k[y] ?? 0; }; for (let i = 0; i < KEYS; i++) for (let y = 0; y < N; y++) o[i * N + y] = 10 ** ((strings[i].board[Math.min(y, strings[i].board.length - 1)][ear] + (this.sound?.level[i][y]?.[ear] ?? 0) + kin(i, y) + (this.sound ? curve(this.sound.along, this.sound.hz, this.pitch(i, y + 1)) : 0)) / 20); return o; };
   private retune() { this.nearL = this.near(0); this.nearR = this.near(1); }
   private nearL = this.near(0); private nearR = this.near(1);
 
