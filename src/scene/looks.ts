@@ -9,7 +9,7 @@ export const LOOKS: Record<string, Look> = {
   evening: { name: 'Evening', say: 'The last sun, low and golden', from: [-1, 0.5, 0.42], lamp: 0xffb574, power: 5.4, rim: 0xff8f56, edge: 0.9, fill: 0x8f9fe0, soft: 0.5, sky: 0.5, air: 0xffdcb8, room: 0xffbc8c, lit: 0.95, glow: 0.24, mist: 0.012 },
   night: { name: 'Night', say: 'Blue moonlight and one warm lamp far behind', from: [0.7, 0.8, 0.2], round: true, lamp: 0xb4caff, power: 4, rim: 0xffb87c, edge: 1.1, fill: 0x7f98dc, soft: 0.45, sky: 0.44, air: 0xb4caff, room: 0x7f9fee, lit: 0.8, glow: 0.24, mist: 0.012 },
   day: { name: 'Day', say: 'A bright room in the morning', from: [-9, 17, 11], lamp: 0xfff1df, power: 3.7, rim: 0xe6ecf6, edge: 0.5, fill: 0xffe6d0, soft: 0.7, sky: 0.98, air: 0xffffff, room: 0xffffff, lit: 0.95, glow: 0.1, mist: 0.0, day: true },
-  showroom: { name: 'Showroom', say: 'A big window above, white keys and black lacquer like a mirror', from: [-0.3, 1, 0.07], lamp: 0xeef3ff, power: 5.6, rim: 0xe8eefc, edge: 0.3, fill: 0xfff4e6, soft: 0.2, sky: 0.3, air: 0xf4f7ff, room: 0xf2f6ff, lit: 0.17, glow: 0.01, mist: 0.0, expose: 2.3 },
+  showroom: { name: 'Showroom', say: 'A big window above, white keys and black lacquer like a mirror', from: [-0.3, 1, 0.07], lamp: 0xeef3ff, power: 5.8, rim: 0xe8eefc, edge: 0.3, fill: 0xfff4e6, soft: 0.2, sky: 0.3, air: 0xf4f7ff, room: 0xf2f6ff, lit: 0.17, glow: 0.01, mist: 0.0, expose: 2.3 },
   kongsberg: { name: 'Kongsberg', say: 'Black and white, on stage in Norway in 1970', from: [0.9, 0.42, -0.1], lamp: 0xffffff, power: 3.6, rim: 0xffffff, edge: 0.5, fill: 0xffffff, soft: 0.5, sky: 0.42, air: 0xffffff, room: 0xffffff, lit: 3.4, glow: 0.1, mist: 0.0, grey: true },
 };
 export type LookName = keyof typeof LOOKS; export const FIRST = 'lamp';
