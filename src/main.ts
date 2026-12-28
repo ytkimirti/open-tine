@@ -310,8 +310,8 @@ function frame(time: number, extra = false) {
   tell(); if (!still) idle(time); if (!seeking) { const t = waiting ? 0 : p.position; slide('seek', p.length ? t / p.length * 1000 : 0); $('now').textContent = clock(t); }
 }
 function draw(dt: number) {
-  stage.zones = p.zones; action.update(dt); stage.man = man.want && hands.want && man.here > 0.5 || stage.man && man.want && hands.want; stage.running = p.playing; stage.lead(dt, p.position); man.bare = stage.arms; man.posed = stage.filming; if (man.update(dt, p.position, p.pedal, stage.lights, stage.camera.position, stage.controls.target)) stage.reshadow();
-  if (hands.update(dt, p.position, stage.apart ? 0 : Math.max(0, 1 - stage.shape[0] * 12))) stage.reshadow(); stage.fall.hands = hands.shown;
+  stage.zones = p.zones; action.update(dt); stage.man = man.want && hands.want && man.here > 0.5 || stage.man && man.want && hands.want; stage.running = p.playing; stage.lead(dt, p.clock); man.bare = stage.arms; man.posed = stage.filming; const soon = stage.unseen_ ? 1 : dt; /* nobody watches him come */ if (man.update(soon, p.clock, p.pedal, stage.lights, stage.camera.position, stage.controls.target)) stage.reshadow();
+  if (hands.update(soon, p.clock, stage.apart ? 0 : Math.max(0, 1 - stage.shape[0] * 12))) stage.reshadow(); stage.fall.hands = hands.shown;
   stage.frame(dt, pose(), action.pose); film(dt); pickup.draw(dt, action.pose.motion, !action.slow); if (view !== 'piano') { action.drawLabels(); action.drawGraph(); if (action.playing) facts(); }
   body.classList.add('ready');
 }

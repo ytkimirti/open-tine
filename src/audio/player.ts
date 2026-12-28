@@ -75,22 +75,29 @@ export class Player {
     for (const e of this.events) { if (e.t >= b) break; if (e.kind !== 1 || e.t < a) continue; const { key, v } = e, i = key - LOW; this.send({ k: 'down', key, v }); this.blow(i); setTimeout(() => { if (!this.live[i]) this.send({ k: 'up', key }); }, 160); } this.byHand = true; this.reset(t);
   }
   /** While true the engine does not know yet where the song has got to. */ private byHand = false;
-  private reset(t: number) { this.pos = t; this.stamp = performance.now(); this.want.fill(0); this.pedalScore = 0; this.pre = this.hit = 0; for (const e of this.events) { if (e.t >= t) break; this.pre++; this.hit++; if (e.kind === 2) this.pedalScore = e.v; } }
+  private reset(t: number) { this.pos = this.clock = t; this.lean = 0; this.behind = true; this.stamp = performance.now(); this.want.fill(0); this.pedalScore = 0; this.pre = this.hit = 0; for (const e of this.events) { if (e.t >= t) break; this.pre++; this.hit++; if (e.kind === 2) this.pedalScore = e.v; } }
   async play(on = true) { if (this.byHand) this.seek(this.pos); if (on) { await this.start(); if (this.position >= this.length - 0.05) this.seek(0); } this.pos = this.position; this.stamp = performance.now(); this.playing = on; this.send({ k: 'play', on }); if (!on) { this.want.fill(0); this.pedalScore = 0; } else this.reset(this.pos); }
   hush() { this.send({ k: 'hush' }); this.live.fill(0); }
+  /** The moment the picture shows. The sound says where it is in small bursts, a little early or late, and what lies between it and the ear is only known once it plays: shown as it comes, that shakes whatever is looked at closely. So this runs evenly beside it, leans towards it, and never goes back. */
+  clock = 0; private lean = 0; private behind = true;
+  private tick(dt: number) {
+    if (!this.playing || this.seen < this.serial) { this.clock = this.pos; this.lean = 0; this.behind = true; return; }
+    const t = this.pos + (Math.min(0.25, (performance.now() - this.stamp) / 1000) - (this.ctx?.outputLatency ?? 0)) * this.rate, off = t - this.clock; if (Math.abs(off) > 0.3 * Math.max(1, this.rate)) { this.clock = Math.max(0, Math.min(this.length, t)); this.lean = 0; return; }
+    if (this.behind && off < 0) return; /* not heard yet */ this.behind = false; this.lean += (off - this.lean) * Math.min(1, dt * 12); this.clock = Math.min(this.length, this.clock + dt * Math.max(0, this.rate + 3 * this.lean));
+  }
   get position() { return this.playing && this.seen >= this.serial ? Math.max(0, Math.min(this.length, this.pos + Math.min(0.25, (performance.now() - this.stamp) / 1000) * this.rate - (this.ctx?.outputLatency ?? 0) * this.rate)) : this.pos; }
   get heldLive() { return this.live; }
 
   /** Advance the drawable state. Keys in a score start moving just before the hammer lands. */
   update(dt: number) {
-    this.time += dt; this.host?.poll();
+    this.time += dt; this.host?.poll(); this.tick(dt);
     if (this.playing) {
-      const p = this.position;
+      const p = this.clock;
       while (this.pre < this.events.length && this.events[this.pre].t <= p + 0.04 * this.rate) { const e = this.events[this.pre++]; if (e.kind === 1) this.want[e.key - LOW] = 1; else if (e.kind === 2) this.pedalScore = e.v; else if (e.kind === 0) this.want[e.key - LOW] = 0; }
       while (this.hit < this.events.length && this.events[this.hit].t <= p) { const e = this.events[this.hit++]; if (e.kind === 1) this.blow(e.key - LOW); }
       if (p >= this.length - 0.02) { this.playing = false; this.send({ k: 'play', on: false }); this.want.fill(0); this.pedalScore = 0; this.onend?.(); }
     }
-    const led = this.hands?.on || !!this.events.length; if (this.hands?.on) this.hands.keys(this.position, this.under, this.want); else if (led) { if (this.of !== this.events) this.score = strokes(this.of = this.events, LOW); down(this.score, this.position, 0, this.under, this.want); } else if (this.led) this.want.fill(0); this.led = led;
+    const led = this.hands?.on || !!this.events.length; if (this.hands?.on) this.hands.keys(this.clock, this.under, this.want); else if (led) { if (this.of !== this.events) this.score = strokes(this.of = this.events, LOW); down(this.score, this.clock, 0, this.under, this.want); } else if (this.led) this.want.fill(0); this.led = led;
     if ((this.quiet += dt) > 0.3 && !this.freeze) { this.modes.fill(0); this.motion.still(); }
     this.motion.update(dt);
     const pd = Math.max(this.pedalLive, this.pedalScore); this.pedal += (pd - this.pedal) * Math.min(1, dt * 16); this.zones.fill(0);

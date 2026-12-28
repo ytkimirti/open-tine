@@ -12,8 +12,9 @@ const ARM = new V(-0.164, -0.082, 1).normalize();
 function feel(tr: Track) {
   const n = Math.ceil(tr.frames / tr.fps * 30) + 60, hit = new Float32Array(n); for (const k of tr.touches) hit[Math.min(n - 1, Math.max(0, Math.round(k.b * 30)))] += 0.25 + 0.6 * sat((0.075 - (k.b - k.s)) / 0.06);
   const blur = (a: Float32Array, s: number) => { let o = a; for (let r = 0; r < 3; r++) { const p = o; o = new Float32Array(n); const w = Math.max(1, Math.round(s * 30)); let sum = 0; for (let i = -w; i < n; i++) { sum += (p[i + w] ?? 0) - (p[i - w - 1] ?? 0); if (i >= 0) o[i] = sum / (2 * w + 1); } } return o; }, top = (a: Float32Array) => Float32Array.from(a).sort()[Math.floor(n * 0.96)] || 1;
-  const nod = blur(hit, 0.07), slow = blur(hit, 1.1), a = top(nod), b = top(slow); for (let i = 0; i < n; i++) { nod[i] = Math.min(1.3, nod[i] / a); slow[i] = Math.min(1.2, slow[i] / b); }
-  return (t: number) => { const x = Math.min(n - 2, Math.max(0, t * 30)), i = Math.floor(x), f = x - i; return [nod[i] + (nod[i + 1] - nod[i]) * f, slow[i] + (slow[i + 1] - slow[i]) * f] as const; };
+  const nod = blur(hit, 0.1), slow = blur(hit, 1.1), a = top(nod), b = top(slow); for (let i = 0; i < n; i++) { nod[i] = Math.min(1.3, nod[i] / a); slow[i] = Math.min(1.2, slow[i] / b); }
+  /* a curve through them and not lines: up close every corner of it would be a jolt */ const at = (a: Float32Array, i: number, f: number) => { const g = 1 - f, v = (k: number) => a[Math.min(n - 1, Math.max(0, i + k))]; return (g * g * g * v(-1) + (4 - 6 * f * f + 3 * f * f * f) * v(0) + (4 - 6 * g * g + 3 * g * g * g) * v(1) + f * f * f * v(2)) / 6; };
+  return (t: number) => { const x = Math.min(n - 2, Math.max(0, t * 30)), i = Math.floor(x), f = x - i; return [at(nod, i, f), at(slow, i, f)] as const; };
 }
 /** Where a joint between two bones of known length goes, bending towards `pole`. */
 function joint(a: THREE.Vector3, b: THREE.Vector3, l1: number, l2: number, pole: THREE.Vector3, out: THREE.Vector3) {

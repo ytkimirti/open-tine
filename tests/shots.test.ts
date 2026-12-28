@@ -18,3 +18,6 @@ test('hair grows on the back of the hand and not in the palm or on the fingertip
   for (let i = 0; i < n; i++) { const y = N[i * 3 + 1], h = a[i * 4 + 3], z = P[i * 3 + 2]; expect(Number.isFinite(h + a[i * 4] + a[i * 4 + 1] + a[i * 4 + 2])).toBe(true); if (z > -60 && z < 0) { if (y < -0.5) { palm += h; np++; } else if (y > 0.8) { back += h; nb++; } } for (const [, x, y0, z0] of j.balls) if (Math.hypot(P[i * 3] - x, P[i * 3 + 1] - y0, z - z0) < 9) tips = Math.max(tips, h); }
   expect(back / nb).toBeGreaterThan(0.2); expect(palm / np).toBeLessThan(0.01); expect(tips).toBeLessThan(0.05);
 });
+test('a page that changes its size, or how many points it draws, does not start the shot again', async () => {
+  const s = await Bun.file(new URL('../src/scene/stage.ts', import.meta.url)).text(), body = s.slice(s.indexOf('  resize() {'), s.indexOf('private tall')); expect(body).toContain('!this.filming) this.jump(this.view)');
+});

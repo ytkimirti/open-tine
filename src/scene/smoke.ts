@@ -38,7 +38,7 @@ const SHEET = `${COMMON} attribute vec2 place; uniform vec2 uPx; uniform sampler
     #endif
     gl_Position=projectionMatrix*e; }`;
 /** How much smoke a line of sight meets: more along a sheet than across it. With time its edges soften. From across the room a thread is finer than a point of the picture, and gets some help. */
-const MUCH = 'float much(){ float f=abs(dot(normalize(vN+1e-5),normalize(vV))); return 1.-exp(-clamp(vThin,0.,1.1)*uMuch*(1.+2.6*smoothstep(6.,28.,-vV.z))/max(f,.17+.5*vAge)); }';
+const MUCH = 'float much(){ float f=abs(dot(normalize(vN+1e-5),normalize(vV))); /* near the ember it is a thread and not yet a sheet: thickest in the middle, nothing at its edges */ return 1.-exp(-clamp(vThin,0.,1.1)*uMuch*(1.+2.6*smoothstep(6.,28.,-vV.z))*mix(mix(.3,.9,smoothstep(6.,28.,-vV.z))*f*f,1./max(f,.17+.5*vAge),smoothstep(.1,.38,vAge))); }';
 const table = (w: number, h: number) => new THREE.WebGLRenderTarget(w, h, { count: 2, type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false });
 export class Smoke {
   readonly mesh: THREE.Mesh; private now = table(LOOP + RING, ROWS); private was = table(LOOP + RING, ROWS); private g = NaN; private n = 0; private t = 0; private into: THREE.Matrix4; private lamps: THREE.DirectionalLight[] | null = null; private sun = new THREE.Vector3(); private to = new THREE.Vector3(); private tip = new THREE.Vector3(); private last = new THREE.Vector3();
@@ -67,8 +67,8 @@ export class Smoke {
   private due = false;
   /** Goes on to where the piece is. Before anything is drawn. */
   step(r: THREE.WebGLRenderer) {
-    if (!this.due) return; this.due = false; if (r.extensions && !r.extensions.has('EXT_color_buffer_float')) { this.mesh.visible = false; return; } const g = Math.floor(this.t / DT) + 1; if (!(g >= this.g && g - this.g < 60)) { this.g = g - ROWS; this.n = 0; this.last.copy(this.tip); }
+    if (!this.due) return; this.due = false; if (r.extensions && !r.extensions.has('EXT_color_buffer_float')) { this.mesh.visible = false; return; } const g = Math.floor(this.t / DT) + 1; if (g < this.g && this.g - g < 30) { this.u.uPart.value = 0; return; } /* a moment back is no reason to begin again */ if (!(g >= this.g && g - this.g < 60)) { this.g = g - ROWS; this.n = 0; this.last.copy(this.tip); }
     if (this.g < g) { const back = r.getRenderTarget(); const from = this.g; while (this.g < g) { this.g++; this.s.uTip.value.lerpVectors(this.last, this.tip, (this.g - from) / (g - from)); const { now, was, s } = this; s.tP.value = now.textures[0]; s.tV.value = now.textures[1]; s.uG.value = this.g + 9000; r.setRenderTarget(was); this.quad.render(r); this.now = was; this.was = now; this.n = Math.min(ROWS, this.n + 1); } r.setRenderTarget(back); this.last.copy(this.tip); }
-    const u = this.u; u.tP.value = this.now.textures[0]; u.tQ.value = this.was.textures[0]; u.uG.value = this.g + 9000; u.uRows.value = this.n; u.uPart.value = this.t / DT - (this.g - 1);
+    const u = this.u; u.tP.value = this.now.textures[0]; u.tQ.value = this.was.textures[0]; u.uG.value = this.g + 9000; u.uRows.value = this.n; u.uPart.value = Math.min(1, Math.max(0, this.t / DT - (this.g - 1)));
   }
 }

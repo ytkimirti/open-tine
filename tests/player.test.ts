@@ -35,3 +35,10 @@ test('with the pedal down only the notes that were hit light up', () => {
   for (let n = 0; n < 60; n++) { heard(all.slice()); p.update(1 / 60); } expect(p.pedal).toBeGreaterThan(0.9); expect(p.glow[30]).toBeGreaterThan(0.1); expect(p.glow.filter(g => g > 0).length).toBe(1); expect(p.motion.size[31 * 8]).toBe(0);
   for (let n = 0; n < 120; n++) { heard(all.slice().fill(0, 6, 6 + STATE - KEYS)); p.update(1 / 60); } expect(p.glow[30]).toBe(0); for (let n = 0; n < 5; n++) { heard(all.slice()); p.update(1 / 60); } expect(p.glow[30]).toBe(0); // it has died away, so what stirs it now is the others
 });
+test('what is shown runs evenly and never back, though the sound tells its place in bursts and is heard late', async () => {
+  const real = performance.now, late = [0.004, 0.031, 0, 0.018, 0.044, 0.009]; performance.now = () => now; try {
+    const p = new Player(); p.load(song(60), 30); await p.play(); const c = (p as unknown as { ctx: { outputLatency: number } }).ctx; let was = 0, back = 0, uneven = 0, raw = 0, before = 0, owed = 0;
+    for (let i = 0; i < 1200; i++) { c.outputLatency = i < 20 ? 0 : 0.15; /* a wireless one says so only once it plays */ owed += 1 / 120; const wait = late[i % late.length]; if (owed > wait) { nodes.at(-1)!.run(owed); owed = 0; } else now += 1000 / 120; p.update(1 / 120); if (p.clock < was) back++; if (p.position < before) raw++; if (i > 200) uneven = Math.max(uneven, Math.abs(p.clock - was - 1 / 120)); was = p.clock; before = p.position; if (i > 400) expect(Math.abs(p.clock - p.position)).toBeLessThan(0.08); }
+    expect(raw).toBeGreaterThan(0); expect(back).toBe(0); expect(uneven).toBeLessThan(0.004); p.seek(12); expect(p.clock).toBe(12); await p.play(false); const at = p.position; p.update(1 / 60); expect(p.clock).toBe(at);
+  } finally { performance.now = real; }
+});

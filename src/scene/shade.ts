@@ -26,18 +26,22 @@ const LOOK = `struct Mask { sampler2D map; vec2 part; vec2 clip; float on; float
 #define SKY_SEEN
 
   float getShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {
-    float deepest=1., most=1.; if(uMask.on>.5){ most=deepest=0.; float z=uMask.clip.x*uMask.clip.y/(uMask.clip.y-gl_FragCoord.z*(uMask.clip.y-uMask.clip.x)), all=0.; vec2 sum=vec2(0.), to=vec2(dFdx(z),dFdy(z)), p=gl_FragCoord.xy*uMask.part-.5, b=floor(p), f=p-b; ivec2 top=textureSize(uMask.map,0)-1;
-      for(int i=0;i<4;i++){ vec2 o=vec2(float(i&1),float(i>>1)); vec4 m=texelFetch(uMask.map,clamp(ivec2(b+o),ivec2(0),top),0); vec2 near=mix(1.-f,f,o); float off=abs(m.z-z-dot(to,(b+o+.5)/uMask.part-gl_FragCoord.xy))/z, w=(near.x*near.y+.004)*max(0.,1.-off*90.); sum+=m.xy*w; all+=w; most=max(most,m.x); deepest=max(deepest,m.z); }
+    float deepest=1., most=1.; if(uMask.on>.5){ most=deepest=0.; float first=1e9; vec2 rest=vec2(1.); float z=uMask.clip.x*uMask.clip.y/(uMask.clip.y-gl_FragCoord.z*(uMask.clip.y-uMask.clip.x)), all=0.; vec2 sum=vec2(0.), to=vec2(dFdx(z),dFdy(z)), p=gl_FragCoord.xy*uMask.part-.5, b=floor(p), f=p-b; ivec2 top=textureSize(uMask.map,0)-1;
+      for(int i=0;i<4;i++){ vec2 o=vec2(float(i&1),float(i>>1)); vec4 m=texelFetch(uMask.map,clamp(ivec2(b+o),ivec2(0),top),0); vec2 near=mix(1.-f,f,o); float off=min(abs(m.z-z-dot(to,(b+o+.5)/uMask.part-gl_FragCoord.xy)),abs(m.z-z))/z, /* the rounded edge of a key is steep, but what lies beside it is as far away */ w=(near.x*near.y+.004)*max(0.,1.-off*90.); sum+=m.xy*w; all+=w; rest=min(rest,m.xy); most=max(most,m.x); deepest=max(deepest,m.z); first=min(first,m.z); }
       if(all>.02){ sum/=all; skySeen=sum.y; return mix(1.,sum.x,shadowIntensity); }
-      if(z>deepest) skySeen=.35; else most=1.; } /* down in a slit narrower than the points of the map it is no brighter than round it */
+      /* Down in a slit narrower than the points of the map, or on an edge too steep for them, it is as light as the darkest place round it: any more, and it shines. Only what faces the eye and stands well before all that has to look for itself. */
+      if(z>first*.97||max(abs(to.x),abs(to.y))>z*.008){ float down=smoothstep(1.,1.02,z/deepest); skySeen=mix(rest.y,min(rest.y,.35),down); return mix(1.,rest.x*mix(1.,.3,down),shadowIntensity); } most=1.; }
     vec3 q=shadowCoord.xyz/shadowCoord.w; q.z+=shadowBias; if(q.x<0.||q.x>1.||q.y<0.||q.y>1.||q.z>1.) return 1.; float lit=0., phi=interleavedGradientNoise(gl_FragCoord.xy)*6.2831853; for(int i=0;i<4;i++){ float r=sqrt((float(i)+.5)/4.), t=float(i)*2.3999632+phi; lit+=textureLod(shadowMap,vec3(q.xy+vec2(cos(t),sin(t))*r*1.6/shadowMapSize,q.z),0.); }
     return mix(1.,min(lit*.25,most),shadowIntensity); }
 `;
 // Every kind of piano has its own copy of this file, but three.js is there once.
 const was = THREE.ShaderChunk.shadowmap_pars_fragment, from = was.indexOf('float getShadow( sampler2DShadow'), to = was.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', from);
 if (from < 0 || to < 0) throw new Error('three.js has changed its shadows'); if (!was.includes('uMask')) (THREE.ShaderChunk as Record<string, string>).shadowmap_pars_fragment = was.slice(0, from) + LOOK + was.slice(to);
+// A rounded edge is often thinner than a point of the picture, and then the middle of that point lies beside it. Which way it faces is asked for where it really is: beside it, the answer would be anything, and the edge a row of sparks.
+for (const k of ['normal_pars_vertex', 'normal_pars_fragment'] as const) { const s = THREE.ShaderChunk[k]; if (!s.includes('varying vec3 vNormal;')) throw new Error('three.js has changed its normals'); if (!s.includes('centroid')) (THREE.ShaderChunk as Record<string, string>)[k] = s.replace('varying vec3 vNormal;', 'centroid varying vec3 vNormal;'); }
 /** The lamp reaches where the sky does not, and light that finds its way out of a corner has touched its warm sides. */
-const DIM = `#ifdef SKY_SEEN
+const DIM = `/* where a thing is only just touched its numbers can come to nothing at all, and that would grow into a black square */ if(!(outgoingLight.r+outgoingLight.g+outgoingLight.b<1e5)) outgoingLight=diffuseColor.rgb*.06;
+#ifdef SKY_SEEN
   if(uMask.near*(1.-skySeen)>.002){ float sky=mix(1.,skySeen,uMask.near); sky=mix(sky,sqrt(sky),smoothstep(.35,1.5,dot(outgoingLight,vec3(.25,.65,.1)))); outgoingLight*=pow(vec3(sky),vec3(.86,1.02,1.08)); }
 #endif
 `; if (!THREE.ShaderChunk.opaque_fragment.includes('uMask')) (THREE.ShaderChunk as Record<string, string>).opaque_fragment = DIM + THREE.ShaderChunk.opaque_fragment;
