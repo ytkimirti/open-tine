@@ -1,0 +1,10 @@
+// The wear on the keys.
+import * as THREE from 'three'; import { expect, test } from 'bun:test'; import { ACROSS, ALONG, COLS, FRONT, TALL, WHITES, WIDE, mark, worn } from '../src/scene/wear.ts'; import { isBlack, keyTop } from '../src/string/parts.ts';
+test('every key top has scratches, dirt and fingerprints, none is ruined, and none is a copy of another', () => {
+  const a = worn(), C = WIDE / COLS, sums = Array.from({ length: COLS }, (_, c) => [0, 1, 2].map(ch => { let s = 0; for (let j = 0; j < TALL; j++) for (let i = c * C; i < c * C + C; i++) s += a[(j * WIDE + i) * 4 + ch]; return s / 255 / C / TALL; }));
+  sums.forEach(([cut, dirt, dull], c) => { expect(cut).toBeGreaterThan(0.002); expect(cut).toBeLessThan(0.04); expect(dirt).toBeGreaterThan(c < WHITES ? 0.004 : 0.0001); expect(dirt).toBeLessThan(0.05); expect(dull).toBeGreaterThan(0.01); expect(dull).toBeLessThan(0.2); }); expect(new Set(sums.map(s => s.join())).size).toBe(COLS);
+});
+test('a key knows its own surface, down its front and sides, and lies nearly level with the rest', () => {
+  for (const i of [39, 40, 41, 42]) { const black = isBlack(i), g = keyTop(i), was = new THREE.Box3().setFromBufferAttribute(g.attributes.position as THREE.BufferAttribute), w = mark(g, i, black, 0.0058).attributes.aWear; let far = 0, low = 0, back = 0; for (let k = 0; k < w.count; k++) { far = Math.max(far, Math.abs(w.getX(k))); low = Math.min(low, w.getY(k)); back = Math.max(back, w.getY(k)); expect(Math.floor(w.getZ(k))).toBe(i); expect(w.getZ(k) % 1 > 0.5).toBe(black); }
+    expect(back).toBeLessThan(ALONG - FRONT); expect(low).toBeLessThan(-5); if (black) expect(far).toBeGreaterThan(9); else expect(far).toBeGreaterThan(ACROSS[0] / 2 - 2); const now = new THREE.Box3().setFromBufferAttribute(g.attributes.position as THREE.BufferAttribute); expect((now.max.y - was.max.y) / 0.0058).toBeGreaterThanOrEqual(0); expect((now.max.y - was.max.y) / 0.0058).toBeLessThan(0.31); expect(Math.abs(now.max.z - was.max.z) / 0.0058).toBeLessThan(0.26); }
+});

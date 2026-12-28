@@ -43,15 +43,16 @@ const SHARP = 10.5, GAP = 0.9;
 /** Down to where the white front of a key reaches. The slip before it leaves 19 mm of that in sight, and a key held down still stands above it. */
 const LIP = 15; export const SLIP = 31;
 /** A black top as it is on a Steinway: 21 degrees of lean at the front, and round edges of three millimetres there and one along the sides. */
-const sharp = () => sharpTop({ half: [SHARP / 2 + 0.2, SHARP / 2 - 0.96], low: 38, foot: 50, top: 61.6, front: FRONT - 50.4, back: FALL - 6, lean: 21, nose: 3.2, side: 1.1 }, (u, y, z) => [X(u), Y(y) - Y(BALANCE[1]), Z(z) - Z(BALANCE[0])]);
+const sharp = () => sharpTop({ half: [SHARP / 2 + 0.2, SHARP / 2 - 0.96], low: 38, foot: 50, top: 61.6, front: FRONT - 50.4, back: FALL - 6, lean: 21, nose: 3.2, side: 1.1, skirt: 0.7 }, (u, y, z) => [X(u), Y(y) - Y(BALANCE[1]), Z(z) - Z(BALANCE[0])]);
 /** The white or black top, relative to the balance pin. */
 let black: THREE.BufferGeometry | null = null;
 export function keyTop(i: number) {
   const at = BALANCE, x = keyX(i), s = lane(i);
   if (isBlack(i)) return shift((black ??= sharp()).clone(), X(x - s), 0, 0);
   const l = i > 0 && isBlack(i - 1) ? keyX(i - 1) + SHARP / 2 + 1.4 : x - WHITE / 2 + GAP / 2, r = i < KEYS - 1 && isBlack(i + 1) ? keyX(i + 1) - SHARP / 2 - 1.4 : x + WHITE / 2 - GAP / 2, a = x - WHITE / 2 + GAP / 2, b = x + WHITE / 2 - GAP / 2;
-  const q: P[] = [[a, FRONT], [b, FRONT], [b, FRONT - 49], ...(r < b ? [[r, FRONT - 49] as P] : []), [r, FALL - 6], [l, FALL - 6], ...(l > a ? [[l, FRONT - 49] as P] : []), [a, FRONT - 49]];
-  /* the front is a plate that hangs down before the wood, a hair ahead of the top so that no seam shows */ const g = merge([plan(q.map(([u, z]) => [u - s, z === FRONT ? z - 0.05 : z] as P), 38.2, 50, { bevel: 0.9 }), plan([[a - s, FRONT], [b - s, FRONT], [b - s, FRONT - 6], [a - s, FRONT - 6]], LIP, 49, { bevel: 0.6 })]);
+  /* its front corners are filed round, which leaves a small notch between it and the next */ const file = (r: number, c: number, d = 0): P[] => Array.from({ length: 6 }, (_, k): P => { const t = k / 5 * Math.PI / 2; return [a + c - c * Math.cos(t), FRONT - d - r + r * Math.sin(t)]; }), round = (r: number, c: number, d = 0): P[] => { const l = file(r, c, d); return [...l, ...l.map(([u, z]): P => [a + b - u, z]).reverse()]; };
+  const q: P[] = [...round(3, 2.4, 0.05), [b, FRONT - 49], ...(r < b ? [[r, FRONT - 49] as P] : []), [r, FALL - 6], [l, FALL - 6], ...(l > a ? [[l, FRONT - 49] as P] : []), [a, FRONT - 49]];
+  /* the front is a plate that hangs down before the wood, a hair ahead of the top so that no seam shows */ const g = merge([plan(q.map(([u, z]) => [u - s, z] as P), 38.2, 50, { bevel: 1.1 }), plan([...round(0.7, 0.6), [b, FRONT - 6] as P, [a, FRONT - 6] as P].map(([u, z]): P => [u - s, z]), LIP, 48.7, { bevel: 0.5 })]);
   return shift(soften(g), 0, -Y(at[1]), -Z(at[0]));
 }
 /** The wooden lever under it, cranked across from the key you play to its own hammer. */

@@ -95,15 +95,15 @@ export function* plates(): Generator<void, Piece[]> {
   add('Screw slots', 'black', ...[[-608, 246], [-517, 288], [-159, 278], [-90, 281], [-42, 247], [47, 243], [6, 273], [78, 273], [127, 245], [207, 243], [267, 216], [340, 211], [405, 225], [475, 215], [564, 196], [640, 186]].map(([x, z], n) => at(new THREE.BoxGeometry(13 * K, 0.4 * K, 1.8 * K).rotateY(n * 1.9), x, WEB + 3.4, z)));
   yield;
   // Agraffes hold the front ends of the first 53 notes; the rest pass under the bar.
-  add('Agraffes', 'brass', ...all.slice(0, 53).flatMap(i => { const [x, y, z] = near(i), a = turned(i), w = count(i) * SPACE + 2.4; return [at(rod(5.6, 8, 12), x, WEB + 4, z), at(new THREE.BoxGeometry(w * K, 9 * K, 4.6 * K).rotateY(-a), x, y + 0.6, z)]; }));
+  add('Agraffes', 'agraffe', ...all.slice(0, 53).flatMap(i => { const [x, y, z] = near(i), a = turned(i), w = count(i) * SPACE + 2.4; return [at(rod(5.6, 8, 12), x, WEB + 4, z), at(new THREE.BoxGeometry(w * K, 3.4 * K, 4.6 * K).rotateY(-a), x, y + 1.1, z)]; }));
   yield;
   // Red cloth under the strings in front, with steps in the last two sections and a little rail behind each step.
-  const strip = (top: P[], low: P[]) => plan([...top, ...low.reverse()], WEB - 1, 204.5, { bevel: 1 }), saw: [number, number, number, number, number, number][] = [[181, 81, 265, 54, 17, 29], [265, 64, 348, 46, 19, 21], [346, 70, 430, 51, 19, 19], [446, 65, 531, 43, 16, 22], [528, 57, 611, 39, 18, 23], [608, 54, 705, 42, 19, 19]];
-  add('Front cloth', 'red', strip([[-676, 210], [-558, 210], [-479, 199], [-411, 173], [-380, 150]], [[-680, 242], [-532, 240], [-453, 219], [-388, 183]]), strip(line([[-291, 216], [-243, 188], [-191, 151], [-138, 125], [-91, 104], [-60, 83], [19, 62], [108, 50], [165, 48]]), line([[-289, 249], [-243, 224], [-191, 193], [-138, 162], [-91, 136], [19, 109], [108, 96], [163, 91]])), ...saw.map(([a, b, c, d, e, f]) => strip([[a, b], [c, d]], [[a, b + e], [c, d + f]])));
+  const strip = (top: P[], low: P[]) => plan([...top, ...low.reverse()], WEB - 1, 209, { bevel: 2 }), saw: [number, number, number, number, number, number][] = [[181, 84, 265, 66, 22, 26], [265, 74, 348, 62, 22, 24], [346, 76, 430, 64, 22, 22], [446, 72, 531, 60, 22, 24], [528, 68, 611, 58, 22, 24], [608, 66, 705, 58, 22, 22]];
+  add('Front cloth', 'red', strip([[-676, 210], [-558, 210], [-479, 199], [-411, 173], [-380, 150]], [[-680, 242], [-532, 240], [-453, 219], [-388, 183]]), strip(line([[-291, 221], [-243, 197], [-191, 166], [-138, 135], [-118, 123]]), line([[-289, 249], [-243, 224], [-191, 193], [-138, 162], [-118, 150]])), strip(line([[-80, 107], [19, 83], [108, 70], [165, 65]]), line([[-80, 133], [19, 109], [108, 96], [163, 91]])), ...saw.map(([a, b, c, d, e, f]) => strip([[a, b], [c, d]], [[a, b + e], [c, d + f]])));
   yield;
   add('Front bars', 'gold', ...saw.map(([a, b, c, d]) => strut([[a, b - 4, 210.2, 194], [c, d - 4, 210.2, 194]], 7, false, SOFT)), strut([[-662, 220 - 14, 203, 194], [-558, 204, 203, 194], [-479, 193, 203, 194], [-411, 168, 203, 194], [-382, 146, 203, 194]], 12, true, SOFT));
   yield;
-  add('Tuning pins', 'pin', ...each(0, KEYS, (i, k) => { const [x, z] = tuner(i, k); return merge([at(rod(3.5, 36, 9), x, 211, z), at(rod(2.7, 12, 4, 2.2), x, 233, z)]); }));
+  add('Tuning pins', 'pin', ...each(0, KEYS, (i, k) => { const [x, z] = tuner(i, k); return merge([at(rod(3.5, 26, 9), x, 206, z), at(rod(3.3, 9, 9, 3.2), x, 223.5, z), at(rod(3.2, 1.4, 9, 1.8), x, 228.7, z)]); }));
   yield;
   add('Coils', 'steel', ...each(0, KEYS, (i, k) => { const [x, z] = tuner(i, k); return at(rod(4.7, 4.6, 9), x, 209, z); }));
   yield;

@@ -126,12 +126,13 @@ const STICK = 43, CAP = 3.2;
 export const keyX = (i: number) => T.played(i, -19 * WHITE, WHITE), plan = (i: number) => T.outline(i, keyX, WHITE, slot(i), 0.066, 0.05);
 export const PIN = 0.0175, frontPin = (i: number): P => [keyX(i) - slot(i), isBlack(i) ? 540 : 455];
 const slab = (p: P[], px: number, top: number, low: number, bevel = 0) => { const s = new THREE.Shape(); p.forEach(([x, sx], k) => k ? s.lineTo(x, (sx - px) * K) : s.moveTo(x, (sx - px) * K)); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: (top - low) * K - 2 * bevel, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 2 }).rotateX(-Math.PI / 2).translate(0, low * K + bevel, 0); };
-/** The spruce stick: wide under its cap, cranked over to line up with its whip, thin at the tail. `cut` opens the near side at both pins. */
+/** The spruce stick: wide under its cap, cranked over to line up with its whip, thin at the tail. Under a black cap it is stained black, or it would show beside it: `aStain` is 10 more than where that ends. `cut` opens the near side at both pins. */
 export function keyBody(i: number, cut = false) {
   const half = 0.05, black = isBlack(i), e = 0.004, { left, right, nl, nr } = plan(i), px = pivotOf(i)[0], [fx, fz] = frontPin(i), d = 0.0245;
   const bite = (edge: number, x: number, z: number, r: number): P[] => cut ? [[edge, z - r - 4], [x, z - r - 4], [x, z - r], [x - d, z - r], [x - d, z + r], [x, z + r], [x, z + r + 5], [edge, z + r + 5]] : [], fr = 9;
   const p: P[] = black ? [[left, 516], [right, 516], ...bite(right, fx, fz, fr), [right, 699], [half, 733], ...bite(half, 0, px, 8), [half, 889], [-half, 889], [-half, 733], [left, 699]] : [[left + e, 405], [right - e, 405], ...bite(right - e, fx, fz, fr), [right - e, 505], [nr - e, 505], [nr - e, 699], [half, 733], ...bite(half, 0, px, 8), [half, 889], [-half, 889], [-half, 733], [nl + e, 699], [nl + e, 505], [left + e, 505]];
-  return merge([slab(p, px, STICK, 0), prof([[889, 777 - STICK], [889, 777], [1058, 777], [1060, 774], [1060, 759], [965, 758]], 2 * half, { at: [px, 777] })]);
+  const g = merge([slab(p, px, STICK, 0), prof([[889, 777 - STICK], [889, 777], [1058, 777], [1060, 774], [1060, 759], [965, 758]], 2 * half, { at: [px, 777] })]);
+  g.setAttribute('aStain', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(black ? 10 + (px - 700) * K : 0), 1)); return g;
 }
 /** Pad at the tail that the capstan rests on. */
 export const keyPad = (i: number) => { const p = pivotOf(i), q = ([[1022, 771.7], [1061.5, 771.7], [1061.5, 0], [1022, 0]] as P[]).map(v => spin(v, p, TILT)); return prof([q[0], q[1], [q[1][0], p[1] - 18], [q[0][0], p[1] - 18.6]], 0.088, { at: p, bevel: 0.003 }); };

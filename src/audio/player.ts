@@ -107,7 +107,7 @@ export class Player {
       // Key, hammer and damper as weights on springs: the key lands, the hammer rebounds and rests on its pedestal, the damper flutters as it settles.
       if (on || this.press[i] || this.hammer[i] || this.damp[i] || this.dv[i] || this.pedal > 1e-3) for (let n = 0; n < sub; n++) {
         const wp = on ? 120 : 34, wh = on ? 95 : 52, wd = 150, drop = Math.max(this.hammer[i] > 0.35 ? 1 : this.hammer[i] / 0.35, this.pedal);
-        this.pv[i] += (wp * wp * (on - this.press[i]) - 1.7 * wp * this.pv[i]) * h; this.press[i] += this.pv[i] * h; if (this.press[i] > 1) { this.press[i] = 1; this.pv[i] = 0; } if (this.press[i] < 0) { this.press[i] = 0; this.pv[i] = 0; }
+        this.pv[i] += (wp * wp * (on - this.press[i]) - 1.7 * wp * this.pv[i]) * h; this.press[i] += this.pv[i] * h; if (this.press[i] > 1) { this.press[i] = 1; this.pv[i] *= -0.22; } if (this.press[i] < 0) { this.press[i] = 0; this.pv[i] *= -0.25; }
         const rest = Math.min(on * 0.88, this.press[i] * 0.88); this.hv[i] += (wh * wh * (rest - this.hammer[i]) - 1.1 * wh * this.hv[i]) * h; this.hammer[i] += this.hv[i] * h; if (this.hammer[i] > 1) { this.hammer[i] = 1; this.hv[i] = Math.min(0, this.hv[i]); } if (this.hammer[i] < 0) { this.hammer[i] = 0; this.hv[i] *= -0.25; }
         this.dv[i] += (wd * wd * (drop - this.damp[i]) - 0.55 * wd * this.dv[i]) * h; this.damp[i] += this.dv[i] * h; if (this.damp[i] < 0) { this.damp[i] = 0; this.dv[i] *= -0.35; }
       }
