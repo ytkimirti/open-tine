@@ -12,6 +12,8 @@ export const GRAND: GrandVoicing = { offset: 0, gap: 1, hardness: 0, age: 0.3 };
 /** A transcribed blow may also say how much brighter it was than its strength alone makes it (`lean`, dB an octave) how its tone was shaped besides (`shape`, dB at 80 Hz and every 1.17 octaves up), when its damper really fell (`end`, seconds), whatever key and pedal say, and how much louder than usual the hammer's noise was (`tap`, dB up to 3.2 kHz, up to 5 kHz and above). Kind 4 is the record being faded, dB over 127. One of kind 5 says how the tape machine's speed wandered: `curve` is how many seconds it was behind a steady one, every `v` seconds. */
 export type Ev = { t: number; kind: 0 | 1 | 2 | 3 | 4 | 5; key: number; v: number; lean?: number; end?: number; shape?: number[]; tap?: number[]; curve?: number[] };
 const shaped = (s: number[], f: number) => { const x = Math.min(s.length - 1.0001, Math.max(0, Math.log2(f / 80) / 1.17)), i = Math.floor(x); return s[i] + (s[i + 1] - s[i]) * (x - i); };
+/** The slowest an overtone of a recorded piano may fade at 5.6 kHz: 12 dB a second. */
+const LOSS = 12 / (20 * Math.log10(Math.E));
 /** A tape machine whose speed wanders: what goes in comes out a little later, now more, now less. */
 class Tape {
   static taps = 12; static fine = 2048; static table = (() => { const { taps: K, fine: F } = Tape, t = new Float32Array(K * (F + 1)); for (let i = 0; i <= F; i++) for (let k = 0; k < K; k++) { const x = k - K / 2 + 1 - i / F; t[i * K + k] = (x ? Math.sin(Math.PI * x) / (Math.PI * x) : 1) * Math.cos(Math.PI * x / (K + 1)) ** 2; } return t; })();
@@ -109,7 +111,9 @@ export class GrandEngine {
   }
   /** A partial's three swings with the recording's fades, and its phase between the microphones. */
   private heardWays(i: number, j: number, near = j, fade = 0) {
-    const W = [...strings[i].ways[near]], s = this.sound!, a = (s.quick[i][near] ?? 0) + fade, b = (s.slow[i][near] ?? 0) + fade; for (let y = 0; y < WAYS; y++) { const u = 1 / (1 + Math.exp(-(Math.log(W[2 * y + 1]) - 1.4) * 2)); W[2 * y + 1] *= 2 ** (a * u + b * (1 - u)); }
+    const W = [...strings[i].ways[near]], s = this.sound!, a = (s.quick[i][near] ?? 0) + fade, b = (s.slow[i][near] ?? 0) + fade;
+    // Steel loses the more the faster it swings: on every record the overtones above 5.6 kHz fall by 10 dB a second at the very least. A swing that the bridge hardly feels would go on without end, whatever the fades say, and be heard as a whistle.
+    const least = LOSS * (this.pitch(i, near + 1) / 5600) ** 2; for (let y = 0; y < WAYS; y++) { const w = Math.max(W[2 * y + 1], least), u = 1 / (1 + Math.exp(-(Math.log(w) - 1.4) * 2)); W[2 * y + 1] = Math.max(least, w * 2 ** (a * u + b * (1 - u))); }
     const to = s.phase[i][j]; if (to != null) { let x = 0, z = 0; const sum = (o: number) => { x = z = 0; for (let y = 0; y < WAYS; y++) { x += W[o + 2 * y]; z += W[o + 1 + 2 * y]; } return Math.atan2(z, x); }, turn = sum(6) - to - sum(12), c = Math.cos(turn), d = Math.sin(turn); for (let y = 0; y < WAYS; y++) { const p = W[12 + 2 * y], q = W[13 + 2 * y]; W[12 + 2 * y] = p * c - q * d; W[13 + 2 * y] = p * d + q * c; } }
     const by = s.turn?.[i][j], mix = s.mix?.[i][j]; if (by) for (const [e, x] of by.entries()) {
       const c = Math.cos(x), d = Math.sin(x), o = 6 + e * 6; let m = 0; for (let y = 0; y < WAYS; y++) { const k = o + 2 * y, p = W[k], q = W[k + 1]; m += Math.hypot(p, q); W[k] = p * c - q * d; W[k + 1] = p * d + q * c; }
