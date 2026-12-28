@@ -1,66 +1,74 @@
-// Smoke from a cigarette nobody draws on. Every moment lets go a small ring of it at the ember; the rings rise with the warm air, are carried by its eddies, and slide round his head instead of through it. What is drawn is the sheet between them: thinner where it is stretched, thicker where it is seen edge on.
-// It steps along the piece's own time, 24 times a second, so a moment in the piece looks the same however it is reached.
-import * as THREE from 'three';
+// Smoke from a cigarette nobody draws on. The warm air above the ember is a column with still air round it, and at its edge it rolls up into rings, as every plume does. The rings carry each other and the smoke along by the law of Biot and Savart, so that it goes up as one thread, starts to sway, and folds into curls by itself.
+// Every moment lets go a small loop of smoke at the ember. What is drawn is the sheet between the loops: it holds as much smoke as it was given, so it is thinner where it is stretched, and darker where it is seen edge on. The graphics card does all of it.
+// It steps along the piece's own time, 60 times a second, so a moment in the piece looks the same however it is reached.
+import * as THREE from 'three'; import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 export type Air = { at: number[]; step: number; size: number[]; data: number; into: number[] };
-const RING = 16, ROWS = 88, DT = 1 / 24, FINE = 2, LINES = ROWS * FINE, WIDE = 2.8, DEEP = 1.6, SKIN = 4; const sat = (x: number) => Math.min(1, Math.max(0, x)), soft = (a: number, b: number, x: number) => { const t = sat((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-/** Waves by the thousand, from a table. */
-const WAVE = Float32Array.from({ length: 4096 }, (_, i) => Math.sin(i / 2048 * Math.PI)), sine = (x: number) => WAVE[Math.round(x * 651.8986469) & 4095], cosine = (x: number) => WAVE[(Math.round(x * 651.8986469) + 1024) & 4095];
-const long = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + z * z);
-/** It thins out sideways, but not without end. */
-const spread = (x: number) => x / (1 + Math.abs(x) / 45);
+/** Points of a loop, points of a ring, loops alive, and how many loops go by from one ring to the next. */
+const LOOP = 48, RING = 12, ROWS = 232, EVERY = 8, DT = 1 / 60, ACROSS = 2, ALONG = 2;
+const COMMON = `precision highp float; precision highp sampler2D; precision highp sampler3D;
+  const int LOOP=${LOOP}, RING=${RING}, ROWS=${ROWS}, EVERY=${EVERY}; const float DT=1./60.; float soft(float a, float b, float x){ return smoothstep(a,b,x); } int rowOf(int b){ return ((b%ROWS)+ROWS)%ROWS; }`;
+const STEP = `${COMMON} layout(location=0) out vec4 oP; layout(location=1) out vec4 oV; uniform sampler2D tP, tV; uniform sampler3D tHead; uniform int uG; uniform vec3 uTip, uAt, uSize; uniform mat4 uInto; uniform float uCell;
+  vec3 dice(float n){ return fract(sin(vec3(n,n+17.3,n+41.9)*12.9898)*43758.5453)*2.-1.; }
+  /** How far a point is from his head, and which way is out. */
+  vec4 head(vec3 p){ vec3 q=((uInto*vec4(p,1.)).xyz-uAt)/uCell; if(any(lessThan(q,vec3(1.)))||any(greaterThan(q,uSize-2.))) return vec4(0.,1.,0.,99.); vec3 s=(q+.5)/uSize, e=1.6/uSize;
+    #define F(v) (texture(tHead,(v).zyx).r*255.-128.)
+    vec3 g=vec3(F(s+vec3(e.x,0.,0.))-F(s-vec3(e.x,0.,0.)),F(s+vec3(0.,e.y,0.))-F(s-vec3(0.,e.y,0.)),F(s+vec3(0.,0.,e.z))-F(s-vec3(0.,0.,e.z))); return vec4(normalize(transpose(mat3(uInto))*g+1e-6),F(s)*.5); }
+  /** The air of the room is never quite still. */
+  vec3 room(vec3 p, float t){ return vec3(11.*sin(t*.53)+8.*sin(t*1.31+p.y*.009)+7.*sin(p.y*.021-t*2.1+p.z*.013),0.,8.*cos(t*.47+1.)+7.*sin(t*1.13+p.y*.011+2.)+7.*cos(p.y*.019-t*1.9+p.x*.015)); }
+  vec3 flow(vec3 p, float age, float t){
+    // It leaves the ember slowly, is lifted by its own warmth, and hands that on to the rings.
+    float up=50.+250.*(1.-exp(-age/.3)); vec3 w=vec3(0.,up*(1.-.55*soft(.4,1.3,age)),0.)+room(p,t)*soft(0.,.5,age);
+    for(int j=0;j<ROWS/EVERY;j++){ int b=((uG-1)/EVERY-j)*EVERY; float a=float(uG-1-b)*DT, k=soft(.35,1.2,a)*(1.-soft(2.4,3.9,a)); if(k<=0.) continue; int r=rowOf(b); vec4 o=texelFetch(tP,ivec2(LOOP+RING-1,r),0); if(int(o.w)!=b) continue; float core=130.+210.*a; // a whirl grows wider and slower with time
+      vec3 s=vec3(0.); for(int i=0;i<RING;i++){ vec4 n=texelFetch(tP,ivec2(LOOP+i,r),0); vec3 l=n.xyz-o.xyz, d=p-.5*(n.xyz+o.xyz); l*=min(1.,45./(length(l)+1e-3)); float q=dot(d,d)+core; s+=cross(l,d)/(q*sqrt(q)); o=n; } w+=s*k*840.; }
+    float v=length(w); if(v>700.) w*=700./v; vec4 h=head(p); if(h.w<30.){ float by=soft(30.,4.,h.w), n=dot(w,h.xyz), full=length(w); w-=h.xyz*n*(n<0.?by:.6*by*soft(.8,.2,h.y)); w*=1.+.35*by*min(1.,abs(min(n,0.))/(full+1.)); w*=1.-.25*by; } return w; }
+  void main(){ ivec2 c=ivec2(gl_FragCoord.xy); int b=uG-((uG-c.y)%ROWS+ROWS)%ROWS, k=c.x; float t=float(uG)*DT; oV=vec4(0.,60.,0.,0.);
+    if(b==uG){ if(k<LOOP){ float a=6.2831853*float(k)/float(LOOP); oP=vec4(uTip+vec3(cos(a)*1.9,0.,sin(a)*1.2),float(b)); }
+      else { float a=6.2831853*float(k-LOOP)/float(RING); vec3 z=dice(float(b)), y=dice(float(b)+.37); float R=15.+3.5*z.x; vec3 o=vec3(cos(a),0.,-sin(a)); o.y=dot(o.xz,y.xz)*.45; oP=vec4(uTip+vec3(z.y,0.,z.z)*2.6+o*R*(1.+.12*y.y*cos(2.*a+z.x*3.)),float(b)); } return; }
+    vec4 p=texelFetch(tP,c,0); if(int(p.w)!=b){ oP=vec4(0.,0.,0.,-9.); return; } float age=float(uG-1-b)*DT; vec3 v=flow(p.xyz,age,t-DT), old=age>.01?texelFetch(tV,c,0).xyz:v; p.xyz+=DT*(1.5*v-.5*old); vec4 h=head(p.xyz); if(h.w<4.) p.xyz+=h.xyz*(4.-h.w); oP=p; oV=vec4(v,0.); }`;
+const SHEET = `${COMMON} attribute vec2 place; uniform vec2 uPx; uniform sampler2D tP, tQ; uniform int uG, uRows; uniform float uPart; varying float vThin; varying vec3 vN, vV; varying float vAge;
+  vec3 at(int r, int k){ r=clamp(r,0,uRows-1); int b=uG-r; ivec2 c=ivec2(((k%LOOP)+LOOP)%LOOP,rowOf(b)); vec4 p=texelFetch(tP,c,0), q=texelFetch(tQ,c,0); return int(q.w)==b?mix(q.xyz,p.xyz,uPart):p.xyz; }
+  vec4 weigh(float u){ float a=u*u, b=a*u; return .5*vec4(-b+2.*a-u,3.*b-5.*a+2.,-3.*b+4.*a+u,b-a); } vec4 lean(float u){ float a=u*u; return .5*vec4(-3.*a+4.*u-1.,9.*a-10.*u,-9.*a+8.*u+1.,3.*a-2.*u); }
+  void main(){ int r=int(floor(place.x)), k=int(floor(place.y)); vec4 wr=weigh(fract(place.x)), dr=lean(fract(place.x)), wk=weigh(fract(place.y)), dk=lean(fract(place.y)); vec3 P=vec3(0.), A=vec3(0.), B=vec3(0.);
+    for(int i=0;i<4;i++){ vec3 a=at(r-1+i,k-1), b=at(r-1+i,k), c=at(r-1+i,k+1), d=at(r-1+i,k+2), m=a*wk.x+b*wk.y+c*wk.z+d*wk.w; P+=m*wr[i]; A+=m*dr[i]; B+=(a*dk.x+b*dk.y+c*dk.z+d*dk.w)*wr[i]; }
+    vec3 n=cross(B,A); float area=length(n); vAge=max(0.,(place.x-1.+uPart)/float(ROWS-1)); float s=vAge*float(ROWS-1)*DT;
+    float turn=place.y/float(LOOP)*6.2831853, born=float(uG)-place.x; /* more on one side than on the other, and never for long */ float streak=.62+.38*sin(2.*turn+born*.031)*sin(turn-born*.017+1.)+.3*sin(5.*turn-born*.023+2.)*sin(born*.041);
+    vThin=pow(1.1/(area+.5),.66)*max(.12,streak)*soft(0.,.012,vAge)*pow(max(0.,1.-vAge),.8)*soft(40.,16.,length(A))*soft(40.,16.,length(B))*step(place.x,float(uRows-2)); vec4 e=modelViewMatrix*vec4(P,1.); vN=mat3(modelViewMatrix)*n/max(area,1e-4); vV=e.xyz;
+    #ifdef WIDE
+    e.xy-=normalize(vN.xy+1e-5)*e.z*uPx.y*2.6/projectionMatrix[1][1]; /* it must not slip between the points of a smaller picture */
+    #endif
+    gl_Position=projectionMatrix*e; }`;
+/** How much smoke a line of sight meets: more along a sheet than across it. With time its edges soften. From across the room a thread is finer than a point of the picture, and gets some help. */
+const MUCH = 'float much(){ float f=abs(dot(normalize(vN+1e-5),normalize(vV))); return 1.-exp(-clamp(vThin,0.,1.1)*uMuch*(1.+2.6*smoothstep(6.,28.,-vV.z))/max(f,.17+.5*vAge)); }';
+const table = (w: number, h: number) => new THREE.WebGLRenderTarget(w, h, { count: 2, type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false });
 export class Smoke {
-  readonly mesh: THREE.Mesh; private p = new Float32Array(RING * ROWS * 3); private v = new Float32Array(RING * ROWS * 3); private n = 0; /** The row let go last. */ private top = 0; private g = NaN; private m = new THREE.Matrix4(); private into: THREE.Matrix4; private e: number[] = []; private hit = new Float32Array(4); private w = new Float32Array(3); private near = 0;
-  private pos: THREE.BufferAttribute; private nor: THREE.BufferAttribute; private thin: THREE.BufferAttribute; private u = { uHere: { value: 0 }, uDay: { value: 0 } }; private raw = new Float32Array((ROWS + 1) * RING * 3); private at = new Float32Array((LINES + 1) * RING * 3); private nn = new Float32Array((LINES + 1) * RING * 3); private wide = new Float32Array((LINES + 1) * RING); private much = new Float32Array((LINES + 1) * RING);
-  constructor(private air: Air, /** How far each point round his head is from it, half millimetres. */ private far: Int8Array) {
-    const a = air.into; this.into = new THREE.Matrix4().set(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], 0, 0, 0, 1);
-    const n = RING * 2 * (LINES + 1), g = new THREE.BufferGeometry(), at = (name: string, k: number) => { const b = new THREE.BufferAttribute(new Float32Array(n * k), k); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, b); return b; }, ix: number[] = []; this.pos = at('position', 3); this.nor = at('normal', 3); this.thin = at('thin', 1);
-    for (let k = 0; k < RING; k++) for (let i = 0; i < LINES; i++) { const o = (k * (LINES + 1) + i) * 2; ix.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } g.setIndex(ix);
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      vertexShader: 'attribute float thin; varying float vThin; varying vec3 vN, vV; void main(){ vec4 e=modelViewMatrix*vec4(position,1.); vThin=thin; vN=mat3(modelViewMatrix)*normal; vV=e.xyz; gl_Position=projectionMatrix*e; }',
-      fragmentShader: `uniform float uHere,uDay; varying float vThin; varying vec3 vN, vV;
-        void main(){ float f=abs(dot(normalize(vN+1e-5),normalize(vV))), a=1.-exp(-clamp(vThin,0.,1.)/max(f,.3)) /* at the rim of a sliver it is read from outside, where it can be less than nothing */; gl_FragColor=vec4(mix(vec3(.62,.66,.74),vec3(.2,.225,.28),uDay),min(1.,a*uHere*mix(1.,1.8,uDay)));
+  readonly mesh: THREE.Mesh; private now = table(LOOP + RING, ROWS); private was = table(LOOP + RING, ROWS); private g = NaN; private n = 0; private t = 0; private into: THREE.Matrix4; private lamps: THREE.DirectionalLight[] | null = null; private sun = new THREE.Vector3(); private to = new THREE.Vector3(); private tip = new THREE.Vector3(); private last = new THREE.Vector3();
+  private u = { uHere: { value: 0 }, uDay: { value: 0 }, uMuch: { value: 0.11 }, tP: { value: null as THREE.Texture | null }, tQ: { value: null as THREE.Texture | null }, uG: { value: 0 }, uRows: { value: 0 }, uPart: { value: 0 }, uPx: { value: new THREE.Vector2() }, uFrom: { value: [new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 1, 0)] }, uLamp: { value: [new THREE.Color(), new THREE.Color()] } };
+  private s = { tP: { value: null as THREE.Texture | null }, tV: { value: null as THREE.Texture | null }, tHead: { value: null as THREE.Texture | null }, uG: { value: 0 }, uTip: { value: new THREE.Vector3() }, uAt: { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector3() }, uInto: { value: new THREE.Matrix4() }, uCell: { value: 10 } };
+  private quad = new FullScreenQuad(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'void main(){ gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: STEP, uniforms: this.s, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false }));
+  constructor(air: Air, /** How far each point round his head is from it, half millimetres. */ far: Int8Array) {
+    const a = air.into; this.into = new THREE.Matrix4().set(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], 0, 0, 0, 1); this.s.uAt.value.fromArray(air.at); this.s.uSize.value.fromArray(air.size); this.s.uCell.value = air.step;
+    const [nx, ny, nz] = air.size, solid = new THREE.Data3DTexture(Uint8Array.from(far, x => x + 128), nz, ny, nx); solid.format = THREE.RedFormat; solid.type = THREE.UnsignedByteType; solid.minFilter = solid.magFilter = THREE.LinearFilter; solid.unpackAlignment = 1; solid.needsUpdate = true; this.s.tHead.value = solid;
+    const w = LOOP * ACROSS + 1, h = (ROWS - 1) * ALONG + 1, g = new THREE.BufferGeometry(), place = new Float32Array(w * h * 2), ix: number[] = []; for (let r = 0; r < h; r++) for (let k = 0; k < w; k++) { const i = r * w + k; place[i * 2] = r / ALONG; place[i * 2 + 1] = k / ACROSS; if (r < h - 1 && k < w - 1) ix.push(i, i + 1, i + w, i + 1, i + w + 1, i + w); }
+    g.setAttribute('place', new THREE.BufferAttribute(place, 2)); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(w * h * 3), 3)); g.setIndex(ix);
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, vertexShader: SHEET,
+      // Smoke this fine throws light onwards more than back: it is brightest against the lamp.
+      fragmentShader: `uniform float uHere, uDay, uMuch; uniform vec3 uFrom[2], uLamp[2]; varying float vThin, vAge; varying vec3 vN, vV; ${MUCH}
+        void main(){ vec3 e=normalize(vV), c=vec3(.1,.112,.135); for(int i=0;i<2;i++){ float m=dot(e,uFrom[i]); c+=uLamp[i]*(.075+.19/pow(1.36-1.2*m,1.5)*.36); } gl_FragColor=vec4(mix(c*vec3(.86,.96,1.14),vec3(.2,.225,.28),uDay),min(1.,much()*uHere*mix(1.,2.4,uDay)));
           #include <colorspace_fragment>
-        }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 12;
+        }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 12; this.mesh.visible = false; this.mesh.userData.haze = this;
+    this.mesh.onBeforeRender = (_r, scene, camera) => { this.lamps ??= (scene as THREE.Scene).children?.filter(o => o instanceof THREE.DirectionalLight).sort((a, b) => +b.castShadow - +a.castShadow).slice(0, 2) as THREE.DirectionalLight[]; this.lamps.forEach((l, i) => { this.u.uFrom.value[i].copy(this.sun.setFromMatrixPosition(l.matrixWorld)).sub(this.to.setFromMatrixPosition(l.target.matrixWorld)).normalize().transformDirection(camera.matrixWorldInverse); this.u.uLamp.value[i].copy(l.color).multiplyScalar(l.intensity); }); };
   }
-  /** How far a point is from his head, and which way is out: into `hit`. */
-  private touch(x: number, y: number, z: number) {
-    const e = this.e, { at, step, size: [, ny, nz] } = this.air, nx = this.air.size[0], F = this.far, h = this.hit, a = (e[0] * x + e[4] * y + e[8] * z + e[12] - at[0]) / step, b = (e[1] * x + e[5] * y + e[9] * z + e[13] - at[1]) / step, c = (e[2] * x + e[6] * y + e[10] * z + e[14] - at[2]) / step;
-    h[0] = 99; if (!(a > 0 && b > 0 && c > 0 && a < nx - 1.01 && b < ny - 1.01 && c < nz - 1.01)) return; const i = a | 0, j = b | 0, k = c | 0, u = a - i, v = b - j, w = c - k, o = (i * ny + j) * nz + k, X = ny * nz;
-    const c00 = F[o] * (1 - u) + F[o + X] * u, c01 = F[o + 1] * (1 - u) + F[o + X + 1] * u, c10 = F[o + nz] * (1 - u) + F[o + X + nz] * u, c11 = F[o + nz + 1] * (1 - u) + F[o + X + nz + 1] * u, lo = c00 * (1 - w) + c01 * w, hi = c10 * (1 - w) + c11 * w;
-    const gx = ((F[o + X] - F[o]) * (1 - w) + (F[o + X + 1] - F[o + 1]) * w) * (1 - v) + ((F[o + X + nz] - F[o + nz]) * (1 - w) + (F[o + X + nz + 1] - F[o + nz + 1]) * w) * v, gy = hi - lo, gz = (c01 - c00) * (1 - v) + (c11 - c10) * v, l = long(gx, gy, gz) || 1;
-    h[0] = (lo * (1 - v) + hi * v) / 2; h[1] = (e[0] * gx + e[1] * gy + e[2] * gz) / l; h[2] = (e[4] * gx + e[5] * gy + e[6] * gz) / l; h[3] = (e[8] * gx + e[9] * gy + e[10] * gz) / l;
-  }
-  /** The air at a point: warm and rising, smooth at first, then folding; along his face where he is in the way. */
-  private flow(x: number, y: number, z: number, age: number, t: number) {
-    const rise = 110 + 230 * (1 - Math.exp(-age / 0.5)), A = 96 * soft(0.2, 1.7, age), B = 62 * soft(0.4, 1.9, age), D = 24 * soft(0.5, 1.9, age), Y = y - 165 * t, X = y - 235 * t, Z = y - 290 * t, k = 0.031, q = 0.07, c = 0.17, s = t * 0.35, w = this.w;
-    w[0] = A * (sine(k * z + 1.3 + s) + cosine(k * Y * 0.9 + 0.4)) + B * (sine(q * z + 4 - s) + cosine(q * X + 2.1)) + D * (sine(c * z + 0.9) + cosine(c * Z + 2.7)) + 13 * sine(t * 0.7) + 9 * sine(t * 1.7 + y * 0.012); w[1] = rise + 0.45 * A * (sine(k * x + 2.2) + cosine(k * z + 5.1 + s)) + 0.45 * B * (sine(q * x + s) + cosine(q * z + 1.7)); w[2] = A * (sine(k * Y * 1.1 + 3.3) + cosine(k * x + 0.7 - s)) + B * (sine(q * X + 5.5) + cosine(q * x + 3.1)) + D * (sine(c * Z + 1.9) + cosine(c * x + 4.4)) + 11 * cosine(t * 0.6 + 1);
-    this.near = 0; this.touch(x, y, z); const h = this.hit; if (h[0] > 32) return; const near = this.near = soft(32, SKIN, h[0]), full = long(w[0], w[1], w[2]); let n = w[0] * h[1] + w[1] * h[2] + w[2] * h[3];
-    n *= n < 0 ? near : 0.55 * near * soft(0.75, 0.2, h[2]); w[0] -= h[1] * n; w[1] -= h[2] * n; w[2] -= h[3] * n; const now = long(w[0], w[1], w[2]) || 1, f = Math.min(2.2, Math.max(1, 0.62 * full / now)) * (1 - 0.25 * near); w[0] *= f; w[1] *= f; w[2] *= f;
-  }
-  private step(tip: THREE.Vector3, t: number) {
-    const { p, v, w, hit } = this; for (let r = 0; r < this.n; r++) { const row = (this.top - r + ROWS) % ROWS, age = (r + 1) * DT, part = 0.75 * soft(0.1, 0.9, age); let mx = 0, my = 0, mz = 0; for (let k = 0; k < RING; k++) { const o = (row * RING + k) * 3; mx += p[o] / RING; my += p[o + 1] / RING; mz += p[o + 2] / RING; } for (let k = 0; k < RING; k++) { const o = (row * RING + k) * 3; let x = p[o] + v[o] * DT, y = p[o + 1] + v[o + 1] * DT, z = p[o + 2] + v[o + 2] * DT; this.touch(x, y, z); const d = SKIN - hit[0]; if (d > 0) { x += hit[1] * d; y += hit[2] * d; z += hit[3] * d; } p[o] = x; p[o + 1] = y; p[o + 2] = z; this.flow(x, y, z, age, t); const out = part + 5 * this.near; v[o] = w[0] + spread(x - mx) * out; v[o + 1] = w[1] + spread(y - my) * (part * 0.3 + 5 * this.near); v[o + 2] = w[2] + spread(z - mz) * out; } }
-    this.top = (this.top + 1) % ROWS; this.n = Math.min(ROWS, this.n + 1); for (let k = 0; k < RING; k++) { const o = (this.top * RING + k) * 3, a = k / RING * Math.PI * 2; p[o] = tip.x + Math.cos(a) * WIDE; p[o + 1] = tip.y; p[o + 2] = tip.z + Math.sin(a) * DEEP; this.flow(p[o], p[o + 1], p[o + 2], 0, t); v[o] = w[0]; v[o + 1] = w[1]; v[o + 2] = w[2]; }
-  }
+  /** Tells the lens that here is something nearer than the wall behind: it takes away from the blur of each point as much as the smoke hides. */
+  readonly sharp = new THREE.ShaderMaterial({ defines: { WIDE: 1 }, uniforms: { ...this.u, tShape: { value: null as THREE.Texture | null }, uClip: { value: new THREE.Vector2() }, uPx: { value: new THREE.Vector2() }, uFocus: { value: 6 } }, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, toneMapped: false, vertexShader: SHEET,
+    fragmentShader: `uniform float uHere, uMuch, uFocus; uniform sampler2D tShape; uniform vec2 uClip, uPx; varying float vThin, vAge; varying vec3 vN, vV; ${MUCH}
+      void main(){ float z=-vV.z, d=texture2D(tShape,gl_FragCoord.xy*uPx).x; if(uClip.x*uClip.y/(uClip.y-d*(uClip.y-uClip.x))<z) discard; gl_FragColor=vec4(0.,0.,0.,uHere*min(1.,much()*9.)*(1.-min(1.,abs(1.-uFocus/z)*1.25))); }` });
   /** `head`: where the head's bone has gone, in the body's millimetres. */
-  update(t: number, tip: THREE.Vector3, head: THREE.Matrix4, here: number, day: number) {
-    this.u.uHere.value = here; this.u.uDay.value = day; this.e = this.m.copy(head).invert().premultiply(this.into).elements as unknown as number[]; const g = Math.floor(t / DT);
-    if (!(g >= this.g && g - this.g < 24)) { this.g = g - ROWS; this.n = 0; } while (this.g < g) this.step(tip, ++this.g * DT);
-    const { p, v, raw, at, nn, wide } = this, f = t - g * DT, W = RING * 3, { sin, min, max } = Math; for (let k = 0; k < RING; k++) { const a = k / RING * Math.PI * 2; raw[k * 3] = tip.x + Math.cos(a) * WIDE; raw[k * 3 + 1] = tip.y; raw[k * 3 + 2] = tip.z + sin(a) * DEEP; }
-    for (let r = 0; r < ROWS; r++) { const row = (this.top - r + ROWS) % ROWS; for (let i = 0; i < W; i++) raw[(r + 1) * W + i] = p[row * W + i] + v[row * W + i] * f; }
-    // a smooth curve through the rings
-    for (let l = 0; l <= LINES; l++) { const r = min(ROWS - 1, l / FINE | 0), u = l / FINE - r, a = max(0, r - 1) * W, b = r * W, c = (r + 1) * W, d = min(ROWS, r + 2) * W, o = l * W, u2 = u * u, u3 = u2 * u, A = (-u3 + 2 * u2 - u) / 2, B = (3 * u3 - 5 * u2 + 2) / 2, C = (-3 * u3 + 4 * u2 + u) / 2, D = (u3 - u2) / 2; for (let i = 0; i < W; i++) at[o + i] = A * raw[a + i] + B * raw[b + i] + C * raw[c + i] + D * raw[d + i]; }
-    for (let r = 0; r <= LINES; r++) for (let k = 0; k < RING; k++) { const o = (r * RING + k) * 3, a = (min(LINES, r + 1) * RING + k) * 3, b = (max(0, r - 1) * RING + k) * 3, c = (r * RING + (k + 1) % RING) * 3, d = (r * RING + (k + RING - 1) % RING) * 3, x = at[a] - at[b], y = at[a + 1] - at[b + 1], z = at[a + 2] - at[b + 2], X = at[c] - at[d], Y = at[c + 1] - at[d + 1], Z = at[c + 2] - at[d + 2], nx = y * Z - z * Y, ny = z * X - x * Z, nz = x * Y - y * X, l = long(nx, ny, nz) || 1; nn[o] = nx / l; nn[o + 1] = ny / l; nn[o + 2] = nz / l; wide[r * RING + k] = long(at[o] - at[c], at[o + 1] - at[c + 1], at[o + 2] - at[c + 2]); }
-    // where it parts round him there is nothing in between
-    for (let l = 0; l <= LINES; l++) for (let k = 0; k < RING; k++) { const i = l * RING + k, o = i * 3; let gone = l + FINE <= LINES && long(at[o] - at[o + FINE * W], at[o + 1] - at[o + 1 + FINE * W], at[o + 2] - at[o + 2 + FINE * W]) > 60; if (!gone) { this.touch(at[o], at[o + 1], at[o + 2]); gone = this.hit[0] < 1; } if (gone) wide[i] = wide[l * RING + (k + RING - 1) % RING] = 1e4; }
-    const P = this.pos.array as Float32Array, M = this.nor.array as Float32Array, T = this.thin.array as Float32Array, TOP = 0.24, age = (r: number) => max(0, (r / FINE - 1) * DT + f) / ((ROWS - 1) * DT); let q = 0;
-    const { much } = this; for (let r = 0; r <= LINES; r++) {
-      const a = age(r), born = t / DT - a * (ROWS - 1), up = TOP * Math.pow(1 - min(1, a), 1.3) * soft(0, 0.03, a + 0.006) * (0.36 + 0.64 * soft(0.04, 0.3, a)), s = soft(0.02, 0.2, a);
-      for (let k = 0; k < RING; k++) { const i = r * RING + k, c = k / RING * Math.PI * 2; much[i] = up * (1 + s * (0.5 * sin(3 * c + born * 0.19) * sin(2 * c - born * 0.11 + 1) + 0.35 * sin(5 * c - born * 0.07) - 0.15)) / (1 + (wide[i] + wide[r * RING + (k + RING - 1) % RING]) / 10); }
-    }
-    for (let k = 0; k < RING; k++) for (let r = 0; r <= LINES; r++) {
-      const w = wide[r * RING + k], whole = w > 70 ? 0 : soft(70, 22, w);
-      for (let e = 0; e < 2; e++) { const i = r * RING + (k + e) % RING, o = i * 3; P[q * 3] = at[o]; P[q * 3 + 1] = at[o + 1]; P[q * 3 + 2] = at[o + 2]; M[q * 3] = nn[o]; M[q * 3 + 1] = nn[o + 1]; M[q * 3 + 2] = nn[o + 2]; T[q++] = whole * much[i]; }
-    }
-    this.pos.needsUpdate = this.nor.needsUpdate = this.thin.needsUpdate = true;
+  update(t: number, tip: THREE.Vector3, head: THREE.Matrix4, here: number, day: number) { this.u.uHere.value = here; this.u.uDay.value = day; this.s.uInto.value.copy(head).invert().premultiply(this.into); this.tip.copy(tip); this.t = t; if (this.mesh.visible = here > 0) this.due = true; }
+  private due = false;
+  /** Goes on to where the piece is. Before anything is drawn. */
+  step(r: THREE.WebGLRenderer) {
+    if (!this.due) return; this.due = false; if (r.extensions && !r.extensions.has('EXT_color_buffer_float')) { this.mesh.visible = false; return; } const g = Math.floor(this.t / DT) + 1; if (!(g >= this.g && g - this.g < 60)) { this.g = g - ROWS; this.n = 0; this.last.copy(this.tip); }
+    if (this.g < g) { const back = r.getRenderTarget(); const from = this.g; while (this.g < g) { this.g++; this.s.uTip.value.lerpVectors(this.last, this.tip, (this.g - from) / (g - from)); const { now, was, s } = this; s.tP.value = now.textures[0]; s.tV.value = now.textures[1]; s.uG.value = this.g + 9000; r.setRenderTarget(was); this.quad.render(r); this.now = was; this.was = now; this.n = Math.min(ROWS, this.n + 1); } r.setRenderTarget(back); this.last.copy(this.tip); }
+    const u = this.u; u.tP.value = this.now.textures[0]; u.tQ.value = this.was.textures[0]; u.uG.value = this.g + 9000; u.uRows.value = this.n; u.uPart.value = this.t / DT - (this.g - 1);
   }
 }

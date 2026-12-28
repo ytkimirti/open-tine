@@ -129,11 +129,13 @@ export class Pianist {
     let near = 1e9, end = 1e9; for (let k = 0; k < 3; k++) for (let i = 0; i <= 6; i++) { const p = L[k].clone().lerp(L[k + 1], i / 6), d = b.clone().sub(a), t = sat(p.clone().sub(a).dot(d) / d.lengthSq()); near = Math.min(near, a.clone().addScaledVector(d, t).distanceTo(p)); end = Math.min(end, b.distanceTo(p)); }
     return end > 260 && near < (this.away ? 250 : 190);
   }
-  private away = false;
+  private away = false; /** The camera was put where he belongs in the picture: he does not make way. */ posed = false;
+  /** Where something of him is, in his millimetres. */
+  point(what: 'face' | 'ember' | 'foot', out: THREE.Vector3) { const m = this.man; if (!m || this.here <= 0) return false; const h = this.id.get('head')!; if (what === 'face') out.copy(this.P[h]); else if (what === 'ember') out.set(...m.tip).applyMatrix4(this.bones[h].matrixWorld); else out.set(this.toe[0], this.floor + 30, this.toe[1]); return true; }
   /** Before the hands are drawn: true if he has changed. */
   update(dt: number, t: number, pedal: number, day: number, eye: THREE.Vector3, look: THREE.Vector3) {
     const h = this.hands, near = h.shown > 0.02 && this.want; if (near && !this.loading) void this.ready().then(() => { this.last = ''; }); if (h.track !== this.of) { this.of = h.track; this.feel = h.track ? feel(h.track) : null; this.last = ''; }
-    this.away = this.blocks(eye, look); const goal = near && this.man && !this.away ? Math.min(1, h.shown) : 0, was = this.here; this.here += (goal - this.here) * Math.min(1, dt * 7); if (Math.abs(goal - this.here) < 0.006) this.here = goal; const all = this.bare ? 0 : 1, part = this.part; this.part += (all - part) * Math.min(1, dt * 7); if (Math.abs(all - this.part) < 0.006) this.part = all;
+    this.away = !this.posed && this.blocks(eye, look); const goal = near && this.man && !this.away ? Math.min(1, h.shown) : 0, was = this.here; this.here += (goal - this.here) * Math.min(1, dt * 7); if (Math.abs(goal - this.here) < 0.006) this.here = goal; const all = this.bare ? 0 : 1, part = this.part; this.part += (all - part) * Math.min(1, dt * 7); if (Math.abs(all - this.part) < 0.006) this.part = all;
     this.u.uHere.value = this.here; this.u.uDay.value = day; this.rest.value = this.here * this.part; this.group.visible = this.here > 0; for (const o of this.body) o.visible = this.rest.value > 0; for (const o of this.solid) o.castShadow = this.here > 0.5; const key = `${t} ${pedal.toFixed(3)} ${this.here} ${this.part}`, moved = key !== this.last; this.last = key; if (moved) h.stir(); this.pedal = pedal; return moved || was !== this.here;
   }
   private pedal = 0; /** 1 with all of him, 0 with only his arms. */ part = 1;
