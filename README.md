@@ -139,7 +139,7 @@ The hammers' speed and weight, the grommets' stiffness, the rails' mass and the 
 
 ## Credits
 
-- The pianist's body, suit and shoes: [MakeHuman](https://static.makehumancommunity.org) (CC0), shaped after photographs and films of Bill Evans.
+- The pianist's base head and skin come from [MakeHuman](https://static.makehumancommunity.org) (CC0). See [the build notes](tools/pianist/README.md) for the modelling and sources.
 - Mechanism drawings, tine lengths and hammer tip zones: Rhodes service manual (1979), via [fenderrhodes.com](https://www.fenderrhodes.com).
 - The upright piano: [OpenPiano](https://github.com/qiao/openpiano) (MIT), all of its case, plate, keys and action. The keys were made as wide as the grand's here; the pedals and the strings below the keys were added.
 - Tone bar resonances and high-speed camera observations: M. Münster and F. Pfeifle, *Non-Linear Behaviour in Sound Production of the Rhodes Piano*, ISMA 2014.

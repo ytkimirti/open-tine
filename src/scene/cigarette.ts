@@ -7,12 +7,36 @@ export const CORK = 17, BURN = 59.5, END = 68, R = 3.95;
 const across = (along: THREE.Vector3) => { const x = new V().crossVectors(along, new V(0, 1, 0)).normalize(); return [x, new V().crossVectors(along, x)] as const; };
 /** Paper, cork, ember and ash as one closed skin, faces outwards. `spot`: across, across and along it, in millimetres. */
 export function cigarette(mouth: THREE.Vector3, along: THREE.Vector3): THREE.BufferGeometry {
-  const N = 40, [x, y] = across(along), rows: [s: number, r: number, rag: number][] = [[-7, 0, 0], [-7, 3.4, 0], [-6, 3.85, 0]]; for (const s of [-2, 2, 6, 10, CORK - 0.05]) rows.push([s, R + 0.05, 0]); for (let s = CORK; s < 56; s += 5) rows.push([s, R, 0]);
-  for (const s of [56, 57.4, 58.2, 58.8]) rows.push([s, R - 0.05 * (s - 56) / 3, 0]); for (let s = BURN; s < END - 0.2; s += 0.55) { const k = (s - BURN) / (END - BURN); rows.push([s, R * (0.94 - 0.1 * k) * Math.sqrt(1 - soft(0.72, 1, k) * 0.9), 0.35 + 0.65 * k]); } rows.push([END, 0, 0]);
-  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, W = 11, lumps = Array.from({ length: 40 }, () => Array.from({ length: W }, rnd)), lump = (s: number, a: number) => { const u = s / 1.5, v = a / (2 * Math.PI) * W, i = Math.floor(u), j = Math.floor(v), f = soft(0, 1, u - i), g = soft(0, 1, v - j), at = (p: number, q: number) => lumps[(p + 40) % 40][q % W]; return (at(i, j) * (1 - g) + at(i, j + 1) * g) * (1 - f) + (at(i + 1, j) * (1 - g) + at(i + 1, j + 1) * g) * f - 0.5; };
-  const pos: number[] = [], spot: number[] = [], tag: number[] = [], ix: number[] = [], p = new V();
-  rows.forEach(([s, r, rag], i) => { for (let j = 0; j < N; j++) { const a = j / N * 2 * Math.PI, q = r * (1 + rag * 0.42 * lump(s + 3, a)), h = s + (r ? rag * 1.1 * lump(s * 0.7 + 20, a) : 0), u = Math.cos(a) * q, v = Math.sin(a) * q; p.copy(mouth).addScaledVector(along, h).addScaledVector(x, u).addScaledVector(y, v); p.y -= 0.012 * Math.max(0, s - BURN) ** 2; /* ash bends under its own weight */
-    pos.push(p.x, p.y, p.z); spot.push(u, v, h); tag.push(0.3 + 0.7 * soft(-1.5, 7, s), 0, 0); if (i) { const b = (i - 1) * N + j, c = (i - 1) * N + (j + 1) % N; ix.push(b, c, b + N, c, c + N, b + N); } } });
+  const N = 48, [x, y] = across(along), p = new V();
+  const pos: number[] = [], spot: number[] = [], tag: number[] = [], ix: number[] = [];
+  // Cross sections through the crimped filter, paper overlap and curling ash.
+  const profile = [[-7, 0], [-7, R - .35], [-6.6, R], [-2, R], [3, R], [8, R], [CORK - 2, R],
+    [CORK - 1.8, R + .075], [CORK - 1.4, R + .075], [CORK, R + .04], [CORK + .09, R]];
+  for (let h = CORK + 3; h < BURN - 2; h += 3) profile.push([h, R]);
+  profile.push([BURN - 1.5, R], [BURN - .4, R - .08], [BURN, R - .18]);
+  for (let i = 1; i <= 21; i++) {
+    const t = i / 22;
+    profile.push([BURN + t * (END - BURN), (R - .22 - .28 * t) * Math.sqrt(1 - soft(.78, 1, t))]);
+  }
+  profile.push([END, 0]);
+  profile.forEach(([s, radius], row) => {
+    const burnt = soft(BURN - 1, BURN + 2, s), droop = Math.max(0, s - BURN);
+    for (let j = 0; j < N; j++) {
+      const a = j * 2 * Math.PI / N;
+      const flake = .19 * Math.cos(5 * a + s * .97) + .13 * Math.sin(9 * a - 2.4 * s) + .089 * Math.sin(15 * a + .46 * s);
+      const r = radius * (1 + burnt * flake * .29 + .003 * Math.sin(8 * a + s * .26));
+      const h = s + .32 * burnt * Math.sin(4 * a + .42 * s) * radius / R;
+      const u = r * Math.cos(a), v = r * Math.sin(a) * (1 - .036 * soft(4, -4, s));
+      p.copy(mouth).addScaledVector(along, h).addScaledVector(x, u).addScaledVector(y, v);
+      p.y -= .018 * droop * droop;
+      pos.push(p.x, p.y, p.z);
+      spot.push(u, v, h);
+      tag.push(.34 + .66 * soft(-1, 7, s), 0, 0);
+      if (row === 0) continue;
+      const b = (row - 1) * N + j, c = (row - 1) * N + (j + 1) % N;
+      ix.push(b, c, b + N, b + N, c, c + N);
+    }
+  });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('spot', new THREE.Float32BufferAttribute(spot, 3)); g.setAttribute('tag', new THREE.Float32BufferAttribute(tag, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(spot.filter((_, i) => i % 3 < 2), 2)); g.setIndex(ix); g.computeVertexNormals(); return g;
 }
 /** Moves `mouth` up or down until the cigarette goes in where his lips meet, at the bottom of the groove between them. `face`: which way he looks. Gives back the place in the groove. */
