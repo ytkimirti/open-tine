@@ -18,8 +18,8 @@ def target(n):
         s=l.split()
         if len(s)==4 and s[0]!='#': i.append(int(s[0])); d.append([float(x) for x in s[1:]])
     return np.array(i,int),np.array(d,float).reshape(-1,3)
-def shaped(mix):
-    v,t,F,Ft,G=obj(D/'3dobjs/base.obj')
+def shaped(mix,v0=None):
+    v,t,F,Ft,G=obj(D/'3dobjs/base.obj'); v=v if v0 is None else v0
     for n,w in mix.items():
         for m in ([n.replace('*',s) for s in 'lr'] if '*' in n else [n]): i,d=target(m); np.add.at(v,i,d*w)
     return v,t,F,Ft,G

@@ -9,3 +9,9 @@ MIX={
  'expression/units/caucasian/eye-left-closure':.82,'expression/units/caucasian/eye-right-closure':.82,'expression/units/caucasian/eyebrows-left-down':.25,'expression/units/caucasian/eyebrows-right-down':.25,
  'mouth/mouth-upperlip-height-decr':.4,'mouth/mouth-scale-horiz-incr':.15,'mouth/mouth-lowerlip-height-decr':.2,'forehead/forehead-scale-vert-incr':.3,'ears/*-ear-scale-incr':.25,
 }
+# What the years added by 1970, to the head only: fuller cheeks and jaw, a rounder nose, heavier lids, longer ears that stand out.
+AGE={
+ 'head/head-back-scale-depth-decr':.35, 'macrodetails/caucasian-male-old':.2,'macrodetails/caucasian-male-young':-.2,'head/head-age-incr':.4,'head/head-fat-decr':-.3,'cheek/*-cheek-volume-decr':-.4,'neck/neck-double-incr':.15,
+ 'nose/nose-point-width-incr':.45,'nose/nose-volume-incr':.25,'nose/nose-width3-incr':.3,'nose/nose-point-down':-.2,'chin/chin-prominent-incr':-.1,'mouth/mouth-lowerlip-volume-incr':.5,'mouth/mouth-lowerlip-height-decr':-.2,'mouth/mouth-upperlip-volume-incr':.3,'mouth/mouth-laugh-lines-in':.4,
+ 'ears/*-ear-scale-incr':.1,'ears/*-ear-scale-depth-incr':.5,'ears/*-ear-shape-round':.4,'ears/*-ear-wing-incr':.4,'ears/*-ear-lobe-incr':.3,'eyes/*-eye-bag-incr':.5,
+}

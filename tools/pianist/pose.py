@@ -1,6 +1,6 @@
 """Sits the body at the keys the way he sat, laid over a photograph from Kongsberg, 1970, in its own camera: at the back of the bench, upright to the shoulder blades, then over, the head hanging, one foot out on the pedal. Frame of the hands: x to the right, y up, z towards the player, white keys' top at y = 50, their front at z = 554."""
 import numpy as np
-from human import *; from shape import MIX
+from human import *; from shape import MIX, AGE
 TALL=1833.74; UP=TALL-1790 # a longer back carries the head this much higher than head.py has it
 FLOOR=-660; BENCH=(736,1106) # from its front to its back edge
 def rx(a): c,s=np.cos(np.radians(a)),np.sin(np.radians(a)); return np.array([[1,0,0],[0,c,-s],[0,s,c]])
@@ -43,7 +43,8 @@ def body():
     v,t,F,Ft,G=shaped(MIX); s=TALL/(v[:13380,1].max()-v[:13380,1].min()); v=v*s; v[:,1]-=v[:13380,1].min(); B,w=rig(v); names=list(B); W=np.zeros((len(v),len(names)))
     for i,n in enumerate(names):
         for a,b in w.get(n,[]): W[a,i]=b
-    W/=np.maximum(1e-9,W.sum(1))[:,None]; return dict(v=v,t=t,F=F,Ft=Ft,G=G,rig=(B,w),names=names,W=W)
+    W/=np.maximum(1e-9,W.sum(1))[:,None]; v=v+shaped(AGE,np.zeros_like(v))[0]*s*(lambda t:t*t*(3-2*t))(np.clip((v[:,1:2]-UP-1492)/40,0,1)) # from the neck up, so that the suit still fits
+    return dict(v=v,t=t,F=F,Ft=Ft,G=G,rig=(B,w),names=names,W=W)
 def bend(v,W,names,pose):
     o=np.zeros_like(v)
     for i,n in enumerate(names):
