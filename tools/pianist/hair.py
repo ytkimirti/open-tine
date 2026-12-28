@@ -7,12 +7,12 @@ ok = (out > .25) & ~ear & (V[:, 1] > -8.5); tree = cKDTree(d_[ok]); rok = r_[ok]
 def R(d, k=14):
     q, i = tree.query(d, k=k); s = np.maximum(q[:, -1:], .02) * .6; w = np.exp(-(q / s) ** 2) + 1e-9; return (rok[i] * w).sum(1) / w.sum(1)
 # hairline, his left half; the right one mirrors it. Read off four photographs through the cameras found for them
-HALF = np.array([(0, 11.1, 7.9), (1.3, 11.05, 7.75), (2.4, 10.75, 7.5), (3.5, 10.15, 6.95), (4.5, 9.6, 6.1), (5.2, 9.2, 5.5), (5.45, 8.3, 6.0), (5.35, 7.3, 6.65), (5.3, 6.3, 7.05), (5.6, 5.3, 6.9), (6.0, 4.4, 6.0), (6.25, 3.5, 5.45), (6.4, 1.8, 5.35), (6.4, 0., 5.15), (6.4, -.4, 4.9), (6.4, -.55, 3.7), (6.5, .3, 3.3), (6.6, 1.8, 3.2), (6.8, 3.2, 2.95), (7.0, 3.95, 2.2), (7.1, 4.25, 1.1), (7.1, 4.0, -.1), (7.0, 2.9, -.9), (6.85, 1.1, -1.3), (6.6, -.7, -1.6), (6.1, -2.0, -2.0), (5.2, -2.9, -3.2), (3.2, -3.9, -4.6), (0, -4.2, -5.4)])
+HALF = np.array([(0, 10.3, 8.7), (1.3, 10.25, 8.55), (2.4, 10.0, 8.25), (3.5, 9.5, 7.7), (4.45, 8.95, 6.9), (5.05, 8.55, 6.3), (5.2, 7.85, 6.65), (5.15, 6.95, 7.15), (5.2, 6.05, 7.4), (5.5, 5.2, 7.1), (6.0, 4.4, 6.0), (6.25, 3.5, 5.45), (6.4, 1.8, 5.35), (6.4, 0., 5.15), (6.4, -.4, 4.9), (6.4, -.55, 3.7), (6.5, .3, 3.3), (6.6, 1.8, 3.2), (6.8, 3.2, 2.95), (7.0, 3.95, 2.2), (7.1, 4.25, 1.1), (7.1, 4.0, -.1), (7.0, 2.9, -.9), (6.85, 1.1, -1.3), (6.6, -.7, -1.6), (6.1, -2.0, -2.0), (5.2, -2.9, -3.2), (3.2, -3.9, -4.6), (0, -4.2, -5.4)])
 LINE = np.r_[HALF, HALF[::-1][1:-1] * [-1, 1, 1]]; TOP = unit(np.array([0, .75, -.66])); E1 = np.array([1., 0, 0]); E2 = np.cross(TOP, E1)
 def flat(d): a = np.arccos(np.clip(d @ TOP, -1, 1)); s = np.stack([d @ E1, d @ E2], -1); return s / np.maximum(np.linalg.norm(s, axis=-1, keepdims=True), 1e-9) * a[..., None] * 9.8
 import shapely, shapely.geometry as sg; PL = sg.Polygon(flat(unit(LINE - C))); ring = PL.exterior; shapely.prepare(PL)
 def inside(d): p = shapely.points(flat(d)); return np.where(shapely.contains(PL, p), 1, -1) * shapely.distance(ring, p)  # cm inside the hairline
-PART = np.array([(5.25, 9.35, 5.7), (5.3, 9.9, 4.6), (5.35, 10.5, 3.2), (5.5, 10.85, 1.6), (5.6, 10.95, .2), (5.5, 11., -1.2)]); PF = sg.LineString(flat(unit(PART - C)))
+PART = np.array([(5.1, 8.75, 6.55), (5.25, 9.35, 5.7), (5.3, 9.9, 4.6), (5.35, 10.5, 3.2), (5.5, 10.85, 1.6), (5.6, 10.95, .2), (5.5, 11., -1.2)]); PF = sg.LineString(flat(unit(PART - C)))
 def part(d):  # distance to the parting, + on top, - on his left side
     p = flat(d); x = d[:, 0] * 9.8; pu = np.interp(d[:, 2], unit(PART - C)[::-1, 2], unit(PART - C)[::-1, 0]); return shapely.distance(PF, shapely.points(p)) * np.where(d[:, 0] < pu, 1, -1)
 # the way it is combed: at a place, a direction
@@ -26,8 +26,8 @@ def comb(d, left):  # unit direction in the surface
     for k, (P, Q) in enumerate(A): w = np.exp(-((d[:, None] - P[None]) ** 2).sum(-1) / (2 * .24 ** 2)) + 1e-12; g = (w[..., None] * Q[None]).sum(1) / w.sum(1, keepdims=True); m = left == k; o[m] = g[m]
     burn_ = (np.abs(d[:, 0]) > .5) & (d[:, 1] < .06) & (d[:, 2] > .2); o[burn_] = [0, -1, -.06]; return unit(o - (o * d).sum(1, keepdims=True) * d)
 def thick(d, left):  # how high the hair stands over the skull, cm
-    e = inside(d); y, z, x = d[:, 1], d[:, 2], np.abs(d[:, 0]); t = .62 + .75 * soft(.35, .85, y) + .35 * soft(.2, .7, z) * soft(.45, .75, y); t = np.where(y < .35, .62 + .25 * soft(.3, -.35, y) * soft(0, -.5, z), t); p = part(d); near = soft(-1.6, -.3, z)
-    t = t * (1 - near * (1 - (.30 + .70 * soft(0, 2.6, np.abs(p))))); burn_ = soft(.55, .75, x) * soft(.14, .02, y) * soft(.2, .3, z); t = t * (1 - burn_) + .16 * burn_; return t * (.10 + .90 * soft(-.1, np.where(z > .15, 3.3, 2.3), e)) * np.where(z < -.2, .5 + .5 * soft(-1, 1, e), 1)
+    e = inside(d); y, z, x = d[:, 1], d[:, 2], np.abs(d[:, 0]); t = .62 + .75 * soft(.35, .85, y) + .80 * soft(.2, .7, z) * soft(.40, .68, y); t = np.where(y < .35, .62 + .25 * soft(.3, -.35, y) * soft(0, -.5, z), t); p = part(d); near = soft(-1.6, -.3, z)
+    t = t * (1 - near * (1 - (.30 + .70 * soft(0, 2.6, np.abs(p))))); burn_ = soft(.55, .75, x) * soft(.14, .02, y) * soft(.2, .3, z); t = t * (1 - burn_) + .16 * burn_; return t * (.10 + .90 * soft(-.1, np.where(z > .15, 3.3 - 1.7 * soft(.40, .62, y), 2.3), e)) * np.where(z < -.2, .5 + .5 * soft(-1, 1, e), 1)
 def side_of(d): return ((part(d) < 0) & (d[:, 2] > -.18) & (d[:, 0] > .2) | (d[:, 1] < .62)).astype(int)
 def fib(n): i = np.arange(n) + .5; f = np.arccos(1 - 2 * i / n); g = np.pi * (1 + 5 ** .5) * i; return np.stack([np.sin(f) * np.cos(g), np.cos(f), np.sin(f) * np.sin(g)], 1)
 def grow(d, n, length, lay, lift=1., kink=.02):
