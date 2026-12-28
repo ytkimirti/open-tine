@@ -1,7 +1,7 @@
 // Geometry of the reed piano, from figure 2 of the Wurlitzer 200 series service manual. World units are 100 mm.
 // Profiles are in that drawing's pixels, 0.495 mm each, with everything at rest. Reeds have the sizes in src/model/reeds.json.
 import * as THREE from 'three';
-import * as T from '../parts.ts';
+import * as T from '../parts.ts'; import { sharpTop, whiteFront, whiteTop } from '../keytop.ts';
 import { reeds, setting, tines, KEYS, middle } from '../../audio/engine.ts';
 import { BUTT, FLY, PIVOT, REED, SCREW, STOP, STRIKE, SWING, TILT, arc, spin, type P } from './linkage.ts';
 export { PIVOT, STRIKE, SWING }; export { tines }; export const { box, rod, merge, isBlack, coil } = T;
@@ -122,18 +122,15 @@ export const post = (k: number, sx: number) => { const x = slot(k), low = Y(581)
 export const pivotOf = (i: number) => isBlack(i) ? PIVOT.black : PIVOT.white;
 /** Height over the key's underside, in pixels. */
 const STICK = 43, CAP = 3.2;
-export function plan(i: number) {
-  let w = 0; for (let k = 0; k < i; k++) if (!isBlack(k)) w++;
-  const x0 = slot(i), left = -19 * WHITE + w * WHITE + 0.005 - x0, right = left + WHITE - 0.01, gap = 0.066;
-  return { left, right, nl: i > 0 && isBlack(i - 1) ? Math.max(left, slot(i - 1) + gap - x0) : left, nr: i < KEYS - 1 && isBlack(i + 1) ? Math.min(right, slot(i + 1) - gap - x0) : right };
-}
-export const PIN = 0.0175, frontPin = (i: number): P => { const p = plan(i); return isBlack(i) ? [0, 540] : [(p.left + p.right) / 2, 455]; };
+/** Middle of the part of a key that you play. Behind the balance rail the keys are as evenly spaced as their reeds. */
+export const keyX = (i: number) => T.played(i, -19 * WHITE, WHITE), plan = (i: number) => T.outline(i, keyX, WHITE, slot(i), 0.066, 0.05);
+export const PIN = 0.0175, frontPin = (i: number): P => [keyX(i) - slot(i), isBlack(i) ? 540 : 455];
 const slab = (p: P[], px: number, top: number, low: number, bevel = 0) => { const s = new THREE.Shape(); p.forEach(([x, sx], k) => k ? s.lineTo(x, (sx - px) * K) : s.moveTo(x, (sx - px) * K)); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: (top - low) * K - 2 * bevel, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 2 }).rotateX(-Math.PI / 2).translate(0, low * K + bevel, 0); };
 /** The spruce stick: wide under its cap, cranked over to line up with its whip, thin at the tail. `cut` opens the near side at both pins. */
 export function keyBody(i: number, cut = false) {
   const half = 0.05, black = isBlack(i), e = 0.004, { left, right, nl, nr } = plan(i), px = pivotOf(i)[0], [fx, fz] = frontPin(i), d = 0.0245;
   const bite = (edge: number, x: number, z: number, r: number): P[] => cut ? [[edge, z - r - 4], [x, z - r - 4], [x, z - r], [x - d, z - r], [x - d, z + r], [x, z + r], [x, z + r + 5], [edge, z + r + 5]] : [], fr = 9;
-  const p: P[] = black ? [[-half, 516], [half, 516], ...bite(half, fx, fz, fr), ...bite(half, 0, px, 8), [half, 889], [-half, 889]] : [[left + e, 405], [right - e, 405], ...bite(right - e, fx, fz, fr), [right - e, 505], [nr - e, 505], [nr - e, 699], [half, 733], ...bite(half, 0, px, 8), [half, 889], [-half, 889], [-half, 733], [nl + e, 699], [nl + e, 505], [left + e, 505]];
+  const p: P[] = black ? [[left, 516], [right, 516], ...bite(right, fx, fz, fr), [right, 699], [half, 733], ...bite(half, 0, px, 8), [half, 889], [-half, 889], [-half, 733], [left, 699]] : [[left + e, 405], [right - e, 405], ...bite(right - e, fx, fz, fr), [right - e, 505], [nr - e, 505], [nr - e, 699], [half, 733], ...bite(half, 0, px, 8), [half, 889], [-half, 889], [-half, 733], [nl + e, 699], [nl + e, 505], [left + e, 505]];
   return merge([slab(p, px, STICK, 0), prof([[889, 777 - STICK], [889, 777], [1058, 777], [1060, 774], [1060, 759], [965, 758]], 2 * half, { at: [px, 777] })]);
 }
 /** Pad at the tail that the capstan rests on. */
@@ -141,22 +138,9 @@ export const keyPad = (i: number) => { const p = pivotOf(i), q = ([[1022, 771.7]
 /** Red bushing round the balance pin, on top of the key. */
 export const bushing = (i: number) => { const s = new THREE.Shape(), h = new THREE.Path(); s.moveTo(-0.034, -0.05); s.lineTo(0.034, -0.05); s.lineTo(0.034, 0.05); s.lineTo(-0.034, 0.05); s.closePath(); h.absarc(0, 0, PIN + 0.002, 0, Math.PI * 2, true); s.holes.push(h); return new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, STICK * K, 0); };
 export function keyTop(i: number) {
-  const px = pivotOf(i)[0], z = (sx: number) => (px - sx) * K, top = STICK * K;
-  if (isBlack(i)) { // a sharp: slanted front, softly rounded along its top
-    const w = 0.052, h = 24 * K, st = ([[514.5, 0, 1], [515.5, 0, 1], [528, 0.86, 0.86], [536, 1, 0.8], [688, 1, 0.8], [691.5, 0.93, 0.8]] as const).map(([sx, u, n]) => ({ z: z(sx), pts: [[-w, top - 0.004], [w, top - 0.004], [w * n, top + 0.004 + h * u * 0.9], [w * n * 0.82, top + 0.004 + h * u], [-w * n * 0.82, top + 0.004 + h * u], [-w * n, top + 0.004 + h * u * 0.9]] as P[] }));
-    return hull(st);
-  }
-  const { left, right, nl, nr } = plan(i), s = new THREE.Shape(), r = 0.014, f = -z(400), b = -z(697), n = -z(503);
-  s.moveTo(left, f + r); s.quadraticCurveTo(left, f, left + r, f); s.lineTo(right - r, f); s.quadraticCurveTo(right, f, right, f + r); s.lineTo(right, n); if (nr < right) s.lineTo(nr, n); s.lineTo(nr, b); s.lineTo(nl, b); if (nl > left) s.lineTo(nl, n); s.lineTo(left, n); s.closePath();
-  const g = new THREE.ExtrudeGeometry(s, { depth: CAP * K - 0.008, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelOffset: -0.004, bevelSegments: 2, curveSegments: 3 }).rotateX(-Math.PI / 2).translate(0, top + 0.0044, 0);
-  return merge([g, box(WHITE - 0.016, STICK * K - 0.004, 0.012, (left + right) / 2, top / 2 + 0.002, z(405) + 0.0065)]);
-}
-/** A closed solid through convex sections of any one count, creased at every edge. */
-function hull(st: { z: number; pts: P[] }[]) {
-  const m = st[0].pts.length, pos: number[] = [], at = (k: number, j: number) => [...st[k].pts[(j + m) % m], st[k].z], tri = (...v: number[][]) => { const [a, b, c] = v.map(q => new THREE.Vector3(...q as [number, number, number])); if (b.clone().sub(a).cross(c.clone().sub(a)).length() > 1e-10) for (const q of v) pos.push(...q); };
-  for (let k = 0; k + 1 < st.length; k++) for (let j = 0; j < m; j++) { tri(at(k, j), at(k + 1, j), at(k + 1, j + 1)); tri(at(k, j), at(k + 1, j + 1), at(k, j + 1)); }
-  for (let j = 1; j + 1 < m; j++) { tri(at(0, 0), at(0, j), at(0, j + 1)); tri(at(st.length - 1, 0), at(st.length - 1, j + 1), at(st.length - 1, j)); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals(); return g;
+  const px = pivotOf(i)[0], z = (sx: number) => (px - sx) * K, top = STICK * K, x = keyX(i) - slot(i), face = top + CAP * K;
+  if (isBlack(i)) return sharpTop({ half: [5.2, 4.2], low: top * 100 - 0.4, foot: face * 100, top: top * 100 + 12.3, front: z(514.5) * 100, back: z(691.5) * 100, lean: 33, nose: 3, side: 1.2 }, (u, y, z) => [x + u / 100, y / 100, z / 100]);
+  const p = plan(i); return merge([whiteTop(p, -z(400), -z(503), -z(697), CAP * K, 0.0055).translate(0, top + 0.0004, 0), whiteFront(p.left + 0.003, p.right - 0.003, 0.004, top, z(405) + 0.0005, z(405) + 0.0125)]);
 }
 
 // Keybed and the rails on it.

@@ -2,7 +2,7 @@
 // from the line where the hammers land, 0 on x is the middle of the keyboard. It is a New York Steinway Model D, measured from
 // photographs: 274 cm by 156 over the lid, with 243 strings.
 import * as THREE from 'three'; import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BASS, KEYS, LOW, SECTIONS } from './engine.ts';
+import { BASS, KEYS, LOW, SECTIONS } from './engine.ts'; import { NUDGE, sharpTop, soften } from '../scene/keytop.ts'; export { soften };
 
 /** World units per millimetre. */
 export const K = 0.0058;
@@ -26,22 +26,6 @@ const solid = (q: THREE.Vector2[], depth: number, { round = 0, bevel = 0, holes 
 export function side(pts: readonly P[], width: number, x = 0, o: Cut = {}) { const f = ([z, y]: P) => o.at ? new THREE.Vector2(-(z - o.at[0]) * K, (y - o.at[1]) * K) : new THREE.Vector2(-Z(z), Y(y)); return shift(solid(pts.map(f), width, o, f), 0, 0, X(x - width / 2)).applyMatrix4(SIDE); }
 /** A plan [x, z] cut out of a board that reaches from y0 to y1. */
 export function plan(pts: readonly P[], y0: number, y1: number, o: Cut = {}) { const f = ([x, z]: P) => new THREE.Vector2(X(x), -Z(z)); return shift(solid(pts.map(f), y1 - y0, o, f).rotateX(-Math.PI / 2), 0, Y(y0), 0); }
-/** Normals that keep the flats flat and roll over the small bevels between them: every face counts by its size, up to `most` radians apart. */
-export function soften(g: THREE.BufferGeometry, most = 0.88) {
-  const q = g.index ? g.toNonIndexed() : g, P = q.attributes.position.array, n = q.attributes.position.count, N = new Float32Array(n * 3), F = new Float32Array(n), limit = Math.cos(most);
-  // Corners in the same place are strung together, in their order, by a table of places.
-  let size = 16; while (size < n * 2) size *= 2; const table = new Int32Array(size).fill(-1), at = new Int32Array(n * 3), home = new Int32Array(n), last = new Int32Array(n), next = new Int32Array(n).fill(-1);
-  for (let i = 0; i < n; i += 3) {
-    const o = i * 3, ax = P[o], ay = P[o + 1], az = P[o + 2], bx = P[o + 3] - ax, by = P[o + 4] - ay, bz = P[o + 5] - az, cx = P[o + 6] - ax, cy = P[o + 7] - ay, cz = P[o + 8] - az;
-    let x = by * cz - bz * cy, y = bz * cx - bx * cz, z = bx * cy - by * cx; const s = Math.sqrt(x * x + y * y + z * z); if (s) { const l = 1 / s; x *= l; y *= l; z *= l; } F[i / 3] = s;
-    for (let k = i; k < i + 3; k++) {
-      const e = k * 3; N[e] = x; N[e + 1] = y; N[e + 2] = z; const u = at[e] = Math.round(P[e] * 2e4), v = at[e + 1] = Math.round(P[e + 1] * 2e4), w = at[e + 2] = Math.round(P[e + 2] * 2e4);
-      let h = Math.imul(u, 0x9e3779b1) ^ Math.imul(v, 0x85ebca6b) ^ Math.imul(w, 0xc2b2ae35); h = (h ^ h >>> 15) & size - 1; for (; ;h = h + 1 & size - 1) { const f = table[h]; if (f < 0) { table[h] = home[k] = last[k] = k; break; } if (at[f * 3] === u && at[f * 3 + 1] === v && at[f * 3 + 2] === w) { home[k] = f; next[last[f]] = k; last[f] = k; break; } }
-    }
-  }
-  const out = new Float32Array(n * 3); for (let i = 0; i < n; i++) { let x = 0, y = 0, z = 0; const o = i * 3, X = N[o], Y = N[o + 1], Z = N[o + 2]; for (let j = home[i]; j >= 0; j = next[j]) { const e = j * 3; if (X * N[e] + Y * N[e + 1] + Z * N[e + 2] < limit) continue; const s = F[j / 3 | 0]; x += N[e] * s; y += N[e + 1] * s; z += N[e + 2] * s; } const l = Math.hypot(x, y, z) || 1; out[o] = x / l; out[o + 1] = y / l; out[o + 2] = z / l; }
-  q.setAttribute('normal', new THREE.BufferAttribute(out, 3)); return q;
-}
 export const block = (z0: number, y0: number, z1: number, y1: number): P[] => [[z0, y0], [z1, y0], [z1, y1], [z0, y1]];
 const rods = new Map<string, THREE.BufferGeometry>();
 /** An upright round bar. Hundreds of pins are the same one. */
@@ -52,24 +36,14 @@ export const merge = (l: THREE.BufferGeometry[]) => mergeGeometries(l.map(g => g
 
 // Keys. Whites share the octave evenly at the front; blacks sit where the gaps are.
 const whites = (i: number) => { let n = 0; for (let k = 0; k < i; k++) if (!isBlack(k)) n++; return n; };
-const NUDGE: Record<number, number> = { 1: -2.5, 3: 2.5, 6: -3, 8: 0, 10: 3 };
 /** Middle of the part of the key you play. */
 export const keyX = (i: number) => (whites(i) - 26) * WHITE + (isBlack(i) ? NUDGE[(i + LOW) % 12] : WHITE / 2);
 export const FRONT = 554, FALL = 404, BALANCE: P = [265, 14];
 const SHARP = 10.5, GAP = 0.9;
 /** Down to where the white front of a key reaches. The slip before it leaves 19 mm of that in sight, and a key held down still stands above it. */
 const LIP = 15; export const SLIP = 31;
-/** A black top: narrower above than below, its long edges rounded and its front sloping back, as it is on a Steinway. */
-function sharp() {
-  // A flat front that leans back, a flat top, and a round edge of three millimetres between them.
-  const lean = 21 * Math.PI / 180, R = 3.2, top = 61.6, foot = 50.4, turn = Math.PI / 2 - lean, z0 = (top - foot) * Math.tan(lean), cut = R * Math.tan(turn / 2), end = z0 + cut, arc = Array.from({ length: 11 }, (_, k): P => { const f = k / 10 * turn; return [end - R * Math.sin(turn - f), top - R + R * Math.cos(turn - f)]; }), up = arc[0];
-  const slope = [...[0, 0.12, 0.3, 0.5, 0.7, 0.85, 0.95].map((t): P => [up[0] * t, foot + (up[1] - foot) * t]), ...arc, [end + 1.5, top], [end + 6, top]].map(([z, h]): P => [FRONT - 50.4 - z, h]), round = Array.from({ length: 9 }, (_, k) => k / 8);
-  const rings = [...slope, [FALL - 6, 61.6]].map(([z, h]) => {
-    const w = SHARP / 2 + 0.2 - (h - 50) * 0.1, r = Math.min(1.1, h - 50.2), half: P[] = [[SHARP / 2 + 0.2, 38], [SHARP / 2 + 0.2, 50], ...round.map((t): P => [w - r * (1 - Math.cos(t * Math.PI / 2)), h - r + r * Math.sin(t * Math.PI / 2)])]; return [...half, ...half.map(([u, y]): P => [-u, y]).reverse()].map(([u, y]) => [X(u), Y(y) - Y(BALANCE[1]), Z(z) - Z(BALANCE[0])]); }), pos: number[] = [], n = rings[0].length;
-  for (let k = 1; k < rings.length; k++) for (let j = 0; j < n; j++) { const a = rings[k - 1][j], b = rings[k - 1][(j + 1) % n], c = rings[k][j], d = rings[k][(j + 1) % n]; pos.push(...a, ...c, ...b, ...b, ...c, ...d); }
-  for (const [r, back] of [[rings[0], false], [rings[rings.length - 1], true]] as const) for (let j = 1; j < n - 1; j++) pos.push(...r[0], ...r[back ? j + 1 : j], ...r[back ? j : j + 1]);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); return soften(g);
-}
+/** A black top as it is on a Steinway: 21 degrees of lean at the front, and round edges of three millimetres there and one along the sides. */
+const sharp = () => sharpTop({ half: [SHARP / 2 + 0.2, SHARP / 2 - 0.96], low: 38, foot: 50, top: 61.6, front: FRONT - 50.4, back: FALL - 6, lean: 21, nose: 3.2, side: 1.1 }, (u, y, z) => [X(u), Y(y) - Y(BALANCE[1]), Z(z) - Z(BALANCE[0])]);
 /** The white or black top, relative to the balance pin. */
 let black: THREE.BufferGeometry | null = null;
 export function keyTop(i: number) {

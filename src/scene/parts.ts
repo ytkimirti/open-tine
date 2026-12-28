@@ -2,11 +2,12 @@
 // Profile points are in that drawing's pixels; one pixel is 0.46 mm. World units are 100 mm.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { tines, KEYS, LOW } from '../audio/engine.ts';
+import { tines, KEYS, LOW } from '../audio/engine.ts'; import { NUDGE, sharpTop, whiteFront, whiteTop, type Plan } from './keytop.ts';
 export { tines };
 
 export const K = 0.0046, PITCH = 0.1384, WHITE = PITCH * 73 / 43, HALF = 5.75;
 export const Y = (sy: number) => (475 - sy) * K, Z = (sx: number) => (693.5 - sx) * K;
+/** Tines, hammers and the backs of the keys are evenly spaced. What you play is not: see `keyX`. */
 export const slot = (i: number) => (i - 36) * PITCH;
 export const STRIKE = 802, TINE_Y = 135;
 /** The key turns where it sits on the balance pin's felt, the hammer on its axle, the damper where its spring arm leaves the clamp. */
@@ -86,18 +87,22 @@ const pushed = Array.from({ length: 33 }, (_, n) => {
   let a = 0, b = 1; if (!sunk(0)) return 0; for (let k = 0; k < 18; k++) { const m = (a + b) / 2; if (sunk(m)) a = m; else b = m; } return b;
 });
 export const lift = (press: number) => { const k = Math.min(1, Math.max(0, press)) * 32, i = Math.min(31, Math.floor(k)); return pushed[i] + (pushed[i + 1] - pushed[i]) * (k - i); };
-/** Plan of a white key, relative to its slot: the wide front, then the waist between its black neighbours. */
-export function plan(i: number) {
-  let w = 0; for (let k = 0; k < i; k++) if (!isBlack(k)) w++;
-  const x0 = slot(i), left = -21.5 * WHITE + w * WHITE + 0.005 - x0, right = left + WHITE - 0.01, gap = 0.064;
-  return { left, right, nl: i > 0 && isBlack(i - 1) ? Math.max(left, slot(i - 1) + gap - x0) : left, nr: i < KEYS - 1 && isBlack(i + 1) ? Math.min(right, slot(i + 1) - gap - x0) : right };
+/** Middle of the part of key i that you play, when the first white begins at `from`: the whites share the front evenly, the blacks sit where every piano has them. */
+export const played = (i: number, from: number, white: number) => { let w = 0; for (let k = 0; k < i; k++) if (!isBlack(k)) w++; return from + white * (w + (isBlack(i) ? NUDGE[(i + LOW) % 12] / 23.56 : 0.5)); };
+/** The outline of key i between its neighbours, from its own `at`. `room` is how far the whites keep from the middle of a black key. */
+export function outline(i: number, x: (i: number) => number, white: number, at: number, room: number, half: number): Plan {
+  const m = x(i) - at; if (isBlack(i)) return { left: m - half, right: m + half, nl: m - half, nr: m + half };
+  const left = m - white / 2 + 0.005, right = m + white / 2 - 0.005; return { left, right, nl: i > 0 && isBlack(i - 1) ? x(i - 1) + room - at : left, nr: i < KEYS - 1 && isBlack(i + 1) ? x(i + 1) - room - at : right };
 }
-/** Front guide pin: under the middle of a white cap, further back on a black key. */
-export const pin = (i: number): P => { const p = plan(i); return isBlack(i) ? [0, 232] : [(p.left + p.right) / 2, 170]; };
-/** The wooden key under each cap. Whites are as wide as their cap, then crank across to line up with their hammer. */
+export const keyX = (i: number) => played(i, -21.5 * WHITE, WHITE);
+/** Plan of a key, relative to its slot. A black key's is that of its wooden stick. */
+export const plan = (i: number) => outline(i, keyX, WHITE, slot(i), 0.064, 0.05);
+/** Front guide pin: under the middle of the cap, further back on a black key. */
+export const pin = (i: number): P => [keyX(i) - slot(i), isBlack(i) ? 232 : 170];
+/** The wooden key under each cap. Whites are as wide as their cap. Behind it all of them crank across to line up with their hammer. */
 export function keyBody(i: number) {
   const half = 0.05, black = isBlack(i), e = 0.004, { left, right, nl, nr } = plan(i), top = black ? 338 : 342.6;
-  const p: P[] = black ? [[-half, 214], [half, 214], [half, 988], [-half, 988]] : [[left + e, 109.4], [right - e, 109.4], [right - e, 203], [nr - e, 203], [nr - e, 438], [half, 520], [half, 988], [-half, 988], [-half, 520], [nl + e, 438], [nl + e, 203], [left + e, 203]];
+  const p: P[] = black ? [[left, 214], [right, 214], [right, 438], [half, 520], [half, 988], [-half, 988], [-half, 520], [left, 438]] : [[left + e, 109.4], [right - e, 109.4], [right - e, 203], [nr - e, 203], [nr - e, 438], [half, 520], [half, 988], [-half, 988], [-half, 520], [nl + e, 438], [nl + e, 203], [left + e, 203]];
   return board(p, top, 391);
 }
 /** A plan of [x, drawing x] points, thick from one drawing height to another, relative to the key's pivot. */
@@ -109,7 +114,7 @@ function board(p: P[], top: number, low: number) {
 export function cutKey(i: number) {
   const half = 0.05, black = isBlack(i), e = 0.004, { left, right, nl, nr } = plan(i), top = black ? 338 : 342.6, d = 0.0245, [px, pz] = pin(i), T = 575, B = 555;
   const bite = (edge: number, x: number, a: number, s: number, t: number, b: number): P[] => [[edge, a], [x, a], [x, s], [x - d, s], [x - d, t], [x, t], [x, b], [edge, b]], mid = bite(half, 0, 537, B, T, 593);
-  const front: P[] = black ? [[-half, 214], [half, 214], ...bite(half, px, pz - 11, pz - 6, pz + 6, pz + 13)] : [[left + e, 109.4], [right - e, 109.4], ...bite(right - e, px, pz - 15, pz - 6, pz + 6, pz + 15), [right - e, 203], [nr - e, 203], [nr - e, 438], [half, 520]], back: P[] = black ? [] : [[-half, 520], [nl + e, 438], [nl + e, 203], [left + e, 203]];
+  const front: P[] = black ? [[left, 214], [right, 214], ...bite(right, px, pz - 11, pz - 6, pz + 6, pz + 13), [right, 438], [half, 520]] : [[left + e, 109.4], [right - e, 109.4], ...bite(right - e, px, pz - 15, pz - 6, pz + 6, pz + 15), [right - e, 203], [nr - e, 203], [nr - e, 438], [half, 520]], back: P[] = black ? [[-half, 520], [left, 438]] : [[-half, 520], [nl + e, 438], [nl + e, 203], [left + e, 203]];
   const r = PIN + 0.001, arc = Array.from({ length: 13 }, (_, k) => { const a = -Math.PI / 2 - k / 12 * Math.PI; return [r * Math.cos(a), PIVOT.key[0] + r * Math.sin(a) / K] as P; }), lined = (x: number, z: number, wide: number, a: number, b: number) => box(0.006, (b - a) * K, wide * K, x - d + 0.003, (PIVOT.key[1] - (a + b) / 2) * K, (PIVOT.key[0] - z) * K);
   return {
     wood: merge([board([...front, ...mid, [half, 735], [-half, 735], ...back], top, 391), prof([[735, top], [742, top], [752, top + 14], [832, top + 14], [842, top], [988, top], [988, 391], [735, 391]], 2 * half, { at: PIVOT.key }), board([[-d, B], [0, B], ...arc, [0, T], [-d, T]], 380, 391)]),
@@ -119,24 +124,9 @@ export function cutKey(i: number) {
 export const PIN = 0.0175;
 /** Key tops, cut to clear their neighbours. */
 export function keyTop(i: number) {
-  const at = PIVOT.key, z = (sx: number) => (at[0] - sx) * K, top = (at[1] - 334) * K;
-  if (isBlack(i)) {
-    const w = 0.062, h = 0.118, g = new THREE.BoxGeometry(1, 1, 1, 1, 1, 1), p = g.attributes.position;
-    for (let v = 0; v < p.count; v++) { const up = p.getY(v) > 0, front = p.getZ(v) > 0; p.setXYZ(v, Math.sign(p.getX(v)) * (up ? w * 0.78 : w) * 0.88, up ? top + h : top - 0.02, front ? z(up ? 226 : 212) : z(438)); }
-    g.computeVertexNormals(); return bevelBox(g);
-  }
-  const { left, right, nl, nr } = plan(i);
-  const s = new THREE.Shape(), r = 0.014, f = -z(104), b = -z(438), n = -z(206);
-  s.moveTo(left, f + r); s.quadraticCurveTo(left, f, left + r, f); s.lineTo(right - r, f); s.quadraticCurveTo(right, f, right, f + r); s.lineTo(right, n); if (nr < right) s.lineTo(nr, n); s.lineTo(nr, b); s.lineTo(nl, b); if (nl > left) s.lineTo(nl, n); s.lineTo(left, n); s.closePath();
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.034, bevelEnabled: true, bevelSize: 0.005, bevelThickness: 0.006, bevelOffset: -0.005, bevelSegments: 2, curveSegments: 3 });
-  g.rotateX(-Math.PI / 2).translate(0, top - 0.04, 0);
-  const front = box(WHITE - 0.014, 0.17, 0.02, (left + right) / 2, top - 0.1, z(107));
-  return merge([g, front]);
-}
-function bevelBox(g: THREE.BufferGeometry) { // soften the top edges of a sharp with a second, slightly smaller cap
-  const a = g.toNonIndexed(), c = a.clone(), p = c.attributes.position; a.computeVertexNormals(); const bb = new THREE.Box3().setFromBufferAttribute(p as THREE.BufferAttribute), m = bb.getCenter(new THREE.Vector3());
-  for (let v = 0; v < p.count; v++) if (p.getY(v) > m.y) { p.setX(v, p.getX(v) * 0.8); p.setZ(v, m.z + (p.getZ(v) - m.z) * 0.985); p.setY(v, p.getY(v) + 0.007); }
-  c.computeVertexNormals(); return merge([a, c]);
+  const at = PIVOT.key, z = (sx: number) => (at[0] - sx) * K, top = (at[1] - 334) * K, x = keyX(i) - slot(i);
+  if (isBlack(i)) return sharpTop({ half: [5.45, 4.4], low: top * 100 - 2, foot: top * 100, top: top * 100 + 11.8, front: z(212) * 100, back: z(438) * 100, lean: 25, nose: 2.8, side: 1.3 }, (u, y, z) => [x + u / 100, y / 100, z / 100]);
+  const p = plan(i); return merge([whiteTop(p, -z(104), -z(206), -z(438), 0.046, 0.0075).translate(0, top - 0.046, 0), whiteFront(p.left + 0.002, p.right - 0.002, top - 0.185, top - 0.015, z(107) - 0.01, z(107) + 0.01)]);
 }
 
 /** Loft a flat bar with softened edges through stations: height above the case floor, position along the harp, twist. */

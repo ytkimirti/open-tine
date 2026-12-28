@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { existsSync, readdirSync } from 'node:fs';
 import { depth, pose, Skeleton, unpack, type Track } from '../src/scene/hands.ts';
 import * as THREE from 'three';
-import { keyX } from '../src/string/parts.ts'; import { SOUNDS } from '../src/match/sounds.ts'; import raw from '../src/music/pieces.json';
+import { keyX } from '../src/string/parts.ts'; import { SOUNDS } from '../src/match/sounds.ts'; import raw from '../src/music/pieces.json'; import { keys, reach } from '../src/scene/reach.ts'; import * as tine from '../src/scene/parts.ts'; import * as reed from '../src/scene/reed/parts.ts'; import { KEYS, LOW, REED } from '../src/audio/engine.ts';
 
 /** A track file as tools/hands/pack.py writes it. */
 async function pack(q: number[][][], touches: number[][], pos = 0.025, ang = 0.0002) {
@@ -20,16 +20,20 @@ test('a key goes down once under its finger and comes back up', () => {
   const n = { i: 0, hand: 0, finger: 1, s: 1, b: 1.04, e: 1.5, u: 1.6 }; expect([0.9, 1, 1.04, 1.3, 1.5, 1.6, 2].map(t => depth(n, t))).toEqual([0, 0, 1, 1, 1, 0, 0]);
   for (let t = 1; t < 1.04; t += 0.002) expect(depth(n, t + 0.002)).toBeGreaterThanOrEqual(depth(n, t)); for (let t = 1.5; t < 1.6; t += 0.002) expect(depth(n, t + 0.002)).toBeLessThanOrEqual(depth(n, t));
 });
+test('the electric pianos have their black keys where the grand has them, and the hands know', () => {
+  for (const m of [30, 32, 49, 51, 54, 56, 58, 70, 97, 99]) { const crack = keyX(m - 1 - 21) + 23.56 / 2, off = keyX(m - 21) - crack; for (const k of ['tine', 'reed'] as const) if (k === 'tine' || m > 33 && m < 96) { const { x } = keys(k); expect(x(m) - x(m - 1) - 23.56 / 2).toBeCloseTo(off, 6); } }
+  const G = REED ? reed : tine, { x } = keys(REED ? 'reed' : 'tine'), mm = 23.56 / G.WHITE; for (let i = 0; i < KEYS; i++) expect(G.keyX(i) * mm).toBeCloseTo(x(i + LOW), 6);
+});
 // The solved movements. Those of the setlist are here for all three pianos, those of the takes sit beside them, outside the repository.
 type Board = { x: (m: number) => number; black: number; turn: [number, number]; dip: [number, number] };
-const isBlack = (m: number) => [1, 3, 6, 8, 10].includes(m % 12), electric = (low: number, mid: number, off: number, step: number) => (m: number) => { if (isBlack(m)) return (m - mid) * step; let w = 0; for (let k = low; k < m; k++) if (!isBlack(k)) w++; return (w - off + 0.5) * 23.56; };
-const BOARDS: Record<string, Board> = { string: { x: m => keyX(m - 21), black: 61.5, turn: [265, 265], dip: [0.037, 0.037] }, tine: { x: electric(28, 64, 21.5, 13.8778), black: 62.5, turn: [341.4, 341.4], dip: [0.046, 0.046] }, reed: { x: electric(33, 64.5, 19, 13.9888), black: 60.7, turn: [377.8, 358.9], dip: [0.0544, 0.0628] } };
+const isBlack = (m: number) => [1, 3, 6, 8, 10].includes(m % 12);
+const BOARDS: Record<string, Board> = { string: { x: m => keyX(m - 21), black: 61.5, turn: [265, 265], dip: [0.037, 0.037] }, tine: { x: keys('tine').x, black: 62.5, turn: [341.4, 341.4], dip: [0.046, 0.046] }, reed: { x: keys('reed').x, black: 60.7, turn: [377.8, 358.9], dip: [0.0544, 0.0628] } };
 const RANGE: Record<string, [number, number]> = { string: [21, 88], tine: [28, 73], reed: [33, 64] }, OF: Record<string, string> = Object.fromEntries(SOUNDS.map(s => [s.id, s.kind])), top = `${import.meta.dir}/../static`;
 const list = (d: string) => existsSync(`${top}/${d}`) ? readdirSync(`${top}/${d}`).filter(f => f.endsWith('.hands')).map(f => ({ d, id: f.slice(0, -6) })) : [], all = [...list('hands'), ...list('takes')];
 test('every piece of the setlist has hands on every piano', () => { for (const p of raw) for (const k of Object.keys(BOARDS)) expect(all.map(f => f.id)).toContain(`${p.id}.${k}`); });
 test('and so has every take that is here', () => { for (const s of SOUNDS) if (existsSync(`${top}/takes/${s.id}.json`)) for (const k of Object.keys(BOARDS)) expect(all.map(f => f.id)).toContain(k === s.kind ? s.id : `${s.id}.${k}`); });
 for (const { d, id } of all) test(`${id}: every note is played, by a finger that is really on its key`, async () => {
-  const [song, other] = id.split('.'), kind = other ?? OF[song], board = BOARDS[kind], [low, keys] = RANGE[kind], tr: Track = await unpack(await Bun.file(`${top}/${d}/${id}.hands`).arrayBuffer()), body = await Bun.file(`${top}/hands/hand.json`).json(), sk = new Skeleton(body), o = new Float32Array(64);
+  const [song, other] = id.split('.'), kind = other ?? OF[song], board = BOARDS[kind], [low, keys] = RANGE[kind], tr: Track = await unpack(await Bun.file(`${top}/${d}/${id}.hands`).arrayBuffer()), body = await Bun.file(`${top}/hands/hand.json`).json(), sk = new Skeleton(body), o = new Float32Array(64); if (kind !== 'string') reach(tr, body, kind as 'tine');
   const ev = (d === 'hands' ? raw.find(p => p.id === song)!.ev : (await Bun.file(`${top}/takes/${song}.json`).json()).ev) as number[][], fold = (k: number) => { while (k < low) k += 12; while (k >= low + keys) k -= 12; return k; }, notes = ev.filter(e => e[1] === 1); expect(tr.touches.length).toBe(notes.length);
   // Landing times follow the notes: each note has a touch of its own key that lands within a few hundredths of a second.
   const by = new Map<number, number[]>(); for (const n of tr.touches) { const l = by.get(n.i) ?? []; l.push(n.b); by.set(n.i, l); } let far = 0; for (const [ms, , key] of notes) if (!(by.get(fold(key) - 21) ?? []).some(b => Math.abs(b - ms / 1000) < 0.06)) far++; expect(far).toBe(0);
