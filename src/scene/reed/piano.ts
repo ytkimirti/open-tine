@@ -29,7 +29,7 @@ export function* building() {
   const batch = (g: THREE.Object3D, f: (i: number) => THREE.BufferGeometry, m: THREE.Material) => { const q = Array.from({ length: KEYS }, (_, i) => { const x = f(i); return x.index ? x.toNonIndexed() : x; }), b = new THREE.BatchedMesh(KEYS, q.reduce((n, x) => n + x.attributes.position.count, 0), 1, m.clone()); (b.material as THREE.Material).onBeforeCompile = m.onBeforeCompile; (b.material as THREE.Material).customProgramCacheKey = m.customProgramCacheKey; for (const x of q) b.addInstance(b.addGeometry(x)); Object.assign(b, { castShadow: true, receiveShadow: true, frustumCulled: false, perObjectFrustumCulled: false, sortObjects: false }); g.add(b); return b; };
 
   // Case: a black tray, the keybed, and the lid moulded in one with its cheeks and the slip in front of the keys.
-  const paint: THREE.Mesh[] = []; add(caseG, C.pan(), mat.pan); add(caseG, C.trim(), mat.chrome); add(caseG, G.prof(G.keybed, 9.99), mat.ply); for (const r of [G.frontRim, G.backRim]) add(caseG, G.prof(r, 9.99, { bevel: 0.004 }), mat.pine);
+  const paint: THREE.Mesh[] = []; add(caseG, C.pan(), mat.pan); add(caseG, C.trim(), mat.steel); add(caseG, G.prof(G.keybed, 9.99), mat.ply); for (const r of [G.frontRim, G.backRim]) add(caseG, G.prof(r, 9.99, { bevel: 0.004 }), mat.pine);
   paint.push(add(coverG, C.lid(), mat.shell), add(caseG, G.prof(G.slip, 2 * HALF - 0.04, { bevel: 0.008, round: 2 }), mat.shell)); for (const s of [-1, 1]) paint.push(add(caseG, across(G.cheek, s < 0 ? -G.CHEEK[1] : G.CHEEK[0], s < 0 ? -G.CHEEK[0] : G.CHEEK[1], { bevel: 0.03, round: 9 }), mat.shell));
   yield;
   // Panel, lettering and the two perforated grilles.

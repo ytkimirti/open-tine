@@ -19,5 +19,7 @@ export function decode(raw: ArrayBuffer): Model {
 export const unpack = async (packed: Blob | Response) => decode(await new Response((packed instanceof Response ? packed.body! : packed.stream()).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 let here: Model | null = null; /** There once `ready` is done, which the page waits for before it builds this piano. */
 export const model = () => { if (!here) throw new Error('The upright has not been loaded.'); return here; };
-export const use = (m: Model) => { here = m; };
+/** Some boards in the drawings end in the same plane, and there the two show through each other in stripes. The back stands a little inside the cheeks, and the leather lies on its felt. */
+const apart = (m: Model) => { for (const c of m.chunks) { const back = c.group === 'case' && c.finish === 'satin' && c.at.some((v, i) => i % 3 === 0 && v < -700) && c.at.some((v, i) => i % 3 === 0 && v > 700), leather = c.group === 'rails' && c.finish === 'leather'; if (back || leather) for (let i = 2; i < c.at.length; i += 3) { if (back && c.at[i] < -14) c.at[i] += 3; if (leather && Math.abs(c.at[i] - 167) < 0.05) c.at[i] = 167.3; } } return m; };
+export const use = (m: Model) => { here = apart(m); };
 export async function ready() { if (here) return; const r = await fetch(fileAt('upright/piano.bin')); if (!r.ok) throw new Error('That piano could not be loaded.'); use(await unpack(r)); }

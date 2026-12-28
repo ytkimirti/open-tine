@@ -33,14 +33,21 @@ export function breath(all: Draw[], t: number) {
 }
 /** How many sheets a cloud is cut into, from far to near. */
 const SHEETS = 18;
+/** How many places along a cloud its age is worked out for. */
+const PLACES = 48, SLOW = 0.42, E = 0.018;
+/** How long ago the smoke left him that is now `x` of the way along, from his lips to the front of the cloud: the root of its age. The end of a breath is slower than its start, so there is no formula for it, and guessing again from the last guess swings ever wider in an old cloud and cuts it into slices. Halved instead, once for every picture; between the places the shader draws straight lines. Returns how far the front is, millimetres. */
+export function ages(now: number, long: number, fast: number, out: Float32Array | number[]) {
+  const w = Math.sqrt(E), way = (r: number) => fast * (1 - SLOW * soft(0.45, 1, (now - r * r + E) / long)) * (r - w), first = Math.sqrt(Math.max(0, now - long) + E), last = Math.sqrt(now + E), end = way(last);
+  for (let i = 0; i <= PLACES; i++) { let lo = first, hi = last; const x = end * i / PLACES; for (let k = 0; k < 22; k++) { const r = (lo + hi) / 2; if (way(r) > x) hi = r; else lo = r; } out[i] = (lo + hi) / 2; } return end;
+}
 // A breath is a jet: it slows down as it takes air along, so the way it has come goes with the root of the time, and it is as wide as a fixed share of that way. So a place in it says when that smoke left his lips, and what it looks like hangs on that: whirls travel with it, and grow as it slows.
 const CLOUD = `precision highp float; precision highp sampler3D; ${VALUE}
-  uniform vec3 uFrom0, uFrom1, uWay0, uWay1, uDrift; uniform float uAge, uLong, uThick, uFast, uSeed; const float E=.018; uniform float uReach;
+  uniform vec3 uFrom0, uFrom1, uWay0, uWay1, uDrift; uniform float uAge, uLong, uThick, uFast, uSeed; const float E=${E}; uniform float uReach, uEnd, uWhen[${PLACES + 1}];
   float four(float x){ return x*x*(3.-2.*x); }
   /** How thick the smoke is at p, seen along e. deep: which way out of the middle it is, in widths, and how much there is of it. */
-  float cloud(vec3 p, vec3 e, float step_, out vec4 deep){ deep=vec4(0.); float x=max(0.,dot(p-uFrom1,uWay1)); { vec3 o=p-uFrom1-uWay1*x; float far=(4.2+.2*x)*2.+uReach; if(dot(o,o)>far*far) return 0.; } float age=0., K=uFast, share=1.; vec3 q=vec3(0.), A=uWay1; float w=sqrt(E), had=max(.02,min(uAge,uLong));
-    for(int i=0;i<3;i++){ float r=x/K+w; age=r*r-E; share=(uAge-age)/uLong; K=uFast*(1.-.42*smoothstep(.45,1.,share)); float g=clamp((uAge-age)/had,0.,1.); A=normalize(mix(uWay0,uWay1,g)); q=p-mix(uFrom0,uFrom1,g)-uDrift*age*age/(1.+age)-vec3(0.,12.*age*age/(1.+.3*age),0.); x=max(0.,dot(q,A)); }
-    if(share<=0.||share>=1.) return 0.; float along=dot(q,A); vec3 side=q-A*along; float R=4.2+.2*x+9.*age, r2=dot(side,side); if(r2>R*R*3.4||along<-6.) return 0.;
+  float cloud(vec3 p, vec3 e, float step_, out vec4 deep){ deep=vec4(0.); float x=max(0.,dot(p-uFrom1,uWay1)); { vec3 o=p-uFrom1-uWay1*x; float far=(4.2+.2*x)*2.+uReach; if(dot(o,o)>far*far) return 0.; } float K=uFast, share=1., age=0., had=max(.02,min(uAge,uLong)); vec3 q=vec3(0.), A=uWay1;
+    for(int i=0;i<3;i++){ float at=clamp(x/uEnd,0.,1.)*${PLACES}.; int n=min(int(at),${PLACES - 1}); float r=mix(uWhen[n],uWhen[n+1],at-float(n)); age=r*r-E; share=(uAge-age)/uLong; float g=clamp((uAge-age)/had,0.,1.); A=normalize(mix(uWay0,uWay1,g)); q=p-mix(uFrom0,uFrom1,g)-uDrift*age*age/(1.+age)-vec3(0.,12.*age*age/(1.+.3*age),0.); x=max(0.,dot(q,A)); }
+    K*=1.-${SLOW}*smoothstep(.45,1.,share); if(share<=0.||share>=1.) return 0.; float along=dot(q,A); vec3 side=q-A*along; float R=4.2+.2*x+9.*age, r2=dot(side,side); if(r2>R*R*3.4||along<-6.) return 0.; /* nothing may be left where it is no longer looked for: that would be an edge */ float rest=smoothstep(3.4,2.,r2/(R*R))*smoothstep(0.,.08,share)*smoothstep(1.,.86,share);
     #ifdef PLAIN
     float g_=exp(-r2/(R*R)); deep.w=g_; return uThick*.6*g_/R*smoothstep(0.,.24,share)*(1.-smoothstep(.55,1.,share))*exp(-age/2.4);
     #else
@@ -51,7 +58,7 @@ const CLOUD = `precision highp float; precision highp sampler3D; ${VALUE}
     // Its front is round and ragged: what goes along the outside is slower.
     share=(uAge-age*(1.+.4*min(3.,r2/R2))-n.y*.5*wild*min(1.,age))/uLong; if(share<=0.) return 0.;
     // Full of holes and folds, more so the further it has come.
-    float fold=.5+.75*n.w+.75*f.w+.3*f.x, torn=g*mix(1.,1.7*smoothstep(.12,.95,fold+.45*g-.12),wild); deep=vec4(side/R,torn); return uThick*torn/R*smoothstep(0.,.24,share)*(1.-smoothstep(.55,1.,share))*exp(-age/2.4)*(1.-smoothstep(${(LAST - 2.5).toFixed(1)},${LAST.toFixed(1)},age))*smoothstep(-2.,12.,along)*(1.-smoothstep(290.,410.,x));
+    float fold=.5+.75*n.w+.75*f.w+.3*f.x, torn=g*mix(1.,1.7*smoothstep(.12,.95,fold+.45*g-.12),wild); deep=vec4(side/R,torn); return rest*uThick*torn/R*smoothstep(0.,.24,share)*(1.-smoothstep(.55,1.,share))*exp(-age/2.4)*(1.-smoothstep(${(LAST - 2.5).toFixed(1)},${LAST.toFixed(1)},age))*smoothstep(-2.,12.,along)*(1.-smoothstep(290.,410.,x));
     #endif
   }`;
 const VERT = `uniform vec3 uMid; uniform float uWide; varying vec3 vP, vV, vE; varying float vStep;
@@ -70,7 +77,7 @@ export type Light = { uHere: { value: number }; uDay: { value: number }; uFrom: 
 class Puff {
   private u; readonly mesh: THREE.Mesh; readonly sharp: THREE.ShaderMaterial; private of: Cloud | null = null; private last = NaN;
   constructor(light: Light) {
-    const v = () => ({ value: new THREE.Vector3() }), n = (value = 0) => ({ value }); this.u = { ...LATTICE, uHere: light.uHere, uDay: light.uDay, uFrom: light.uFrom, uLamp: light.uLamp, uFrom0: v(), uFrom1: v(), uWay0: v(), uWay1: v(), uDrift: v(), uMid: v(), uWide: n(1), uAge: n(), uLong: n(1), uThick: n(), uFast: n(300), uSeed: n(), uReach: n() };
+    const v = () => ({ value: new THREE.Vector3() }), n = (value = 0) => ({ value }); this.u = { ...LATTICE, uHere: light.uHere, uDay: light.uDay, uFrom: light.uFrom, uLamp: light.uLamp, uFrom0: v(), uFrom1: v(), uWay0: v(), uWay1: v(), uDrift: v(), uMid: v(), uWide: n(1), uAge: n(), uLong: n(1), uThick: n(), uFast: n(300), uSeed: n(), uReach: n(), uEnd: n(1), uWhen: { value: new Float32Array(PLACES + 1) } };
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = SHEETS;
     // It has lain in his lungs: greyer and duller than the blue thread from the ember. The side towards a lamp shades the other.
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ defines: { LIT: 1 }, uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, vertexShader: VERT, fragmentShader: `${CLOUD} uniform float uHere, uDay; uniform vec3 uFrom[2], uLamp[2]; varying vec3 vP, vV, vE; varying float vStep; flat in vec3 vLamp[2]; ${SEEN}
@@ -85,7 +92,7 @@ class Puff {
   update(c: Cloud | null, t: number, lips: THREE.Vector3, way: THREE.Vector3) {
     const age = c ? t - c.at : -1; if (!c || age <= 0 || age >= c.long + LAST) { this.mesh.visible = false; this.of = null; return; } const u = this.u, new_ = c !== this.of || Math.abs(t - this.last) > 0.5; this.of = c; this.last = t; this.mesh.visible = true;
     // What has left him stays where it was blown to while he moves on.
-    if (new_) { u.uFrom0.value.copy(lips); u.uWay0.value.copy(way); } if (new_ || age <= c.long) { u.uFrom1.value.copy(lips); u.uWay1.value.copy(way); } u.uAge.value = age; u.uLong.value = c.long; u.uFast.value = 205 * c.fast; u.uThick.value = 0.62 * c.much; u.uSeed.value = c.at % 13; u.uDrift.value.set(9 * Math.sin(c.at * 1.7), 0, 8 * Math.sin(c.at * 2.3 + 1));
+    if (new_) { u.uFrom0.value.copy(lips); u.uWay0.value.copy(way); } if (new_ || age <= c.long) { u.uFrom1.value.copy(lips); u.uWay1.value.copy(way); } u.uAge.value = age; u.uLong.value = c.long; u.uFast.value = 205 * c.fast; u.uEnd.value = Math.max(1e-3, ages(age, c.long, 205 * c.fast, u.uWhen.value)); u.uThick.value = 0.62 * c.much; u.uSeed.value = c.at % 13; u.uDrift.value.set(9 * Math.sin(c.at * 1.7), 0, 8 * Math.sin(c.at * 2.3 + 1));
     const far = u.uFast.value * Math.sqrt(age + 0.018), wide = 4.2 + 0.2 * far + 9 * age, up = 12 * age * age / (1 + 0.3 * age), a = u.uFrom1.value; u.uMid.value.copy(u.uWay0.value).add(u.uWay1.value).normalize().multiplyScalar(far / 2).add(a); u.uMid.value.y += up * 0.5; u.uReach.value = up + 12 * age + 24 + u.uFrom0.value.distanceTo(a) + far * u.uWay0.value.distanceTo(u.uWay1.value); u.uWide.value = Math.hypot(far / 2, up / 2) + wide * 1.7 + 8;
   }
 }

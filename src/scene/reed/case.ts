@@ -62,7 +62,13 @@ export function electronics() {
 export const knob = () => ({ skirt: rod(0.118, 0.05, 32, 0.105).rotateX(Math.PI / 2).translate(0, 0, 0.045), body: merge([rod(0.088, 0.1, 32, 0.094).rotateX(Math.PI / 2).translate(0, 0, 0.115), rod(0.03, 0.34, 12).rotateX(Math.PI / 2).translate(0, 0, -0.13)]), cap: rod(0.07, 0.008, 32).rotateX(Math.PI / 2).translate(0, 0, 0.168), mark: box(0.012, 0.075, 0.004, 0, 0.034, 0.1735) });
 /** Black tray under everything, with the chrome line where the lid sits on it. */
 export const pan = () => merge([across(block(344, 781, 349, 846), -HALF, HALF, { bevel: 0.006 }), across(block(1301, 781, 1306, 846), -HALF, HALF, { bevel: 0.006 }), ...[-1, 1].map(s => across(block(344, 781, 1306, 846), s < 0 ? -HALF : 5, s < 0 ? -5 : HALF, { bevel: 0.006 })), across(block(344, 843.2, 1306, 848), -HALF + 0.01, HALF - 0.01)]);
-export const trim = () => { const o = HALF + 0.007; return merge([784, 792].flatMap(y => [across(block(342.6, y - 1.6, 346, y + 1.6), -o, o, { bevel: 0.003 }), ...[-1, 1].map(s => across(block(343, y - 1.6, 1306, y + 1.6), s < 0 ? -o : HALF - 0.01, s < 0 ? 0.01 - HALF : o, { bevel: 0.003 }))])); };
+/** Two half-round beads along the front and both sides. Round, because the light then lies on all of their height: on a flat strip it sits only on the edge, finer than a point of the picture, and breaks up into dashes. */
+export const trim = () => merge([784, 792].map(y => {
+  const n = 8, tall = 1.7 * K, out = 0.013, back = Z(1306), front = Z(344), path: [number, number, number, number][] = [[-HALF, back, -1, 0], [-HALF, front, -1, 1], [HALF, front, 1, 1], [HALF, back, 1, 0]], pos: number[] = [], nor: number[] = [], uv: number[] = [];
+  const at = (k: number, i: number, [nx, nz]: number[]) => { const [x, z, ax, az] = path[k], t = (i / n - 0.5) * Math.PI, c = Math.cos(t) * out, l = Math.hypot(Math.cos(t) / out, Math.sin(t) / tall); pos.push(x + ax * c, Y(y) + Math.sin(t) * tall, z + az * c); nor.push(nx * Math.cos(t) / out / l, Math.sin(t) / tall / l, nz * Math.cos(t) / out / l); uv.push(0, 0); };
+  for (const [k, to] of [[0, [-1, 0]], [1, [0, 1]], [2, [1, 0]]] as const) for (let i = 0; i < n; i++) for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) at(k + a, i + b, to as unknown as number[]);
+  const g = new THREE.BufferGeometry(); for (const [name, a, w] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(a, w)); return g;
+}));
 export const FLOOR = -6.55;
 /** One tapered steel leg between two points, with its collar and glide. */
 export function leg(a: THREE.Vector3, b: THREE.Vector3) {

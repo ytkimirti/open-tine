@@ -33,7 +33,7 @@ const SHEET = `${COMMON} attribute vec2 place; uniform vec2 uPx; uniform sampler
     vec3 n=cross(B,A); float area=length(n); vAge=max(0.,(place.x-1.+uPart)/float(ROWS-1)); float s=vAge*float(ROWS-1)*DT;
     float turn=place.y/float(LOOP)*6.2831853, born=float(uG)-place.x; /* more on one side than on the other, and never for long */ float streak=.62+.38*sin(2.*turn+born*.031)*sin(turn-born*.017+1.)+.3*sin(5.*turn-born*.023+2.)*sin(born*.041);
     /* while he draws, the air goes in through the ember and little is left to rise; it burns hotter for a while after */ float lit=1.; for(int i=0;i<2;i++){ float w=(born-9000.)*DT-uPull[i].x, l=uPull[i].y; lit*=1.-.82*soft(0.,.35,w)*soft(l+.25,l-.2,w); lit*=1.+.5*uPull[i].z*soft(l,l+.4,w)*exp(-max(0.,w-l)/2.); }
-    vThin=lit*pow(1.1/(area+.5),.66)*max(.12,streak)*soft(0.,.012,vAge)*pow(max(0.,1.-vAge),.8)*soft(40.,16.,length(A))*soft(40.,16.,length(B))*step(place.x,float(uRows-2)); vec4 e=modelViewMatrix*vec4(P,1.); vN=mat3(modelViewMatrix)*n/max(area,1e-4); vV=e.xyz;
+    vThin=lit*pow(1.1/(area+.5),.66)*max(.12,streak)*soft(0.,.012,vAge)*pow(max(0.,1.-vAge),.8)*soft(34.,8.,length(A))*soft(40.,14.,length(B))*step(place.x,float(uRows-2)); vec4 e=modelViewMatrix*vec4(P,1.); vN=mat3(modelViewMatrix)*n/max(area,1e-4); vV=e.xyz;
     #ifdef WIDE
     e.xy-=normalize(vN.xy+1e-5)*e.z*uPx.y*2.6/projectionMatrix[1][1]; /* it must not slip between the points of a smaller picture */
     #endif
