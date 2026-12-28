@@ -134,6 +134,7 @@ The hammers' speed and weight, the grommets' stiffness, the rails' mass and the 
 | `tools/hands` | `static/hands/*.hands`, how two hands play each piece on each of the three kinds of keyboard (the upright has the grand's), and the same for the takes; see its README |
 | `tools/upright/export.py` | `static/upright/piano.bin`, the body of the upright, from a copy of [OpenPiano](https://github.com/qiao/openpiano) and Blender: the command is at its top |
 | `tools/pianist` | `static/pianist/`, the man on the bench; see its README |
+| `bun tools/first.ts` | `static/first/`, the pictures of each piano the page opens with until it can be drawn. Needs a graphics card. Take them again after changing how a piano, its first camera or its lamp looks |
 | `bun tools/collide.ts` | A list of moving parts that pass through each other, if any do |
 
 ## Credits
