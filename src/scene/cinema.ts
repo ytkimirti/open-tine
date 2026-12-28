@@ -18,7 +18,7 @@ export const TAKES: Record<string, Take> = {
   // The room
   room: { on: 'room', eye: [[2950, 700, 2700], [2200, 430, 2350]], look: [[-230, -10, 850], [-190, 35, 800]], tall: [40, -60, 560], fov: 22, sharp: 'face', open: 7, size: 'wide', side: 1, heat: 0.1, who: 'any', hold: 3 },
   descend: { on: 'room', eye: [[420, 2100, 2300], [1500, 700, 2350]], look: [[-120, 60, 620], [-190, 40, 760]], tall: [0, -40, 600], fov: [27, 23], sharp: 'face', open: 8, size: 'wide', side: 1, heat: 0.1, who: 'any', when: 'first', hold: 4 },
-  reveal: { on: 'ember', eye: [[330, 205, 470], [1150, 330, 520]], look: [[-70, 185, 740], [-250, 215, 800]], tall: [-90, 215, 740], fov: [15, 27], sharp: ['ember', 'face'], open: 20, size: 'mid', side: 1, heat: 0.1, who: 'man', when: 'first', hold: 4 },
+  reveal: { on: 'ember', eye: [[330, 205, 586], [1150, 330, 610]], look: [[-70, 185, 740], [-250, 215, 800]], tall: [-90, 215, 740], fov: [15, 27], sharp: ['ember', 'face'], open: 20, size: 'mid', side: 1, heat: 0.1, who: 'man', when: 'first', hold: 4 },
   orbit: { on: 'room', eye: [[1500, 640, 1650], [-970, 820, -755]], look: [[-70, 150, 690], [-70, 190, 700]], turn: 2.7, fov: [25, 21], sharp: 'face', open: 9, size: 'wide', side: 0, heat: 1, who: 'man', for: ['tine', 'reed', 'grand'], when: 'peak', hold: 9 },
   behind: { on: 'room', eye: [[1750, 420, 980], [-1650, 620, 900]], look: [[-60, 110, 620], [-60, 130, 600]], turn: -2.75, fov: [26, 23], sharp: 'face', open: 9, size: 'wide', side: 0, heat: 1, who: 'man', for: ['upright'], when: 'peak', hold: 9 },
   leave: { on: 'room', eye: [[1250, 330, 1700], [2900, 1350, 3050]], look: [[-110, 140, 700], [-130, 60, 700]], fov: [22, 26], sharp: 'face', open: 9, size: 'wide', side: 1, heat: 0, who: 'any', when: 'last' },
@@ -33,7 +33,7 @@ export const TAKES: Record<string, Take> = {
   bent: { on: 'face', eye: [[420, 470, 90], [260, 450, 60]], look: [[-120, 270, 745], [-125, 272, 745]], fov: 19, sharp: 'face', open: 20, size: 'close', side: 1, heat: 0.2, who: 'man', for: ['grand'] },
   profile: { on: 'face', eye: [[960, 340, 590], [780, 270, 500]], look: [[-105, 255, 735], [-115, 245, 725]], fov: 25, sharp: 'face', open: 16, size: 'mid', side: 1, heat: 0.25, who: 'man', hold: 2 },
   other: { on: 'face', eye: [[-900, 250, 480], [-1040, 340, 700]], look: [[-100, 245, 735], [-110, 255, 735]], fov: 25, sharp: 'face', open: 16, size: 'mid', side: -1, heat: 0.3, who: 'man', hold: 1 },
-  ember: { on: 'ember', eye: [[355, 220, 470], [275, 190, 505]], look: [[-62, 190, 735], [-64, 186, 735]], fov: 20, sharp: 'ember', open: 22, size: 'close', side: 1, heat: 0.05, who: 'man' },
+  ember: { on: 'ember', eye: [[355, 220, 586], [275, 190, 615]], look: [[-62, 190, 735], [-64, 186, 735]], fov: 20, sharp: 'ember', open: 22, size: 'close', side: 1, heat: 0.05, who: 'man' },
   shoulder: { on: 'hands', eye: [[760, 640, 1150], [620, 560, 1030]], look: [[-40, 50, 480], [-30, 50, 480]], fov: 27, sharp: 'hands', open: 16, size: 'mid', side: 1, heat: 0.5, who: 'man' },
   // From the hands up to him, and back down
   rise: { on: 'right', to: 'face', eye: [[610, 120, 640], [690, 190, 610]], look: [[5, 78, 500], [-85, 225, 710]], fov: [21, 25], sharp: ['right', 'face'], open: 19, size: 'close', side: 1, heat: 0.3, who: 'man', hold: 3 },

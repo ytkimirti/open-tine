@@ -66,7 +66,7 @@ def press(c, m, n, k0=.5, k1=-.515):
 press(j, soft(1040, 960, j.rest[:, 1]) * (arm < .3) * np.maximum(.35, soft(110, 40, np.abs(j.rest[:, 0]))), 90)
 e_ = j.edge[(j.rest[j.edge, 2] > 20) & (np.abs(j.rest[j.edge, 0]) < 9) & (j.rest[j.edge, 1] > HEM + 3) & (j.rest[j.edge, 1] < 960)]; el, er = e_[j.rest[e_, 0] < 0], e_[j.rest[e_, 0] >= 0]; el, er = el[np.argsort(j.rest[el, 1])], er[np.argsort(j.rest[er, 1])]; sewn = np.zeros(len(j.v)); mv = np.zeros((len(j.v), 3)); print('vent', len(el), len(er))
 at_ = lambda e, y_: np.stack([np.interp(y_, j.rest[e, 1], j.v[e][:, c]) for c in range(3)], 1)
-for a_, o_ in ((el, er), (er, el)): mv[a_] = (at_(o_, j.rest[a_, 1]) - j.v[a_]) / 2; sewn[a_] = 1
+for a_, o_ in ((el, er), (er, el)): mv[a_] = (at_(o_, j.rest[a_, 1]) - j.v[a_]) / 2 + (np.array([1.6, 0, 0]) - j.n[a_] * .3 if a_ is el else 0); sewn[a_] = 1  # one side a little under the other: no light comes through
 for k in range(60): mv = np.where(sewn[:, None] > 0, mv, j.L @ mv)
 j.v = j.v + mv; j.n = normals(j.v, j.f)
 for a_, o_ in ((el, er), (er, el)): n_ = np.stack([np.interp(j.rest[a_, 1], j.rest[o_, 1], j.n[o_][:, c]) for c in range(3)], 1); mv[a_] = n_

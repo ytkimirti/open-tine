@@ -32,25 +32,26 @@ def side_of(d): return ((part(d) < 0) & (d[:, 2] > -.18) & (d[:, 0] > .2) | (d[:
 def fib(n): i = np.arange(n) + .5; f = np.arccos(1 - 2 * i / n); g = np.pi * (1 + 5 ** .5) * i; return np.stack([np.sin(f) * np.cos(g), np.cos(f), np.sin(f) * np.sin(g)], 1)
 def grow(d, n, length, lay, lift=1., kink=.02):
     """locks from directions d: n points each"""
-    left = side_of(d); d = d.copy(); st = length / (n - 1); P = np.zeros((len(d), n, 3)); s = 0; dead = np.zeros(len(d), bool); was = np.zeros(len(d), bool); wob = rng.normal(0, kink, len(d)); g0 = comb(d, left)
+    left = side_of(d); d = d.copy(); st = length / (n - 1); P = np.zeros((len(d), n, 3)); s = 0; dead = np.zeros(len(d), bool); was = np.zeros(len(d), bool); wob = rng.normal(0, kink, len(d)); low = rng.uniform(-3.4, -1.9, len(d)); g0 = comb(d, left)
     for k in range(n):
         h_ = thick(d, left) * lay * (1 - np.exp(-(s + .02) / (.75 * lift))); P[:, k] = C + d * (R(d) + h_)[:, None]; sub = 3
         if k:  # a lock ends at the hairline, or a finger's breadth below it at the neck
-            e = inside(d); was |= e > .05; gone = was & (e < np.where((d[:, 2] < -.12) & (d[:, 1] < -.05), -2.9, np.where((np.abs(d[:, 0]) > .5) & (d[:, 1] < .1), -.4, -.12))); P[gone, k] = P[gone, k - 1] + (P[gone, k - 1] - P[gone, k - 2] if k > 1 else 0) * .02; dead |= gone; P[dead, k] = P[dead, k - 1] * .98 + P[dead, k] * .02 if False else np.where(dead[dead][:, None], P[dead, k - 1], P[dead, k])
+            e = inside(d); was |= e > .05; gone = was & (e < np.where((d[:, 2] < -.12) & (d[:, 1] < -.05), low, np.where((np.abs(d[:, 0]) > .5) & (d[:, 1] < .1), -.4, -.12))); P[gone, k] = P[gone, k - 1] + (P[gone, k - 1] - P[gone, k - 2] if k > 1 else 0) * .02; dead |= gone; P[dead, k] = P[dead, k - 1] * .98 + P[dead, k] * .02 if False else np.where(dead[dead][:, None], P[dead, k - 1], P[dead, k])
         for _ in range(sub): g = comb(d, left); g = unit(.75 * g + .25 * g0); g0 = g; g = unit(g + np.cross(d, g) * wob[:, None]); d = unit(d + g * (st / sub / (R(d) + h_))[:, None])
         s = s + st
     return P
-raw = fib(26000); e = inside(raw); raw, e = raw[e > .02], e[e > .02]; pick = rng.permutation(len(raw)); raw, e = raw[pick], e[pick]; print('roots', len(raw))
+raw = fib(26000); e = inside(raw); m_ = (e > .02) & ((raw[:, 2] < .1) | (rng.random(len(raw)) < np.clip(e / 1.3, .10, 1))); raw, e = raw[m_], e[m_];  # thin where it begins, over a finger's breadth
+pick = rng.permutation(len(raw)); raw, e = raw[pick], e[pick]; print('roots', len(raw))
 burn = (np.abs(raw[:, 0]) > .5) & (raw[:, 1] < .06) & (raw[:, 2] > .2); top = ~burn; nape = (raw[:, 2] < 0) & (raw[:, 1] < -.1)
 G, K = [], []
 def add(d, n, length, lay, kind, kink=.02): G.append(grow(d, 10, length, lay, 1., kink)); K.append(np.full(len(d), kind))
 d = raw[top & ~nape][:1500]; add(d, 10, rng.uniform(6.5, 12.5, len(d)) * (1 - .35 * (np.abs(d[:, 0]) > .55)), rng.uniform(.55, 1.04, len(d)), 0)
-edge = raw[top & ~nape & (e < .55) & (raw[:, 2] > .1)][:420]; add(edge, 10, rng.uniform(4, 9, len(edge)), rng.uniform(.6, 1.05, len(edge)), 0)
+edge = raw[top & ~nape & (e < .55) & (raw[:, 2] > .1)][:160]; add(edge, 10, rng.uniform(4, 9, len(edge)), rng.uniform(.6, 1.05, len(edge)), 0)
 pp = part(raw); near = top & (raw[:, 2] > -.35) & (raw[:, 1] > .5); d = raw[near & (pp > 0) & (pp < 2.6)]; d = np.r_[d, raw[near & (pp > 0) & (pp < 1.1)]][:640]; add(d, 10, rng.uniform(6, 11.5, len(d)), rng.uniform(.6, 1.05, len(d)), 0)  # where it is parted every lock begins
 d = raw[near & (pp < 0) & (pp > -1.6)][:170]; add(d, 10, rng.uniform(6, 11, len(d)), rng.uniform(.6, 1.05, len(d)), 0)
 d = raw[nape][:760]; add(d, 10, rng.uniform(4., 7.5, len(d)), rng.uniform(.5, 1.05, len(d)), 0)
 # the hairline is not a line: short fine hairs in front of it, fewer and fewer
-fr_ = fib(90000); ef = inside(fr_); fz = fr_[(ef > -.32) & (ef < .5) & (fr_[:, 2] > .12) & (fr_[:, 1] > .10)]; ef = inside(fz); fz = fz[rng.random(len(fz)) < np.clip((ef + .32) / .5, 0, 1) ** 1.6]; fz = fz[rng.permutation(len(fz))][:760]; add(fz, 10, rng.uniform(.9, 2.6, len(fz)), rng.uniform(.25, .7, len(fz)), 1, .07)
+fr_ = fib(90000); ef = inside(fr_); fz = fr_[(ef > -.32) & (ef < 1.4) & (fr_[:, 2] > .12) & (fr_[:, 1] > .10)]; ef = inside(fz); fz = fz[rng.random(len(fz)) < np.clip((ef + .32) / .5, 0, 1) ** 1.6]; fz = fz[rng.permutation(len(fz))][:1500]; add(fz, 10, rng.uniform(.9, 2.6, len(fz)), rng.uniform(.25, .7, len(fz)), 1, .07)
 ef = inside(fr_); fb = fr_[(ef > -.16) & (np.abs(fr_[:, 0]) > .5) & (fr_[:, 1] < .12) & (fr_[:, 1] > -.6) & (fr_[:, 2] > .2)]; eb = inside(fb); fb = fb[rng.random(len(fb)) < np.clip((eb + .16) / .4, 0, 1)]; fb = fb[rng.permutation(len(fb))][:1700]; add(fb, 10, rng.uniform(.35, .85, len(fb)), rng.uniform(.3, 1.1, len(fb)), 1, .12)
 # brows and lashes grow on the face itself
 import json, pickle; ix = json.load(open(os.path.dirname(os.path.abspath(__file__)) + '/fit/corr.json'))['idx']; MV = pickle.load(open(WORK + 'ict.pkl', 'rb'))['v'].astype('f8'); at = lambda *i: MV[[ix[k] for k in i]] * [np.sign(MV[ix[i[0]], 0]), 1, 1]; mean = h['mean']; Vl = V + .10 * h['lid'] + .45 * h['down']; Nl = normals(Vl, T)
@@ -67,6 +68,6 @@ for s in (1, -1):
     r_ix = np.array([ix[k] for k in rim_[s]]); c = Vl[r_ix]; m = 95; u = np.linspace(.10, 1, m) + rng.normal(0, .004, m); p = mid(c, np.clip(u, 0, 1)); fan_ = (u - .45) * 1.1; d = unit(np.c_[s * (fan_ * .8 + .1), np.full(m, -.42), np.full(m, .9)] + rng.normal(0, .07, (m, 3))); L = rng.uniform(.55, .85, m) * (.7 + .4 * u); f = np.linspace(0, 1, 10)[None, :, None]; G.append(p[:, None] + d[:, None] * f * L[:, None, None] + np.array([0, .34, .05]) * f ** 2 * L[:, None, None]); K.append(np.full(m, 3))
 G, K = np.concatenate(G), np.concatenate(K); near_ear = (np.abs(G[..., 0]) > 6.3) & (G[..., 1] < 3.7) & (G[..., 1] > -2.2) & (G[..., 2] < 3.1) & (G[..., 2] > -.9); keep = (K > 1) | ~near_ear.any(1); print('in the ear', (~keep).sum()); G, K = G[keep], K[keep]
 # a dark cap under the locks
-u = fib(9000); u = u[inside(u) > .12]; from scipy.spatial import ConvexHull; hull = ConvexHull(np.r_[u, [unit(-TOP)]]); F = hull.simplices; F = F[(F < len(u)).all(1)]; long = np.linalg.norm(u[F] - u[np.roll(F, 1, 1)], axis=2).max(1) < .13; F = F[long]; ctr = u[F].mean(1); F = F[inside(unit(ctr)) > .05]; c = np.cross(u[F[:, 1]] - u[F[:, 0]], u[F[:, 2]] - u[F[:, 0]]); F = np.where(((c * u[F[:, 0]]).sum(1) > 0)[:, None], F, F[:, ::-1])
+u = fib(9000); u = u[inside(u) > np.where((u[:, 2] > .1) | (u[:, 1] < 0), .85, .12)]; from scipy.spatial import ConvexHull; hull = ConvexHull(np.r_[u, [unit(-TOP)]]); F = hull.simplices; F = F[(F < len(u)).all(1)]; long = np.linalg.norm(u[F] - u[np.roll(F, 1, 1)], axis=2).max(1) < .13; F = F[long]; ctr = u[F].mean(1); F = F[inside(unit(ctr)) > np.where((unit(ctr)[:, 2] > .1) | (unit(ctr)[:, 1] < 0), .75, .05)]; c = np.cross(u[F[:, 1]] - u[F[:, 0]], u[F[:, 2]] - u[F[:, 0]]); F = np.where(((c * u[F[:, 0]]).sum(1) > 0)[:, None], F, F[:, ::-1])
 CV = C + u * (R(u) + thick(u, side_of(u)) * .62 - .05)[:, None]; g = comb(u, side_of(u))
 np.savez_compressed(WORK + 'hair.npz', locks=G, kind=K, cap=CV, capt=F, comb=g, hold=inside(d_), centre=C); print('locks', len(G), 'cap', len(CV), len(F))
