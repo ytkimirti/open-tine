@@ -35,6 +35,8 @@ export type Sound = {
   floor: [number[], number[]];
   /** Tape noise that rides on the music: level against it in dB, and how far it spreads around every overtone, Hz. */
   grain?: [number, number] | null;
+  /** How hard the record's tape was driven: how much the square of the sound bends it. Digital recordings have none. */
+  tape?: number;
   /** How much louder than on its record it is played here, dB. */
   gain?: number;
   /** How alike the room is in both ears, 0 to 1. */

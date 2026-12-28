@@ -209,7 +209,7 @@ const arc = (a: number, b: number) => { const P = (t: number) => { const r = (-2
 const kept = (): [string, [string, Knob][]][] => [
   ['Recording', [['Room', { get: () => p.wet, set: v => p.setSpace(v, p.hiss), lo: 0, hi: 2, zero: 1, show: pct }], ...(STRING ? [] : [['Vibrato', { get: () => p.vibrato, set: v => p.setSpace(p.wet, p.hiss, v), lo: 0, hi: 60, zero: 0, show: v => `${Math.round(v)} cents` }]] as [string, Knob][]), ['Bass', R('bass', -1, 1, v => sign(v * 9, ' dB', 0), 0)], ['Treble', R('treble', -1, 1, v => sign(v * 9, ' dB', 0), 0)]]],
   ['Piano', STRING ? [FELT()] : [FELT(), ['Hammer knock', KNOCK], ['Key noise', NOISE]]],
-  ['Noises', [...(STRING ? [['Hammer thump', X('thump')], ['Hammer tick', X('tick')], ...MECHANISM] as [string, Knob][] : []), ['Tape hiss', X('hiss')], ['Tape roughness', X('grain')]]], TEMPO,
+  ['Noises', [...(STRING ? [['Hammer thump', X('thump')], ['Hammer tick', X('tick')], ...MECHANISM] as [string, Knob][] : []), ['Tape hiss', X('hiss')], ['Tape roughness', X('grain')], ['Tape warmth', X('warm')]]], TEMPO,
 ];
 const dial = (n: string, k: Knob) => {
   const d = document.createElement('div'); d.className = 'knob'; d.setAttribute('role', 'slider'); d.setAttribute('aria-label', n); d.innerHTML = `<svg viewBox="0 0 52 52"><path class="ring" d="${arc(0, 1)}"/><path class="arc"/><circle class="cap" cx="26" cy="26" r="14.5"/><path class="dot"/></svg><span></span><output></output>`; d.querySelector('span')!.textContent = n; const f = (v: number) => (v - k.lo) / (k.hi - k.lo), put = (v: number) => { k.set(Math.max(k.lo, Math.min(k.hi, v))); k.draw!(); }, first = k.get();

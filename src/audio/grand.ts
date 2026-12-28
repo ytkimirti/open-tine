@@ -256,8 +256,15 @@ export class GrandEngine {
     const w0 = Math.tan(Math.PI * 24 / sr), h0 = 1 / (1 + Math.SQRT2 * w0 + w0 * w0), h1 = 2 * (w0 * w0 - 1) * h0, h2 = (1 - Math.SQRT2 * w0 + w0 * w0) * h0, m = this.low;
     for (const [e, y] of (own && some ? [L, R, ...own] : [L, R]).entries()) { let a = m[e * 2], b = m[e * 2 + 1]; for (let x = 0; x < n; x++) { const i = y[x], o = i * h0 + a; a = -2 * i * h0 - h1 * o + b; b = i * h0 - h2 * o; y[x] = o; } m[e * 2] = Math.abs(a) < 1e-20 ? 0 : a; m[e * 2 + 1] = Math.abs(b) < 1e-20 ? 0 : b; }
     const f = this.fx;
-    if (this.space && this.tapAt >= 2) { this.space.run(L, R, outL, outR, at, n, some ? own : null); if (!this.whole) { this.fading(outL, outR, at, n); const h = this.heard!, x = this.extras; h.strike = x.thump * this.knock; h.haze = x.grain * this.space.noise; h.run(outL, outR, at, n, this.from, this.rate / sr, this.playing); } f.after(outL, outR, at, n); } else if (this.tapAt >= 2) f.run(L, R, outL, outR, at, n); else { f.idle(n); for (let x = 0; x < n; x++) { outL[at + x] = L[x]; outR[at + x] = R[x]; } }
+    if (this.space && this.tapAt >= 2) { this.space.run(L, R, outL, outR, at, n, some ? own : null); if (!this.whole) { this.fading(outL, outR, at, n); const h = this.heard!, x = this.extras; h.strike = x.thump * this.knock; h.haze = x.grain * this.space.noise; h.run(outL, outR, at, n, this.from, this.rate / sr, this.playing); } this.bend(outL, outR, at, n); f.after(outL, outR, at, n); } else if (this.tapAt >= 2) f.run(L, R, outL, outR, at, n); else { f.idle(n); for (let x = 0; x < n; x++) { outL[at + x] = L[x]; outR[at + x] = R[x]; } }
     this.clock += n; this.time = this.clock / sr;
+  }
+  private warm = [0, 0];
+  /** Tape driven hard rounds off the tips of a loud chord, and its tones start to mix. The fitted notes are already as loud as they came off the tape, so what it takes off over 20 ms is given back: only the mixing is left. */
+  private bend(outL: Float32Array, outR: Float32Array, at: number, n: number) {
+    const a = 2 * (this.sound?.tape ?? 0) * this.extras.warm; if (!a) return;
+    const k = 1 - Math.exp(-50 / this.sr);
+    for (const [e, y] of [outL, outR].entries()) { let v = this.warm[e]; for (let x = at; x < at + n; x++) { const p = y[x] * y[x]; v += (p - v) * k; y[x] *= Math.sqrt((1 + 1.5 * a * v) / (1 + a * p)); } this.warm[e] = v < 1e-20 ? 0 : v; }
   }
   /** The struck strings: those that skip the bloom (1), the others (0) or all (-1). */
   private strings(n: number, quick: number) {
