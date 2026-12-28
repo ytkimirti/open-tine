@@ -41,7 +41,7 @@ if (!LAMP.includes('uLampWide') || !ROOM.includes('+=radiance') || !RE.includes(
 export type SkinLight = { /** Depth of the lamp's view, world units. */ uLampDeep: { value: number }; /** Its width, */ uLampWide: { value: number }; /** and that over its height. */ uLampTall: { value: number }; uMm: { value: number }; uSkinNear: { value: number } };
 /** Turns the scan's material into skin. `shade` adds what the hands keep off each other. */
 export function skin(m: THREE.MeshPhysicalMaterial, seen: { value: number }, light: SkinLight, shade: (s: THREE.WebGLProgramParametersWithUniforms) => void) {
-  const tile = { value: net() }; Object.assign(m, { clearcoat: 0.16, clearcoatRoughness: 0.36, ior: 1.4, /* the near side: how thick a finger is shows in the lamp's map */ shadowSide: THREE.FrontSide }); const before = m.onBeforeCompile, id = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey() : ''; m.customProgramCacheKey = () => `skin-${id}`;
+  const tile = { value: net() }; Object.assign(m, { clearcoat: 0.05, clearcoatRoughness: 0.5, ior: 1.4, /* the near side: how thick a finger is shows in the lamp's map */ shadowSide: THREE.FrontSide }); const before = m.onBeforeCompile, id = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey() : ''; m.customProgramCacheKey = () => `skin-${id}`;
   m.onBeforeCompile = (s, r) => { before.call(m, s, r); Object.assign(s.uniforms, { ...LATTICE, uSeen: seen, uNet: tile, uRelief: m.userData.relief = { value: 0.7 } }, light); shade(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aSkin; attribute float aCut; varying float vCut; varying vec4 vSkin; varying vec3 vRest; varying vec3 vRestN; varying mat3 vTurn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest=position; vRestN=normal; vSkin=aSkin; vCut=aCut;\nmat3 held=mat3(1.);\n#ifdef USE_SKINNING\nheld=mat3(skinMatrix);\n#endif\nvTurn=normalMatrix*held;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vSkin; varying float vCut; varying vec3 vRest; varying vec3 vRestN; varying mat3 vTurn; uniform float uSeen, uLampDeep, uLampWide, uLampTall, uMm, uSkinNear, uRelief; uniform sampler2D uNet; float nail, deepIn; vec3 slopeIn; vec3 nonPerturbedN; ${VALUE}`)
@@ -53,12 +53,12 @@ export function skin(m: THREE.MeshPhysicalMaterial, seen: { value: number }, lig
         vec3 flesh=mix(vec3(.56,.362,.268),vec3(.545,.292,.222),blood)*pow(own,vec3(.55,.62,.6)); flesh*=1.+(mottle-.5)*vec3(.09,.17,.17)+(speck-.5)*vec3(.06,.08,.08)+(patchy-.5)*vec3(-.02,.05,.0); flesh*=mix(vec3(.95,.91,.89),vec3(1.015),smoothstep(.1,.75,deepIn));
         flesh*=1.-smoothstep(.8,.92,many.y)*vec3(.06,.12,.15);
         diffuseColor.rgb=mix(flesh,vec3(.6,.405,.325)*pow(own,vec3(.25,.3,.08))*(.94+.12*mottle),nail); diffuseColor.rgb*=1.-.55*smoothstep(3.,19.,vRest.z); diffuseColor.a=uSeen;`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(clamp(roughnessFactor*1.15+.2*(.55-deepIn)-.06*vSkin.z,.4,.86),.2,nail);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(clamp(roughnessFactor*1.3+.22*(.55-deepIn)-.03*vSkin.z,.56,.95),.28,nail);')
       .replace('#include <normal_fragment_maps>', `nonPerturbedN=normal;\n#include <normal_fragment_maps>
         { normal=normalize(mix(normal,nonPerturbedN,max(vCut,smoothstep(.2,-.25,vRestN.y)*(1.-nail)*.9))); nonPerturbedN=normalize(mix(nonPerturbedN,normal,.55)); vec3 g=slopeIn*mix(1.,.6,vSkin.z);
           float x=vSkin.x+(many.z-.5)*2.6, e=exp(-x*x/34.)*vSkin.y, slope=cos(x*2.9)*e*.34+cos(x*5.3+many.w*3.)*e*.24; vec3 along=dFdx(vRest)*dFdx(vSkin.x)+dFdy(vRest)*dFdy(vSkin.x); g+=normalize(along+vec3(0.,0.,1e-6))*slope*(1.-smoothstep(.4,1.1,fwidth(x)*2.9));
           normal=normalize(normal-vTurn*g*uMm*uRelief*(1.-nail)); }`)
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat=mix(material.clearcoat*(.5+deepIn),.85,nail); material.clearcoatRoughness=mix(material.clearcoatRoughness,.13,nail);'); };
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat=mix(material.clearcoat*(.5+deepIn),.6,nail); material.clearcoatRoughness=mix(material.clearcoatRoughness,.2,nail);'); };
 }
 /** Fine hair on the back of the hand and the first joint of the fingers: a ribbon each, no wider than it has to be to be seen at all, held by the bones that hold the skin under it. */
 export function hair(g: THREE.BufferGeometry, seen: { value: number }, light: SkinLight, count = 1000): [THREE.BufferGeometry, THREE.Material] {

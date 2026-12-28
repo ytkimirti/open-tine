@@ -2,7 +2,7 @@
 import * as THREE from 'three'; import { whole } from '../slices.ts';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { tines, reeds, KEYS, LOW, zoneOf } from '../../audio/engine.ts'; import { ZONES } from '../../palette.ts';
-import { tolex, type Pose } from '../piano.ts'; import { extruded, felt as woollen, ply, wood } from '../materials.ts'; import { hollow, sunk } from '../hollow.ts';
+import { tolex, type Pose } from '../piano.ts'; import { extruded, felt as woollen, ply, stained, wood } from '../materials.ts'; import { hollow, sunk } from '../hollow.ts'; import { mark } from '../wear.ts';
 import * as G from './parts.ts'; import * as C from './case.ts'; import { K, Y, Z, slot, PIVOT, HALF, root, across } from './parts.ts'; import { turns } from './linkage.ts'; import { floor, frames, lift, solids, type Part, type Rides } from './solo.ts';
 
 /** Lids of the 1970s, and white, a popular repaint. */
@@ -18,7 +18,7 @@ export function* building() {
     shell: new S({ color: PAINT.black, roughness: 0.46, bumpMap: bump, bumpScale: 0.45 }), pan: new S({ color: 0x141416, roughness: 0.55 }), black: new S({ color: 0x121113, roughness: 0.45, metalness: 0.1 }),
     chrome: new S({ color: 0xe9ecf0, roughness: 0.09, metalness: 1 }), steel: new S({ color: 0xe6e8ec, roughness: 0.22, metalness: 1 }), zinc: new S({ color: 0xd8cfae, roughness: 0.3, metalness: 1 }), reed: new S({ color: 0xc4c7cc, roughness: 0.27, metalness: 1, envMapIntensity: 1.3 }),
     alu: extruded(0xd3d5d8, 0.34), cast: new S({ color: 0xb2bccb, roughness: 0.52, metalness: 0.5, bumpMap: bump, bumpScale: 0.09 }), sheet: new S({ color: 0xc3c6ca, roughness: 0.4, metalness: 0.62 }),
-    keyWood: wood('spruce', 0xeed9b0, 0xb98a55, 0.0175), pine: wood('pine', 0xdfc294, 0xa87a48, 0.034, 'x', 0.6), beech: wood('beech', 0xd9b083, 0xae7a4b, 0.021, 'x', 0.55), rail: wood('maple-rail', 0xe3c290, 0xbd9058, 0.026, 'x', 0.42), maple: wood('maple', 0xe9cfa2, 0xc39a66, 0.024, 'z', 0.46), upright: wood('maple-up', 0xe9cfa2, 0xc39a66, 0.024, 'y', 0.46), ply: ply(),
+    keyWood: stained(wood('spruce', 0xeed9b0, 0xb98a55, 0.0175)), pine: wood('pine', 0xdfc294, 0xa87a48, 0.034, 'x', 0.6), beech: wood('beech', 0xd9b083, 0xae7a4b, 0.021, 'x', 0.55), rail: wood('maple-rail', 0xe3c290, 0xbd9058, 0.026, 'x', 0.42), maple: wood('maple', 0xe9cfa2, 0xc39a66, 0.024, 'z', 0.46), upright: wood('maple-up', 0xe9cfa2, 0xc39a66, 0.024, 'y', 0.46), ply: ply(),
     ivory: new S({ color: 0xc9bfaa, roughness: 0.4, envMapIntensity: 0.55 }), ebony: new S({ color: 0x141315, roughness: 0.3 }), nylon: new S({ color: 0xe9e4d6, roughness: 0.5 }), rubber: new S({ color: 0x8f959c, roughness: 0.7 }), dark: new S({ color: 0x241f20, roughness: 0.85 }), paper: new S({ color: 0x2b2a2c, roughness: 0.95 }), board: new S({ color: 0x6b3f22, roughness: 0.6 }), tin: new S({ color: 0x2a2c33, roughness: 0.4, metalness: 0.3 }), tan: new S({ color: 0xb98a4c, roughness: 0.5 }),
     felt: woollen(0xa8232b), greenFelt: woollen(0x2a6b4f), cream: woollen(0xe9dfc8),
   };
@@ -29,7 +29,7 @@ export function* building() {
   const batch = (g: THREE.Object3D, f: (i: number) => THREE.BufferGeometry, m: THREE.Material) => { const q = Array.from({ length: KEYS }, (_, i) => { const x = f(i); return x.index ? x.toNonIndexed() : x; }), b = new THREE.BatchedMesh(KEYS, q.reduce((n, x) => n + x.attributes.position.count, 0), 1, m.clone()); (b.material as THREE.Material).onBeforeCompile = m.onBeforeCompile; (b.material as THREE.Material).customProgramCacheKey = m.customProgramCacheKey; for (const x of q) b.addInstance(b.addGeometry(x)); Object.assign(b, { castShadow: true, receiveShadow: true, frustumCulled: false, perObjectFrustumCulled: false, sortObjects: false }); g.add(b); return b; };
 
   // Case: a black tray, the keybed, and the lid moulded in one with its cheeks and the slip in front of the keys.
-  const paint: THREE.Mesh[] = []; add(caseG, C.pan(), mat.pan); add(caseG, C.trim(), mat.steel); add(caseG, G.prof(G.keybed, 9.99), mat.ply); for (const r of [G.frontRim, G.backRim]) add(caseG, G.prof(r, 9.99, { bevel: 0.004 }), mat.pine);
+  const paint: THREE.Mesh[] = []; add(caseG, C.pan(), mat.pan); add(caseG, C.trim(), mat.steel); const floorboard = add(caseG, G.prof(G.keybed, 9.99), mat.ply); for (const r of [G.frontRim, G.backRim]) add(caseG, G.prof(r, 9.99, { bevel: 0.004 }), mat.pine);
   paint.push(add(coverG, C.lid(), mat.shell), add(caseG, G.prof(G.slip, 2 * HALF - 0.04, { bevel: 0.008, round: 2 }), mat.shell)); for (const s of [-1, 1]) paint.push(add(caseG, across(G.cheek, s < 0 ? -G.CHEEK[1] : G.CHEEK[0], s < 0 ? -G.CHEEK[0] : G.CHEEK[1], { bevel: 0.03, round: 9 }), mat.shell));
   yield;
   // Panel, lettering and the two perforated grilles.
@@ -54,10 +54,11 @@ export function* building() {
   yield;
 
   // Keys.
-  const caps = Array.from({ length: KEYS }, (_, i) => { const m = (G.isBlack(i) ? mat.ebony : mat.ivory).clone(); m.emissive = zoneColor[zoneOf(i + LOW)].clone(); m.emissiveIntensity = 0; const o = add(keysG, G.keyTop(i), m), p = G.pivotOf(i); o.position.set(slot(i), Y(p[1]), Z(p[0])); o.userData.key = i; return o; });
+  const caps = Array.from({ length: KEYS }, (_, i) => { const m = (G.isBlack(i) ? mat.ebony : mat.ivory).clone(); m.emissive = zoneColor[zoneOf(i + LOW)].clone(); m.emissiveIntensity = 0; const o = add(keysG, mark(G.keyTop(i), i, G.isBlack(i), G.WHITE / 23.56), m), p = G.pivotOf(i); o.position.set(slot(i), Y(p[1]), Z(p[0])); o.userData.key = i; return o; });
   yield;
   const box = caps.reduce((b, c) => b.expandByObject(c), new THREE.Box3()), deep = hollow({ x0: box.min.x - 0.3, x1: box.max.x + 0.3, z0: box.min.z - 0.4, z1: box.max.z + 0.3 }); for (const c of caps) sunk(c.material as THREE.MeshStandardMaterial, deep);
   yield;
+  /* the board they stand on, which shows through the gaps between them */ { const m = mat.ply.clone(); m.onBeforeCompile = mat.ply.onBeforeCompile; m.customProgramCacheKey = mat.ply.customProgramCacheKey; floorboard.material = sunk(m, deep); }
   const stick = batch(keysG, i => G.keyBody(i), mat.keyWood), pads = batch(keysG, G.keyPad, mat.cream), bushes = batch(keysG, G.bushing, mat.felt);
   yield;
   const beds = [add(keysG, G.prof(G.frontRail, 9, { bevel: 0.004 }), mat.beech), add(keysG, G.prof(G.balanceRail, 9, { bevel: 0.004 }), mat.beech), add(keysG, G.prof(G.keyCloth, 9), mat.greenFelt), add(keysG, G.prof(G.whipStop, 9), mat.greenFelt)];

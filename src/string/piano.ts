@@ -1,7 +1,7 @@
 // Assembles the grand piano and moves every part of it from the playing state.
 import * as THREE from 'three'; import { whole } from '../scene/slices.ts'; import { KEYS, LOW, MODES, BASS, zoneOf } from './engine.ts'; import { ZONES } from '../palette.ts'; import type { Motion } from '../scene/motion.ts'; import type { Sung } from '../scene/playing.ts'; import { felt as woollen, ply, solid, wood } from '../scene/materials.ts';
 import { DAMPED, EDGE, FALL, FLOOR, K, SPACE, TOP, X, Y, Z, count, far, isBlack, keyBody, keyTop, merge, near, slot, soften, thick } from './parts.ts';
-import { PIN, damper, flanges, frameOf, lift, rails, solids, shared, type Finish as Stuff, type Part, type Rides } from './solo.ts'; import * as C from './case.ts'; import { inlay } from './letters.ts'; import { around, lacquer, lay, type Around, type Way } from './lacquer.ts'; import { ends as tails, plates } from './plate.ts'; import { hollow, sunk } from '../scene/hollow.ts'; import { swinging } from './wires.ts'; import { batch, keyboard } from './keyboard.ts';
+import { PIN, damper, flanges, frameOf, lift, rails, solids, shared, type Finish as Stuff, type Part, type Rides } from './solo.ts'; import * as C from './case.ts'; import { inlay } from './letters.ts'; import { around, lacquer, lay, type Around, type Way } from './lacquer.ts'; import { ends as tails, plates } from './plate.ts'; import { hollow, sunk } from '../scene/hollow.ts'; import { mark } from '../scene/wear.ts'; import { swinging } from './wires.ts'; import { batch, keyboard } from './keyboard.ts';
 
 export type Pose = { press: Float32Array; hammer: Float32Array; damp: Float32Array; glow: Float32Array; pedal: number; motion: Motion; squash?: number; exact?: boolean; sung?: Sung };
 export const FINISHES = { ebony: 'Satin ebony', black: 'Polished ebony', walnut: 'Walnut', cream: 'Cream lacquer', tomato: 'Tomato lacquer', teal: 'Teal lacquer' } as const;
@@ -48,7 +48,7 @@ export function* building() {
   yield;
 
   // Keys, one by one, so they can be picked.
-  const caps = Array.from({ length: KEYS }, (_, i) => { const m = (isBlack(i) ? mat.ebony : mat.ivory).clone() as THREE.MeshStandardMaterial; m.emissive = zoneColor[zoneOf(i + LOW)].clone(); m.emissiveIntensity = 0; const o = add(keysG, keyTop(i), m); o.matrixAutoUpdate = false; o.userData.key = i; add(o, keyBody(i), mat.key); return o; });
+  const caps = Array.from({ length: KEYS }, (_, i) => { const m = (isBlack(i) ? mat.ebony : mat.ivory).clone() as THREE.MeshStandardMaterial; m.emissive = zoneColor[zoneOf(i + LOW)].clone(); m.emissiveIntensity = 0; const o = add(keysG, mark(keyTop(i), i, isBlack(i), 0.0058), m); o.matrixAutoUpdate = false; o.userData.key = i; add(o, keyBody(i), mat.key); return o; });
   yield;
   // The whole keyboard is drawn at once, and so is each kind of damper part. The single keys above are there to be picked, and to be seen when one stands alone.
   const board = keyboard(mat.ivory as THREE.MeshStandardMaterial, mat.ebony as THREE.MeshStandardMaterial);

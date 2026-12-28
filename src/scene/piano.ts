@@ -5,7 +5,7 @@ import { tines, KEYS, LOW, zoneOf, setting } from '../audio/engine.ts';
 import { ZONES } from '../palette.ts';
 import * as G from './parts.ts';
 import { K, Y, Z, slot, PIVOT, HALF, root, tip } from './parts.ts';
-import type { Motion } from './motion.ts'; import type { Sung } from './playing.ts'; import { extruded, felt as woollen, ply, wood } from './materials.ts'; import { hollow, sunk } from './hollow.ts'; import { armWidth, shelf, solids, strap as strapAt, type Part } from './solo.ts';
+import type { Motion } from './motion.ts'; import type { Sung } from './playing.ts'; import { extruded, felt as woollen, ply, wood } from './materials.ts'; import { hollow, sunk } from './hollow.ts'; import { mark } from './wear.ts'; import { armWidth, shelf, solids, strap as strapAt, type Part } from './solo.ts';
 
 export type Pose = { press: Float32Array; hammer: Float32Array; damp: Float32Array; glow: Float32Array; pedal: number; motion: Motion; /** How far the solo key's hammer tip is squeezed, world units. */ squash?: number; /** The hammer's height is already the real one, not the player's 0 to 1. */ exact?: boolean; /** The colours of the keys a song has down. Without it, a key that goes down takes on the colour of its zone. */ sung?: Sung };
 export const FINISHES = { smoke: 'Smoked acrylic', black: 'Black vinyl', champagne: 'Champagne sparkle', red: 'Red sparkle', blue: 'Blue sparkle', green: 'Green sparkle' } as const;
@@ -96,7 +96,7 @@ export function* building() {
   yield;
 
   // Keys.
-  const caps = Array.from({ length: KEYS }, (_, i) => { const m = (G.isBlack(i) ? mat.ebony : mat.ivory).clone(); m.emissive = zoneColor[zoneOf(i + LOW)].clone(); m.emissiveIntensity = 0; const o = add(keysG, G.keyTop(i), m); o.position.set(slot(i), Y(PIVOT.key[1]), Z(PIVOT.key[0])); o.userData.key = i; return o; });
+  const caps = Array.from({ length: KEYS }, (_, i) => { const m = (G.isBlack(i) ? mat.ebony : mat.ivory).clone(); m.emissive = zoneColor[zoneOf(i + LOW)].clone(); m.emissiveIntensity = 0; const o = add(keysG, mark(G.keyTop(i), i, G.isBlack(i), G.WHITE / 23.56), m); o.position.set(slot(i), Y(PIVOT.key[1]), Z(PIVOT.key[0])); o.userData.key = i; return o; });
   yield;
   const box = caps.reduce((b, c) => b.expandByObject(c), new THREE.Box3()), deep = hollow({ x0: box.min.x - 0.3, x1: box.max.x + 0.3, z0: box.min.z - 0.4, z1: box.max.z + 0.3 }); for (const c of caps) sunk(c.material as THREE.MeshStandardMaterial, deep);
   yield;

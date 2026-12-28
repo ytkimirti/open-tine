@@ -1,7 +1,7 @@
 // Two hands that play the piece. Their whole movement was worked out beforehand (tools/hands), one set of joint angles every 1/60 s,
 // together with when each key goes down and up under which finger. Here they are only posed and drawn.
 import * as THREE from 'three'; import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'; import { LOW } from '../audio/engine.ts'; import { down, risen } from '../audio/touch.ts'; import { sleeve } from './sleeve.ts'; import { dyed, fingers, point } from './playing.ts';
-import { hair, mapSkin, cutSkin, skin, type SkinLight } from './skin.ts'; import { SHEEN } from './mirror.ts'; import { fileAt } from '../files.ts'; import { tidy } from './coarse.ts';
+import { hair, mapSkin, cutSkin, skin, type SkinLight } from './skin.ts'; import { SHEEN } from './mirror.ts'; import { fileAt } from '../files.ts'; import { tidy } from './coarse.ts'; import { bender, ride } from './reach.ts';
 type Bone = { name: string; parent: number; at: number[]; axes: number[][] };
 export type Body = { verts: number; index: number; bones: Bone[]; arm: number[]; dof: string[]; balls: number[][] };
 /** key 0 to 87, hand 0 left 1 right, finger 1 to 5; seconds: starts down, lands, starts up, the finger is up, and the key after it. */
@@ -72,7 +72,7 @@ const VEIL = 0.3;
 export class Hands {
   readonly group = new THREE.Group(); track: Track | null = null; shown = 0; want = true; private sk: Skeleton[] = []; private bones: THREE.Bone[][] = []; private arms: THREE.Mesh[][] = []; private balls: ReturnType<typeof balls> = [];
   readonly skin = new THREE.MeshPhysicalMaterial({ roughness: 1, metalness: 0, transparent: true, specularIntensity: 0.8, ior: 1.42, envMapIntensity: 0.85 });
-  private skins: THREE.Mesh[] = [];
+  private skins: THREE.Mesh[] = []; private bends: ReturnType<typeof bender>[] = [];
   /** Once they are all there, hands are as solid as anything: what lies behind them need not be drawn. The shaders stay the same. */
   private solid(on: boolean) { if (this.skin.transparent === !on) return; for (const m of [this.skin, ...(this.arms[0] ?? []).filter((_, i) => i !== 1).map(a => a.material as THREE.Material)]) { m.transparent = !on; m.blending = on ? THREE.NoBlending : THREE.NormalBlending; } }
   private q = new Float32Array(64); private last = -1; private loading: Promise<void> | null = null; private tracks = new Map<string, Promise<Track | null>>(); private seen = { value: 1 }; private uBalls = { value: Array.from({ length: PER * 2 }, () => new THREE.Vector4(0, -1e3, 0, 1)) }; private uReach = { value: [0, 1].map(() => new THREE.Vector4(0, -1e3, 0, 0)) }; private v = new V();
@@ -153,7 +153,7 @@ export class Hands {
   update(dt: number, t: number, room: number) {
     const goal = this.on && this.sk.length ? room : 0, was = this.shown; this.shown += (goal - this.shown) * Math.min(1, dt * 7); if (Math.abs(goal - this.shown) < 0.004) this.shown = goal; this.seen.value = this.shown * (1 - VEIL * this.play.uAid.value); this.solid(this.seen.value === 1); for (const s of this.skins) s.renderOrder = this.play.uAid.value > 0.5 ? 8.5 : 5; /* the board and the notes show through too */ this.group.visible = this.shown > 0; if (!this.group.visible || !this.track) { for (const r of this.uReach.value) r.w = 0; return was !== this.shown; }
     if (t === this.last && was === this.shown) return false; this.last = t;
-    for (const s of [0, 1] as const) { pose(this.track, s, t, this.q); this.q[1] += (1 - ease(this.shown)) * 60; this.sk[s].set(this.q); }
+    for (const s of [0, 1] as const) { pose(this.track, s, t, this.q); this.sk[s].set(this.q); if (ride(this.track, s, t, this.q, this.sk[s], this.bends[s] ??= bender(this.sk[s].body, this.sk[s])) || this.shown < 1) { this.q[1] += (1 - ease(this.shown)) * 60; this.sk[s].set(this.q); } }
     point(this.play, this.sk[0].body.bones, this.track.touches, t, depth, this.black); this.player?.seat(t, this.sk, this.track); this.alone.value = 1 - (this.player?.here ?? 0);
     for (const s of [0, 1] as const) { const sk = this.sk[s]; this.arms[s][1].visible = this.alone.value > 0; this.bones[s].forEach((b, i) => { b.matrixWorld.copy(sk.M[i]); }); for (const a of this.arms[s]) { a.matrix.copy(sk.M[sk.M.length - 1]); a.matrixWorldNeedsUpdate = true; } this.ball(s); }
     return true;
