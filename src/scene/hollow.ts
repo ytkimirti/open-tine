@@ -28,7 +28,7 @@ export function sunk<T extends THREE.MeshStandardMaterial>(m: T, a: Hollow, extr
 #ifndef KEY_TOP /* keys know better, see keyshade.ts */
       { vec2 q=(vSpot.xz+inverseTransformDirection(nonPerturbedNormal,viewMatrix).xz*.045-vec2(${f(AT.x0)},${f(AT.z0)}))/vec2(${f(AT.x1 - AT.x0)},${f(AT.z1 - AT.z0)}); vec3 g=texture2D(uHollow,vec2(q.x,1.-q.y)).rgb; float under=max(0.,g.g-vSpot.y-.012), on=uSunk*step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.), over=smoothstep(.03,.12,vSpot.y-g.g), sky=mix(1.,mix(g.r/(1.+under*2.4),1.,over),on), sun=mix(1.,mix(g.b,1.,over),on*uSun);
         reflectedLight.indirectDiffuse*=sky; reflectedLight.indirectSpecular*=mix(sky,sky*sky,.5); reflectedLight.directDiffuse*=mix(1.,sky,.3)*mix(.3,1.,sun); reflectedLight.directSpecular*=mix(.25,1.,sky)*mix(.5,1.,sun); ${extra}
-        vec3 pit=mix(vec3(1.),vec3(${pit.map(f)}),uPit*uSunk); reflectedLight.directDiffuse*=pit; reflectedLight.indirectDiffuse*=pit; reflectedLight.directSpecular*=pit; reflectedLight.indirectSpecular*=pit; }
+        vec3 pit=mix(vec3(1.),vec3(${pit.map(f)})*mix(.42,1.8,smoothstep(-.8,2.4,vSpot.x)),uPit*uSunk); /* the lid is open on the right, and that is where the light comes in */ reflectedLight.directDiffuse*=pit; reflectedLight.indirectDiffuse*=pit; reflectedLight.directSpecular*=pit; reflectedLight.indirectSpecular*=pit; }
 #endif`); };
   return m;
 }

@@ -34,8 +34,8 @@ const CREST: readonly (readonly Swell[])[] = [
   ...AND.map(l => l.map(([a, b, w]): Swell => [(a - 0.33) * 0.36, 0.385 + b * 0.32, w * 0.36])), [[0, 0.22, 0.05], [0, 0.13, 0.05], [0, 0.1, 0.09]],
 ];
 const swell = (x: CanvasRenderingContext2D, l: readonly Swell[], cx: number, cy: number, w: number, h: number, thin = 1) => { const c = new THREE.CatmullRomCurve3(l.map(p => new THREE.Vector3(...p)), false, 'centripetal'), n = l.length < 3 ? 60 : l.length * 26; for (let k = 0; k <= n; k++) { const p = c.getPoint(k / n); x.beginPath(); x.arc(cx + p.x * w, cy - p.y * h, p.z * h / 2 * thin, 0, 7); x.fill(); } };
-function crest(x: CanvasRenderingContext2D, cx: number, cy: number, h: number, thin = 1) {
-  const w = h * 1.1; for (const l of CREST) swell(x, l, cx, cy, w, h, l.length > 2 ? thin : 1);
+function crest(x: CanvasRenderingContext2D, cx: number, cy: number, h: number, thin = 1, wide = 1.1) {
+  const w = h * wide; for (const l of CREST) swell(x, l, cx, cy, w, h, l.length > 2 ? thin : 1);
   // The foot, with a scalloped edge below.
   x.beginPath(); const at = (a: number, b: number) => [cx + a * w, cy - b * h] as const; x.moveTo(...at(-0.04, 0.17)); x.bezierCurveTo(...at(-0.055, 0.1), ...at(-0.12, 0.085), ...at(-0.215, 0.018)); x.lineTo(...at(-0.2, -0.004));
   for (const [a, b] of [[-0.17, -0.125], [-0.09, -0.04], [0, 0.04], [0.09, 0.125], [0.17, 0.2]]) { x.quadraticCurveTo(...at(a - 0.012, 0.03), ...at(b - 0.012, 0.002)); x.quadraticCurveTo(...at(b, -0.012), ...at(b + 0.012, 0.002)); }
@@ -69,12 +69,12 @@ export function cast(text: string, h: number, gap: number, thick: number, fat = 
 /** The name, as it is spaced on the case: letters half their height apart, words a little more than one. */
 function name(x: CanvasRenderingContext2D, cx: number, cy: number, h: number, gap = 0.5, word = 1.12) {
   const w = h * 1.065, all = 'STEINWAY & SONS', wide = [...all].reduce((s, c, k) => s + (c === ' ' ? word - gap : CAPS[c][0] + (k < all.length - 1 ? gap : 0)), 0); let at = cx - wide * w / 2;
-  for (const c of all) { if (c === ' ') { at += (word - gap) * w; continue; } const [size, slants, bars = [], curves = []] = CAPS[c], poly = (l: number[][]) => { x.beginPath(); for (const [a, b] of l) x.lineTo(at + a * w, cy - b * h); x.fill(); };
+  for (const c of all) { if (c === ' ') { at += (word - gap) * w; continue; } const [size, slants, bars = [], curves = []] = CAPS[c], poly = (l: number[][]) => { x.beginPath(); for (const [a, b] of l) x.lineTo(at + a * w, cy - b * h); x.closePath(); x.fill(); if (word > 1.5) x.stroke(); };
     for (const [a, b, p, d, e, q] of slants) poly([[a - p / 2, b], [a + p / 2, b], [d + q / 2, e], [d - q / 2, e]]); for (const [y, t, a, b] of bars) poly([[a, y - t / 2], [b, y - t / 2], [b, y + t / 2], [a, y + t / 2]]); for (const l of curves) swell(x, l, at, cy, w, h); at += (size + gap) * w; }
 }
 /** The gold inlay of the case as a picture: lyre above, name below. Width of the plane in millimetres, height is a third of it; the lyre is `tall` letters high. Inlaid `fine`, as on the board behind the keys, the letters are smaller and stand further apart, and the lyre is a drawing in thin wire. */
 export function inlay(wide: number, color: string, tall: number, fine = false) {
-  const c = document.createElement('canvas'), k = fine ? 2 : 1; c.width = 1536 * k; c.height = 512 * k; const x = c.getContext('2d')!; x.scale(k, k); x.fillStyle = color; if (fine) { name(x, 768, 460, 55, 0.86, 1.78); x.fillStyle = '#ab8a4c'; crest(x, 768, 356, 55 * tall, 0.5); } else { name(x, 768, 472, 80); crest(x, 768, 330, 80 * tall); }
+  const c = document.createElement('canvas'), k = fine ? 2 : 1; c.width = 1536 * k; c.height = 512 * k; const x = c.getContext('2d')!; x.scale(k, k); x.fillStyle = color; if (fine) { x.strokeStyle = color; x.lineWidth = 1.1; name(x, 768, 460, 55, 0.86, 1.78); x.fillStyle = '#6e5630'; crest(x, 768, 356, 54 * tall, 0.7, 1.3); } else { name(x, 768, 472, 80); crest(x, 768, 330, 80 * tall); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: fine ? 0.3 : 0.35, metalness: fine ? 0.35 : 0.6, polygonOffset: true, polygonOffsetFactor: -2 });
   if (fine) { m.customProgramCacheKey = () => 'inlay'; m.onBeforeCompile = s => { /* brass that has the white keys before it */ s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if NUM_DIR_LIGHTS > 0\nreflectedLight.indirectDiffuse+=diffuseColor.rgb*directionalLights[0].color*.075;\n#endif'); }; }
   return new THREE.Mesh(new THREE.PlaneGeometry(wide * K, wide / 3 * K), m);
