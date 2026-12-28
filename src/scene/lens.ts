@@ -1,6 +1,6 @@
 // A real lens in front of the piano. From across the room it changes nothing; up close, light gets lost in every corner, only the hands are sharp, and the picture is printed like film.
 // Whatever can be worked out at half the size is: the shadows (shade.ts), the corners and the blur. The picture itself is then drawn once.
-import * as THREE from 'three'; import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'; import { LAMPLIGHT, MASK } from './shade.ts'; import { standIn } from './coarse.ts'; import { GOLD, LATTICE, VALUE } from './noise.ts';
+import * as THREE from 'three'; import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'; import { LAMPLIGHT, MASK } from './shade.ts'; import { standIn } from './coarse.ts'; import { GOLD, LATTICE, VALUE } from './noise.ts'; import { ahead, quadAhead } from './ahead.ts';
 const VERT = 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }', NOISE = 'float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); } float two(vec2 p){ p=floor(p); return fract(p.x*.5+p.y*p.y*.75); } /* sixteen even steps, over and over */ float four(vec2 p){ return two(p*.5)*.25+two(p)+.03125; }';
 const quad = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) => new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: 'precision highp sampler2DShadow;\n' + fragmentShader, uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false })), small = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
 
@@ -75,13 +75,17 @@ export class Film {
   }
   /** Now and then: finds what light goes through, or what is not where its points say, which tells nothing about the shape of things (`loose`), and what has something rougher to stand in for it. */
   private sort() { if (this.kids === this.scene.children.length && this.count++ < 40) return; this.kids = this.scene.children.length; this.count = 0; this.glass = []; this.rough = []; this.haze = []; this.scene.traverse(o => { if (o.userData.haze) this.haze.push(o); const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined; if (!m) return; if (o.userData.loose || !o.castShadow && [m].flat().some(x => x.transparent || !x.depthWrite)) this.glass.push(o); if (o.userData.rough) this.rough.push(o as THREE.Mesh); }); }
+  /** Asks for the programs of every step that takes part in a picture, and of the depths of `all`. */
+  ahead(r: THREE.WebGLRenderer, all: readonly THREE.Object3D[], steps: boolean) {
+    this.count = 99; this.sort(); const glass = new Set(this.glass); return [ahead(r, this.shape, this.scene, this.camera, all, o => glass.has(o) ? undefined : this.grey), ...(steps ? ([[this.look, this.raw], [this.even, this.mask], [this.develop, this.lit], [this.spill, this.bright], [this.shed, this.halo], [this.print, null]] as const).map(([q, to]) => quadAhead(r, to, q)) : [])];
+  }
   private plainer: WebGLSampler | null = null;
   /** A shadow map only answers whether something is behind what it holds. For `tFar` it is told to give the numbers themselves: a sampler of our own takes the place of its settings there. */
   private plainly(r: THREE.WebGLRenderer, draw: () => void) {
-    const gl = r.getContext() as WebGL2RenderingContext, unit = () => { const p = (r.properties.get(this.look.material) as { currentProgram?: { program: WebGLProgram } }).currentProgram?.program, at = p && gl.getUniformLocation(p, 'tFar'); return at ? gl.getUniform(p!, at) as number : -1; }; let k = this.far; if (!this.plainer || !gl.isSampler(this.plainer)) { this.plainer = gl.createSampler()!; for (const [a, v] of [[gl.TEXTURE_COMPARE_MODE, gl.NONE], [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.samplerParameteri(this.plainer, a, v); k = -1; }
+    const gl = r.getContext() as WebGL2RenderingContext, unit = () => { const p = (r.properties.get(this.look.material) as { currentProgram?: { program: WebGLProgram } }).currentProgram?.program, at = p && gl.getUniformLocation(p, 'tFar'); return at ? gl.getUniform(p!, at) as number : -1; }; let k = this.far; if (!this.plainer) { /* asking the card whether it still has one would make the page wait for it at every picture */ this.plainer = gl.createSampler()!; for (const [a, v] of [[gl.TEXTURE_COMPARE_MODE, gl.NONE], [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.samplerParameteri(this.plainer, a, v); k = -1; }
     if (k < 0) { /* its place is given out by a first drawing, which may not touch the map yet */ const map = this.u.tFar.value; this.u.tFar.value = this.shape.depthTexture; draw(); this.u.tFar.value = map; k = this.far = unit(); } gl.bindSampler(k, this.plainer); draw(); gl.bindSampler(k, null);
   }
-  private far = -1;
+  private far = -1; /** The card has lost everything and starts anew. */ anew() { this.plainer = null; this.far = -1; }
   /** Does something for which the rough shape of things is enough. */
   plain(f: () => void) { this.sort(); const back = standIn(this.rough); try { f(); } finally { back(); } }
   /** Smoke has no place among the depths, so it would get the blur of the wall behind it. */

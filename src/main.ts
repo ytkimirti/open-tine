@@ -26,7 +26,7 @@ function bring(k: Kind, ctx: AudioContext | null = null, first = false) {
 /** What the address asks for. src/early.ts has already sent for the files. */
 const { sound: SOUND0, kind: KIND0, piece: PIECE0 } = first(q, hosted, id => SOUNDS.find(s => s.id === id)?.kind);
 // The sound gets ready while the piano is still being built: its room is worked out by other threads.
-const ear = audible && !still ? new AudioContext({ latencyHint: 'interactive' }) : null; void ear?.suspend().catch(() => {}); if (ear && SOUND0) void fetchSound(SOUND0).then(s => rooms().get(s, ear.sampleRate, true)).catch(() => {});
+const ear = audible && !still ? new AudioContext({ latencyHint: 'interactive' }) : null; void ear?.suspend().catch(() => {}); void ear?.audioWorklet.addModule(fileAt(`${{ string: 'string/', upright: 'string/', reed: 'reed/', tine: '' }[KIND0]}worklet.js`)).catch(() => {}); if (ear && SOUND0) void fetchSound(SOUND0).then(s => rooms().get(s, ear.sampleRate)).catch(() => {});
 let now = await bring(KIND0, ear, true).catch(e => { $('cover').textContent = /webgl/i.test(String(e)) ? 'This browser could not start 3D graphics, which the piano needs.' : 'The piano could not be loaded. Check your connection, then reload the page.'; $('cover').classList.add('failed'); throw e; }), { p, stage, pickup, action, hands, man } = now, { FACTORY, FINISHES, HOME, KEYS, KIND, LOW, REED, STRING, VIEWS, flat } = now.of, view = 'piano', index = 0, toastTimer = 0;
 now.at.room.classList.add('on'); now.at.graph.hidden = false; body.dataset.piano = KIND; hands.want = localStorage.getItem('hands') !== 'off'; man.want = localStorage.getItem('pianist') !== 'off';
 const showHands = () => { $('players').hidden = !hands.track; $('look').dataset.who = !hands.track || !hands.want ? 'none' : man.want ? 'man' : 'hands'; const who = !hands.want ? 'none' : man.want ? 'man' : 'hands'; document.querySelectorAll<HTMLElement>('[data-who]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.who === who))); stage.wake(1); };
@@ -303,13 +303,17 @@ $('strike').onclick = () => action.strike(); $('slow').onclick = () => { const o
 let shown = '', lasted = 0; const film = (dt: number) => { const on = stage.filming && !waiting, s = pieces[index], card = $('card'); if (!on) { if (shown) { shown = ''; card.classList.remove('on'); } return; } body.style.setProperty('--bars', `${(stage.bars * 100).toFixed(2)}%`); if (shown !== s.id) { shown = s.id; lasted = 0; card.classList.remove('on'); card.querySelector('b')!.textContent = s.title; card.querySelector('span')!.textContent = s.by; } if (lasted < 9) { lasted += dt; card.classList.toggle('on', lasted > 1.1 && lasted < 6.6); } };
 
 // Frame loop. ?still draws only when asked, for screenshots on machines without a GPU.
-let last = performance.now();
+let last = performance.now(); /** Before the piano can be drawn there is a picture of it, and everything else already works. */ let drawing = still;
+const pose = () => ({ press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow, pedal: p.pedal, motion: p.motion, sung: stage.fall.keys(p.press) });
 function frame(time: number, extra = false) {
-  if (!still && !extra) requestAnimationFrame(t => frame(t)); const dt = Math.max(0, Math.min(still ? 0.5 : 0.1, (time - last) / 1000)); last = time; p.update(dt); stage.zones = p.zones; action.update(dt);
-  stage.man = man.want && hands.want && man.here > 0.5 || stage.man && man.want && hands.want; stage.running = p.playing; stage.lead(dt, p.position); man.bare = stage.arms; man.posed = stage.filming; if (man.update(dt, p.position, p.pedal, stage.lights, stage.camera.position, stage.controls.target)) stage.reshadow();
+  if (!still && !extra) requestAnimationFrame(t => frame(t)); const dt = Math.max(0, Math.min(still ? 0.5 : 0.1, (time - last) / 1000)); last = time; p.update(dt); if (drawing) draw(dt);
+  tell(); if (!still) idle(time); if (!seeking) { const t = waiting ? 0 : p.position; slide('seek', p.length ? t / p.length * 1000 : 0); $('now').textContent = clock(t); }
+}
+function draw(dt: number) {
+  stage.zones = p.zones; action.update(dt); stage.man = man.want && hands.want && man.here > 0.5 || stage.man && man.want && hands.want; stage.running = p.playing; stage.lead(dt, p.position); man.bare = stage.arms; man.posed = stage.filming; if (man.update(dt, p.position, p.pedal, stage.lights, stage.camera.position, stage.controls.target)) stage.reshadow();
   if (hands.update(dt, p.position, stage.apart ? 0 : Math.max(0, 1 - stage.shape[0] * 12))) stage.reshadow(); stage.fall.hands = hands.shown;
-  stage.frame(dt, { press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow, pedal: p.pedal, motion: p.motion, sung: stage.fall.keys(p.press) }, action.pose); film(dt); pickup.draw(dt, action.pose.motion, !action.slow); if (view !== 'piano') { action.drawLabels(); action.drawGraph(); if (action.playing) facts(); }
-  body.classList.add('ready'); tell(); if (!still) idle(time); if (!seeking) { const t = waiting ? 0 : p.position; slide('seek', p.length ? t / p.length * 1000 : 0); $('now').textContent = clock(t); }
+  stage.frame(dt, pose(), action.pose); film(dt); pickup.draw(dt, action.pose.motion, !action.slow); if (view !== 'piano') { action.drawLabels(); action.drawGraph(); if (action.playing) facts(); }
+  body.classList.add('ready');
 }
 /** Everything a piano needs to be drawn, made before it is first shown: its shaders, and one picture nobody sees. */
 const warmed = new Map<Piano, Promise<void>>();
@@ -324,7 +328,7 @@ const warm = (n: Piano) => { let w = warmed.get(n); if (!w) warmed.set(n, w = wa
 /** The single key of a piano, for the other two views. */
 async function second(n: Piano) { if (!n.stage.twice) n.stage.second(await inPieces(n.of.building(), () => hurry ? 24 : 7, rest)); n.pickup.warm(); await rest(); await n.stage.ready(n.stage.one.all); }
 // Once the page has come to rest: the single key, and then the other pianos, so that they are there when asked for. A phone gets them only when asked for.
-if (!still) setTimeout(async () => { warmed.set(now, Promise.resolve()); await rest(); await second(now); if (hosted || matchMedia('(pointer:coarse)').matches) return; for (const k of Object.keys(NAMES) as Kind[]) if (k !== KIND) { while (picking || waiting) await new Promise(r => setTimeout(r, 200)); const n = await bring(k); await rest(); await warm(n); await n.p.prepare(); await rest(); await second(n); } }, 1200);
+if (!still) void there.then(async () => { warmed.set(now, Promise.resolve()); await new Promise(r => setTimeout(r, 600)); await rest(); await second(now); if (hosted || matchMedia('(pointer:coarse)').matches) return; for (const k of Object.keys(NAMES) as Kind[]) if (k !== KIND) { while (picking || waiting) await new Promise(r => setTimeout(r, 200)); const n = await bring(k); await rest(); await warm(n); await n.p.prepare(); await rest(); await second(n); } });
 looks(); boards(); dress();
 stage.resize();
 if (q.has('camera') && VIEWS[q.get('camera')!]) { stage.jump(q.get('camera')!); slide('explode', q.get('camera') === 'exploded' ? 100 : 0); } if (q.has('day')) lit('day', false, true); if (q.has('light')) lit(q.get('light')!, false, true); if (q.has('near')) { action.near = true; press('closer', true); } if (q.has('key')) action.key = Math.max(LOW, Math.min(LOW + KEYS - 1, +q.get('key')!)); action.compute(); if (q.has('view')) go(q.get('view')!);
@@ -339,7 +343,12 @@ void (async () => {
 })();
 /** Pose a chord without audio and draw one frame. */
 const snap = (notes: [number, number][] = [], steps = 1) => { p.modes.fill(0); for (const [k, a] of notes) { const i = k - LOW; p.modes[i * 8] = a * (STRING ? 0.002 : REED ? 0.004 : 0.006) * Math.exp((STRING ? -4.6 : -3.3) * i / (KEYS - 1)); p.modes[i * 8 + 1] = p.modes[i * 8] * 0.05; p.focus = i; p.heldLive[i] = 1; p.light(i); } p.modes.fill(1e3, KEYS * 16); p.motion.read(p.modes); p.freeze = true; for (let n = 0; n < 30; n++) p.update(1 / 60); stage.wake(9); stage.settle(); for (let n = 0; n < steps; n++) frame(last + 16); const g = stage.renderer.getContext(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4)); return 'ok'; };
-Object.assign(window, { tine: { get p() { return p; }, get stage() { return stage; }, get action() { return action; }, get pickup() { return pickup; }, get now() { return now; }, here, noteName, play, snap, go, camera, pick, frame: (dt: number) => { frame(last + dt * 1000); } } }); void (still ? Promise.resolve() : stage.ready()).then(() => requestAnimationFrame(t => { frame(t); setTimeout(drawn, 60); setTimeout(() => body.classList.add('settled'), 800); }));
+Object.assign(window, { tine: { get p() { return p; }, get stage() { return stage; }, get action() { return action; }, get pickup() { return pickup; }, get now() { return now; }, here, noteName, play, snap, go, camera, pick, frame: (dt: number) => { frame(last + dt * 1000); } } }); body.classList.add('up'); if (still) requestAnimationFrame(t => frame(t)); else void (async () => {
+  requestAnimationFrame(t => frame(t)); const t = performance.now(); await stage.ready();
+  // A graphics card that has never seen this piano takes seconds. It then gets a few things at a time, so that whatever sounds meanwhile goes on and every button answers.
+  if (performance.now() - t > 600) for (const _ of stage.parts()) { stage.frame(0, pose(), action.pose); await new Promise(r => setTimeout(r)); }
+  stage.wake(1); drawing = true; requestAnimationFrame(() => { setTimeout(drawn, 60); setTimeout(() => body.classList.add('settled'), 800); });
+})();
 if (still) setInterval(tell, 100); // no frames to do it
 // In the plugin, the host brings the MIDI and keeps the settings.
 if (hosted) { body.classList.add('hosted'); $('midi').hidden = $('export').hidden = true; p.attach(); }

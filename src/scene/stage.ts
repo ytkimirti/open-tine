@@ -1,5 +1,5 @@
 // Renderer, studio light, painted backdrop and cameras.
-import * as THREE from 'three'; import { spread } from './shade.ts'; // before any material is made
+import { ahead, quadAhead, shades } from './ahead.ts'; import * as THREE from 'three'; import { spread } from './shade.ts'; // before any material is made
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { building as tine, type Pose } from './piano.ts'; import { building as reed } from './reed/piano.ts'; import { whole } from './slices.ts';
@@ -124,7 +124,7 @@ export class Stage {
     r.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || (this.held.on ? 0 : (a.object.userData.front ?? 5) - (b.object.userData.front ?? 5)) || a.renderOrder - b.renderOrder || a.material.id - b.material.id || a.z - b.z || a.id - b.id);
     this.controls = new OrbitControls(this.camera, canvas); Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, minDistance: 2.2, maxDistance: 75, maxPolarAngle: 1.68, zoomSpeed: 0.8 });
     this.controls.addEventListener('change', () => this.wake()); this.controls.addEventListener('start', () => { this.move = null; this.untouched = false; this.filming = this.entering = false; });
-    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; }); canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.lit0 = ''; this.wake(); });
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; }); canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.film.anew(); this.lit0 = ''; this.wake(); });
     this.jump('hero'); this.resize();
   }
   wake(s = 0.6) { this.awake = Math.max(this.awake, s); }
@@ -209,8 +209,12 @@ export class Stage {
     if (!o.apart) { this.camera.position.copy(to(o.camera.position)); this.controls.target.copy(to(o.controls.target)); this.camera.fov = o.camera.fov; this.untouched = o.untouched; this.view = o.view in VIEWS ? o.view : 'hero'; this.shape = [...o.shape]; } else this.jump(o.view in VIEWS ? o.view : 'hero');
     this.camera.updateProjectionMatrix(); this.controls.update(); this.coverOff = o.coverOff; this.lights = o.lights; this.lit = o.lit; this.mood.take(o.mood); this.rainbow = o.rainbow; this.band = o.band; this.filming = o.filming; this.entering = o.entering; this.cine = o.cine; this.dark = o.dark; this.notes = o.notes; this.pacer.take(o.pacer); this.cut = -1; this.stood = null; this.fresh = true; this.reshadow();
   }
-  /** Has the graphics card make ready all it needs for this, without anyone waiting: the shaders for the picture the light and the glow are added to. */
-  async ready(o: THREE.Object3D = this.scene) { const r = this.renderer, was = r.getRenderTarget(); r.setRenderTarget(this.film.film); const w = r.compileAsync(o, this.camera, this.scene); r.setRenderTarget(was); await w; }
+  /** Has the graphics card make ready all it needs for this, without anyone waiting. For the whole room that is what can be seen from here, its shadows, and every step from there to the screen. */
+  async ready(o: THREE.Object3D = this.scene) {
+    const r = this.renderer, all: THREE.Object3D[] = [], whole = o === this.scene; o[whole ? 'traverseVisible' : 'traverse'](x => { if ((x as THREE.Mesh).material) all.push(x); });
+    const seen = this.film.film; await Promise.all([...(whole ? [quadAhead(r, this.env, this.quad)] : []), ahead(r, seen, this.scene, this.camera, all, this.shades), ...this.film.ahead(r, all, whole), ahead(r, seen, this.scene, this.camera, all)]);
+  }
+  private shades = shades();
   /** For the first pictures of this piano, which nobody sees: shows a few of its things at a time, so that no single picture takes long. */
   *parts(): Generator<void> {
     if (GRAND) (this.piano as unknown as { seen(eye: THREE.Vector3): boolean }).seen(this.camera.position);
