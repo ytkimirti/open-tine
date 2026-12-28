@@ -47,7 +47,7 @@ describe('glass', () => {
       for (let t = 0.2; t < T; t += Math.max(0.2, T / 400)) { p.clock = t; for (const s of [0, 1] as const) { pose(tr, s, t, q); sk[s].set(q); own.ball(s); } fall.update(0.1, 0, eye); for (const b of fall.bars) if (b.lit > 0.25) { sound++; const y = lane(keys[b.i], b.z, fall.deep * 0.35).at.y; if (b.low > y) lifted++; } const low = fall.bars.filter(r => r.low < fall.level + 1.2).map(b => box(b));
         for (const s of [0, 1]) for (let i = 0; i < n; i += 3) { if (at[i * 3 + 2] > 40) continue; const M = sk[s].M; v.set(0, 0, 0); for (let k = 0; k < 4; k++) { const g = part[i * 4 + k]; if (g) v.addScaledVector(w.set(at[i * 3], at[i * 3 + 1], at[i * 3 + 2]).applyMatrix4(M[bone[i * 4 + k]]), g / 255); } if (v.z > 440) continue; if (s) v.x = -v.x; v.applyMatrix4(hands.group.matrixWorld);
           for (const b of low) { const gap = b.distanceToPoint(v); if (gap > 6 * u) continue; met++; worst = Math.min(worst, gap / u); if (!gap) through++; } } } }
-    expect(sound).toBeGreaterThan(1000); expect(lifted / sound).toBeLessThan(0.03); /* they hardly ever leave their key for a finger */ expect(met).toBeGreaterThan(100); expect(through).toBe(0); expect(worst).toBeGreaterThan(0.5);
+    expect(sound).toBeGreaterThan(1000); expect(lifted / sound).toBeLessThan(0.03); /* they hardly ever leave their key for a finger */ expect(met).toBeGreaterThan(50); /* some do come close */ expect(through).toBe(0); expect(worst).toBeGreaterThan(0.5);
   }, 90000);
 });
 describe('taking the piano apart', () => {

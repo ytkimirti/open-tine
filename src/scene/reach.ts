@@ -36,8 +36,8 @@ export function reach(tr: Track, body: Body, kind: keyof typeof OLD) {
   tr.fix = (hand, n) => {
     if (done[hand][n]) return; done[hand][n] = 1; const t = n / tr.fps; let most = 0, sum = 0, all = 0; for (let f = 0; f < 5; f++) { want(hand, f, t); most = Math.max(most, Math.abs(by[f])); sum += by[f] * much[f]; all += much[f]; } if (most < 0.05) return;
     const palm = sum / all; q = frame(hand, n); sk.set(q); for (let f = 0; f < 5; f++) { goal[f].copy(touch(f)); goal[f].x += by[f]; } q[0] += palm;
-    for (let pass = 0; pass < 3; pass++) { sk.set(q); for (let f = 0; f < 5; f++) {
-      slopes(f); e.copy(goal[f]).sub(tip); if (e.lengthSq() < 0.01) continue; const [a, b, c] = J, k = 400, xy = a.x * a.y + b.x * b.y + c.x * c.y, xz = a.x * a.z + b.x * b.z + c.x * c.z, yz = a.y * a.z + b.y * b.z + c.y * c.z;
+    for (let pass = 0; pass < 2; pass++) { if (pass) sk.set(q); for (let f = 0; f < 5; f++) {
+      slopes(f); e.copy(goal[f]).sub(tip); if (!pass) e.x -= palm; /* the bones do not know yet that the hand has moved */ if (e.lengthSq() < 0.01) continue; const [a, b, c] = J, k = 400, xy = a.x * a.y + b.x * b.y + c.x * c.y, xz = a.x * a.z + b.x * b.z + c.x * c.z, yz = a.y * a.z + b.y * b.z + c.y * c.z;
       m3.set(a.x * a.x + b.x * b.x + c.x * c.x + k, xy, xz, xy, a.y * a.y + b.y * b.y + c.y * c.y + k, yz, xz, yz, a.z * a.z + b.z * b.z + c.z * c.z + k).invert(); e.applyMatrix3(m3); chain[f].dofs.forEach((d, j) => { q[d] += J[j].dot(e); });
     } }
   };
