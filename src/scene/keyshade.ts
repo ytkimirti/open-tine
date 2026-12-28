@@ -9,11 +9,20 @@ const f = (v: number) => v < 0 ? `(${v.toFixed(3)})` : v.toFixed(3);
 const GLSL = `uniform mat4 uKeyAt; uniform sampler2D uKeys; /** black: half its width at the foot and at the top, how high it is, where it begins */ uniform vec4 uKeyBar; /** how much of the way down at its front a key goes at its back */ uniform float uKeyBack; /** how far it leans back for every millimetre up, the left end of the whites, what stands behind them */ uniform vec4 uKeyRun; uniform float uKeyOn; /** for each lamp: which way it is, x and z for every millimetre up, and how wide */ uniform vec4 uKeyLamp[3]; uniform vec2 uKeySlant[3];
   /* the four cracks round a point, all worked out at once: the black key in each and how high it is there, and the white one to its right */
   vec4 barX, barY, ivoryY; float cellX; bool onBar=false; /* the white key beside this flank of a black one */ float beside=0.; /* 1 on the front of a white key, which has nobody beside it, 0 where it turns into the crack */ float ahead=0.;
+  #ifdef KEY_TOP
+  /* 1 on a black key. Told at its corners: along an edge a point may lie a little outside of its own key, and a white one that takes itself for its black neighbour stands in no shadow */ flat varying float vKeyBlack;
+  #endif
   float least(vec4 v){ vec2 a=min(v.xy,v.zw); return min(a.x,a.y); } float most(vec4 v){ vec2 a=max(v.xy,v.zw); return max(a.x,a.y); }
   void keysBy(vec3 P){ float at=floor((P.x-uKeyRun.y)/${f(W)}), back=mix(uKeyBack,1.,(P.z-${f(FAR)})/${f(END - FAR)}); int c=int(at)-1, n=textureSize(uKeys,0).x; cellX=uKeyRun.y+at*${f(W)};
     #define ONE(I,K) { int q=c+I; vec3 a=q>=0&&q<n?texelFetch(uKeys,ivec2(q,0),0).xyz:vec3(1e4,0.,1e3); barX.K=a.x>99.?1e4:cellX+(float(I)-1.)*${f(W)}+a.x; barY.K=uKeyBar.z-a.y*back; ivoryY.K=${f(LEVEL)}-a.z*back; }
     ONE(0,x) ONE(1,y) ONE(2,z) ONE(3,w)
-    if(P.z<uKeyBar.w+.4){ vec4 own=vec4(lessThan(abs(P.x-barX),vec4(uKeyBar.x+.5))); if(own!=vec4(0.)){ onBar=true; beside=dot(own,mix(ivoryY,ivoryY.xxyz,vec4(lessThan(vec4(P.x),barX)))); barX=mix(barX,vec4(1e4),own); } } }
+    if(P.z<uKeyBar.w+.4){ 
+      #ifdef KEY_TOP
+      vec4 far=abs(P.x-barX), own=vKeyBlack<.5?vec4(0.):vec4(lessThanEqual(far,vec4(least(far))));
+      #else
+      vec4 own=vec4(lessThan(abs(P.x-barX),vec4(uKeyBar.x+.5)));
+      #endif
+      if(own!=vec4(0.)){ onBar=true; beside=dot(own,mix(ivoryY,ivoryY.xxyz,vec4(lessThan(vec4(P.x),barX)))); barX=mix(barX,vec4(1e4),own); } } }
   float inside(vec2 v, float a, float r){ /* how much of a disc, near enough, lies between two lines */ vec2 t=clamp((v-a)/r,-1.,1.); t=.5+t*(.75-.25*t*t); return max(0.,t.y-t.x); }
   /* How much of a round lamp a point sees. It is cut into strips along the keyboard, and for each the keys cover everything from one slope to another. */
   vec4 barD, barH, barOn; vec2 nb, flank; bvec2 behind; bool white; float barE, barLean; /* what is the same for every lamp */ void readyBy(vec3 P){ vec4 d=barX-P.x, h=barY-P.y; float e=uKeyBar.w-uKeyRun.x*(P.y-${f(LEVEL)})-P.z, lean=(uKeyBar.y-uKeyBar.x)/(uKeyBar.z-${f(LEVEL)}); vec4 there=vec4(lessThan(abs(d),vec4(1e3)))*vec4(greaterThan(h,vec4(.02)));
@@ -41,7 +50,7 @@ const GLSL = `uniform mat4 uKeyAt; uniform sampler2D uKeys; /** black: half its 
     if(most(h)>0.){ vec4 x=max(vec4(.02),d-.5*(uKeyBar.x+uKeyBar.y)), r=sqrt(x*x+h*h), len=past(vec4(uKeyBar.w-P.z),r), it=wall(x,h)*len; float z=P.z-uKeyBar.w; if(z>0.){ vec4 g=sqrt(z*z+h*h); it+=wall(vec4(z),h)*max(vec4(0.),past(uKeyBar.x+d,g)+past(uKeyBar.x-d,g)-1.); } flat_=dot(it,vec4(1.)); side=least(1.-h/r*len*vec4(greaterThan(off*N.x,vec4(0.)))); }
     if(!onBar&&ahead<1.){ vec2 n=max(ivoryY.xz-P.y,0.), x=abs(vec2(cellX-${f(CRACK)},cellX+${f(W + CRACK)})-P.x), bar=mix(vec2(1.),vec2(smoothstep(uKeyBar.w-4.,uKeyBar.w+4.,P.z)),vec2(lessThan(barX.yz,vec2(1e3))))*(1.-ahead); if(n!=vec2(0.)){ flat_+=wall(x.x,n.x)*bar.x+wall(x.y,n.y)*bar.y; vec2 q=1.-bar*n/sqrt(x*x+n*n+1e-6); side=min(side,N.x<0.?q.x:q.y); } }
     return mix(side,max(.05,1.-flat_),up)*(1.-wall(max(P.z-uKeyRun.z,.1),uKeyRun.w)*up); }
-  float slitBy(vec3 P){ float x=P.x-cellX, e=min(x,${f(W)}-x), d=min(ivoryY.y,x<${f(W / 2)}?ivoryY.x:ivoryY.z)-1.-P.y; return onBar||d<=0.||P.z>${f(END - 1.5)}?1.:mix(1.,1.2/(1.2+2.*d),1.-smoothstep(1.,2.,e)); }
+  float slitBy(vec3 P){ float x=P.x-cellX, e=min(x,${f(W)}-x), d=min(ivoryY.y,x<${f(W / 2)}?ivoryY.x:ivoryY.z)-1.-P.y; return onBar||d<=0.||ahead>.5||P.z>${f(END - 1.5)}?1.:mix(1.,1.2/(1.2+2.*d),1.-smoothstep(1.,2.,e)); }
   float crackBy(vec3 P){ float d=onBar?beside-P.y:0.; return d<=0.?1.:1.2/(1.2+2.*d); }
 `;
 type Mark = THREE.WebGLProgramParametersWithUniforms;
@@ -74,8 +83,12 @@ export class KeyShade {
   lamps(all: readonly THREE.DirectionalLight[], wide: readonly number[]) {
     all.forEach((l, i) => { const d = this.v.copy(l.position).sub(l.target.position).transformDirection(this.u.uKeyAt.value), y = Math.max(0.12, d.y), a = d.x / y, b = d.z / y, k = wide[i] / y, bb = Math.sqrt(1 + b * b) * k; /* a round lamp, seen on a plane above the keys, is an ellipse that leans */ this.u.uKeyLamp.value[i].set(a, b, bb, k * Math.sqrt(Math.max(1e-6, 1 + a * a - (a * b) ** 2 / (1 + b * b)))); this.u.uKeySlant.value[i].set(a * b * k / Math.sqrt(1 + b * b), 0); });
   }
-  private at(s: Mark) { Object.assign(s.uniforms, this.u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKeyMm; uniform mat4 uKeyAt;').replace('#include <project_vertex>', `#include <project_vertex>
-    { vec4 at=vec4(transformed,1.);\n#ifdef USE_BATCHING\n at=batchingMatrix*at;\n#endif\n#ifdef USE_INSTANCING\n at=instanceMatrix*at;\n#endif\n vKeyMm=(uKeyAt*(modelMatrix*at)).xyz; }`); }
+  private at(s: Mark) { Object.assign(s.uniforms, this.u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\ncentroid varying vec3 vKeyMm; uniform mat4 uKeyAt;\n#ifdef KEY_TOP\nflat varying float vKeyBlack; uniform sampler2D uKeys; uniform vec4 uKeyRun, uKeyBar;\n#endif').replace('#include <project_vertex>', `#include <project_vertex>
+    { vec4 at=vec4(transformed,1.);\n#ifdef USE_BATCHING\n at=batchingMatrix*at;\n#endif\n#ifdef USE_INSTANCING\n at=instanceMatrix*at;\n#endif\n vKeyMm=(uKeyAt*(modelMatrix*at)).xyz;
+    #ifdef KEY_TOP
+    float c=floor((vKeyMm.x-uKeyRun.y)/${f(W)}+.5); int n=textureSize(uKeys,0).x, q=int(c); vKeyBlack=q>=0&&q<n&&vKeyMm.z<uKeyBar.w+.3&&abs(uKeyRun.y+c*${f(W)}+texelFetch(uKeys,ivec2(q,0),0).x-vKeyMm.x)<uKeyBar.x+.25?1.:0.;
+    #endif
+    }`); }
   /** `first` is what is seen of the lamp with a shadow map, `rest` of the two without. */ private lit(s: Mark, first: string, rest = '') {
     const call = 'getDirectionalLightInfo( directionalLight, directLight );', all = s.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin); if (!all.includes(call)) throw new Error('three.js has changed its lamps');
     s.fragmentShader = all.replace(call, `${call}\n#if UNROLLED_LOOP_INDEX < ${rest ? 3 : 1}\n if(uKeyOn*keyIn>0.&&dot(geometryNormal,directLight.direction)>0.) directLight.color*=mix(1.,\n#if UNROLLED_LOOP_INDEX == 0\n ${first}*keyCrack\n#else\n ${rest}*keyDeep\n#endif\n ,uKeyOn*keyIn);\n#endif`);
@@ -84,22 +97,22 @@ export class KeyShade {
   keys<T extends THREE.MeshStandardMaterial>(m: T): T {
     const before = m.onBeforeCompile, id = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey() : ''; m.customProgramCacheKey = () => `keys-${id}`; m.defines = { ...m.defines, KEY_TOP: 1 };
     m.onBeforeCompile = (s, r) => { before.call(m, s, r); this.at(s); this.lit(s, 'seenBy(vKeyMm,uKeyLamp[i],uKeySlant[i])', 'mirrors(vKeyMm,uKeyLamp[i].xy,uKeyLamp[i].w)');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vKeyMm; ${GLSL} float keyCrack=1., keyDeep=1., keyIn=1.;`)
-        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n vec3 keyN=normalize(mat3(uKeyAt)*inverseTransformDirection(normal,viewMatrix)); ahead=smoothstep(${f(END - 3)},${f(END - 0.8)},vKeyMm.z)*(1.-smoothstep(.1,.45,abs(keyN.x))); keysBy(vKeyMm); readyBy(vKeyMm); keyCrack=crackBy(vKeyMm); keyDeep=mix(1.,keyCrack*slitBy(vKeyMm),uKeyOn);`)
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\ncentroid varying vec3 vKeyMm; ${GLSL} float keyCrack=1., keyDeep=1., keyIn=1.;`)
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n vec3 keyN=normalize(mat3(uKeyAt)*inverseTransformDirection(normal,viewMatrix)); /* some fronts stand back under the edge of their top */ ahead=max(smoothstep(${f(END - 3)},${f(END - 0.8)},vKeyMm.z),smoothstep(${f(END - 6)},${f(END - 4)},vKeyMm.z)*smoothstep(.5,.85,keyN.z))*(1.-smoothstep(.1,.45,abs(keyN.x))); keysBy(vKeyMm); readyBy(vKeyMm); keyCrack=crackBy(vKeyMm); keyDeep=mix(1.,keyCrack*slitBy(vKeyMm),uKeyOn);`)
         .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n if(uKeyOn>0.){ float sky=skyBy(vKeyMm,keyN)*keyCrack; /* what is dark in a white key has been past other white ones */ reflectedLight.indirectDiffuse*=mix(vec3(1.),pow(vec3(sky),vec3(.94,1.,1.04)),uKeyOn);
           reflectedLight.indirectSpecular*=mix(1.,mix(1.,sky,.35),uKeyOn); if(vKeyMm.y<${f(LEVEL + 1)}&&keyN.y>.3){ vec3 back=mat3(uKeyAt)*inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix); float y=max(back.y,.04*uKeyAt[1].y); reflectedLight.indirectSpecular*=mix(1.,mirrors(vKeyMm,back.xz/y,mix(.03,.3,roughnessFactor)*length(uKeyAt[1].xyz)/y),uKeyOn); } }`); }; m.needsUpdate = true; return m;
   }
   /** For the wood under them, of which a crack shows a little. Behind the board they come out into the light again. */
   under<T extends THREE.MeshStandardMaterial>(m: T): T {
     const before = m.onBeforeCompile, id = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey() : ''; m.customProgramCacheKey = () => `wood-${id}`;
-    m.defines = { ...m.defines, KEY_UNDER: 1 }; m.onBeforeCompile = (s, r) => { before.call(m, s, r); this.at(s); this.lit(s, '1.', '1.'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vKeyMm; ${GLSL} float keyCrack=1., keyDeep=1., keyIn=1.;`)
+    m.defines = { ...m.defines, KEY_UNDER: 1 }; m.onBeforeCompile = (s, r) => { before.call(m, s, r); this.at(s); this.lit(s, '1.', '1.'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\ncentroid varying vec3 vKeyMm; ${GLSL} float keyCrack=1., keyDeep=1., keyIn=1.;`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n /* what lies deep is seen through the crack from further in front */ keyIn=smoothstep(-6.,0.,vKeyMm.z-${f(FAR)}+clamp(46.-vKeyMm.y,0.,30.))*step(vKeyMm.z,${f(END)})*step(0.,vKeyMm.y)*(1.-.8*smoothstep(${f(END - 14)},${f(END - 4)},vKeyMm.z)*smoothstep(.3,.8,(mat3(uKeyAt)*inverseTransformDirection(normal,viewMatrix)).z/length(uKeyAt[0].xyz))); /* the front of the wood faces the room. And the same brass is elsewhere too */ if(keyIn>0.){ keysBy(vKeyMm); keyCrack=crackBy(vKeyMm); if(!onBar) keyCrack=1.2/(1.2+max(0.,ivoryY.y-1.-vKeyMm.y)); keyDeep=mix(1.,keyCrack,uKeyOn*keyIn); }`)
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n if(uKeyOn*keyIn>0.){ float sky=mix(1.,skyBy(vKeyMm,normalize(mat3(uKeyAt)*inverseTransformDirection(normal,viewMatrix)))*keyCrack,uKeyOn*keyIn); reflectedLight.indirectDiffuse*=sky; reflectedLight.indirectSpecular*=sky; }'); }; m.needsUpdate = true; return m;
   }
   /** For what comes down between them: a finger beside a black key stands in its shadow. */
   among<T extends THREE.MeshStandardMaterial>(m: T): T {
     const before = m.onBeforeCompile, id = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey() : ''; m.customProgramCacheKey = () => `among-${id}`;
-    m.onBeforeCompile = (s, r) => { before.call(m, s, r); this.at(s); this.lit(s, 'seenOnce(vKeyMm,uKeyLamp[i])'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vKeyMm; ${GLSL} const float keyCrack=1., keyDeep=1.; float keyIn=0.;`).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n if(uKeyOn>0.&&vKeyMm.y<uKeyBar.z&&vKeyMm.y>0.&&vKeyMm.z<uKeyBar.w+20.){ keyIn=1.; keysBy(vKeyMm); onBar=true; readyBy(vKeyMm); /* the whites are under it */ }'); }; m.needsUpdate = true; return m;
+    m.onBeforeCompile = (s, r) => { before.call(m, s, r); this.at(s); this.lit(s, 'seenOnce(vKeyMm,uKeyLamp[i])'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\ncentroid varying vec3 vKeyMm; ${GLSL} const float keyCrack=1., keyDeep=1.; float keyIn=0.;`).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n if(uKeyOn>0.&&vKeyMm.y<uKeyBar.z&&vKeyMm.y>0.&&vKeyMm.z<uKeyBar.w+20.){ keyIn=1.; keysBy(vKeyMm); onBar=true; readyBy(vKeyMm); /* the whites are under it */ }'); }; m.needsUpdate = true; return m;
   }
   /** In the shadow map the keys lie flat, below where any of them goes, and without a crack: they still keep the light off what is under them, and none of it falls on themselves. */
   flatten(g: THREE.Object3D) {
