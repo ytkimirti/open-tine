@@ -71,11 +71,45 @@ for k in range(60): mv = np.where(sewn[:, None] > 0, mv, j.L @ mv)
 j.v = j.v + mv; j.n = normals(j.v, j.f)
 for a_, o_ in ((el, er), (er, el)): n_ = np.stack([np.interp(j.rest[a_, 1], j.rest[o_, 1], j.n[o_][:, c]) for c in range(3)], 1); mv[a_] = n_
 for a_ in (el, er): j.n[a_] = unit(j.n[a_] + mv[a_])
-NV_ = {i: j.n[i].copy() for i in e_}; lap = (j.rest[:, 1] < LOW + 15) & (j.rest[:, 2] < 0) & (arm < .3)
-for k in range(12):
-    a_, b_ = np.where(lap & (j.rest[:, 0] > 0))[0], np.where(lap & (j.rest[:, 0] < 0) & (np.abs(j.rest[:, 0]) < 160))[0]; d_, i_ = cKDTree(j.v[b_]).query(j.v[a_], distance_upper_bound=22); ok_ = np.isfinite(d_); a_, i_ = a_[ok_], b_[i_[ok_]]; h_ = ((j.v[a_] - j.v[i_]) * j.n[i_]).sum(1); push = np.zeros(len(j.v)); push[a_] = np.clip(5 + h_, 0, 6) * (np.linalg.norm((j.v[a_] - j.v[i_]) - h_[:, None] * j.n[i_], axis=1) < 11)
-    if k == 0: print('fronts crossing', int((h_ > -2).sum()), 'of', len(a_))
-    push = push + .5 * (j.L @ push - push) * lap; dn = np.zeros((len(j.v), 3)); dn[a_] = j.n[i_]; dn = unit(dn + (j.L @ dn) * .8 + 1e-9); j.v = j.v - dn * push[:, None] * .5; j.n = normals(j.v, j.f)
+NV_ = {i: j.n[i].copy() for i in e_}
+# where a fold has gone through itself the inside of the cloth shows from outside; counted by looking from all round
+under = Cloth('trousers'); him = seat(b['V0'].astype(float), BW)
+def inside_out(c, T, ok, ND=70, cell=2.5):
+    i = np.arange(ND) + .5; e_ = 1 - 1.25 * i / ND; g = np.pi * (1 + 5 ** .5) * i; s_ = np.sqrt(1 - e_ ** 2); D = np.stack([s_ * np.cos(g), e_, s_ * np.sin(g)], 1); bad = np.zeros(len(c.v)); fn = np.cross(c.v[T[:, 1]] - c.v[T[:, 0]], c.v[T[:, 2]] - c.v[T[:, 0]]); good = ok[T].all(1); O_ = np.r_[c.v, under.v, him]; OT = np.r_[T, under.f + len(c.v), BT + len(c.v) + len(under.v)].astype(np.int32)
+    for d in D:
+        x = unit(np.cross(d, [.3, .9, .2])); y = np.cross(d, x); q = np.stack([O_ @ x, O_ @ y, -(O_ @ d)], 1); lo = q[:, :2].min(0) - cell; S = np.ceil((q[:, :2].max(0) - lo) / cell).astype(int) + 2; _, id_, _ = raster(np.c_[(q[:, :2] - lo) / cell, q[:, 2]], OT, S[1], S[0]); seen = np.bincount(id_[id_ >= 0].ravel(), minlength=len(OT))[:len(T)]; k = (seen > 0) & good & ((fn @ d) < -.15 * np.linalg.norm(fn, axis=1)); np.add.at(bad, T[k].ravel(), np.repeat(seen[k], 3))
+    return bad
+belly = (arm < .3) & (j.rest[:, 1] < 1170) & (j.rest[:, 1] > HEM + 25) & (np.abs(j.rest[:, 0]) > 75)
+near = cKDTree(under.v)
+def above(v): d_, i_ = near.query(v, k=3); n_ = unit(under.n[i_].mean(1)); return ((v - under.v[i_].mean(1)) * n_).sum(1), n_, d_[:, 0], i_, unit(1 / (d_ + 1.))
+pl = np.where((arm < .3) & (j.rest[:, 1] < 1060))[0]; print('inside out', int(inside_out(j, j.f, belly).sum()))
+for k in range(60):  # in a pleat of the skirt what is nearer to the hem lies further out
+    q = cKDTree(j.v[pl]).query_pairs(17, output_type='ndarray'); q = pl[q]; q = q[(np.linalg.norm(j.rest[q[:, 0]] - j.rest[q[:, 1]], axis=1) > 34) & (np.abs(j.rest[q[:, 0], 1] - j.rest[q[:, 1], 1]) > 22) & ((j.rest[q[:, 0], 0] > 0) == (j.rest[q[:, 1], 0] > 0))]; lo_ = j.rest[q[:, 0], 1] < j.rest[q[:, 1], 1]; o_, i_ = np.where(lo_, q[:, 0], q[:, 1]), np.where(lo_, q[:, 1], q[:, 0])
+    hh, nt, _, _, _ = above(j.v); g_ = (j.n[o_] * nt[o_]).sum(1) > .35; o_, i_ = o_[g_], i_[g_]; e_ = j.v[i_] - j.v[o_]; h_ = (e_ * j.n[o_]).sum(1); lat = np.linalg.norm(e_ - h_[:, None] * j.n[o_], axis=1); v_ = np.clip(3.5 + h_, 0, 9) * soft(12, 6, lat)
+    if k % 20 == 0: print('pleats crossing', int((v_ > 3.5).sum()))
+    out_, in_ = np.zeros(len(j.v)), np.zeros(len(j.v)); np.maximum.at(out_, o_, v_); np.maximum.at(in_, i_, v_); room = np.clip((hh - 3) / 6, 0, 1); d_ = (nt * (.35 * out_ - .35 * in_ * room)[:, None]) * (arm < .3)[:, None]
+    for _ in range(3): d_ = .4 * d_ + .6 * (j.L @ d_)
+    j.v = j.v + d_; j.n = normals(j.v, j.f)
+press(j, soft(120, 70, np.abs(j.rest[:, 0])) * soft(960, 1000, j.rest[:, 1]) * soft(1300, 1215, j.rest[:, 1]) * soft(0, -30, j.rest[:, 2]) * (arm < .3), 260, .6, -.605)
+# between the legs the two fronts lie closed, one sheet loose and even over the trousers: below the button their edges are one line, the hem another
+slit = j.edge[(np.abs(j.rest[j.edge, 0]) < 6) & (j.rest[j.edge, 2] < 0) & (j.rest[j.edge, 1] < LOW + 1)]; hem_ = j.edge[(j.rest[j.edge, 2] < 0) & (j.rest[j.edge, 1] < HEM + 2)]; hem_ = hem_[np.argsort(j.rest[hem_, 0])]; slit = slit[~np.isin(slit, hem_)]; fl, fr_ = slit[j.rest[slit, 0] < -1.5], slit[j.rest[slit, 0] >= -1.5]; fl, fr_ = fl[np.argsort(j.rest[fl, 1])], fr_[np.argsort(j.rest[fr_, 1])]; print('fronts', len(fl), len(fr_), 'hem', len(hem_))
+mid_ = soft(125, 80, np.abs(j.rest[:, 0])) * soft(1085, 1045, j.rest[:, 1]) * soft(0, -30, j.rest[:, 2]) * (arm < .3); D_ = j.v.copy(); on_ = lambda a_, o_, Q: np.stack([np.interp(j.rest[a_, 1], j.rest[o_, 1], Q[o_][:, c]) for c in range(3)], 1)
+for k in range(600):
+    Q = j.L @ D_; Q2 = Q.copy(); Q2[fl] = (Q[fl] + on_(fl, fr_, Q)) / 2; Q2[fr_] = (Q[fr_] + on_(fr_, fl, Q)) / 2; Q2[hem_[2:-2]] = (D_[hem_[:-4]] + D_[hem_[1:-3]] + D_[hem_[3:-1]] + D_[hem_[4:]]) / 4; D_ = D_ + mid_[:, None] * .9 * (Q2 - D_)
+    if k % 6 == 5: h_, n_, d_, _, _ = above(D_); D_ = D_ + n_ * (mid_ * np.where((d_ < 60) & (h_ > -45), np.clip(6 - h_, 0, 12), 0))[:, None]
+j.v = D_; j.n = normals(j.v, j.f); sewn[slit] = 1; sewn[hem_[np.abs(j.rest[hem_, 0]) < 9]] = 1
+NF_ = {}
+for a_, o_ in ((fl, fr_), (fr_, fl)): NF_ |= dict(zip(a_.tolist(), unit(j.n[a_] + on_(a_, o_, j.n))))
+NV_ |= NF_; print('inside out', int(inside_out(j, j.f, belly).sum()))
+# the skirts lie on the trousers and go where they go: a little above them everywhere, and hung on the same bones where the two are close
+skirts = np.maximum(soft(1010, 950, j.rest[:, 1]), soft(1230, 1130, j.rest[:, 1]) * soft(20, -20, j.rest[:, 2])) * (arm < .3)
+for k in range(10):
+    h_, n_, d_, _, _ = above(j.v); push = skirts * np.where((d_ < 45) & (h_ > -40), np.clip(5 - h_, 0, 8), 0)
+    if k == 0: print('skirts under the trousers', int((push > 5).sum()))
+    push = np.maximum(push, j.L @ push); j.v = j.v + n_ * (push * .6)[:, None]
+h_, n_, d_, i_, g_ = above(j.v); g_ = g_ / g_.sum(1, keepdims=True); print('left', int(((h_ < 0) & (d_ < 45) & (skirts > .5)).sum())); mix_ = skirts * soft(60, 25, d_); W_ = (under.w[i_] * g_[..., None]).sum(1)
+for k in range(25): mix_ = j.L @ mix_; W_ = j.L @ W_
+j.w = j.w * (1 - mix_[:, None]) + W_ * mix_[:, None]
 j.n = normals(j.v, j.f); j.sewn = sewn
 for i, n_ in NV_.items(): j.n[i] = n_
 ft = j.f; am = arm[ft].mean(1) > .5; side_f = np.where(j.rest[ft][:, :, 0].mean(1) > 0, 1, -1); front_f = (j.rest[ft][:, :, 2].mean(1) < 0); pan = np.where(am, 2 + (side_f > 0), (side_f > 0) & front_f)  # trunk apart at the front, sleeves

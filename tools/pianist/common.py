@@ -1,9 +1,9 @@
 """What all steps share: where things are kept, and a few tools for meshes. His frame: millimetres, x to his right, y up, z towards his back; the keys end at z = 554 and lie at y = 50."""
 import os, json, numpy as np
-WORK = os.path.expanduser(os.environ.get('WORK', '~/storage/bill-evans-evans-a/work')) + '/'
-MH = os.path.expanduser(os.environ.get('MAKEHUMAN', '~/storage/evans/mhsrc/makehuman/data')) + '/'
-SYS = os.path.expanduser(os.environ.get('MAKEHUMAN_ASSETS', '~/storage/evans/mh/sys')) + '/'
-ICT = os.path.expanduser(os.environ.get('ICT', '~/storage/bill-evans-evans-a/ict/FaceXModel')) + '/'
+WORK = os.path.expanduser(os.environ.get('WORK', '~/pianist/work')) + '/'
+MH = os.path.expanduser(os.environ.get('MAKEHUMAN', '~/pianist/makehuman/data')) + '/'
+SYS = os.path.expanduser(os.environ.get('MAKEHUMAN_ASSETS', '~/pianist/makehuman-assets')) + '/'
+ICT = os.path.expanduser(os.environ.get('ICT', '~/pianist/ICT-FaceKit/FaceXModel')) + '/'
 unit = lambda v: v / np.maximum(1e-12, np.linalg.norm(v, axis=-1, keepdims=True))
 def rot(axis, deg):
     a = np.radians(deg); x, y, z = unit(np.array(axis, float)); c, s = np.cos(a), np.sin(a); K = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]]); return np.eye(3) + s * K + (1 - c) * K @ K
