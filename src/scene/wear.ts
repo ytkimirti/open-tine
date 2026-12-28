@@ -37,8 +37,8 @@ export function worn(): Uint8Array {
       // Grime keeps to the edges and thickens towards the back.
       for (const s of [-1, 1]) for (let z = 0; z < end; z += 1.3) dot(1, s * (side + 0.12 + bell() * 0.12), z, span(0.25, 0.75), (0.28 + 0.5 * Math.min(1, z / 80)) * span(0.35, 1), 1.6); for (let x = -side; x < side; x += 0.7) dot(1, x, span(-0.7, -0.1), 0.7, 0.4 * rnd() ** 1.5, 0.45);
       for (let k = 0; k < 22; k++) dot(1, bell() * side, span(2, end), 0.08 + 0.17 * rnd() ** 3, span(0.2, 0.6)); for (let k = 0; k < 4; k++) dot(1, bell() * side, span(-18, -3), span(2, 5), span(0.05, 0.16), span(2, 5));
-      // One in five has lost a splinter off its front edge.
-      if (col === 2) for (const [x, r] of [[7.3, 0.9], [8.2, 0.65], [6.7, 0.5]] as const) { dot(1, x, 0.1, r, 0.8, r * 0.75); dot(0, x, 0.15, r * 1.15, 0.9, r); } if (col === 4) { dot(1, -9.6, 0, 0.55, 0.75, 0.5); dot(0, -9.6, 0, 0.75, 0.9, 0.6); }
+      // One in five has lost a splinter off its front edge, and most of those hide it, see WEAR.
+      if (col === 2) for (const [x, r] of [[7.3, 0.9], [8.2, 0.65], [6.7, 0.5]] as const) { dot(1, x, 0.1, r, 0.8, r * 0.75); dot(0, x, 0.15, r * 1.15, 0.9, r); }
     }
   }
   return out;
@@ -56,4 +56,4 @@ export const WEAR = `varying vec3 vWear; uniform sampler2D uWear; vec3 rub; floa
   void wear(){ float i=floor(vWear.z), black=step(.5,vWear.z-i); if(vWear.z<.1){ rub=vec3(0.); cut=0.; return; }
     vec2 at=vWear.xy; if(luck(i,1.)>.5) at.x=-at.x; at.y+=step(3.,at.y)*(luck(i,2.)*8.-4.)*smoothstep(3.,14.,at.y);
     float col=black>.5?${WHITES}.+floor(luck(i,3.)*${COLS - WHITES}.):mod(i*3.+floor(luck(i,3.)*2.),${WHITES}.), wide=black>.5?${ACROSS[1]}.:${ACROSS[0]}.; vec2 uv=vec2((col+clamp(at.x/wide+.5,.01,.99))/${COLS}.,clamp((at.y+${FRONT}.)/${ALONG}.,.002,.998)), dx=dFdx(vWear.xy)/vec2(wide*${COLS}.,${ALONG}.), dy=dFdy(vWear.xy)/vec2(wide*${COLS}.,${ALONG}.);
-    float much=mix(.55,1.15,luck(i,4.)); rub=textureGrad(uWear,uv,dx,dy).rgb*much; cut=(textureGrad(uWear,uv+vec2(.00045,0.),dx,dy).r*much-rub.r); }`;
+    float much=mix(.55,1.15,luck(i,4.)); rub=textureGrad(uWear,uv,dx,dy).rgb*much; cut=(textureGrad(uWear,uv+vec2(.00045,0.),dx,dy).r*much-rub.r); if(abs(at.y)<1.6&&luck(i,5.)>.3){ rub=min(rub,vec3(.3)); cut*=.3; } }`;
