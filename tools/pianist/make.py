@@ -53,7 +53,18 @@ for s in 'LR':
     M=96; an=np.arange(M)/M*2*np.pi; ring=lambda z,ww,hh,ff=0.: np.stack([-1.1-.164*(z-4)+np.cos(an)*(ww+ff),-2.6-.082*(z-4)-3+np.sin(an)*(hh+ff),np.full(M,z)],1); w0,h0=39.6,32.6; V_=[ring(z,w0-d,h0-d) for z,d in((57,2),(40,2),(28.7,2),(27.7,1.5),(27.5,.8),(27.8,.2),(28.8,0))]+[ring(z,w0+.1+24*((z-28)/240)**.85,h0+.1+24*((z-28)/240)**.85,folds(an,z)) for z in np.arange(30,47,2.)]
     hv=(np.concatenate(V_)@m)@R.T+w; hF=[[i*M+k_,i*M+(k_+1)%M,(i+1)*M+(k_+1)%M,(i+1)*M+k_] for i in range(len(V_)-1) for k_ in range(M)]; hems.append((hv,np.array(hF)[:,::-1] if s=='R' else np.array(hF),s))
 CREAM,SHIRT=np.array([.6,.53,.41]),np.array([.5,.465,.4]) # as in src/scene/sleeve.ts
-H_=tex.shape[0]; yy,xx=np.mgrid[0:H_,0:H_]/H_; neckwear=(xx>.34)&(xx<.5)&(yy>.8); dark=tex.min(-1)<.12; tone=np.median(tex[dark&(tex.max(-1)<.06)],0); tie=(tex[...,2]>tex[...,0]*1.25)&~dark; lum=tex.mean(-1); white_=np.median(lum[neckwear&~dark&~tie])
+def front_(): # the shoulder of the coat's front reaches into the corner of the pattern where the shirt lies: which points are the coat's
+    u=J['uv']; _,at=np.unique(np.round(u.reshape(-1,2)*4096).astype(int),axis=0,return_inverse=True); at=at.reshape(-1,4); root=np.arange(at.max()+1)
+    while True:
+        lo=root[at].min(1); new=root.copy(); [np.minimum.at(new,at[:,i],lo) for i in range(4)]; new=new[new]
+        if (new==root).all(): break
+        root=new
+    piece=root[at[:,0]]; low=np.full(len(root),9.); np.minimum.at(low,piece,u[...,1].min(1)); H=tex.shape[0]; on=np.zeros((H,H),bool); in_=(low[piece]<.78)&(u[...,1].max(1)>.78)&(u[...,0].max(1)>.33)&(u[...,0].min(1)<.51); print('coat in the shirt\'s corner',in_.sum())
+    for q in u[in_]*H:
+        for t in(q[[0,1,2]],q[[0,2,3]]):
+            x0,y0=np.floor(t.min(0)-3).astype(int); x1,y1=np.ceil(t.max(0)+3).astype(int); X,Y=np.meshgrid(np.arange(x0,x1)+.5,np.arange(y0,y1)+.5); e=[(b[0]-a[0])*(Y-a[1])-(b[1]-a[1])*(X-a[0]) for a,b in((t[0],t[1]),(t[1],t[2]),(t[2],t[0]))]; L=[np.hypot(*(b-a))*3 for a,b in((t[0],t[1]),(t[1],t[2]),(t[2],t[0]))]; k=np.sign(sum(e).mean()) or 1; w=np.all([k*e_>-l for e_,l in zip(e,L)],0); on[np.clip(Y[w].astype(int),0,H-1),np.clip(X[w].astype(int),0,H-1)]=True
+    return on
+H_=tex.shape[0]; yy,xx=np.mgrid[0:H_,0:H_]/H_; neckwear=(xx>.34)&(xx<.5)&(yy>.8)&~front_(); dark=tex.min(-1)<.12; tone=np.median(tex[dark&(tex.max(-1)<.06)],0); tie=(tex[...,2]>tex[...,0]*1.25)&~dark; lum=tex.mean(-1); white_=np.median(lum[neckwear&~dark&~tie])
 cloth=np.where((neckwear|tie)[...,None],SHIRT*np.where(dark|tie,.96,np.clip(lum/white_,.55,1.1))[...,None],np.where(dark[...,None],CREAM*(np.clip(tex/tone,.2,1.6).mean(-1)**.35)[...,None],tex)); yy=1-yy # the pattern pieces, seen from above
 def seam(x0,y0,x1,y1,deep=.5,w=.0011): # only where it runs
     d=np.array([x1-x0,y1-y0]); L=np.hypot(*d); e=9*w; c0,c1=(int(np.clip(k,0,H_)) for k in((min(x0,x1)-e)*H_,(max(x0,x1)+e)*H_+1)); r1,r0=(int(np.clip(k,0,H_)) for k in((1-min(y0,y1)+e)*H_+1,(1-max(y0,y1)-e)*H_)); at=np.s_[r0:r1,c0:c1]; X,Y_=xx[at],yy[at]
