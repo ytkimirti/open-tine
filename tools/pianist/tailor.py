@@ -39,6 +39,31 @@ def slit():
         if on&set(f) and sv[f][:,0].mean()>np.interp(sv[f][:,1].mean(),py,px): f[:]=[new.get(c,c) for c in f]
     print('open below',round(sv[end,1]),'at x',round(x0),len(path),'points')
 slit()
+def sewn(): # the vent at the back is sewn up: loose, it would hang over the bench. A strip joins its two sides
+    global F,FT
+    own={}
+    for i,f in enumerate(F):
+        if coat[f[0]]:
+            for k in range(len(f)): own.setdefault(tuple(sorted((f[k],f[(k+1)%len(f)]))),[]).append((i,k))
+    near={}; back=lambda a: abs(sv[a,0])<45 and sv[a,2]<mid[2] and sv[a,1]<1110
+    for (a,c),m in own.items():
+        if len(m)==1 and back(a) and back(c): near.setdefault(a,[]).append(c); near.setdefault(c,[]).append(a)
+    tip=max(near,key=lambda a: sv[a,1]); sides=[]
+    for a in near[tip]:
+        way_=[tip,a]
+        while True:
+            c=[x for x in near[way_[-1]] if x!=way_[-2]]
+            if not c or sv[c[0],1]>sv[way_[-1],1]-3 or len(way_)>40: break
+            way_.append(c[0])
+        sides.append(way_)
+    A_,B_=sides; i=j=0; new=[]; tex=[]
+    def put(a,c,o): # one triangle on the edge a-c, wound against the face it joins, in the colour of that edge
+        f,k=own[tuple(sorted((a,c)))][0]; n=len(F[f]); x,y_=F[f][k],F[f][(k+1)%n]; tx,ty=FT[f][k],FT[f][(k+1)%n]; new.append([y_,x,o]); tex.append([ty,tx,tx])
+    while i<len(A_)-1 or j<len(B_)-1:
+        if j==len(B_)-1 or (i<len(A_)-1 and sv[A_[i+1],1]>=sv[B_[j+1],1]): i+=1; (put(A_[i-1],A_[i],B_[j]) if B_[j]!=tip else None)
+        else: j+=1; (put(B_[j-1],B_[j],A_[i]) if A_[i]!=tip else None)
+    print('vent sewn from',sv[tip].round(),'to',sv[A_[-1]].round(),sv[B_[-1]].round(),len(new),'faces'); F=F+new; FT=FT+tex
+FT=[list(t) for t in suit.Ft]; sewn()
 def even(v,F,it): # without what is sewn on
     e=np.array(sorted({tuple(sorted((f[i],f[(i+1)%len(f)]))) for f in F for i in range(len(f))})); c={}
     for f in F:
@@ -75,6 +100,11 @@ def collar(dv,df,dw):
     G=np.array(O); 
     for _ in range(4): G[1:-1]=G[1:-1]*.5+(G[:-2]+G[2:])*.25
     for _ in range(3): G[:,1:m-1]=G[:,1:m-1]*.5+(G[:,:m-2]+G[:,2:m])*.25
+    k_=np.abs(A_)/(180-g('open',34)); soft_=sm(.72,.5,k_)[:,None,None]
+    for _ in range(90): H=G.copy(); H[1:-1]=G[1:-1]*.5+(G[:-2]+G[2:])*.25; G=G+(H-G)*soft_ # an even edge across the back
+    for i,j in np.ndindex(n,m):
+        l,no,_,_=t.find_nearest(V_(G[i,j])); l,no=np.array(l),np.array(no); no=no if no@(l-ax+[0,60,0])>0 else -no; d=(G[i,j]-l)@no; G[i,j]+=no*max(0,4.5-d)
+    G[:,m]=G[:,m-1]*1.; G[:,m,1]-=2.; G[:,m+1]=G[:,m-2]-(G[:,m-3]-G[:,m-2])*0; G[:,m+1,1]-=3.
     M=G.shape[1]; v=G.reshape(-1,3); f=np.array([[i*M+j,i*M+j+1,(i+1)*M+j+1,(i+1)*M+j] for i in range(n-1) for j in range(M-1)]); c=v[f].mean(1); nn=np.cross(v[f[:,2]]-v[f[:,0]],v[f[:,3]]-v[f[:,1]]); s_=np.median((nn*(c-ax)).sum(1)[np.arange(len(f))%(M-1)<m-1]); f=f if s_>0 else f[:,::-1]
     kd=KDTree(len(dv)); [kd.insert(tuple(x),i) for i,x in enumerate(dv)]; kd.balance(); w=dw[[kd.find(tuple(x))[1] for x in v]]; uv=np.stack([.06+(np.repeat(np.arange(n),M)/n)*.08,.70+np.tile(np.arange(M)/M,n)*.03],1); return v,f,uv[f],w
 P=bend(b['v'],W,KEEP,q); k=[i for i in range(len(b['F'])) if b['G'][i]=='body' and 90<b['v'][b['F'][i]][:,1].mean()<1540]
@@ -104,6 +134,6 @@ for name in ('trousers','jacket'):
         arm=rW[:,[K(a+s) for a in('upperarm01','lowerarm01') for s in('.L','.R')]].sum(1); pad=.25*sm(1395+UP,1450+UP,rv[:,1])*(1-sm(.2,.6,arm)); neck=np.clip((rv[:,1]-1462-UP)/30,0,1); pin=np.maximum.reduce([shirt*1.,far,neck,pad]); own=np.where(left,1,2); mask=np.stack([np.where(arm>.45,own,4|8|16),np.where(arm>.45,4,np.where(arm>.12,own,0))],1); z=np.load(WD/('trousers'+TAG+'.npz')) if g('legs',1) else None
         chest=1+g('canvas',60)*(rv[:,2]>mid[2])*sm(1050,1150,rv[:,1])*(1-sm(.1,.4,arm)); path=settle(name,rv,rf,film,pin,mask,(z['path'],z['rf']) if z is not None else None,ease=g('ease1',.035)+(g('ease3',.13)-g('ease1',.035))*sm(.35,.7,arm),gap=5,stiff=chest*(1-(1-g('thin',.35))*sm(.35,.7,arm)))
     pv=path[-1].astype(float)
-    do,dv,dw=mesh(name+'-cut',v,suit.t,f_,[suit.Ft[i] for i in fk],sW[ix],1 if name=='jacket' else 2); dv=pressed(dv) if name=='trousers' else raised(dv,do,0.); out=onto(dv,rv,rf,pv); df=np.array([list(x.vertices) for x in do.data.polygons]); du=np.array([l.uv for l in do.data.uv_layers[0].data]).reshape(-1,4,2)
+    do,dv,dw=mesh(name+'-cut',v,suit.t,f_,[FT[i] for i in fk],sW[ix],1 if name=='jacket' else 2); dv=pressed(dv) if name=='trousers' else raised(dv,do,0.); out=onto(dv,rv,rf,pv); df=np.array([list(x.vertices) for x in do.data.polygons]); du=np.array([l.uv for l in do.data.uv_layers[0].data]).reshape(-1,4,2)
     if name=='jacket' and g('collar',1): cv,cf,cu,cw=collar(dv,df,dw); out=np.concatenate([out,onto(cv,rv,rf,pv)]); df=np.concatenate([df,cf+len(dv)]); du=np.concatenate([du,cu]); dw=np.concatenate([dw,cw]); dv=np.concatenate([dv,cv])
     np.savez(WD/(name+TAG+'.npz'),v=out,f=df,uv=du,w=dw,cut=dv,path=np.array(path,np.float32),rf=rf,pv=pv,seat=y); print('saved',name,len(dv),flush=True)

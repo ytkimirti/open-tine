@@ -1,4 +1,4 @@
-"""What makes the body his: slim, long face, high forehead, long nose, thin lips. By eye, from photographs of 1961 to 1966."""
+"""What makes the body his: slim, long face, high forehead, long nose, thin lips. By eye, from photographs."""
 MIX={
  'macrodetails/caucasian-male-young':1., 'macrodetails/universal-male-young-averagemuscle-averageweight':.2, 'macrodetails/universal-male-young-averagemuscle-minweight':.8,
  'macrodetails/height/male-young-averagemuscle-averageweight-maxheight':.18,
