@@ -3,14 +3,16 @@
 Bill Evans at the keys, for `src/scene/pianist.ts`. Built in Blender from MakeHuman's CC0 body, suit, shoes and skin; the hair, glasses, cigarette and pose are made here, by eye, from photographs and films of 1961 to 1966 (none are included).
 
 1. `shape.py` says which of MakeHuman's morph targets make the body his. `pose.py` sits it down: spine, neck, arms to the wrists, right foot to the pedal. The bends were fitted to two side views of him: the line of the back, crown, brow, nose and chin land within a few centimetres of both.
-2. `cloth.py` dresses him standing, then sits him down and bends him over with the suit on, so the folds are where a jacket cut like that has them. A minute and a half. The body pushes the cloth outwards only (`use_normal`): without that, shoulder blades slip through a tight back.
-3. `sleeves.py` drapes the sleeves again, finer and touching themselves, for the folds inside the elbow. Five minutes. The left one is mirrored onto the right arm by `make.py`.
+2. `tailor.py` cuts the suit: longer than MakeHuman's, straight below the arm, open below the button, trousers narrower at the shoe. It is folded on an even net without collar, lapels or pockets (`even.py`), and those ride on the net afterwards as they were cut. So the folds are free and the collar stays a collar.
+3. `drape.cpp` is the cloth. He stands, sits down and bends over with the suit on, and it settles for a second and a half. Blender's own cloth slips through arms and legs at this fineness; here each thread knows which limb it was cut for, and the nearest point of that limb says which side it belongs on. Two minutes a piece. The jacket lies on the trousers, and both on the bench. Compared with photographs of 1970 and 1978 that show him from the side: the skirt lies on the bench, folds run from the waist and the inside of the elbow, the trousers gather behind the knee.
 4. `head.py` combs four thousand strands from the parting, over a dark cap that stands for the hair beneath, works out how far the air round his head is from it (for the smoke, `src/scene/smoke.ts`), bends the glasses' arms to the ears, lights the cigarette, and paints brows and beard onto the skin.
-5. `make.py` puts it together, works out how much light reaches each point, and writes `static/pianist/`. A minute.
+5. `make.py` puts it together, works out how much light reaches each point, and writes `static/pianist/`. A minute and a half.
+
+`tailor.py` needs `uv` and `g++`. `-- jacket ease3=.1 tag=x` cuts only the jacket, with more room in the sleeves, into another file.
 
 ```sh
 # in $EVANS (default ~/storage/evans): makehuman's data folder as mhsrc/makehuman/data, the CC0 system assets pack unpacked as mh/sys
-blender -b -P tools/pianist/cloth.py -- 60 && blender -b -P tools/pianist/sleeves.py && blender -b -P tools/pianist/make.py
+blender -b -P tools/pianist/tailor.py && blender -b -P tools/pianist/make.py
 ```
 
 `headlook.py` and `seat.py` render quick looks. The page only moves the bones: `src/scene/pianist.ts` leans him with the hands, brings the forearms from the wrists to the elbows, and lets the smoke rise. Now and then he draws on the cigarette, holds it and blows the smoke out: `src/scene/breath.ts`, which needs `mouth`, `along` and `face` from `man.json`.

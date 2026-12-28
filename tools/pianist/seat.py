@@ -13,14 +13,14 @@ def add(n,v,t,F,Ft,m,sub=1):
     o=bpy.data.objects.new(n,me); o.matrix_world=Y; S.collection.objects.link(o); me.materials.append(m); me.shade_smooth()
     if sub: q=o.modifiers.new('s','SUBSURF'); q.levels=q.render_levels=sub
     return o
-b=body(); q=bones(b['rig']); P=bend(b['v'],b['W'],b['names'],q); Z=np.load(__import__('human').W/'suit.npz'); m=mat('suit',A/'sys/clothes/male_elegantsuit01/male_elegantsuit01_diffuse.png',rough=.9)
-for n in ('jacket','trousers'): f=Z[n+'_f']; add(n,Z[n+'_v'],Z[n+'_uv'].reshape(-1,2),f.tolist(),np.arange(f.size).reshape(f.shape).tolist(),m,0)
+b=body(); q=bones(b['rig']); P=bend(b['v'],b['W'],b['names'],q); Z={n:np.load(__import__('human').W/(n+'.npz')) for n in ('jacket','trousers')}; m=mat('suit',A/'sys/clothes/male_elegantsuit01/male_elegantsuit01_diffuse.png',rough=.9)
+for n in ('jacket','trousers'): f=Z[n]['f']; add(n,Z[n]['v'],Z[n]['uv'].reshape(-1,2),f.tolist(),np.arange(f.size).reshape(f.shape).tolist(),m,0)
 w=Wear(A/'sys/clothes/shoes04'); add('shoes',bend(w.on(b['v']),w.weights(b['W']),b['names'],q),w.t,w.F,w.Ft,mat('sh',A/'sys/clothes/shoes04/shoes04_diffuse.png'))
 gone=set(Wear(A/'sys/clothes/male_elegantsuit01').gone)|set(w.gone)
 k=[i for i in range(len(b['F'])) if b['G'][i]=='body' and not all(c in gone for c in b['F'][i])]; add('skin',P,b['t'],[b['F'][i] for i in k],[b['Ft'][i] for i in k],mat('skin',A/'sys/skins/young_caucasian_male/young_lightskinned_male_diffuse.png'))
 def box(x0,x1,y0,y1,z0,z1,c):
     v=np.array([[x,y,z] for x in(x0,x1) for y in(y0,y1) for z in(z0,z1)],float); add('box',v,np.zeros((1,2)),[[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]],[[0]*4]*6,mat('b',col=c),0)
-box(-600,600,30,50,404,554,(.8,.8,.75,1)); box(-610,610,-30,30,0,585,(.05,.05,.05,1)); box(-610,610,30,185,0,400,(.05,.05,.05,1)); box(-330,330,Z['seat']-50,Z['seat'],850,1210,(.06,.04,.03,1)); box(-1500,1500,FLOOR-10,FLOOR,-600,2000,(.4,.3,.25,1)); box(80,130,FLOOR+20,FLOOR+35,370,470,(.8,.6,.2,1))
+box(-600,600,30,50,404,554,(.8,.8,.75,1)); box(-610,610,-30,30,0,585,(.05,.05,.05,1)); box(-610,610,30,185,0,400,(.05,.05,.05,1)); box(-330,330,float(Z['jacket']['seat'])-50,float(Z['jacket']['seat']),850,1210,(.06,.04,.03,1)); box(-1500,1500,FLOOR-10,FLOOR,-600,2000,(.4,.3,.25,1)); box(80,130,FLOOR+20,FLOOR+35,370,470,(.8,.6,.2,1))
 for (x,y,z),p,s in (((-1.5,2,.2),900,1.),((1.5,1.6,1.8),500,1.),((0,2.4,.2),300,1.)):
     l=bpy.data.lights.new('l','AREA'); l.energy=p/7; l.size=s; o=bpy.data.objects.new('l',l); o.location=(x,-z,y); S.collection.objects.link(o); o.rotation_euler=(mathutils.Vector((0,-.7,.1))-o.location).to_track_quat('-Z','Y').to_euler()
 S.world=bpy.data.worlds.new('w'); S.world.use_nodes=True; S.world.node_tree.nodes['Background'].inputs[0].default_value=(.3,.3,.33,1)
