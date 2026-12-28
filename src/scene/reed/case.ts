@@ -67,6 +67,8 @@ export const trim = () => merge([784, 792].map(y => {
   const n = 8, tall = 1.7 * K, out = 0.013, back = Z(1306), front = Z(344), path: [number, number, number, number][] = [[-HALF, back, -1, 0], [-HALF, front, -1, 1], [HALF, front, 1, 1], [HALF, back, 1, 0]], pos: number[] = [], nor: number[] = [], uv: number[] = [];
   const at = (k: number, i: number, [nx, nz]: number[]) => { const [x, z, ax, az] = path[k], t = (i / n - 0.5) * Math.PI, c = Math.cos(t) * out, l = Math.hypot(Math.cos(t) / out, Math.sin(t) / tall); pos.push(x + ax * c, Y(y) + Math.sin(t) * tall, z + az * c); nor.push(nx * Math.cos(t) / out / l, Math.sin(t) / tall / l, nz * Math.cos(t) / out / l); uv.push(0, 0); };
   for (const [k, to] of [[0, [-1, 0]], [1, [0, 1]], [2, [1, 0]]] as const) for (let i = 0; i < n; i++) for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) at(k + a, i + b, to as unknown as number[]);
+  // Its flat back against the tray, and both ends.
+  const flat = (n: number[], ...v: [number, number][]) => { for (const [k, i] of v) { at(k, i, [0, 0]); nor.splice(-3, 3, ...n); } }; for (const [k, m] of [[0, [1, 0, 0]], [1, [0, 0, -1]], [2, [-1, 0, 0]]] as const) flat([...m], [k, n], [k + 1, n], [k + 1, 0], [k, n], [k + 1, 0], [k, 0]); for (let i = 1; i < n; i++) { flat([0, 0, -1], [0, 0], [0, i], [0, i + 1]); flat([0, 0, -1], [3, 0], [3, i + 1], [3, i]); }
   const g = new THREE.BufferGeometry(); for (const [name, a, w] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(a, w)); return g;
 }));
 export const FLOOR = -6.55;
