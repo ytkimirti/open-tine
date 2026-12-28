@@ -83,7 +83,7 @@ Its action is drawn from figure 2 of the Series 200 service manual and really wo
 `src/audio/grand.ts`, with its numbers in `src/model/strings.json` and `board.json`.
 
 1. **Hammer.** The felt stiffens as it is squeezed, so a hard blow is shorter and brighter. The hammer meets the moving strings four times per sample.
-2. **Strings.** They are stiff, so their overtones run sharp. Each overtone is three slightly different swings, which gives the quick first fall, the long tail and the slow beating of a real unison.
+2. **Strings.** They are stiff, so their overtones run sharp. Each overtone is three slightly different swings, which gives the quick first fall, the long tail and the slow beating of a real unison. A swinging string is also pulled longer twice a swing, so on a piano tuned to a record it rings at the sums of two overtones too. That is the metallic edge of a loud note.
 3. **Board.** It decides how much of every overtone reaches each ear, and it knocks when the hammer lands.
 4. **Pedal.** With the dampers up, all the other strings ring along with what you play. They leave and land one by one.
 
