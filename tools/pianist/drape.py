@@ -1,6 +1,6 @@
 """Puts the clothes on him and lets him sit down. A cloth of points held at their distances: at every step it is taken along by the body, falls, is pulled back into its own lengths, and is kept outside of him, of the bench and of itself. python drape.py <trousers|jacket> -> <name>.npz"""
 import sys, time; from common import *; import numba as nb; from scipy.spatial import cKDTree; import body as bd
-what = sys.argv[1]; b = np.load(WORK + 'body.npz'); c = np.load(WORK + 'cut.npz'); name = list(b['name']); A0 = b['A0']; SINK, REST, SUB = 80, 60, 8
+what = sys.argv[1]; b = np.load(WORK + 'body.npz'); c = np.load(WORK + 'cut.npz'); name = list(b['name']); A0 = b['A0']; SINK, REST, SUB = 80, 70, 8
 f = c[what + '_t'].astype(np.int64); X0 = c[what].astype(float); w = c[what + '_w'].astype(float); F = b['F']; BT = np.r_[F[:, [0, 1, 2]], F[:, [0, 2, 3]]]; BW = b['W'].astype(float); BV = b['V0']; n = len(X0); OFF = np.array([0, 0, 972.])
 # more points on the body than it has corners
 ed = np.unique(np.sort(np.r_[BT[:, :2], BT[:, 1:], BT[:, [0, 2]]], 1), axis=0); ed = ed[ed[:, 0] != ed[:, 1]]; PV = np.r_[BV, (BV[ed[:, 0]] + BV[ed[:, 1]]) / 2, BV[BT].mean(1)]; PW = np.r_[BW, (BW[ed[:, 0]] + BW[ed[:, 1]]) / 2, BW[BT].mean(1)]; Bn = normals(BV, BT[(BT[:, 1] != BT[:, 2])]); PN = unit(np.r_[Bn, Bn[ed[:, 0]] + Bn[ed[:, 1]], Bn[BT].sum(1)])
@@ -74,7 +74,7 @@ for k in range(1, total + 1):
             dd, i = tree.query(x[a], k=3, workers=4); nn = unit(BN[q][i].mean(1)); h = ((x[a] - BP[q][i].mean(1)) * nn).sum(1); hit = (h < THICK) & free[a]; j = a[hit]; x[j] += nn[hit] * (THICK - h[hit])[:, None]; s = x[j] - start[j]; s -= nn[hit] * (s * nn[hit]).sum(1, keepdims=True); x[j] -= s * .35
         if what == 'jacket':
             fi = min(len(TF) - 1.001, t * (tr['ts'].searchsorted(1.) if False else 1) * 0 + np.interp(k, tr['ks'], np.arange(len(TF)))); i0 = int(fi); tv = TF[i0] * (1 - fi + i0) + TF[min(i0 + 1, len(TF) - 1)] * (fi - i0); tN = tn[i0]; low = np.where((x[:, 1] < tv[:, 1].max() + 25) & (cl_arm < .5) & free)[0]
-            if len(low): dd, i = cKDTree(tv).query(x[low], k=3, workers=4); nn = unit(tN[i].mean(1)); h = ((x[low] - tv[i].mean(1)) * nn).sum(1); hit = (h < 4) & (h > -45) & (dd[:, 0] < 60); j = low[hit]; x[j] += nn[hit] * (4 - h[hit])[:, None] * .8
+            if len(low): dd, i = cKDTree(tv).query(x[low], k=3, workers=4); nn = unit(tN[i].mean(1)); h = ((x[low] - tv[i].mean(1)) * nn).sum(1); hit = (h < 4) & (h > -45) & (dd[:, 0] < 60); j = low[hit]; x[j] += nn[hit] * (4 - h[hit])[:, None] * .8; lie = (t > .9) & (h > 4) & (h < 60) & (dd[:, 0] < 75) & (x[low, 2] < 960) & (np.abs(x[low, 0]) > 40); j = low[lie]; x[j] -= nn[lie] * np.minimum(.5, .06 * (h[lie] - 4))[:, None]  # wool lies on wool
     on = bench(x, 700 * (1 - soft(.62, .95, t)))
     if len(on): x[on, 0] -= .5 * (x[on, 0] - start[on, 0]); x[on, 2] -= .5 * (x[on, 2] - start[on, 2])
     v = (x - start) / dt; sp = np.linalg.norm(v, axis=1); v *= np.minimum(1, 900 / np.maximum(sp, 1e-9))[:, None]

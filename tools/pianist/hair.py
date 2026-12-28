@@ -7,7 +7,7 @@ ok = (out > .25) & ~ear & (V[:, 1] > -8.5); tree = cKDTree(d_[ok]); rok = r_[ok]
 def R(d, k=14):
     q, i = tree.query(d, k=k); s = np.maximum(q[:, -1:], .02) * .6; w = np.exp(-(q / s) ** 2) + 1e-9; return (rok[i] * w).sum(1) / w.sum(1)
 # hairline, his left half; the right one mirrors it. Read off four photographs through the cameras found for them
-HALF = np.array([(0, 11.1, 7.9), (1.3, 11.05, 7.75), (2.4, 10.75, 7.5), (3.5, 10.15, 6.95), (4.5, 9.6, 6.1), (5.2, 9.2, 5.5), (5.45, 8.3, 6.0), (5.35, 7.3, 6.65), (5.3, 6.3, 7.05), (5.6, 5.3, 6.9), (6.0, 4.4, 6.0), (6.25, 3.5, 5.45), (6.4, 1.8, 5.35), (6.4, 0., 5.15), (6.4, -.4, 4.9), (6.4, -.55, 3.7), (6.5, .3, 3.3), (6.6, 1.8, 3.2), (6.8, 3.2, 2.95), (6.95, 4.3, 2.3), (7.0, 4.75, 1.1), (7.0, 4.6, -.2), (6.95, 3.6, -1.2), (6.8, 1.6, -1.7), (6.6, -.4, -2.0), (6.1, -1.8, -2.2), (5.2, -2.9, -3.2), (3.2, -3.9, -4.6), (0, -4.2, -5.4)])
+HALF = np.array([(0, 11.1, 7.9), (1.3, 11.05, 7.75), (2.4, 10.75, 7.5), (3.5, 10.15, 6.95), (4.5, 9.6, 6.1), (5.2, 9.2, 5.5), (5.45, 8.3, 6.0), (5.35, 7.3, 6.65), (5.3, 6.3, 7.05), (5.6, 5.3, 6.9), (6.0, 4.4, 6.0), (6.25, 3.5, 5.45), (6.4, 1.8, 5.35), (6.4, 0., 5.15), (6.4, -.4, 4.9), (6.4, -.55, 3.7), (6.5, .3, 3.3), (6.6, 1.8, 3.2), (6.8, 3.2, 2.95), (7.0, 3.95, 2.2), (7.1, 4.25, 1.1), (7.1, 4.0, -.1), (7.0, 2.9, -.9), (6.85, 1.1, -1.3), (6.6, -.7, -1.6), (6.1, -2.0, -2.0), (5.2, -2.9, -3.2), (3.2, -3.9, -4.6), (0, -4.2, -5.4)])
 LINE = np.r_[HALF, HALF[::-1][1:-1] * [-1, 1, 1]]; TOP = unit(np.array([0, .75, -.66])); E1 = np.array([1., 0, 0]); E2 = np.cross(TOP, E1)
 def flat(d): a = np.arccos(np.clip(d @ TOP, -1, 1)); s = np.stack([d @ E1, d @ E2], -1); return s / np.maximum(np.linalg.norm(s, axis=-1, keepdims=True), 1e-9) * a[..., None] * 9.8
 import shapely, shapely.geometry as sg; PL = sg.Polygon(flat(unit(LINE - C))); ring = PL.exterior; shapely.prepare(PL)
@@ -32,11 +32,11 @@ def side_of(d): return ((part(d) < 0) & (d[:, 2] > -.18) & (d[:, 0] > .2) | (d[:
 def fib(n): i = np.arange(n) + .5; f = np.arccos(1 - 2 * i / n); g = np.pi * (1 + 5 ** .5) * i; return np.stack([np.sin(f) * np.cos(g), np.cos(f), np.sin(f) * np.sin(g)], 1)
 def grow(d, n, length, lay, lift=1., kink=.02):
     """locks from directions d: n points each"""
-    left = side_of(d); d = d.copy(); st = length / (n - 1); P = np.zeros((len(d), n, 3)); s = 0; dead = np.zeros(len(d), bool); wob = rng.normal(0, kink, len(d)); g0 = comb(d, left)
+    left = side_of(d); d = d.copy(); st = length / (n - 1); P = np.zeros((len(d), n, 3)); s = 0; dead = np.zeros(len(d), bool); was = np.zeros(len(d), bool); wob = rng.normal(0, kink, len(d)); g0 = comb(d, left)
     for k in range(n):
         h_ = thick(d, left) * lay * (1 - np.exp(-(s + .02) / (.75 * lift))); P[:, k] = C + d * (R(d) + h_)[:, None]; sub = 3
         if k:  # a lock ends at the hairline, or a finger's breadth below it at the neck
-            e = inside(d); gone = (e < np.where((d[:, 2] < -.12) & (d[:, 1] < -.05), -1.1, -.12)); P[gone, k] = P[gone, k - 1] + (P[gone, k - 1] - P[gone, k - 2] if k > 1 else 0) * .02; dead |= gone; P[dead, k] = P[dead, k - 1] * .98 + P[dead, k] * .02 if False else np.where(dead[dead][:, None], P[dead, k - 1], P[dead, k])
+            e = inside(d); was |= e > .05; gone = was & (e < np.where((d[:, 2] < -.12) & (d[:, 1] < -.05), -1.1, -.12)); P[gone, k] = P[gone, k - 1] + (P[gone, k - 1] - P[gone, k - 2] if k > 1 else 0) * .02; dead |= gone; P[dead, k] = P[dead, k - 1] * .98 + P[dead, k] * .02 if False else np.where(dead[dead][:, None], P[dead, k - 1], P[dead, k])
         for _ in range(sub): g = comb(d, left); g = unit(.75 * g + .25 * g0); g0 = g; g = unit(g + np.cross(d, g) * wob[:, None]); d = unit(d + g * (st / sub / (R(d) + h_))[:, None])
         s = s + st
     return P
@@ -49,14 +49,16 @@ edge = raw[top & ~nape & (e < .55) & (raw[:, 2] > .1)][:420]; add(edge, 10, rng.
 pp = part(raw); near = top & (raw[:, 2] > -.35) & (raw[:, 1] > .5); d = raw[near & (pp > 0) & (pp < 2.6)]; d = np.r_[d, raw[near & (pp > 0) & (pp < 1.1)]][:640]; add(d, 10, rng.uniform(6, 11.5, len(d)), rng.uniform(.6, 1.05, len(d)), 0)  # where it is parted every lock begins
 d = raw[near & (pp < 0) & (pp > -1.6)][:170]; add(d, 10, rng.uniform(6, 11, len(d)), rng.uniform(.6, 1.05, len(d)), 0)
 d = raw[nape][:330]; add(d, 10, rng.uniform(2.6, 5., len(d)), rng.uniform(.5, 1.05, len(d)), 0)
-d = np.r_[raw[burn], raw[burn][:260]]; d = d[:520]; add(d, 10, rng.uniform(.7, 1.3, len(d)), rng.uniform(.5, 1.2, len(d)), 1)
+# the hairline is not a line: short fine hairs in front of it, fewer and fewer
+fr_ = fib(90000); ef = inside(fr_); fz = fr_[(ef > -.32) & (ef < .5) & (fr_[:, 2] > .12) & (fr_[:, 1] > .10)]; ef = inside(fz); fz = fz[rng.random(len(fz)) < np.clip((ef + .32) / .5, 0, 1) ** 1.6]; fz = fz[rng.permutation(len(fz))][:760]; add(fz, 10, rng.uniform(.9, 2.6, len(fz)), rng.uniform(.25, .7, len(fz)), 1)
+d = np.r_[raw[burn], raw[burn][:260]]; d = d[:560]; add(d, 10, rng.uniform(.5, 1.15, len(d)), rng.uniform(.5, 1.2, len(d)), 1)
 # brows and lashes grow on the face itself
 import json, pickle; ix = json.load(open(WORK + 'corr.json'))['idx']; MV = pickle.load(open(WORK + 'ict.pkl', 'rb'))['v'].astype('f8'); at = lambda *i: MV[[ix[k] for k in i]] * [np.sign(MV[ix[i[0]], 0]), 1, 1]; mean = h['mean']; Vl = V + .34 * h['lid'] + .45 * h['down']; Nl = normals(Vl, T)
 low_, high = (at(55, 65, 52, 53, 46) + at(285, 295, 282, 283, 276)) / 2, (at(107, 66, 105, 63, 70) + at(336, 296, 334, 293, 300)) / 2; fr = np.where((mean[:, 2] > 5) & (Nl[:, 2] > -.2))[0]; mt = cKDTree(mean[fr])
 def on_face(P): dd, i = mt.query(P, k=4); w = 1 / (dd + .02) ** 2; w /= w.sum(1, keepdims=True); i = fr[i]; return (Vl[i] * w[..., None]).sum(1), unit((Nl[i] * w[..., None]).sum(1))
 B_ = []; mid = lambda c, u: np.stack([np.interp(u, np.linspace(0, 1, len(c)), c[:, k]) for k in range(3)], 1)
 for s in (1, -1):
-    m = 330; u = rng.beta(1.05, 1.25, m) * 1.04 - .05; w = rng.uniform(0, 1, m) * (1 - .45 * np.clip(u, 0, 1)) + .16 * np.clip(u, 0, 1); lo, hi = mid(low_, np.clip(u, 0, 1)), mid(high, np.clip(u, 0, 1)); p = lo * (1 - w[:, None]) + hi * w[:, None] + np.c_[(u - np.clip(u, 0, 1)) * 5, np.zeros((m, 2))] + [0, -.06, 0]; go = unit(np.c_[np.full(m, 1.), .95 * np.clip(1 - u * 2.3, 0, 1) + .20 - .5 * np.clip(u - .55, 0, 1) - .55 * (w - .5), np.zeros(m)] + rng.normal(0, .12, (m, 3))); L = rng.uniform(.62, 1.02, m) * (1 - .35 * np.abs(u - .4)); path = np.zeros((m, 10, 3))
+    m = 330; u = rng.beta(1.05, 1.25, m) * 1.04 - .05; w = rng.uniform(0, 1, m) * (1 - .45 * np.clip(u, 0, 1)) + .16 * np.clip(u, 0, 1); lo, hi = mid(low_, np.clip(u, 0, 1)), mid(high, np.clip(u, 0, 1)); p = lo * (1 - w[:, None]) + hi * w[:, None] + np.c_[(u - np.clip(u, 0, 1)) * 5, np.zeros((m, 2))] + [0, -.06, 0]; go = unit(np.c_[np.full(m, 1.), .95 * np.clip(1 - u * 2.3, 0, 1) + .20 - .5 * np.clip(u - .55, 0, 1) - .55 * (w - .5), np.zeros(m)] + rng.normal(0, .12, (m, 3))); L = rng.uniform(.50, .88, m) * (1 - .35 * np.abs(u - .4)); path = np.zeros((m, 10, 3))
     for k in range(10): c_, n_ = on_face(p + go * (L * k / 9)[:, None]); f = k / 9; path[:, k] = c_ + n_ * (.01 + .16 * np.sin(f * 2.2) * rng.uniform(.4, 1.1, m) * .7)[:, None]
     B_.append(path * [s, 1, 1] if s > 0 else path * [-1, 1, 1])
 G.append(np.concatenate(B_)); K.append(np.full(660, 2))

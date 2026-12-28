@@ -5,6 +5,7 @@ d_ = iron(V - ident, 220, (0, -3.8, 10.5), (4.6, 3.4, 5), W); V = ident + d_; V 
 V = V + ex(browDown=.35, eyeSquint=.15)
 # nose: wings lower and closer, the tip a little longer and hanging, smaller nostrils
 brush((1.45, -.55, 11.1), (1.1, .9, 1.3), (-.06, -.22, 0)); brush((0, -.55, 12.9), (1.2, 1.0, 1.4), (0, -.16, .06)); brush((0, 1.6, 12.2), (.9, 1.6, 1.4), (0, 0, .07)); brush((1.05, -.35, 11.9), (.75, .55, 1.0), (0, -.34, .02))
+brush((.62, .15, 12.6), (.8, 1.0, 1.1), (-.10, 0, .02)); brush((0, -.05, 13.2), (.62, .7, .8), (0, -.05, .10)); brush((1.25, .25, 12.0), (.7, .7, .9), (-.07, 0, -.03))  # its tip narrow
 # cheeks hollow under the bone, the jaw muscle
 brush((4.4, -1.6, 8.6), (2.4, 2.6, 2.8), (-.34, 0, -.22)); brush((5.0, 1.1, 8.6), (2., 1.3, 2.6), (.10, .02, .14)); brush((5.9, -4.2, 4.6), (2.0, 2.4, 2.8), (.32, 0, 0))
 # chin broad and square, no ball

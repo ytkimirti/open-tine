@@ -59,7 +59,7 @@ arm = np.zeros(X.shape); along = {}
 for s in 'LR': a = sh[s]; e = at('lowerarm01.' + s); w = d['wrist0'][0 if s == 'L' else 1]; m = -1 if s == 'L' else 1; q = ((X - a[0]) * (e - a)[0] + (Y - a[1]) * (e - a)[1] + (Z - a[2]) * (e - a)[2]) / ((e - a) @ (e - a)); k_ = np.clip(q, 0, 2); far = np.sqrt((X - a[0] - k_ * (e - a)[0]) ** 2 + (Y - a[1] - k_ * (e - a)[1]) ** 2 + (Z - a[2] - k_ * (e - a)[2]) ** 2); arm = np.maximum(arm, soft(.05, .45, q) * (X * m > 0) * soft(125, 90, far)); along[s] = (a, e, w)
 off = 20 + 20 * soft(1330, 1120, Y) + 2 * soft(1120, 900, Y) + 14 * soft(960, 740, Y) + 5 * np.exp(-((np.abs(X) - 165) / 45) ** 2) * soft(C7[1] - 90, C7[1] - 40, Y); wr = np.zeros(X.shape)
 for s in 'LR': a, e, w = along[s]; u = unit(w - e); wr = np.maximum(wr, soft(20, 240, (X - e[0]) * u[0] + (Y - e[1]) * u[1] + (Z - e[2]) * u[2]) * (X * (1 if s == 'R' else -1) > 0))
-off = off * (1 - arm) + arm * (18.5 - 6 * wr); jv, jf = shell(S - off, EDGE)
+off = off * (1 - arm) + arm * (18.5 - 12.5 * wr); jv, jf = shell(S - off, EDGE)
 HEM = 742.; TOP = 1205.; LOW = 1015.; neckc = C7 + [0, 8, -52]
 def body_cut(p): return p[:, 1] - HEM
 def neck(p): r = np.hypot(p[:, 0] / 86, (p[:, 2] - neckc[2]) / 80); return np.minimum(np.where(p[:, 1] > 1400, (r - 1) * 80, 1.), np.where(np.abs(p[:, 0]) < 160, C7[1] + 6 - p[:, 1], 1.))  # round the neck
