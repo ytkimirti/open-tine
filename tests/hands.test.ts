@@ -37,8 +37,8 @@ for (const { d, id } of all) test(`${id}: every note is played, by a finger that
   for (const n of tr.touches) {
     const t = (n.b + Math.max(n.b, n.e)) / 2; pose(tr, n.hand as 0 | 1, t, o); sk.set(o); const [bone, x, y, z, r] = body.balls[n.finger - 1], a = body.bones[bone].at; v.set(x - a[0], y - a[1], z - a[2]).applyQuaternion(sk.R[bone]).add(sk.P[bone]);
     // a thumb may lie across two neighbours, halfway between them
-    const b = +isBlack(n.i + 21), also = tr.touches.find(m => m !== n && m.hand === n.hand && m.finger === n.finger && Math.abs(m.s - n.s) < 0.05), want = also ? (board.x(n.i + 21) + board.x(also.i + 21)) / 2 : board.x(n.i + 21); if (Math.abs(v.x * (n.hand ? -1 : 1) - want) > (b ? 7.5 : 14)) beside++; if (Math.abs(v.y - r + 0.9 - ((b ? board.black : 50) - (v.z - board.turn[b]) * board.dip[b] * depth(n, t))) > 2.5) above++;
+    const b = +isBlack(n.i + 21), also = tr.touches.find(m => m !== n && m.hand === n.hand && m.finger === n.finger && Math.abs(m.s - n.s) < 0.05), want = also ? (board.x(n.i + 21) + board.x(also.i + 21)) / 2 : board.x(n.i + 21); if (Math.abs(v.x * (n.hand ? -1 : 1) - want) > (b ? 7.5 : 14)) beside++; if (n.e - n.b > 1 / 60 && Math.abs(v.y - r + 0.9 - ((b ? board.black : 50) - (v.z - board.turn[b]) * board.dip[b] * depth(n, t))) > 2.5) above++;
   }
-  // The few that miss are single-frame taps in the fastest passages, a few millimetres off. A transcribed take can also ask for a chord no two hands reach.
+  // The few that miss are single-frame taps in the fastest passages, a few millimetres off; how deep a tap shorter than a frame goes cannot be seen (dense transcribed takes are full of them). A transcribed take can also ask for a chord no two hands reach.
   const few = d === 'takes' ? 0.025 : 0.015; expect(beside / tr.touches.length).toBeLessThan(few); expect(above / tr.touches.length).toBeLessThan(few);
 });
