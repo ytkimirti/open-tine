@@ -91,7 +91,7 @@ def join(P):
     v,F,o=[],[],0
     for a,f in P: v.append(a); F+=[[x+o for x in q] for q in f]; o+=len(a)
     return np.concatenate(v),F
-MOUTH=np.array([-12,1594.2,157.]); CIG=unit3([-np.sin(rad(30)),-np.sin(rad(9)),np.cos(rad(30))])
+MOUTH=np.array([-12,1587.4,157.]); CIG=unit3([-np.sin(rad(30)),-np.sin(rad(9)),np.cos(rad(30))])
 def cigarette():
     """Eighty millimetres of paper, smoked down a little, with its ash still on. tone: 0 paper, 1 tip paper, 2 ember, 3 ash."""
     z=np.r_[-9,0,13,13.05,25,40,57,57.1,58.6,59.2,61,64,67,69,69.6]; r=np.r_[3.7,3.4,3.9,3.95,3.95,3.95,3.95,3.95,3.85,3.75,3.7,3.6,3.3,2.2,.1]; tone=np.r_[1,1,1,0,0,0,0,0,2,2,3,3,3,3,3]; e1=unit3(np.cross(CIG,[0,1,0])); e2=np.cross(e1,CIG); rng=np.random.default_rng(5); k=16; a=np.arange(k)/k*2*np.pi
