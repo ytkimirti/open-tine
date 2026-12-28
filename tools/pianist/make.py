@@ -67,8 +67,19 @@ def U(p): # where on the pattern a place on the coat is, rows from the top
 FLAP=(zmid-34,zmid+104,1024.,958.) # back, front, top and bottom
 cloth[:24,:24]=[.042,.03,.02] # horn, for the buttons
 def pressed_(s): # the cloth under a pocket is double and hangs flat: the folds that ran through it are smoothed to the curve it has on the whole
-    zb,zf,yt,yl=FLAP; c=cut_; w=(c[:,0]*s>60)*sm(zb-70,zb-14,c[:,2])*sm(zf+135,zf+62,c[:,2])*sm(yl-50,yl-12,c[:,1])*sm(yt+56,yt+18,c[:,1])*sm(.2,.04,J['w'][:,[K(a+e) for a in('upperarm01','lowerarm01') for e in('.L','.R')]].sum(1)); near=np.where(w>0)[0]; a=(c[near,2]-zb)/(zf-zb)*2-1; h=(yt-c[near,1])/(yt-yl)*2-1; B_=np.stack([np.ones_like(a),a,h,a*h,a*a,h*h,a**3,a*a*h,a*h*h,h**3],1)
+    zb,zf,yt,yl=FLAP; c=cut_; w=sm(60,95,c[:,0]*s)*sm(zb-70,zb-14,c[:,2])*sm(zf+135,zf+62,c[:,2])*sm(yl-50,yl-12,c[:,1])*sm(yt+56,yt+18,c[:,1])*sm(.2,.04,J['w'][:,[K(a+e) for a in('upperarm01','lowerarm01') for e in('.L','.R')]].sum(1)); near=np.where(w>0)[0]; a=(c[near,2]-zb)/(zf-zb)*2-1; h=(yt-c[near,1])/(yt-yl)*2-1; B_=np.stack([np.ones_like(a),a,h,a*h,a*a,h*h,a**3,a*a*h,a*h*h,h**3],1)
     for G_ in ('v',): ww=(.15+w[near])[:,None]; fit=B_@np.linalg.lstsq(B_*ww,J['v'][near]*ww,rcond=None)[0]; print('pocket',s,len(near),'smoothed by',np.linalg.norm(fit-J['v'][near],axis=1).max().round(1)); J['v'][near]+=(fit-J['v'][near])*w[near,None]; jv[near]+=(fit-jv[near])*w[near,None]
+    F=jf[(jf.max(1)<len(w))]; F=F[(w[F]>0).any(1)]; E=np.unique(np.sort(np.concatenate([F[:,[i,(i+1)%4]] for i in range(4)]),1),axis=0); E=E[E[:,0]!=E[:,1]]; deg=np.maximum(1,np.bincount(E.ravel(),minlength=len(w)))[:,None]; rim=np.setdiff1d(E,np.where(w>0)[0])
+    for turn in range(8): # a fold only half smoothed lies doubled: there the cloth is pulled even until no face looks inwards
+        a=np.cross(jv[F[:,2]]-jv[F[:,0]],jv[F[:,3]]-jv[F[:,1]]); a/=np.maximum(1e-9,np.linalg.norm(a,axis=1))[:,None]; k=np.zeros((len(w),3)); [np.add.at(k,F[:,i],a) for i in range(4)]
+        for _ in range(6): q_=k.copy(); np.add.at(q_,E[:,0],k[E[:,1]]); np.add.at(q_,E[:,1],k[E[:,0]]); k=q_/np.maximum(1e-9,np.linalg.norm(q_,axis=1))[:,None]
+        bad=(a*k[F].mean(1)).sum(1)<.25; print('doubled',bad.sum())
+        if not bad.any(): break
+        on=np.zeros(len(w)); on[F[bad]]=1
+        for _ in range(2): on[F[on[F].any(1)]]=1
+        on[rim]=0
+        for _ in range(12): m=np.zeros_like(jv[:len(w)]); np.add.at(m,E[:,0],jv[E[:,1]]); np.add.at(m,E[:,1],jv[E[:,0]]); jv[:len(w)]+=(m/deg-jv[:len(w)])*(.6*on[:,None])
+    J['v'][near]=np.where(w[near,None]>0,jv[near],J['v'][near])
 def flap(s): # a stiff double piece of cloth of its own, sewn on along the top, a line of stitches round it and a button on it
     zb,zf,yt,yl=FLAP; W_,H_f=zf-zb,yt-yl; side=[0,1.2,4.6,5.7,6.8,9.]; uu=np.array(side+list(np.linspace(14,W_-14,25))+[W_-x for x in side[::-1]]); vv=np.array(side+list(np.linspace(13,H_f-13,9))+[H_f-x for x in side[::-1]]); X,Y_=np.meshgrid(uu,vv,indexing='ij')
     down=Y_/H_f; dip=6*np.sin(np.pi*X/W_)*down; cx=np.minimum(X,W_-X); cy=H_f-Y_; R_=13.; k=(cx<R_)&(cy<R_); d=np.hypot(R_-cx,R_-cy); sq=np.where(k,np.maximum(R_-cx,R_-cy)/np.maximum(1e-6,d),1.); nx=np.where(k,R_-(R_-cx)*sq,cx); ny=np.where(k,R_-(R_-cy)*sq,cy); X2=np.where(X<W_/2,nx,W_-nx); Y2=H_f-ny+dip # the lower corners are round
@@ -78,7 +89,7 @@ def flap(s): # a stiff double piece of cloth of its own, sewn on along the top, 
     # it bends less than the cloth it lies on: the best smooth surface through those points, in the flap's own millimetres
     a,c=X2/W_*2-1,Y2/H_f*2-1; B_=np.stack([np.ones_like(a),a,c,a*c,a*a,c*c,a**3,a*a*c],-1).reshape(-1,8); fit=lambda Q: (B_@np.linalg.lstsq(B_,Q.reshape(-1,Q.shape[-1]),rcond=None)[0]).reshape(Q.shape); S=fit(P); Wt=np.clip(fit(Wt),0,None); Wt/=Wt.sum(-1,keepdims=True)
     n=np.cross(np.gradient(S,axis=0),np.gradient(S,axis=1)); n/=np.linalg.norm(n,axis=-1,keepdims=True); n*=np.sign((n[...,0]*S[...,0]).mean()); body_=[tuple(int(c) for c in t) for t in t3 if J['w'][t][:,[K(a+e) for a in('upperarm01','lowerarm01') for e in('.L','.R')]].sum(1).max()<.05]; coat_=BVHTree.FromPolygons([tuple(x) for x in J['v']],body_); hgt=np.zeros(X.shape)
-    for i in np.ndindex(X.shape): h=coat_.ray_cast(V(S[i]+n[i]*22),V(-n[i]),60); hgt[i]=22-h[3] if h[0] is not None else 0
+    for i in np.ndindex(X.shape): h=coat_.ray_cast(V(S[i]+n[i]*8),V(-n[i]),46); hgt[i]=8-h[3] if h[0] is not None else 0 # a fold higher than this hangs over it
     print('flap',s,'coat under it',hgt.min().round(1),hgt.max().round(1)); up=np.stack([np.roll(np.pad(hgt,3,'edge'),(a_,c_),(0,1))[3:-3,3:-3] for a_ in range(-3,4) for c_ in range(-2,3)]).max(0)
     for _ in range(14): q_=np.pad(up,1,'edge'); up=np.maximum(hgt,(q_[:-2,1:-1]+q_[2:,1:-1]+q_[1:-1,:-2]+q_[1:-1,2:])/4)
     edge=np.minimum(np.minimum(X,W_-X),np.minimum(Y_,H_f-Y_)); lift=3.4+1.2*sm(8,30,edge)-2.*np.exp(-((edge-5.7)/.8)**2)-1.6*sm(1.2,0,edge); top_=S+n*(up+lift)[...,None]
