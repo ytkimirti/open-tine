@@ -28,6 +28,13 @@ def apart(x, im, P, r):
         if w == 0: continue
         d0 = x[i, 0] - x[j, 0]; d1 = x[i, 1] - x[j, 1]; d2 = x[i, 2] - x[j, 2]; l = np.sqrt(d0 * d0 + d1 * d1 + d2 * d2) + 1e-9
         if l < r: s = (l - r) / l / w * .5; a = s * im[i]; b = s * im[j]; x[i, 0] -= a * d0; x[i, 1] -= a * d1; x[i, 2] -= a * d2; x[j, 0] += b * d0; x[j, 1] += b * d1; x[j, 2] += b * d2
+@nb.njit(cache=True, fastmath=True)
+def round_(x, im, P, L, stiff):
+    for k in range(len(P)):  # wool bends in wide curves: points a hand's thickness apart do not come closer than L
+        i, j = P[k, 0], P[k, 1]; w = im[i] + im[j]
+        if w == 0: continue
+        d0 = x[i, 0] - x[j, 0]; d1 = x[i, 1] - x[j, 1]; d2 = x[i, 2] - x[j, 2]; l = np.sqrt(d0 * d0 + d1 * d1 + d2 * d2) + 1e-9
+        if l < L[k]: s = (l - L[k]) / l / w * stiff; a = s * im[i]; b = s * im[j]; x[i, 0] -= a * d0; x[i, 1] -= a * d1; x[i, 2] -= a * d2; x[j, 0] += b * d0; x[j, 1] += b * d1; x[j, 2] += b * d2
 def turns(t): R, P = bd.pose(t); return R, P - np.einsum('bij,bj->bi', R, A0)
 def carry(R, P, V, W): return np.einsum('vb,vbi->vi', W, np.einsum('bij,vj->vbi', R, V) + P)
 def carryn(R, N, W): return unit(np.einsum('vb,vbi->vi', W, np.einsum('bij,vj->vbi', R, N)))
@@ -37,6 +44,7 @@ def bench(x, up):
     dx = 318 - np.abs(x[:, 0]); dz = 186 - np.abs(x[:, 2] - SEATZ); top = SEAT - up + 5 * np.clip(1 - (x[:, 0] / 318) ** 4, 0, 1) * np.clip(1 - ((x[:, 2] - SEATZ) / 186) ** 4, 0, 1) + 2.5; dy = top - x[:, 1]; m = np.where((dx > 0) & (dz > 0) & (dy > 0) & (dy < 110))[0]
     if len(m): a = np.stack([dy[m], dx[m], dz[m]]); k = a.argmin(0); x[m[k == 0], 1] = top[m[k == 0]]; q = m[k == 1]; x[q, 0] += np.sign(x[q, 0]) * dx[q]; q = m[k == 2]; x[q, 2] += np.sign(x[q, 2] - SEATZ) * dz[q]
     return m
+XN = normals(X0, f); far_ = cKDTree(X0).query_pairs(34 if what == 'jacket' else 24, output_type='ndarray'); fl = np.linalg.norm(X0[far_[:, 0]] - X0[far_[:, 1]], axis=1); ok_ = (fl > (27 if what == 'jacket' else 19)) & ((XN[far_[:, 0]] * XN[far_[:, 1]]).sum(1) > .75); far_, fl = far_[ok_].astype(np.int64), fl[ok_]; q_ = rng.permutation(len(far_))[:n * 5]; far_, fl = far_[q_], fl[q_] * .86
 y0 = X0[:, 1]; im = np.ones(n); hold = np.zeros(n); side = np.sign(X0[:, 0])
 if what == 'trousers': im[y0 > c['WAIST'] - 26] = 0; STIFF, PRESS, BEND, THICK = .98, .55, .14, 5.
 else:
@@ -55,7 +63,7 @@ for k in range(1, total + 1):
         if k % 2 == 0: BP = carry(R, P, PV, PW); BN = carryn(R, PN, PW); trees = [cKDTree(BP[q]) for _, q in groups]
     else: go = 0
     old = x.copy(); x = x + go; x[free] += v[free] * dt * .985 + down; x[~free] = now[~free]; start = x - v * dt - down if False else old + go
-    pull(x, im, Bd, B0, BEND, BEND)
+    pull(x, im, Bd, B0, BEND, BEND); round_(x, im, far_, fl, .45 if what == 'jacket' else .2)
     for _ in range(7): pull(x, im, Ed, L0, STIFF, PRESS); pull(x, im, Er, Lr, STIFF, PRESS)
     if what == 'jacket':
         if k % 5 == 1: pairs = cKDTree(x).query_pairs(r * 1.25, output_type='ndarray'); pairs = pairs[np.linalg.norm(X0[pairs[:, 0]] - X0[pairs[:, 1]], axis=1) > r * 1.6].astype(np.int64)

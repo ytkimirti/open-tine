@@ -33,3 +33,18 @@ def obj(path, group=None):
         elif p[0] == 'f' and (group is None or g == group): t = [x.split('/') for x in p[1:]]; f.append([int(x[0]) - 1 for x in t]); ft.append([int(x[1]) - 1 if len(x) > 1 and x[1] else 0 for x in t])
     return np.array(v), np.array(vt), f, ft
 def soft(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+import numba as _nb
+@_nb.njit(cache=True)
+def raster(P, T, H, W):
+    """nearest triangle in every pixel and where in it: P = x, y in pixels and depth"""
+    z = np.full((H, W), 1e18); t = np.full((H, W), -1, np.int32); b = np.zeros((H, W, 3), np.float32)
+    for k in range(len(T)):
+        a, c, d = P[T[k, 0]], P[T[k, 1]], P[T[k, 2]]; den = (c[1] - d[1]) * (a[0] - d[0]) + (d[0] - c[0]) * (a[1] - d[1])
+        if abs(den) < 1e-9: continue
+        for y in range(max(0, int(np.floor(min(a[1], c[1], d[1])))), min(H - 1, int(np.ceil(max(a[1], c[1], d[1])))) + 1):
+            for x in range(max(0, int(np.floor(min(a[0], c[0], d[0])))), min(W - 1, int(np.ceil(max(a[0], c[0], d[0])))) + 1):
+                u = ((c[1] - d[1]) * (x - d[0]) + (d[0] - c[0]) * (y - d[1])) / den; v = ((d[1] - a[1]) * (x - d[0]) + (a[0] - d[0]) * (y - d[1])) / den; w = 1 - u - v
+                if u < -1e-4 or v < -1e-4 or w < -1e-4: continue
+                q = u * a[2] + v * c[2] + w * d[2]
+                if q < z[y, x]: z[y, x] = q; t[y, x] = k; b[y, x, 0] = u; b[y, x, 1] = v; b[y, x, 2] = w
+    return z, t, b

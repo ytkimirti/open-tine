@@ -49,13 +49,6 @@ def snip(v, f, g):
 def tidy(v, f, edge):
     """even triangles again, borders kept"""
     ms = pymeshlab.MeshSet(verbose=False); ms.add_mesh(pymeshlab.Mesh(v, f)); ms.meshing_merge_close_vertices(threshold=pymeshlab.PureValue(edge * .12)); ms.meshing_isotropic_explicit_remeshing(iterations=6, targetlen=pymeshlab.PureValue(edge), adaptive=False, checksurfdist=True, maxsurfdist=pymeshlab.PureValue(2.)); ms.meshing_remove_unreferenced_vertices(); m = ms.current_mesh(); return m.vertex_matrix(), m.face_matrix()
-def slit(v, f, on):
-    """opens the cloth along edges between points where `on`, all but the first of them"""
-    v = list(v); f = f.copy(); idx = {i for i in np.where(on)[0]}; side = {}
-    for i in idx:
-        tri = np.where((f == i).any(1))[0]; c = [np.array([v[a] for a in f[t]]).mean(0)[0] for t in tri]; r = [t for t, x in zip(tri, c) if x > v[i][0]]; side[i] = r
-    for i, r in side.items(): v.append(v[i].copy()); f[np.array(r)[:, None], np.arange(3)] = np.where(f[r] == i, len(v) - 1, f[r])
-    return np.array(v), f
 # ---- jacket
 g = G.copy(); jy = Y[0, :, 0]
 for j in np.where(jy < at('spine04')[1])[0]:  # one tube round belly, seat and both legs
@@ -77,11 +70,10 @@ def cuffs(p):
     for s in 'LR': a, e, w = along[s]; u = unit(w - e); t = (p - w) @ u; m = p[:, 0] * (1 if s == 'R' else -1) > 250; o_ = np.where(m, -27.5 - t, o_)
     return o_
 for g_ in (body_cut, cuffs, neck, vee): jv, jf = snip(jv, jf, g_)
-# the front edge: a line of points down the middle, opened below the last button
-front = lambda p: (p[:, 2] < -20) & (p[:, 1] < TOP + 4) & (p[:, 1] > HEM - 5)
-def seam(v, f):
-    a = snip(v, f, lambda p: np.where(front(p), p[:, 0], np.abs(p[:, 0]) + 1.)); b = snip(v, f, lambda p: np.where(front(p), -p[:, 0], -np.ones(len(p)))); return a, b
-(av, af), (bv, bf) = seam(jv, jf); jv = np.r_[av, bv]; jf = np.r_[af, bf + len(av)]; jv, jf = tidy(jv, jf, EDGE)
+# the front stays open below the last button, and the back has a vent: the two halves are parted by a hair there, elsewhere sewn together again
+front = lambda p: (p[:, 2] < -20) & (p[:, 1] < TOP + 4); VENT = 955.; back = lambda p: p[:, 2] > 20
+av, af = snip(jv, jf, lambda p: p[:, 0]); bv, bf = snip(jv, jf, lambda p: -p[:, 0]); mid_ = lambda p: np.abs(p[:, 0]) < .02
+bv[mid_(bv) & ((front(bv) & (bv[:, 1] < LOW)) | (back(bv) & (bv[:, 1] < VENT))), 0] -= 3.; jv = np.r_[av, bv]; jf = np.r_[af, bf + len(av)]; jv, jf = tidy(jv, jf, EDGE)
 # ---- trousers
 g = G & (Y < at('spine05')[1] + 95) & (np.abs(X) < 330); S = nd.gaussian_filter(sdf(g), 1.8); leg = soft(crotch + 5, crotch - 45, Y); kn = at('lowerleg01.R')[1]
 off = 13 + 9 * soft(1000, 760, Y) + 5 * soft(700, 420, Y) + 13 * soft(430, 120, Y); phi = nd.gaussian_filter(S - off, .8)
