@@ -14,21 +14,34 @@ export const MASK = ((LIT.uMask ??= { value: { map: null, part: new THREE.Vector
 for (const k of ['standard', 'physical', 'lambert', 'phong', 'toon', 'shadow'] as const) (THREE.ShaderLib[k].uniforms as typeof LIT).uMask = LIT.uMask;
 // First the distances themselves are read off the map, in a circle as wide as the lamp could make an edge, to learn how far away the thing in the way is. Where a near thing and a far one both stand in the light, the near one counts for more. Then the lamp is asked for in a circle as wide as that makes the edge. No shadow gets softer than the circle searched: beyond it, points in full shadow would now and then find some light.
 /** `far` holds the same map as `map`, read as plain numbers. `tilt` is how the surface itself falls away from the lamp, so that it does not count as standing in its own light. `noise` is 0 to 1 and different at every point round this one. */
-export const LAMPLIGHT = `/* where light only grazes a thing, every small facet of it leans too far from the rest to go by: leave it more room there */ float room=.14; float slant(vec2 tilt, vec2 o){ float l=length(o); return clamp(dot(tilt,o),-5.*l,5.*l)-l*room; }${GOLD}
+export const LAMPLIGHT = `/* where light only grazes a thing, every small facet of it leans too far from the rest to go by: leave it more room there */ float room=.14; /* the map need not be square, but a round lamp is round on it all the same */ uniform vec2 uRound; float slant(vec2 tilt, vec2 o){ float l=length(o); return clamp(dot(tilt,o),-5.*l,5.*l)-l*room; }${GOLD}
   /* how many points of the map the edge is wide, 0 where nothing is in the way */
   float edgeAt(sampler2D far, vec2 size, float radius, vec3 q, vec2 tilt, float noise, int n){ if(q.x<0.||q.x>1.||q.y<0.||q.y>1.||q.z>1.) return 0.; q.z-=dot(min(abs(tilt),vec2(5.)),1./size); /* a point of the map is one depth, the surface under it is not */
-    float gap=0., hit=0., big=max(size.x,size.y), reach=radius*${(BACK / 2).toFixed(3)}, t=noise*6.2831853; vec2 way=vec2(cos(t),sin(t)); for(int i=0;i<n;i++){ vec2 o=way*((float(i)+noise)/float(n))*reach; way=GOLD*way; float d=q.z+slant(tilt,o)-textureLod(far,q.xy+o,0.).r; if(d>0.){ float w=(.01+1.-smoothstep(.8,1.4,length(o)/(radius*d)))/(d+.004); /* what stands so low that its shadow does not get this far says little about the edge here */ hit+=w; gap+=w*d; } }
+    float gap=0., hit=0., big=max(size.x,size.y), reach=radius*${(BACK / 2).toFixed(3)}, t=noise*6.2831853; vec2 way=vec2(cos(t),sin(t)); for(int i=0;i<n;i++){ vec2 o=way*((float(i)+noise)/float(n))*reach; way=GOLD*way; float d=q.z+slant(tilt*uRound,o)-textureLod(far,q.xy+o*uRound,0.).r; if(d>0.){ float w=(.01+1.-smoothstep(.8,1.4,length(o)/(radius*d)))/(d+.004); /* what stands so low that its shadow does not get this far says little about the edge here */ hit+=w; gap+=w*d; } }
     return hit>0.?clamp(radius*gap/hit*big,2.2,reach*big):0.; }
   /* how much of the lamp is seen */
-  float lampAt(sampler2DShadow map, vec2 size, float wide, vec3 q, vec2 tilt, float noise, int n){ q.z-=dot(min(abs(tilt),vec2(5.)),1./size); float lit=0., t=noise*6.2831853+1.7; vec2 way=vec2(cos(t),sin(t)); wide/=max(size.x,size.y); for(int i=0;i<n;i++){ vec2 o=way*sqrt((float(i)+noise)/float(n))*wide; way=GOLD*way; lit+=textureLod(map,vec3(q.xy+o,q.z+slant(tilt,o)),0.); } return lit/float(n); }`;
+  float lampAt(sampler2DShadow map, vec2 size, float wide, vec3 q, vec2 tilt, float noise, int n){ q.z-=dot(min(abs(tilt),vec2(5.)),1./size); float lit=0., t=noise*6.2831853+1.7; vec2 way=vec2(cos(t),sin(t)); wide/=max(size.x,size.y); for(int i=0;i<n;i++){ vec2 o=way*sqrt((float(i)+noise)/float(n))*wide; way=GOLD*way; lit+=textureLod(map,vec3(q.xy+o*uRound,q.z+slant(tilt*uRound,o)),0.); } return lit/float(n); }`;
 // Where the map does not know a point, because glass stands before it or an edge runs through, a few plain looks have to do.
-const LOOK = `struct Mask { sampler2D map; vec2 part; vec2 clip; float on; float near; }; uniform Mask uMask; float skySeen=1.;
+const LOOK = `/* what lies in a crack says nothing about the top of a key */
+#ifdef KEY_TOP
+#define NEARBY 260.
+#else
+#define NEARBY 90.
+#endif
+struct Mask { sampler2D map; vec2 part; vec2 clip; float on; float near; }; uniform Mask uMask; float skySeen=1.;
 #define SKY_SEEN
 
   float getShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {
     float deepest=1., most=1.; if(uMask.on>.5){ most=deepest=0.; float first=1e9; vec2 rest=vec2(1.); float z=uMask.clip.x*uMask.clip.y/(uMask.clip.y-gl_FragCoord.z*(uMask.clip.y-uMask.clip.x)), all=0.; vec2 sum=vec2(0.), to=vec2(dFdx(z),dFdy(z)), p=gl_FragCoord.xy*uMask.part-.5, b=floor(p), f=p-b; ivec2 top=textureSize(uMask.map,0)-1;
-      for(int i=0;i<4;i++){ vec2 o=vec2(float(i&1),float(i>>1)); vec4 m=texelFetch(uMask.map,clamp(ivec2(b+o),ivec2(0),top),0); vec2 near=mix(1.-f,f,o); float off=min(abs(m.z-z-dot(to,(b+o+.5)/uMask.part-gl_FragCoord.xy)),abs(m.z-z))/z, /* the rounded edge of a key is steep, but what lies beside it is as far away */ w=(near.x*near.y+.004)*max(0.,1.-off*90.); sum+=m.xy*w; all+=w; rest=min(rest,m.xy); most=max(most,m.x); deepest=max(deepest,m.z); first=min(first,m.z); }
-      if(all>.02){ sum/=all; skySeen=sum.y; return mix(1.,sum.x,shadowIntensity); }
+      for(int i=0;i<4;i++){ vec2 o=vec2(float(i&1),float(i>>1)); vec4 m=texelFetch(uMask.map,clamp(ivec2(b+o),ivec2(0),top),0); vec2 near=mix(1.-f,f,o); float off=min(abs(m.z-z-dot(to,(b+o+.5)/uMask.part-gl_FragCoord.xy)),abs(m.z-z))/z, /* the rounded edge of a key is steep, but what lies beside it is as far away */ w=(near.x*near.y+.004)*max(0.,1.-off*NEARBY); sum+=m.xy*w; all+=w; rest=min(rest,m.xy); most=max(most,m.x); deepest=max(deepest,m.z); first=min(first,m.z); }
+      if(all>.02){ sum/=all;
+#ifndef KEY_TOP
+        skySeen=sum.y;
+#endif
+        return mix(1.,sum.x,shadowIntensity); }
+#ifdef KEY_TOP
+      return mix(1.,most,shadowIntensity);
+#endif
       /* Down in a slit narrower than the points of the map, or on an edge too steep for them, it is as light as the darkest place round it: any more, and it shines. Only what faces the eye and stands well before all that has to look for itself. */
       if(z>first*.97||max(abs(to.x),abs(to.y))>z*.008){ float down=smoothstep(1.,1.02,z/deepest); skySeen=mix(rest.y,min(rest.y,.35),down); return mix(1.,rest.x*mix(1.,.3,down),shadowIntensity); } most=1.; }
     vec3 q=shadowCoord.xyz/shadowCoord.w; q.z+=shadowBias; if(q.x<0.||q.x>1.||q.y<0.||q.y>1.||q.z>1.) return 1.; float lit=0., phi=interleavedGradientNoise(gl_FragCoord.xy)*6.2831853; for(int i=0;i<4;i++){ float r=sqrt((float(i)+.5)/4.), t=float(i)*2.3999632+phi; lit+=textureLod(shadowMap,vec3(q.xy+vec2(cos(t),sin(t))*r*1.6/shadowMapSize,q.z),0.); }
