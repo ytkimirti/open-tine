@@ -12,7 +12,7 @@ const KIT = STRING ? (fork as unknown as { KIT: Kit }).KIT : REED ? { Y: reed.Y,
 const { Y, Z, slot, lift, solids, shared, frameOf } = KIT, CORE = [...KIT.near, ...KIT.core], ALL = [...CORE, ...KIT.rest];
 type Local = { at: Float32Array; on: string; name: string };
 export class ActionView {
-  key = 57; velocity = 0.62; tr!: Trace; private t0 = 0.1; private clock = 0; playing = false; labels = true; near = false; /** Replay strikes in slow motion instead of following the playing. */ slow = false; private graph: Surface; private marks: { name: HTMLElement; g: SVGGElement }[] = []; pose: Pose; onchange: (() => void) | null = null; private own = new Motion(); private open = false; private said = '';
+  key = 57; velocity = 0.62; private due = true; private last!: Trace; private start = 0.1; /** The blow that is shown. Worked out when it is first looked at, which takes a moment. */ get tr() { if (this.due) { this.due = false; this.last = trace(this.key, this.velocity, this.p.voicing, this.p.knock); this.start = Math.min(0.16, 2 * KIT.travel / this.last.speed); } return this.last; } private get t0() { void this.tr; return this.start; } private clock = 0; playing = false; labels = true; near = false; /** Replay strikes in slow motion instead of following the playing. */ slow = false; private graph: Surface; private marks: { name: HTMLElement; g: SVGGElement }[] = []; pose: Pose; onchange: (() => void) | null = null; private own = new Motion(); private open = false; private said = '';
   /** The close-up of the metal and its pickup, and how much of the way there has been gone. */ pickup!: PickupView; metal = false; close = 0; private wait = 0; private focus = -1; private next = 0;
   private forms = new Map<number, Local[]>(); spots: (Spot | null)[] = []; private seen = ''; private steady = 0; private laid = ''; private job: Generator<undefined, void> | null = null; private fitted = '';
   constructor(readonly p: Player, readonly stage: Stage, el: HTMLCanvasElement, readonly overlay: HTMLElement, svg: SVGSVGElement) {
@@ -20,10 +20,10 @@ export class ActionView {
     for (const n of ALL) { const d = document.createElement('span'); d.textContent = n; overlay.append(d); const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.innerHTML = '<line class="under"/><line/><circle r="2.6"/>'; svg.append(g); this.marks.push({ name: d, g }); }
     p.onstrike = i => { if (!this.open || !p.heldLive[i]) return; if (i + LOW !== this.key) this.show(i + LOW); if (this.slow) { this.compute(); this.clock = 0; this.playing = true; } stage.wake(1); this.onchange?.(); };
     let on = false; const scrub = (e: PointerEvent) => { const b = el.getBoundingClientRect(), g = this.area(); this.playing = false; this.clock = this.toClock(((e.clientX - b.left - g.l) / (g.r - g.l)) * (this.end + this.lead) - this.lead); stage.wake(); this.onchange?.(); };
-    el.addEventListener('pointerdown', e => { on = true; el.setPointerCapture(e.pointerId); scrub(e); }); el.addEventListener('pointermove', e => { if (on) scrub(e); }); el.addEventListener('pointerup', () => { on = false; }); this.compute();
+    el.addEventListener('pointerdown', e => { on = true; el.setPointerCapture(e.pointerId); scrub(e); }); el.addEventListener('pointermove', e => { if (on) scrub(e); }); el.addEventListener('pointerup', () => { on = false; });
   }
   private lead = 0.004; private get end() { return Math.max(0.012, this.tr.contact * 2.2 + 0.008); }
-  compute() { this.tr = trace(this.key, this.velocity, this.p.voicing, this.p.knock); this.t0 = Math.min(0.16, 2 * KIT.travel / this.tr.speed); }
+  compute() { this.due = true; }
   /** Playback runs in three gears: the key stroke at 1/8, contact stretched over 2.4 s, then the ring. */
   private gears() { const c = this.tr.contact + 0.0006; return [[-this.t0, -0.0012, 1 / 8], [-0.0012, c, (c + 0.0012) / 2.4], [c, 0.042, (0.042 - c) / 3]] as const; }
   private toTime(k: number) { for (const [a, b, r] of this.gears()) { const d = (b - a) / r; if (k <= d) return { t: a + k * r, r }; k -= d; } return { t: 0.042, r: 0 }; }

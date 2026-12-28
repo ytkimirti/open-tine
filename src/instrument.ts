@@ -8,15 +8,15 @@ export const KIND: Kind = UPRIGHT ? 'upright' : STRING ? 'string' : REED ? 'reed
 /** Its own part of the page. */
 export type Room = { room: HTMLElement; stage: HTMLCanvasElement; pickup: HTMLCanvasElement; graph: HTMLCanvasElement; labels: HTMLElement };
 /** Puts the piano together. It stops between the pieces, see scene/slices.ts. */
-export function* make(at: Room, ctx: AudioContext | null, stamp: string) {
+export function* make(at: Room, ctx: AudioContext | null) {
   const p = new Player(ctx); yield; const body = yield* building(); yield;
   const stage = new Stage(at.stage, body); yield; const pickup = new PickupView(at.pickup, p, stage), action = new ActionView(p, stage, at.graph, at.labels, at.labels.querySelector('svg')!); action.pickup = pickup; yield;
   // Hands play every piece, as worked out for this keyboard (tools/hands).
-  const hands = new Hands(stamp); stage.scene.add(hands.group); p.hands = hands;
+  const hands = new Hands(); stage.scene.add(hands.group); p.hands = hands;
   stage.piano.pose({ press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow, pedal: 0, motion: p.motion }, 0); hands.place(stage.piano.caps, isBlack);
   stage.piano.layout(0, 0, 0); /* clear of the grand's lid when it is shut */ stage.fall.stand(hands.spot(0, 50, STRING ? 430 : 421)[2], hands.spot(0, 50, STRING ? 412 : REED ? 415 : 408)[2]); stage.fall.of = p; hands.play.uAid = stage.fall.aid; stage.fall.touches = () => hands.track?.touches ?? null; hands.black = i => isBlack(i + 21 - LOW); stage.fall.stay = stage.mine = !hosted; stage.fall.over = (x, z, r) => hands.over(x, z, r); stage.fall.shine(stage.piano.all, stage.piano.deep, hands.skin); plain(stage.piano.groups.keys, new Set<THREE.Material>([...stage.piano.ivories, ...stage.piano.caps.map(c => c.material as THREE.Material)]), stage.fall.aid, stage.piano.groups.case, stage.piano.caps); VIEWS.hands = { name: 'Hands', p: hands.spot(17, 801, 1306), t: hands.spot(0, 51, 418), tall: hands.spot(17, 991, 944), ...(GRAND ? { lift: 1 } : {}) };
   // And the man they belong to, on a bench at this piano, his right foot at its pedal.
-  const man = new Pianist(hands, stamp); stage.scene.add(man.group); man.place(stage.piano.floor, UPRIGHT ? [58, 281, 71, 61] : STRING ? [58, 302, 71, 61] : REED ? [-50, 512, 38, 28] : [90, 462, 24, 15]);
+  const man = new Pianist(hands); stage.scene.add(man.group); man.place(stage.piano.floor, UPRIGHT ? [58, 281, 71, 61] : STRING ? [58, 302, 71, 61] : REED ? [-50, 512, 38, 28] : [90, 462, 24, 15]);
   VIEWS.bill = { name: 'Bill Evans', p: GRAND ? man.spot(1180, 640, 300) : UPRIGHT ? man.spot(-1330, 520, 430) : man.spot(-1330, 470, 250), t: man.spot(0, 170, 640), tall: GRAND ? man.spot(1330, 900, 230) : UPRIGHT ? man.spot(-1500, 620, 330) : man.spot(-1500, 560, 60), fov: 34, ...(GRAND ? { lift: 1 } : {}) };
   stage.who = man; stage.meet(hands); stage.oncut = () => { man.bare = stage.arms; man.posed = stage.filming; man.update(1, p.position, p.pedal, stage.lights, stage.camera.position, stage.controls.target); };
   // The keys from above and a little in front, to see which ones are played, and the works with the lid out of the way.

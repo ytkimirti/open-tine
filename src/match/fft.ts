@@ -1,9 +1,20 @@
-/** In-place complex FFT of a power of two. `sign` -1 goes forward, 1 back (unscaled). */
+/** In-place complex FFT of a power of two, two steps of doubling at a time. `sign` -1 goes forward, 1 back (unscaled). */
 export class FFT {
-  private cos: Float64Array; private sin: Float64Array; private flip: Uint32Array;
-  constructor(readonly n: number) { this.cos = Float64Array.from({ length: n / 2 }, (_, i) => Math.cos(2 * Math.PI * i / n)); this.sin = Float64Array.from({ length: n / 2 }, (_, i) => Math.sin(2 * Math.PI * i / n)); const b = Math.log2(n); this.flip = Uint32Array.from({ length: n }, (_, i) => { let r = 0; for (let k = 0; k < b; k++) r = r << 1 | i >> k & 1; return r >>> 0; }); }
+  /** The turns of every pass one after the other, as they are needed: cosine and sine of one, two and three times the angle. */ private turns: Float64Array; private swaps: Uint32Array; private odd: boolean;
+  constructor(readonly n: number) {
+    const b = Math.round(Math.log2(n)), w: number[] = [], swaps: number[] = []; this.odd = b % 2 === 1;
+    for (let h = this.odd ? 2 : 1; h < n; h *= 4) for (let k = 0; k < h; k++) for (const m of [1, 2, 3]) { const a = 2 * Math.PI * m * k / (h * 4); w.push(Math.cos(a), Math.sin(a)); } this.turns = Float64Array.from(w);
+    for (let i = 0; i < n; i++) { let r = 0; for (let k = 0; k < b; k++) r = r << 1 | i >> k & 1; r >>>= 0; if (r > i) swaps.push(i, r); } this.swaps = Uint32Array.from(swaps);
+  }
   run(re: Float64Array, im: Float64Array, sign: 1 | -1) {
-    const { n, cos, sin, flip } = this; for (let i = 0; i < n; i++) { const j = flip[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
-    for (let s = 2; s <= n; s <<= 1) { const h = s >> 1, d = n / s; for (let i = 0; i < n; i += s) for (let j = i, k = 0; j < i + h; j++, k += d) { const c = cos[k], w = sign * sin[k], a = re[j + h] * c - im[j + h] * w, b = re[j + h] * w + im[j + h] * c; re[j + h] = re[j] - a; im[j + h] = im[j] - b; re[j] += a; im[j] += b; } }
+    const { n, turns, swaps } = this; for (let s = 0; s < swaps.length; s += 2) { const i = swaps[s], j = swaps[s + 1], a = re[i], b = im[i]; re[i] = re[j]; im[i] = im[j]; re[j] = a; im[j] = b; }
+    let h = 1, at = 0; if (this.odd) { for (let i = 0; i < n; i += 2) { const a = re[i + 1], b = im[i + 1]; re[i + 1] = re[i] - a; im[i + 1] = im[i] - b; re[i] += a; im[i] += b; } h = 2; }
+    for (; h < n; at += h * 6, h *= 4) for (let i = 0; i < n; i += h * 4) for (let k = 0, t = at, p = i, q = i + h, r = q + h, s = r + h; k < h; k++, t += 6, p++, q++, r++, s++) {
+      // In bit-reversed order the second quarter holds the even odds, so it takes the double angle.
+      const c1 = turns[t], s1 = sign * turns[t + 1], c2 = turns[t + 2], s2 = sign * turns[t + 3], c3 = turns[t + 4], s3 = sign * turns[t + 5];
+      const br = re[q] * c2 - im[q] * s2, bi = re[q] * s2 + im[q] * c2, cr = re[r] * c1 - im[r] * s1, ci = re[r] * s1 + im[r] * c1, dr = re[s] * c3 - im[s] * s3, di = re[s] * s3 + im[s] * c3;
+      const ar = re[p] + br, ai = im[p] + bi, er = re[p] - br, ei = im[p] - bi, fr = cr + dr, fi = ci + di, gr = sign * (di - ci), gi = sign * (cr - dr);
+      re[p] = ar + fr; im[p] = ai + fi; re[r] = ar - fr; im[r] = ai - fi; re[q] = er + gr; im[q] = ei + gi; re[s] = er - gr; im[s] = ei - gi;
+    }
   }
 }

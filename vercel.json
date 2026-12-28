@@ -2,6 +2,7 @@
   "buildCommand": "bun tools/build.ts", "installCommand": "bun install", "outputDirectory": "dist", "framework": null,
   "headers": [
     { "source": "/(.*)", "has": [{ "type": "query", "key": "v" }], "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
+    { "source": "/(display|text).woff2", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
     { "source": "/(.*)-([a-z0-9]{8}).js", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
   ]
 }

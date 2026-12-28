@@ -1,7 +1,7 @@
 // The man at the keys: a body bent over the hands that play, a cigarette in the corner of his mouth. Modelled after photographs and films of Bill Evans (tools/pianist).
 // His frame is that of the hands, in millimetres, but stands upright where the keyboard slopes. Everything he does follows from the moment in the piece, so it is the same every time.
 import { darn, rough, tidy } from './coarse.ts'; import * as THREE from 'three'; import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { Smoke } from './smoke.ts'; import { WEAVE } from './sleeve.ts'; import { LATTICE, VALUE } from './noise.ts'; import { pose, SOAK, type Hands, type Skeleton, type Track } from './hands.ts';
+import { Smoke } from './smoke.ts'; import { fileAt } from '../files.ts'; import { WEAVE } from './sleeve.ts'; import { LATTICE, VALUE } from './noise.ts'; import { pose, SOAK, type Hands, type Skeleton, type Track } from './hands.ts';
 const V = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4; type V3 = [number, number, number];
 type Part = { name: string; verts: number; index: number; pos: number; nor: number; uv: number; tag: number; bone: number; weight: number; ix: number };
 type Man = { step: number; seat: number; floor: number; bones: { name: string; parent: number; at: V3 }[]; wrist: Record<'L' | 'R', V3>; pole: Record<'L' | 'R', V3>; knee: Record<'L' | 'R', V3>; tip: V3; mouth: V3; along: V3; face: V3; skull: V3; parts: Part[]; locks: { count: number; points: number; pos: number; lit: number; how: number }; air: { at: V3; step: number; size: V3; data: number; into: number[] } };
@@ -37,7 +37,7 @@ export class Pianist {
   readonly group = new THREE.Group(); want = true; /** How much of him is there, 0 to 1. */ here = 0; /** Only his arms are wanted, for a close view of the hands. */ bare = false; /** How much of the rest of him is there. */ private rest = { value: 0 }; private body: THREE.Object3D[] = []; private u = { uHere: { value: 0 }, uGlow: { value: 0.5 }, uDay: { value: 0 }, uRest: this.rest }; private smoke: Smoke | null = null;
   private man: Man | null = null; private bones: THREE.Bone[] = []; private P: THREE.Vector3[] = []; private R: THREE.Quaternion[] = []; private at: THREE.Vector3[] = []; private id = new Map<string, number>(); private loading: Promise<void> | null = null; private feel: ReturnType<typeof feel> | null = null; private of: Track | null = null; private solid: THREE.Object3D[] = []; private bench = new THREE.Group(); private floor = 0; private toe: Toe = [90, 400, 0, 0]; private sole: Partial<Record<'L' | 'R', { heel: THREE.Vector3; ball: THREE.Vector3 }>> = {};
   private toBody = new M4(); private toHand = new M4(); private bind: Partial<Record<'L' | 'R', { back: THREE.Matrix4 }>> = {}; private last = ''; private line = [new V(), new V(), new V(), new V()];
-  constructor(private hands: Hands, private stamp = '') { this.group.visible = false; hands.player = this; }
+  constructor(private hands: Hands) { this.group.visible = false; hands.player = this; }
 
   /** Sit down: at the front edge of the white keys, feet on this floor (world height). */
   place(floor: number, toe: Toe) {
@@ -51,7 +51,7 @@ export class Pianist {
   /** Asked to make a thing ready to be drawn before it is shown. */ prepare: ((o: THREE.Object3D) => Promise<void>) | null = null;
   ready() {
     return this.loading ??= (async () => {
-      const get = (f: string) => fetch(`pianist/${f}${this.stamp}`, { priority: 'low' }), [j, b] = await Promise.all([get('man.json').then(r => r.json() as Promise<Man>), get('man.bin').then(r => r.arrayBuffer())]), L = new THREE.TextureLoader(), tex = async (f: string) => { const t = await L.loadAsync(`pianist/${f}.webp${this.stamp}`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+      const get = (f: string) => fetch(fileAt(`pianist/${f}`), { priority: 'low' }), [j, b] = await Promise.all([get('man.json').then(r => r.json() as Promise<Man>), get('man.bin').then(r => r.arrayBuffer())]), L = new THREE.TextureLoader(), tex = async (f: string) => { const t = await L.loadAsync(fileAt(`pianist/${f}.webp`)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
       const [face, suit, shoes] = await Promise.all(['face', 'suit', 'shoes'].map(tex)); this.at = j.bones.map(b => new V(...b.at)); this.P = this.at.map(a => a.clone()); this.R = this.at.map(() => new Q()); j.bones.forEach((b, i) => this.id.set(b.name, i));
       this.bones = j.bones.map(b => { const o = new THREE.Bone(); o.name = b.name; o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false; return o; }); const rig = new THREE.Skeleton(this.bones, this.bones.map(() => new M4())), paint = this.paints(face, suit, shoes);
       for (const p of j.parts) {

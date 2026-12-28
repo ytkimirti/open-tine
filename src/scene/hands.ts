@@ -1,7 +1,7 @@
 // Two hands that play the piece. Their whole movement was worked out beforehand (tools/hands), one set of joint angles every 1/60 s,
 // together with when each key goes down and up under which finger. Here they are only posed and drawn.
 import * as THREE from 'three'; import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'; import { LOW } from '../audio/engine.ts'; import { down, risen } from '../audio/touch.ts'; import { sleeve } from './sleeve.ts'; import { dyed, fingers, point } from './playing.ts';
-import { hair, mapSkin, cutSkin, skin, type SkinLight } from './skin.ts'; import { SHEEN } from './mirror.ts'; import { tidy } from './coarse.ts';
+import { hair, mapSkin, cutSkin, skin, type SkinLight } from './skin.ts'; import { SHEEN } from './mirror.ts'; import { fileAt } from '../files.ts'; import { tidy } from './coarse.ts';
 type Bone = { name: string; parent: number; at: number[]; axes: number[][] };
 type Body = { verts: number; index: number; bones: Bone[]; arm: number[]; dof: string[]; balls: number[][] };
 /** key 0 to 87, hand 0 left 1 right, finger 1 to 5; seconds: starts down, lands, starts up, the finger is up, and the key after it. */
@@ -83,7 +83,7 @@ export class Hands {
   watch(near: number, lamp: THREE.OrthographicCamera, tall: number) { this.light.uSkinNear.value = near; this.light.uLampDeep.value = lamp.far - lamp.near; this.light.uLampWide.value = lamp.right - lamp.left; this.light.uLampTall.value = (lamp.right - lamp.left) / (lamp.top - lamp.bottom); this.tall.value = tall; for (const f of this.fuzz) f.visible = near > 0.02; }
   /** Where the middle of a hand is, in the room: the knuckle of its middle finger. */
   palm(s: 0 | 1, out: THREE.Vector3) { const k = this.sk[s]; if (!k) return out.set(0, -1e3, 0); out.copy(k.P[k.body.bones.findIndex(b => b.name === 'middle0')]); if (s) out.x = -out.x; return out.applyMatrix4(this.group.matrixWorld); }
-  constructor(private stamp = '') { this.group.visible = false; }
+  constructor() { this.group.visible = false; }
   /** Which of the 88 keys are black. */ black: (i: number) => boolean = () => false; readonly play = fingers();
   /** Draw again even if the moment is the same. */
   stir() { this.last = -1; }
@@ -114,12 +114,12 @@ export class Hands {
   /** Asked to make a thing ready to be drawn before it is shown. */ prepare: ((o: THREE.Object3D) => Promise<void>) | null = null;
   private ready() {
     return this.loading ??= (async () => {
-      const get = (f: string) => fetch(`hands/${f}${this.stamp}`, { priority: 'low' }), [j, b] = await Promise.all([get('hand.json').then(r => r.json() as Promise<Body>), get('hand.bin').then(r => r.arrayBuffer())]), n = j.verts; let o = 0;
+      const get = (f: string) => fetch(fileAt(`hands/${f}`), { priority: 'low' }), [j, b] = await Promise.all([get('hand.json').then(r => r.json() as Promise<Body>), get('hand.bin').then(r => r.arrayBuffer())]), n = j.verts; let o = 0;
       const take = <T extends { length: number }>(A: { new(b: ArrayBuffer, o: number, n: number): T; BYTES_PER_ELEMENT: number }, k: number) => { const a = new A(b, o, k); o += k * A.BYTES_PER_ELEMENT; return a; };
       const p = Float32Array.from(take(Int16Array, n * 3), x => x * 0.008), nr = take(Int8Array, n * 3).slice(); if (o % 2) o++; const uv = take(Uint16Array, n * 2), si = take(Uint8Array, n * 4), sw = take(Uint8Array, n * 4); if (o % 2) o++; const ix = take(Uint16Array, j.index), g = new THREE.BufferGeometry();
       const n3 = Float32Array.from(nr, x => x / 127), uvs = Float32Array.from(uv, x => x / 65535); g.setAttribute('aCut', new THREE.BufferAttribute(cutSkin(p, uvs), 1)); g.setAttribute('aSkin', new THREE.BufferAttribute(mapSkin(p, n3, si, sw, j.bones, j.balls), 4)); for (const [name, a, k] of [['position', p, 3], ['normal', n3, 3], ['uv', uvs, 2], ['skinWeight', Float32Array.from(sw, x => x / 255), 4], ['skinIndex', Uint16Array.from(si), 4]] as const) g.setAttribute(name, new THREE.BufferAttribute(a, k));
       const keep: number[] = []; for (let t = 0; t < ix.length; t += 3) if (Math.min(p[ix[t] * 3 + 2], p[ix[t + 1] * 3 + 2], p[ix[t + 2] * 3 + 2]) < 42) keep.push(ix[t], ix[t + 1], ix[t + 2]); g.setIndex(new THREE.BufferAttribute(tidy(keep, n), 1)); // the rest of the arm is inside the sleeve
-      const L = new THREE.TextureLoader(), tex = async (f: string, c = false) => { const t = await L.loadAsync(`hands/${f}.webp${this.stamp}`); if (c) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2; t.wrapS = THREE.RepeatWrapping; return t; }; [this.skin.map, this.skin.normalMap, this.skin.roughnessMap] = await Promise.all([tex('skin', true), tex('bumps'), tex('shine')]); this.skin.normalScale.set(1.35, 1.35);
+      const L = new THREE.TextureLoader(), tex = async (f: string, c = false) => { const t = await L.loadAsync(fileAt(`hands/${f}.webp`)); if (c) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2; t.wrapS = THREE.RepeatWrapping; return t; }; [this.skin.map, this.skin.normalMap, this.skin.roughnessMap] = await Promise.all([tex('skin', true), tex('bumps'), tex('shine')]); this.skin.normalScale.set(1.35, 1.35);
       skin(this.skin, this.seen, this.light, s => this.shade(s, 'vec3(.62,.86,.95)')); dyed(this.skin, this.play); const [fuzz, fine] = hair(g, this.seen, this.light); this.tall = (fine as THREE.ShaderMaterial).uniforms.uTall; this.balls = balls(j); const parts = sleeve(this.seen, this.alone, this.light.uMm);
       for (const side of [0, 1]) {
         const bones = [...j.bones.map(b => b.name), 'arm'].map(name => { const b = new THREE.Bone(); b.name = name; b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; }), rig = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), h = new THREE.Group(); if (side) h.scale.x = -1; this.group.add(h); this.sk.push(new Skeleton(j)); this.bones.push(bones);
@@ -131,7 +131,7 @@ export class Hands {
   }
   /** The hands for a piece, if they were worked out for it. If its notes have changed since, they would play the wrong keys, so they stay away. */
   /** Fetch how a song is played, also ahead of time. */
-  ask(id: string, folder = 'takes') { let w = this.tracks.get(id); if (!w) this.tracks.set(id, w = fetch(`${folder}/${id}.hands${this.stamp}`, { priority: 'low' }).then(async r => r.ok && !(r.headers.get('content-type') ?? '').includes('html') ? unpack(await r.arrayBuffer()) : null).catch(() => null)); return w; }
+  ask(id: string, folder = 'takes') { let w = this.tracks.get(id); if (!w) this.tracks.set(id, w = fetch(fileAt(`${folder}/${id}.hands`), { priority: 'low' }).then(async r => r.ok && !(r.headers.get('content-type') ?? '').includes('html') ? unpack(await r.arrayBuffer()) : null).catch(() => null)); return w; }
   async load(id: string | null, notes?: number, folder = 'takes') { if (this.asked !== id) this.track = null; /* they do not play one song to the notes of another */ const a = this.asked = id; let tr: Track | null = null; if (id) { tr = await this.ask(id, folder); if (tr && notes && notes !== tr.touches.length) tr = null; if (tr) await this.ready(); } if (a === this.asked) { this.track = tr; this.last = -1; } return !!tr; }
   private asked: string | null = null;
   get on() { return this.want && !!this.track; }

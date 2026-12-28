@@ -2,7 +2,7 @@
 import type { Sound } from './sound.ts'; import type { KeySound } from './keys.ts';
 export type AnySound = Sound | KeySound; export type Kind = 'tine' | 'reed' | 'string' | 'upright';
 /** Whose sounds and hands a piano uses. The upright shares the grand's. */
-export const family = (k: Kind): Kind => k === 'upright' ? 'string' : k;
+export { family } from '../first.ts'; import { fileAt } from '../files.ts';
 /** `album`: the heading it stands under in the list, when it came with a whole record. */
 export type Pick = { id: string; kind: Kind; name: string; note: string; album?: string };
 export const SOUNDS: Pick[] = [
@@ -90,4 +90,4 @@ export const SOUNDS: Pick[] = [
   { id: 'jarrett-melody', kind: 'string', name: 'Keith Jarrett, Melody at Night', note: 'Matched to “Be My Love” from The Melody at Night, With You, 1999.' },
 ];
 const files = new Map<string, Promise<AnySound>>();
-export const fetchSound = (id: string, v = '') => { let f = files.get(id); if (!f) files.set(id, f = fetch(`sounds/${id}.json${v}`).then(r => { if (!r.ok) throw new Error('That sound could not be loaded.'); return r.json() as Promise<AnySound>; })); f.catch(() => files.delete(id)); return f; };
+export const fetchSound = (id: string) => { let f = files.get(id); if (!f) files.set(id, f = fetch(fileAt(`sounds/${id}.json`)).then(r => { if (!r.ok) throw new Error('That sound could not be loaded.'); return r.json() as Promise<AnySound>; })); f.catch(() => files.delete(id)); return f; };

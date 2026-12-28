@@ -1,5 +1,6 @@
 // The body of the upright piano, as tools/upright/export.py wrote it: every part of OpenPiano's upright with its name, its finish and how much of the room each point of it sees.
 // Millimetres as in ../string/parts.ts: x along the keys, y up, z towards the player.
+import { fileAt } from '../files.ts';
 export type Rides = 'still' | 'key' | 'wippen' | 'hammer' | 'damper'; const RIDES: Rides[] = ['still', 'key', 'wippen', 'hammer', 'damper'];
 /** Colour in linear light, then how rough, how metallic, and how much lacquer. */
 export type Look = [r: number, g: number, b: number, rough: number, metal: number, coat: number];
@@ -19,4 +20,4 @@ export const unpack = async (packed: Blob | Response) => decode(await new Respon
 let here: Model | null = null; /** There once `ready` is done, which the page waits for before it builds this piano. */
 export const model = () => { if (!here) throw new Error('The upright has not been loaded.'); return here; };
 export const use = (m: Model) => { here = m; };
-export async function ready(stamp = '') { if (here) return; const r = await fetch(`upright/piano.bin${stamp}`); if (!r.ok) throw new Error('That piano could not be loaded.'); use(await unpack(r)); }
+export async function ready() { if (here) return; const r = await fetch(fileAt('upright/piano.bin')); if (!r.ok) throw new Error('That piano could not be loaded.'); use(await unpack(r)); }

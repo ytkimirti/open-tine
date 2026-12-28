@@ -1,6 +1,6 @@
 // Bundles the page into dist/. It holds four pianos that share most of their code: src/kinds/ asks for src/instrument.ts four times, and each time gets a copy
 // of it, and of all it uses, made for that kind. three.js and the page itself are there once. bun tools/build.ts
-import type { BunPlugin } from 'bun'; import { mkdir, cp, readdir, rm } from 'node:fs/promises'; import { SOUNDS } from '../src/match/sounds.ts';
+import type { BunPlugin } from 'bun'; import { mkdir, cp, readdir, rm } from 'node:fs/promises'; import { SOUNDS } from '../src/match/sounds.ts'; import { songOf } from '../src/files.ts';
 const root = new URL('..', import.meta.url).pathname, dist = root + 'dist', KINDS = { tine: 'rhodes', reed: 'wurlitzer', string: 'grand', upright: 'upright' } as const; type Kind = keyof typeof KINDS;
 /** Those with a sound and hands of their own. The upright has the grand's: the same 88 notes under keys of the same size. */
 const OWN = (Object.keys(KINDS) as Kind[]).filter(k => k !== 'upright');
@@ -23,13 +23,21 @@ async function takes() {
   await Bun.write(dist + '/takes/index.json', JSON.stringify(list));
 }
 export async function build(minify = true) {
-  await rm(dist, { recursive: true, force: true }); const v = Date.now().toString(36), rest = { target: 'browser', minify, sourcemap: minify ? 'none' : 'inline', format: 'esm' } as const, done = (r: Bun.BuildOutput) => { if (!r.success) { console.error(r.logs.join('\n')); throw new Error('build failed'); } };
+  await rm(dist, { recursive: true, force: true }); const rest = { target: 'browser', minify, sourcemap: minify ? 'none' : 'inline', format: 'esm' } as const, done = (r: Bun.BuildOutput) => { if (!r.success) { console.error(r.logs.join('\n')); throw new Error('build failed'); } };
   await cp(root + 'static', dist, { recursive: true }); for (const [a, b] of FONTS) await cp(root + 'node_modules/' + a, `${dist}/${b}`);
-  await Promise.all([takes(), Bun.build({ entrypoints: [root + 'src/main.ts'], outdir: dist, splitting: true, naming: { entry: '[name].js', chunk: '[name]-[hash].js' }, plugins: [pianos()], ...rest }).then(done), ...OWN.map(async kind => {
+  let chunks: { path: string; code: string }[] = [];
+  await Promise.all([takes(), Bun.build({ entrypoints: [root + 'src/main.ts'], outdir: dist, splitting: true, naming: { entry: '[name].js', chunk: '[name]-[hash].js' }, plugins: [pianos()], ...rest }).then(async r => { done(r); chunks = await Promise.all(r.outputs.map(async o => ({ path: o.path.split('/').pop()!, code: await o.text() }))); }), ...OWN.map(async kind => {
     const out = kind === 'tine' ? dist : `${dist}/${kind}`; done(await Bun.build({ entrypoints: ['src/audio/worklet.ts', 'src/audio/export-worker.ts', 'src/match/room-worker.ts'].map(f => root + f), outdir: out, naming: '[name].js', plugins: [pianos(kind)], define: { 'process.env.INSTRUMENT': JSON.stringify(kind) }, ...rest }));
     // Two of the pianos once had a page of their own. Links to those still work, and the plugin opens them.
     if (kind !== 'tine') await Bun.write(out + '/index.html', `<!doctype html><meta charset="utf-8"><title>Open Tine</title><body style="background:#120c10"><script>location.replace('../?piano=${KINDS[kind]}'+(location.search&&'&'+location.search.slice(1)))</script><noscript><a href="../">Open Tine</a></noscript>`);
   })]);
-  await Bun.write(dist + '/index.html', (await Bun.file(root + 'static/index.html').text()).replaceAll('?v=dev', '?v=' + v));
+  // The page knows what is in every file, by a short code in its address, so that a new version makes nobody fetch again what has not changed.
+  const code = (b: string | Uint8Array) => Bun.hash(b).toString(36).slice(0, 8), list: Record<string, string> = {}, songs = new Map<string, string[]>();
+  for (const f of (await readdir(dist, { recursive: true, withFileTypes: true })).filter(f => f.isFile()).map(f => `${f.parentPath}/${f.name}`.slice(dist.length + 1)).sort()) { if (/\.(html|svg|jpg|txt|woff2)$/.test(f) || /-\w{8}\.js$/.test(f)) continue; const c = code(await Bun.file(`${dist}/${f}`).bytes()), id = songOf(f); if (id && f !== 'takes/index.json') songs.set(id, [...songs.get(id) ?? [], c]); else list[f] = c; }
+  for (const [id, all] of songs) list[id] = code(all.join());
+  const { 'main.js': main, 'style.css': style, ...files } = list, needs = (c: string, seen = new Set<string>()) => { const o = chunks.find(x => x.path === c); if (o && !seen.has(c)) { seen.add(c); for (const m of o.code.matchAll(/(?:from|import)\s*"\.\/([\w-]+\.js)"/g)) needs(m[1], seen); } return [...seen].filter(x => x !== 'main.js'); };
+  const CHUNKS = Object.fromEntries((Object.keys(KINDS) as Kind[]).map(k => [k, needs(chunks.find(c => c.path.startsWith(k + '-'))!.path)])), OTHERS = Object.fromEntries(SOUNDS.filter(s => s.kind !== 'string').map(s => [s.id, s.kind]));
+  const early = await Bun.build({ entrypoints: [root + 'src/early.ts'], target: 'browser', format: 'iife', minify: true, define: { CHUNKS: JSON.stringify(CHUNKS), OTHERS: JSON.stringify(OTHERS) } }); done(early); const code0 = (await early.outputs[0].text()).trim(), first = needs('main.js').map(c => `<link rel="modulepreload" href="${c}">`).join('');
+  await Bun.write(dist + '/index.html', (await Bun.file(root + 'static/index.html').text()).replace('main.js?v=dev', `main.js?v=${main}`).replace('style.css?v=dev', `style.css?v=${style}`).replace('<!--early-->', () => `${first}<script type="application/json" id="files">${JSON.stringify(files)}</script><script>${code0}</script>`));
 }
 if (import.meta.main) { await build(); console.log('built dist/'); }

@@ -26,9 +26,18 @@ export function side(pts: readonly P[], width: number, x = 0, o: Cut = {}) { con
 export function plan(pts: readonly P[], y0: number, y1: number, o: Cut = {}) { const f = ([x, z]: P) => new THREE.Vector2(X(x), -Z(z)); return solid(pts.map(f), y1 - y0, o, f).rotateX(-Math.PI / 2).translate(0, Y(y0), 0); }
 /** Normals that keep the flats flat and roll over the small bevels between them: every face counts by its size, up to `most` radians apart. */
 export function soften(g: THREE.BufferGeometry, most = 0.88) {
-  const q = g.index ? g.toNonIndexed() : g, p = q.attributes.position, n = p.count, N = new Float32Array(n * 3), F = new Float32Array(n), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), at = new Map<string, number[]>(), limit = Math.cos(most), key: string[] = [];
-  for (let i = 0; i < n; i += 3) { a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1).sub(a); c.fromBufferAttribute(p, i + 2).sub(a); b.cross(c); const s = b.length(); if (s) b.divideScalar(s); F[i / 3 | 0] = s; for (let k = 0; k < 3; k++) { N.set([b.x, b.y, b.z], (i + k) * 3); const id = key[i + k] = [p.getX(i + k), p.getY(i + k), p.getZ(i + k)].map(v => Math.round(v * 2e4)).join(); let l = at.get(id); if (!l) at.set(id, l = []); l.push(i + k); } }
-  const out = new Float32Array(n * 3); for (let i = 0; i < n; i++) { let x = 0, y = 0, z = 0; const o = i * 3; for (const j of at.get(key[i])!) { const e = j * 3; if (N[o] * N[e] + N[o + 1] * N[e + 1] + N[o + 2] * N[e + 2] < limit) continue; const s = F[j / 3 | 0]; x += N[e] * s; y += N[e + 1] * s; z += N[e + 2] * s; } const l = Math.hypot(x, y, z) || 1; out.set([x / l, y / l, z / l], o); }
+  const q = g.index ? g.toNonIndexed() : g, P = q.attributes.position.array, n = q.attributes.position.count, N = new Float32Array(n * 3), F = new Float32Array(n), limit = Math.cos(most);
+  // Corners in the same place are strung together, in their order, by a table of places.
+  let size = 16; while (size < n * 2) size *= 2; const table = new Int32Array(size).fill(-1), at = new Int32Array(n * 3), home = new Int32Array(n), last = new Int32Array(n), next = new Int32Array(n).fill(-1);
+  for (let i = 0; i < n; i += 3) {
+    const o = i * 3, ax = P[o], ay = P[o + 1], az = P[o + 2], bx = P[o + 3] - ax, by = P[o + 4] - ay, bz = P[o + 5] - az, cx = P[o + 6] - ax, cy = P[o + 7] - ay, cz = P[o + 8] - az;
+    let x = by * cz - bz * cy, y = bz * cx - bx * cz, z = bx * cy - by * cx; const s = Math.sqrt(x * x + y * y + z * z); if (s) { const l = 1 / s; x *= l; y *= l; z *= l; } F[i / 3] = s;
+    for (let k = i; k < i + 3; k++) {
+      const e = k * 3; N[e] = x; N[e + 1] = y; N[e + 2] = z; const u = at[e] = Math.round(P[e] * 2e4), v = at[e + 1] = Math.round(P[e + 1] * 2e4), w = at[e + 2] = Math.round(P[e + 2] * 2e4);
+      let h = Math.imul(u, 0x9e3779b1) ^ Math.imul(v, 0x85ebca6b) ^ Math.imul(w, 0xc2b2ae35); h = (h ^ h >>> 15) & size - 1; for (; ;h = h + 1 & size - 1) { const f = table[h]; if (f < 0) { table[h] = home[k] = last[k] = k; break; } if (at[f * 3] === u && at[f * 3 + 1] === v && at[f * 3 + 2] === w) { home[k] = f; next[last[f]] = k; last[f] = k; break; } }
+    }
+  }
+  const out = new Float32Array(n * 3); for (let i = 0; i < n; i++) { let x = 0, y = 0, z = 0; const o = i * 3, X = N[o], Y = N[o + 1], Z = N[o + 2]; for (let j = home[i]; j >= 0; j = next[j]) { const e = j * 3; if (X * N[e] + Y * N[e + 1] + Z * N[e + 2] < limit) continue; const s = F[j / 3 | 0]; x += N[e] * s; y += N[e + 1] * s; z += N[e + 2] * s; } const l = Math.hypot(x, y, z) || 1; out[o] = x / l; out[o + 1] = y / l; out[o + 2] = z / l; }
   q.setAttribute('normal', new THREE.BufferAttribute(out, 3)); return q;
 }
 export const block = (z0: number, y0: number, z1: number, y1: number): P[] => [[z0, y0], [z1, y0], [z1, y1], [z0, y1]];
@@ -58,9 +67,10 @@ function sharp() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); return soften(g);
 }
 /** The white or black top, relative to the balance pin. */
+let black: THREE.BufferGeometry | null = null;
 export function keyTop(i: number) {
   const at = BALANCE, x = keyX(i), s = lane(i);
-  if (isBlack(i)) return sharp().translate(X(x - s), 0, 0);
+  if (isBlack(i)) return (black ??= sharp()).clone().translate(X(x - s), 0, 0);
   const l = i > 0 && isBlack(i - 1) ? keyX(i - 1) + SHARP / 2 + 1.4 : x - WHITE / 2 + GAP / 2, r = i < KEYS - 1 && isBlack(i + 1) ? keyX(i + 1) - SHARP / 2 - 1.4 : x + WHITE / 2 - GAP / 2, a = x - WHITE / 2 + GAP / 2, b = x + WHITE / 2 - GAP / 2;
   const q: P[] = [[a, FRONT], [b, FRONT], [b, FRONT - 49], ...(r < b ? [[r, FRONT - 49] as P] : []), [r, FALL - 6], [l, FALL - 6], ...(l > a ? [[l, FRONT - 49] as P] : []), [a, FRONT - 49]];
   /* the front is a plate that hangs down before the wood, a hair ahead of the top so that no seam shows */ const g = merge([plan(q.map(([u, z]) => [u - s, z === FRONT ? z - 0.05 : z] as P), 38.2, 50, { bevel: 0.9 }), plan([[a - s, FRONT], [b - s, FRONT], [b - s, FRONT - 6], [a - s, FRONT - 6]], LIP, 49, { bevel: 0.6 })]);
