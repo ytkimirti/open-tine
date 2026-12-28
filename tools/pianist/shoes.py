@@ -16,6 +16,8 @@ for c in range(nc): m = lab == c; print(c, m.sum(), rel[m].min(0).round(), rel[m
 sock = np.array([rel[lab == c][:, 1].max() > 60 for c in range(nc)])[lab]; X, T, TU, UV, _, (so,) = split(X, T, TU, vt, np.ones(len(T), bool), np.ones(len(T), bool), [sock[:, None].astype(float)]); so = so[:, 0] > .5
 foot = np.array([bd.A0[name.index('foot.' + ('R' if x > 0 else 'L'))] for x in X[:, 0]]); rel = X - foot; W = np.zeros((len(X), len(name))); up = soft(5, 70, rel[:, 1]) * so
 for s, m in (('R', X[:, 0] > 0), ('L', X[:, 0] <= 0)): W[m, name.index('foot.' + s)] = 1 - up[m]; W[m, name.index('lowerleg01.' + s)] = up[m]
+# inside the trousers the sock is drawn in, so that it never comes through them
+for s in (1, -1): m = so & (np.sign(X[:, 0]) == s) & (rel[:, 1] > 12); ax_ = X[m]; mid = np.array([ax_[:, 0].mean(), 0, ax_[ax_[:, 1] > np.median(ax_[:, 1])][:, 2].mean()]); g_ = (1 - .42 * soft(18, 75, rel[m, 1]))[:, None]; X[m] = np.where([True, False, True], mid + (X[m] - mid) * g_, X[m])
 c = np.cross(X[T[:, 1]] - X[T[:, 0]], X[T[:, 2]] - X[T[:, 0]]); T = T[:, ::-1] if (c * (X[T].mean(1) - foot[T[:, 0]] - [0, -20, -60])).sum() < 0 else T
 R1, P1 = bd.pose(1.); P1 = P1 - np.einsum('bij,bj->bi', R1, bd.A0); Vp = np.einsum('vb,vbi->vi', W, np.einsum('bij,vj->vbi', R1, X) + P1)
 np.savez_compressed(WORK + 'shoes.npz', v=Vp, t=T, w=W, sock=so, uv=np.stack([np.arctan2(rel[:, 0], rel[:, 2]) * 45, rel[:, 1]], 1), rel=rel); print(len(X), len(T), 'sole', rel[~so][:, 1].min())

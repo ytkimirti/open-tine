@@ -10,8 +10,8 @@ brush((.62, .15, 12.6), (.8, 1.0, 1.1), (-.10, 0, .02)); brush((0, -.05, 13.2), 
 brush((4.4, -1.6, 8.6), (2.4, 2.6, 2.8), (-.34, 0, -.22)); brush((5.0, 1.1, 8.6), (2., 1.3, 2.6), (.10, .02, .14)); brush((5.9, -4.2, 4.6), (2.0, 2.4, 2.8), (.32, 0, 0))
 # chin broad and square, no ball
 brush((1.9, -6.8, 9.6), (1.6, 1.5, 2.2), (.28, -.05, .22)); brush((0, -6.2, 11.0), (1.3, 1.2, 1.5), (0, 0, -.18)); brush((3.6, -6.2, 7.8), (2.2, 1.6, 2.6), (.22, -.1, .1))
-# lips: the lower one less thick and further back
-brush((0, -4.35, 11.6), (2.6, .7, 1.6), (0, .10, -.16)); brush((1.2, -4.35, 11.2), (1.4, .6, 1.4), (0, .06, -.06))
+# lips: a full lower one, the upper a little forward, the corners not hanging
+brush((0, -4.35, 11.6), (2.6, .7, 1.6), (0, .04, -.04)); brush((.7, -2.95, 11.6), (1.5, .5, 1.2), (0, .02, .09)); brush((2.9, -3.55, 10.0), (.8, .7, 1.2), (0, .08, 0))
 # brow bone lower and heavier, eyes deeper
 brush((2.6, 4.75, 10.2), (2.6, .9, 1.6), (0, -.12, .16)); brush((0, 4.6, 11.), (1.2, 1., 1.4), (0, 0, .06))
 # the two halves of the model are sewn together, and the face made finer

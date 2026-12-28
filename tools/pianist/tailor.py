@@ -32,7 +32,7 @@ def add(kind, V, T, W, uv, tag=None, N=None):
     n = len(V); parts.setdefault(kind, []).append((V, T, W, uv, np.zeros((n, 2)) if tag is None else tag, normals(V, T) if N is None else N))
 def roll(c, L, thick=2.6, deep=16.):
     """a turned edge: the cloth goes round and a little way back inside"""
-    p, n = c.v[L], c.n[L]; t = unit(np.roll(p, -1, 0) - np.roll(p, 1, 0)); out = np.cross(t, n); inn = -out; out *= np.sign((out * (p - (c.L @ c.v)[L])).sum(1).mean()); out = unit(out + .7 * np.roll(out, 1, 0) + .7 * np.roll(out, -1, 0)); rows = [(0, 0), (.9, -.35), (1.25, -1.3), (.9, -2.25), (0, -thick), (-4, -thick - .2), (-deep, -thick - .6)]; P = np.stack([p + out * a + n * h for a, h in rows], 1); P = np.concatenate([P, P[:1]]); V, T = grid(P); nn = np.concatenate([np.repeat(np.concatenate([n, n[:1]])[:, None], len(rows), 1)]).reshape(-1, 3).copy(); m = len(rows); T = T[:]; 
+    p, n = c.v[L], c.n[L]; t = unit(np.roll(p, -1, 0) - np.roll(p, 1, 0)); out = np.cross(t, n); inn = -out; out *= np.sign((out * (p - (c.L @ c.v)[L])).sum(1).mean()); out = unit(out + .7 * np.roll(out, 1, 0) + .7 * np.roll(out, -1, 0)); rows = [(0, 0), (.9, -.35), (1.25, -1.3), (.9, -2.25), (0, -thick), (-4, -thick - .2), (-deep, -thick - .6)]; flat_ = 1 - getattr(c, 'sewn', np.zeros(len(c.v)))[L][:, None]; P = np.stack([p + (out * a + n * h) * flat_ for a, h in rows], 1); P = np.concatenate([P, P[:1]]); V, T = grid(P); nn = np.concatenate([np.repeat(np.concatenate([n, n[:1]])[:, None], len(rows), 1)]).reshape(-1, 3).copy(); m = len(rows); T = T[:]; 
     s = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); first = np.arange(len(T)) % (m - 1) == 0; T = T if (s[first] * (nn[T[first][:, 0]] + 0 * nn[T[first][:, 0]])).sum() + (s[first] * np.repeat(np.concatenate([out, out[:1]])[:, None], m, 1).reshape(-1, 3)[T[first][:, 0]]).sum() > 0 else T[:, ::-1]
     N = normals(V, T).reshape(-1, m, 3); N[-1] = N[0] = unit(N[0] + N[-1]); N[:, 0] = np.concatenate([n, n[:1]]); W = np.repeat(np.concatenate([c.w[L], c.w[L[:1]]])[:, None], m, 1).reshape(-1, c.w.shape[1]); return V, T, W, N.reshape(-1, 3), np.tile(np.array([0, 0, 0, 0, 0, .5, 1.]), len(L) + 1)
 def cloth_uv(c, arms):
@@ -53,7 +53,31 @@ for s in 'RL':  # a cuff is round at the hand and as wide as the sleeve further 
         for k_, a__ in enumerate(A): dt = np.abs((th - a__ + np.pi) % (2 * np.pi) - np.pi); w_ = np.exp(-((zz - max(z_, 29)) / 9) ** 2 - (dt / .3) ** 2) + 1e-9; Rg[i_, k_] = (w_ * rr).sum() / w_.sum()
     Rg = gaussian_filter(Rg[:, :-1], (1., 1.5), mode=('nearest', 'wrap')); Rg = np.c_[Rg, Rg[:, :1]]; t_ = soft(20, 118, Z)[:, None]; R_ = 45.5 * (1 - t_) + t_ * np.clip(Rg + 3.5, 46, 60); R_[0] -= 2.4; CUFF[s] = (w0, d, bk, sd, A, Z, R_); print('cuff', s, Rg.mean(1).round()[[0, 6, 12]], R_.mean(1).round()[[1, 6, 12]])
     m_ = zz < 125; lim = np.array([np.interp(z_, Z, R_[:, k_]) for z_, k_ in zip(zz, np.argmin(np.abs(th[:, None] - A[None]), 1))]) - 3.4; cut_r = np.where(m_, lim * soft(125, 100, zz) + 200 * (1 - soft(125, 100, zz)), 1e3); k_ = np.minimum(1, cut_r / np.maximum(rr, 1)); q = p + d * zz[:, None]; j.v[lo] = w0 - d * zz[:, None] + q * k_[:, None]
-j.n = normals(j.v, j.f)
+# the skirts of the jacket: small folds ironed out, edges too; where the two fronts meet on his lap the left one lies over the right
+def press(c, m, n, k0=.5, k1=-.515):
+    keep_ = np.ones(len(c.v)); keep_[c.edge] = 0; D_ = c.v
+    for k in range(n): D_ = D_ + (keep_ * m)[:, None] * (k0 if k % 2 == 0 else k1) * (c.L @ D_ - D_)
+    for l_ in loops(c.f):
+        q_ = D_[l_]
+        for k in range(n): q_ = q_ + m[l_][:, None] * (k0 if k % 2 == 0 else k1) * ((np.roll(q_, 1, 0) + np.roll(q_, -1, 0)) / 2 - q_)
+        D_[l_] = q_
+    for k in range(6): D_ = D_ + (keep_ * m)[:, None] * (.5 if k % 2 == 0 else -.51) * (c.L @ D_ - D_)
+    c.v = D_; c.n = normals(c.v, c.f)
+press(j, soft(1040, 960, j.rest[:, 1]) * (arm < .3) * np.maximum(.35, soft(110, 40, np.abs(j.rest[:, 0]))), 90)
+e_ = j.edge[(j.rest[j.edge, 2] > 20) & (np.abs(j.rest[j.edge, 0]) < 9) & (j.rest[j.edge, 1] > HEM + 3) & (j.rest[j.edge, 1] < 960)]; el, er = e_[j.rest[e_, 0] < 0], e_[j.rest[e_, 0] >= 0]; el, er = el[np.argsort(j.rest[el, 1])], er[np.argsort(j.rest[er, 1])]; sewn = np.zeros(len(j.v)); mv = np.zeros((len(j.v), 3)); print('vent', len(el), len(er))
+at_ = lambda e, y_: np.stack([np.interp(y_, j.rest[e, 1], j.v[e][:, c]) for c in range(3)], 1)
+for a_, o_ in ((el, er), (er, el)): mv[a_] = (at_(o_, j.rest[a_, 1]) - j.v[a_]) / 2; sewn[a_] = 1
+for k in range(60): mv = np.where(sewn[:, None] > 0, mv, j.L @ mv)
+j.v = j.v + mv; j.n = normals(j.v, j.f)
+for a_, o_ in ((el, er), (er, el)): n_ = np.stack([np.interp(j.rest[a_, 1], j.rest[o_, 1], j.n[o_][:, c]) for c in range(3)], 1); mv[a_] = n_
+for a_ in (el, er): j.n[a_] = unit(j.n[a_] + mv[a_])
+NV_ = {i: j.n[i].copy() for i in e_}; lap = (j.rest[:, 1] < LOW + 15) & (j.rest[:, 2] < 0) & (arm < .3)
+for k in range(12):
+    a_, b_ = np.where(lap & (j.rest[:, 0] > 0))[0], np.where(lap & (j.rest[:, 0] < 0) & (np.abs(j.rest[:, 0]) < 160))[0]; d_, i_ = cKDTree(j.v[b_]).query(j.v[a_], distance_upper_bound=22); ok_ = np.isfinite(d_); a_, i_ = a_[ok_], b_[i_[ok_]]; h_ = ((j.v[a_] - j.v[i_]) * j.n[i_]).sum(1); push = np.zeros(len(j.v)); push[a_] = np.clip(5 + h_, 0, 6) * (np.linalg.norm((j.v[a_] - j.v[i_]) - h_[:, None] * j.n[i_], axis=1) < 11)
+    if k == 0: print('fronts crossing', int((h_ > -2).sum()), 'of', len(a_))
+    push = push + .5 * (j.L @ push - push) * lap; dn = np.zeros((len(j.v), 3)); dn[a_] = j.n[i_]; dn = unit(dn + (j.L @ dn) * .8 + 1e-9); j.v = j.v - dn * push[:, None] * .5; j.n = normals(j.v, j.f)
+j.n = normals(j.v, j.f); j.sewn = sewn
+for i, n_ in NV_.items(): j.n[i] = n_
 ft = j.f; am = arm[ft].mean(1) > .5; side_f = np.where(j.rest[ft][:, :, 0].mean(1) > 0, 1, -1); front_f = (j.rest[ft][:, :, 2].mean(1) < 0); pan = np.where(am, 2 + (side_f > 0), (side_f > 0) & front_f)  # trunk apart at the front, sleeves
 NJ = j.n; edgeset = np.zeros(len(j.v), bool); pv = np.full(len(j.v), -1)
 g_ = arm[ft]; e1, e2 = j.rest[ft[:, 1]] - j.rest[ft[:, 0]], j.rest[ft[:, 2]] - j.rest[ft[:, 0]]; nf = np.cross(e1, e2); A2 = (nf ** 2).sum(1, keepdims=True) + 1e-9; gr = (np.cross(nf, e2) * -(g_[:, 1:2] - g_[:, :1]) + np.cross(nf, e1) * (g_[:, 2:] - g_[:, :1])) / A2; gv = np.zeros((len(j.v), 3)); cnt = np.zeros(len(j.v))
@@ -68,7 +92,7 @@ for k in np.unique(pan):
         T = T.copy(); full = 62 * 2 * np.pi if k >= 2 else 190 * 2 * np.pi; mid_ = 2000 + 1000 * (k - 2) if k >= 2 else 0; Tw = T[wrap]; lowp = np.unique(Tw[uv[Tw][:, :, 0] < mid_]); mp = np.full(len(u), -1); mp[lowp] = len(u) + np.arange(len(lowp)); T[wrap] = np.where((uv[Tw][:, :, 0] < mid_), mp[Tw], Tw); u = np.r_[u, u[lowp]]; uv = np.r_[uv, uv[lowp] + [full, 0]]
     add('jacket', j.v[u], T, j.w[u], uv, np.stack([.5 + seamd[u] / 80, np.zeros(len(u))], 1), NJ[u])
 LP = loops(ft); neckL = max((L for L in LP if j.rest[L][:, 1].max() > 1500), key=len); body_ok = (j.w[ft][:, :, armk].sum(2).max(1) < .6)
-for L in LP: V, T, W, N, dk = roll(j, L); uv = np.stack([np.repeat(np.r_[0, np.cumsum(np.linalg.norm(np.diff(j.rest[np.r_[L, L[:1]]], axis=0), axis=1))], 7), np.tile([0, 1, 2, 3, 4, 8, 20.], len(L) + 1)], 1); add('jacket', V, T, W, uv, np.stack([np.ones(len(V)), dk], 1), N)
+for L in LP: V, T, W, N, dk = roll(j, L); uv = np.stack([np.repeat(np.r_[0, np.cumsum(np.linalg.norm(np.diff(j.rest[np.r_[L, L[:1]]], axis=0), axis=1))], 7), np.tile([0, 1, 2, 3, 4, 6, 9.], len(L) + 1)], 1); add('jacket', V, T, W, uv, np.stack([np.ones(len(V)), dk], 1), N)
 def sheet(P_rest, H, kind='jacket', where=None, thick=2.4, uv=None, close=False):
     """a piece of cloth laid on the jacket: rest-pose places (a, b, 3), heights over it; its outer borders are turned under"""
     a, c = P_rest.shape[:2]; tr, ba = j.tri(j.rest, P_rest.reshape(-1, 3), where); V, W = j.lay(tr, ba, H.ravel()); n = unit((j.sn[tr] * ba[..., None]).sum(1)); return V.reshape(a, c, 3), W.reshape(a, c, -1), n.reshape(a, c, 3)
@@ -114,9 +138,9 @@ for y_ in (TOP - 12, (TOP + LOW) / 2 - 2, LOW + 10): z_ = j.rest[ft[fr]].mean(1)
 # ---- pockets with flaps on the hips
 SEAT = float(np.load(WORK + 'jacket.npz')['seat'])
 for m in (1, -1):
-    want = np.array([m * 190, SEAT + 172, 968.]); cand = trunk & (s_ == m) & (j.sn[:, 0] * m > .5); i = np.where(cand)[0][np.argmin(np.linalg.norm((j.smooth[cand] - want) * [.3, 1, 1], axis=1))]; p0 = j.smooth[i]; q = j.smooth.copy()
+    want = np.array([m * 190, SEAT + 170, 1004.]); cand = trunk & (s_ == m) & (j.sn[:, 0] * m > .5); i = np.where(cand)[0][np.argmin(np.linalg.norm((j.smooth[cand] - want) * [.3, 1, 1], axis=1))]; p0 = j.smooth[i]; q = j.smooth.copy()
     for _ in range(40): q += .6 * (j.L @ q - q)
-    nq = normals(q, ft); n0 = unit(nq[i]); x = unit(np.cross([0, 1, 0], n0)) * m; x = x * np.sign(x[2] + 1e-9) * -1; x = unit(x + np.array([0, .06, 0])); y_ = unit(np.cross(n0, x)); y_ *= np.sign(y_[1]); X = np.linspace(-76, 76, 30); Yy = np.linspace(4, -58, 14); G = q[i] + X[None, :, None] * x + Yy[:, None, None] * y_; ok = body_ok & (j.rest[ft][:, :, 0].mean(1) * m > 60); T = ft[ok]; c = q[T].mean(1); tr, ba = j.tri(q, G.reshape(-1, 3), ok); g = lambda a_: (a_[tr] * ba[..., None]).sum(1); n = unit(g(nq)); base = g(q); up = ((g(j.v) - base) * n).sum(1).reshape(14, 30); up = np.maximum(gaussian_filter(maximum_filter(up, 5), 1.6), up + .5); drop = np.linspace(0, 1, 14)[:, None]; H_ = up + 1.4 + 1.8 * soft(0, .2, drop); corner = np.clip((np.abs(X)[None] - 62) / 14, 0, 1) * np.clip((drop - .72) / .28, 0, 1); V = (base + n * H_.reshape(-1, 1)).reshape(14, 30, 3) + y_ * (corner ** 2 * 11)[..., None]; W = g(j.w).reshape(14, 30, -1); n3 = n.reshape(14, 30, 3); uv = np.stack([np.repeat(X[None], 14, 0) + 700, np.repeat(Yy[:, None], 30, 1)], -1); piece('jacket', *skirt(V, W, n3, uv, (0, 1, 2, 3), 1.8)); button((V[9, 14] + V[9, 15]) / 2 + n3[9, 14] * .6, n3[9, 14], y_, W[9, 14], 9.5)
+    nq = normals(q, ft); n0 = unit(nq[i]); x = unit(np.cross([0, 1, 0], n0)) * m; x = x * np.sign(x[2] + 1e-9) * -1; x = unit(x + np.array([0, .06, 0])); y_ = unit(np.cross(n0, x)); y_ *= np.sign(y_[1]); X = np.linspace(-69, 69, 30); Yy = np.linspace(4, -58, 14); G = q[i] + X[None, :, None] * x + Yy[:, None, None] * y_; ok = body_ok & (j.rest[ft][:, :, 0].mean(1) * m > 60); T = ft[ok]; c = q[T].mean(1); tr, ba = j.tri(q, G.reshape(-1, 3), ok); g = lambda a_: (a_[tr] * ba[..., None]).sum(1); n = unit(g(nq)); base = g(q); up = ((g(j.v) - base) * n).sum(1).reshape(14, 30); up = np.maximum(gaussian_filter(maximum_filter(up, 5), 1.6), up + .5); drop = np.linspace(0, 1, 14)[:, None]; H_ = up + 1.4 + 1.8 * soft(0, .2, drop); corner = np.clip((np.abs(X)[None] - 55) / 14, 0, 1) * np.clip((drop - .72) / .28, 0, 1); V = (base + n * H_.reshape(-1, 1)).reshape(14, 30, 3) + y_ * (corner ** 2 * 11)[..., None]; W = g(j.w).reshape(14, 30, -1); n3 = n.reshape(14, 30, 3); uv = np.stack([np.repeat(X[None], 14, 0) + 700, np.repeat(Yy[:, None], 30, 1)], -1); piece('jacket', *skirt(V, W, n3, uv, (0, 1, 2, 3), 1.8)); button((V[9, 14] + V[9, 15]) / 2 + n3[9, 14] * .6, n3[9, 14], y_, W[9, 14], 9.5)
 # ---- cuffs turned back, a button on each
 for s, m in (('R', 1), ('L', -1)):
     w0, d, bk, sd, A, Z, rr_ = CUFF[s]; ca, sa = np.cos(A), np.sin(A); V = w0 - d * (Z[:, None] + 7 * ca[None] * np.linspace(0, 1, len(Z))[:, None] ** 2)[..., None] + bk * (rr_ * ca)[..., None] + sd * (rr_ * sa)[..., None]; n = np.repeat((bk * ca[:, None] + sd * sa[:, None])[None], len(Z), 0); W = np.repeat(np.repeat(one('lowerarm01.' + s, 1)[None], 57, 1), len(Z), 0); uv = np.stack([np.repeat((A * 44)[None], len(Z), 0) + 800, np.repeat(Z[:, None], 57, 1)], -1); q = skirt(V, W, n, uv, (1,), 2.4); v, t = grid(q[0]); t = facing(v, t, q[2].reshape(-1, 3)); N = normals(v, t).reshape(q[0].shape); N[:, 0] = N[:, -1] = unit(N[:, 0] + N[:, -1]); add('jacket', v, t, q[1].reshape(len(v), -1), q[3].reshape(-1, 2), np.tile([1., 0], (len(v), 1)), N.reshape(-1, 3))
@@ -124,13 +148,41 @@ for s, m in (('R', 1), ('L', -1)):
 np.savez_compressed(WORK + 'jacket_marks.npz', opening=j.v[neckL])
 exec(open(__file__.replace('tailor.py', 'shirt.py')).read())
 # ======== trousers
-t = Cloth('trousers'); r = t.rest; legm = (r[:, 1] < 880); uvt = np.where((r[:, 1] < 840)[:, None], np.stack([np.arctan2(r[:, 0] - np.sign(r[:, 0]) * 95, r[:, 2] + 15) * 95 + np.sign(r[:, 0]) * 900, r[:, 1]], 1), np.stack([np.arctan2(r[:, 0], r[:, 2] + 20) * 170, r[:, 1]], 1)); T = t.f; hi = r[T][:, :, 1].mean(1) > 840; o = 0
+t = Cloth('trousers'); r = t.rest
+# pressed: below the knee the small folds are ironed out and a crease runs down the front and the back
+m_ = soft(560, 400, r[:, 1])[:, None]; keep_ = np.ones(len(r)); keep_[t.edge] = 0; D_ = t.v
+for k in range(150): D_ = D_ + keep_[:, None] * m_ * (.5 if k % 2 == 0 else -.515) * (t.L @ D_ - D_)
+for l_ in loops(t.f):  # the hem follows
+    if r[l_][:, 1].max() < 700:
+        q_ = D_[l_]
+        for k in range(150): q_ = q_ + (.5 if k % 2 == 0 else -.515) * ((np.roll(q_, 1, 0) + np.roll(q_, -1, 0)) / 2 - q_)
+        D_[l_] = q_
+for k in range(6): D_ = D_ + keep_[:, None] * m_ * (.5 if k % 2 == 0 else -.51) * (t.L @ D_ - D_)
+t.v = D_; t.n = normals(t.v, t.f); sh = np.load(WORK + 'shoes.npz'); YT = 400.; fx = {}
+def round_mean(a, x, at, wide):  # a value round the leg, evened out
+    w = np.exp(-(((at[:, None] - a[None] + np.pi) % (2 * np.pi) - np.pi) / wide) ** 2) + 1e-12; return (w[..., None] * x[None]).sum(1) / w.sum(1, keepdims=True)
+for m in (1, -1):
+    # below the calf the legs fall straight, from where the cloth hangs to a hem that clears the heel and lies on the shoe in front
+    X_ = sh['v'][(sh['v'][:, 0] > 0) == (m > 0)]; S_ = sh['v'][((sh['v'][:, 0] > 0) == (m > 0)) & sh['sock']]; c_ = S_[S_[:, 1] < np.percentile(S_[:, 1], 60)].mean(0); y0 = X_[:, 1].min()
+    o_ = X_.min(0); top_ = np.full(tuple(((X_.max(0) - o_)[[0, 2]] / 5).astype(int) + 1), -1e3); np.maximum.at(top_, tuple(((X_ - o_)[:, [0, 2]] / 5).astype(int).T), X_[:, 1]); top_ = maximum_filter(top_, 5)
+    leg = ((r[:, 0] > 0) == (m > 0)) & (r[:, 1] < YT + 90); cx, cz_ = r[leg & (r[:, 1] < YT)][:, [0, 2]].mean(0); phi_ = np.arctan2(r[:, 0] - cx, r[:, 2] - cz_); A_ = np.linspace(-np.pi, np.pi, 73)
+    ring = lambda y_: round_mean(phi_[g_i], t.v[g_i], A_, .22) if (g_i := np.where(leg & (np.abs(r[:, 1] - y_) < 11))[0]).size else None
+    P0, Pu = ring(YT), ring(YT + 70); T0 = unit(P0 - Pu); L_ = np.where(leg & np.isin(np.arange(len(r)), t.edge))[0]; hy = round_mean(phi_[L_], r[L_][:, 1:2], A_, .1)[:, 0]
+    dx, dz = np.sin(A_), np.cos(A_); foot_ = unit((X_[X_[:, 2] < np.percentile(X_[:, 2], 10)].mean(0) - c_) * [1, 0, 1]); side_ = np.array([-foot_[2], 0, foot_[0]]); side_ *= np.sign(side_[0]); bk_ = ((c_ - X_) @ foot_).max() + 9; rr = X_[((X_ - c_) @ foot_) < 30]; sw = np.abs((rr - c_) @ side_).max() + 8; fw_ = 92.; mid_ = (fw_ - bk_) / 2; P1 = c_ + foot_ * mid_ + side_ * (dx * max(60, sw))[:, None] - foot_ * (dz * (fw_ + bk_) / 2)[:, None]; fr_ = ((1 - dz) / 2); print('heel', bk_.round(), 'side', sw.round())
+    y_ = y0 + 24 + 34 * fr_ ** 1.5; i_ = ((P1 - o_)[:, [0, 2]] / 5).astype(int); inn = (i_ >= 0).all(1) & (i_ < top_.shape).all(1); lift = np.zeros(73); lift[inn] = np.clip(top_[tuple(i_[inn].T)] + 7 - y_[inn], 0, 90) * soft(.40, .62, fr_[inn]); lift = np.maximum(gaussian_filter(maximum_filter(lift[:-1], 5, mode='wrap'), 3, mode='wrap'), 0); P1[:, 1] = y_ + np.r_[lift, lift[0]]; print('hem round', np.linalg.norm(np.diff(P1, axis=0), axis=1).sum().round(), 'was', np.linalg.norm(np.diff(t.v[loops(t.f)[0]], axis=0), axis=1).sum().round(), 'lifted', lift.max().round())
+    lo_ = np.where(leg & (r[:, 1] < YT + 40))[0]; ip = lambda F: np.stack([np.interp(phi_[lo_], A_, F[:, k]) for k in range(F.shape[1])], 1); u_ = ((YT - r[lo_, 1]) / (YT - np.interp(phi_[lo_], A_, hy)))[:, None]; uc = np.clip(u_, 0, 1.); a0, a1, t0 = ip(P0), ip(P1), ip(T0); ln = np.linalg.norm(a1 - a0, axis=1, keepdims=True); m0 = t0 * ln * .8; m1 = (a1 - a0) * .95
+    H = a0 * (2 * uc ** 3 - 3 * uc ** 2 + 1) + m0 * (uc ** 3 - 2 * uc ** 2 + uc) + a1 * (3 * uc ** 2 - 2 * uc ** 3) + m1 * (uc ** 3 - uc ** 2); mix_ = soft(YT + 5, YT - 45, r[lo_, 1])[:, None]; t.v[lo_] = t.v[lo_] * (1 - mix_) + H * mix_
+    wf = (.55 * soft(.45, 1, uc[:, 0]) * soft(.35, .9, np.interp(phi_[lo_], A_, fr_)))[:, None]; t.w[lo_] = t.w[lo_] * (1 - wf) + wf * np.eye(len(name))[np.full(len(lo_), name.index('foot.' + ('R' if m > 0 else 'L')))]
+for k in range(8): t.v = t.v + ((r[:, 1] < YT + 80) & (r[:, 1] > YT - 90) & (keep_ > 0))[:, None] * .5 * (t.L @ t.v - t.v)
+t.n = normals(t.v, t.f); a_ = np.abs(np.arctan2(r[:, 0] - np.sign(r[:, 0]) * 95, r[:, 2] + 15)) * 95; press = np.exp(-(np.abs(a_ - 298.5) / 9)) + .6 * np.exp(-(a_ / 9)); t.v = t.v + t.n * (press * 4.5 * soft(640, 480, r[:, 1]))[:, None]
+t.n = normals(t.v, t.f)
+legm = (r[:, 1] < 880); uvt = np.where((r[:, 1] < 840)[:, None], np.stack([np.arctan2(r[:, 0] - np.sign(r[:, 0]) * 95, r[:, 2] + 15) * 95 + np.sign(r[:, 0]) * 900, r[:, 1]], 1), np.stack([np.arctan2(r[:, 0], r[:, 2] + 20) * 170, r[:, 1]], 1)); T = t.f; hi = r[T][:, :, 1].mean(1) > 840; o = 0
 for sel in (hi, ~hi & (r[T][:, :, 0].mean(1) > 0), ~hi & (r[T][:, :, 0].mean(1) <= 0)):
     F_ = T[sel]; u, inv = np.unique(F_, return_inverse=True); F_ = inv.reshape(-1, 3); q = r[u]; hi_ = sel is hi; m = np.sign(q[:, 0].mean()); uv = np.stack([np.arctan2(q[:, 0], q[:, 2] + 20) * 170, q[:, 1]], 1) if F_.shape[0] == hi.sum() else np.stack([np.arctan2((q[:, 0] - m * 95) * m, q[:, 2] + 15) * 95 + 2000 + 500 * m, q[:, 1]], 1); full = (170 if F_.shape[0] == hi.sum() else 95) * 2 * np.pi; mid_ = 0 if F_.shape[0] == hi.sum() else 2000 + 500 * m; wrap = np.ptp(uv[F_][:, :, 0], axis=1) > full / 2
     if wrap.any(): Tw = F_[wrap]; low_ = np.unique(Tw[uv[Tw][:, :, 0] < mid_]); mp = np.full(len(u), -1); mp[low_] = len(u) + np.arange(len(low_)); F_[wrap] = np.where(uv[Tw][:, :, 0] < mid_, mp[Tw], Tw); u = np.r_[u, u[low_]]; uv = np.r_[uv, uv[low_] + [full, 0]]
     add('trousers', t.v[u], F_, t.w[u], uv, None, t.n[u])
 for L in loops(T):
-    if r[L][:, 1].max() < 700: V, F_, W, N, dk = roll(t, L, 2.2, 24); add('trousers', V, F_, W, np.stack([np.repeat(np.arange(len(L) + 1) * 8., 7), np.tile([0, 1, 2, 3, 4, 8, 20.], len(L) + 1)], 1), np.stack([np.zeros(len(V)), dk], 1), N)
+    if r[L][:, 1].max() < 700: V, F_, W, N, dk = roll(t, L, 2.2, 9); add('trousers', V, F_, W, np.stack([np.repeat(np.arange(len(L) + 1) * 8., 7), np.tile([0, 1, 2, 3, 4, 6, 9.], len(L) + 1)], 1), np.stack([np.zeros(len(V)), dk], 1), N)
 out = {}
 for k, L in parts.items():
     o = np.cumsum([0] + [len(a[0]) for a in L]); out |= {k + '_v': np.concatenate([a[0] for a in L]).astype('f4'), k + '_t': np.concatenate([a[1] + q for a, q in zip(L, o)]).astype('i4'), k + '_w': np.concatenate([a[2] for a in L]).astype('f4'), k + '_uv': np.concatenate([a[3] for a in L]).astype('f4'), k + '_tag': np.concatenate([a[4] for a in L]).astype('f4'), k + '_n': np.concatenate([a[5] for a in L]).astype('f4')}; print(k, len(out[k + '_v']), len(out[k + '_t']))
