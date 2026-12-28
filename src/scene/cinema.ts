@@ -46,10 +46,9 @@ export const TAKES: Record<string, Take> = {
   keys: { on: 'right', eye: [[330, 92, 612], [430, 96, 590]], look: [[-30, 72, 470], [-10, 70, 470]], fov: 18, sharp: 'right', open: 24, size: 'close', side: 1, heat: 0.75, who: 'arms' },
   eyes: { on: 'hands', eye: [[40, 640, 800], [10, 540, 830]], look: [[0, 48, 445], [0, 50, 450]], fov: 25, sharp: 'hands', open: 10, size: 'mid', side: 0, heat: 0.75, who: 'arms' },
   pedal: { on: 'foot', eye: [[480, 165, -160], [350, 120, -185]], look: [[5, 42, 35], [0, 38, 30]], fov: 23, sharp: 'foot', open: 16, size: 'close', side: 1, heat: 0.3, who: 'man', hold: -3, bright: 2.2 },
-  slide: { on: 'hands', eye: [[-330, 225, 850], [330, 225, 850]], look: [[-45, 48, 475], [45, 48, 475]], fov: 27, sharp: 'hands', open: 16, size: 'close', side: 0, heat: 0.9, who: 'arms' },
   // Over the works to him, with a long lens
-  long: { on: 'face', eye: [[330, 560, -1450], [80, 520, -1350]], look: [[-120, 262, 740], [-126, 262, 740]], fov: 14, sharp: [[40, 250, -420], 'face'], open: 24, size: 'mid', side: 0, heat: 0.3, who: 'man', for: ['grand'], hold: 3 },
-  beyond: { on: 'face', eye: [[-420, 420, -760], [-150, 380, -700]], look: [[-120, 262, 740], [-126, 262, 740]], fov: 16, sharp: [[-60, 170, 230], 'face'], open: 24, size: 'mid', side: -1, heat: 0.3, who: 'man', for: FLAT, hold: 3 },
+  long: { on: 'face', eye: [[360, 900, -1350], [90, 850, -1250]], look: [[-90, 200, 560], [-124, 250, 730]], fov: 15, sharp: [[0, 240, -120], 'face'], open: 24, size: 'mid', side: 0, heat: 0.3, who: 'man', for: ['grand'], hold: 3 },
+  beyond: { on: 'face', eye: [[-430, 345, -760], [-150, 345, -700]], look: [[-100, 205, 640], [-126, 255, 735]], fov: 16, sharp: [[-60, 240, 210], 'face'], open: 24, size: 'mid', side: -1, heat: 0.3, who: 'man', for: FLAT, hold: 3 },
   // The works, where the playing is
   dampers: { on: 'hands', world: true, eye: [[-3.3, 3.3, 0.6], [-2.4, 2.7, 0.9]], look: [[-0.4, 0.85, 4.2], [-0.2, 0.85, 4.2]], fov: 24, sharp: 'look', open: 17, size: 'works', side: -1, heat: 0.65, who: 'any', for: ['grand'] },
   strings: { on: 'room', world: true, eye: [[3.6, 3.6, -8.2], [2.4, 3, -6.6]], look: [[-0.9, 0.95, -1.6], [-0.7, 0.95, -0.6]], fov: 25, sharp: 'look', open: 14, size: 'works', side: 1, heat: 0.2, who: 'any', for: ['grand'], hold: 1 },
