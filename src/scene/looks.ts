@@ -23,7 +23,9 @@ export class Mood {
   name = FIRST; private to = numbers(LOOKS[FIRST]); readonly at = this.to.slice(); glow = LOOKS[FIRST].glow; /** How much of the colour is gone. */ grey = +!!LOOKS[FIRST].grey; expose = LOOKS[FIRST].expose ?? 1; /** Counts every change. */ turn = 0;
   readonly lamp = new THREE.Color(); readonly rim = new THREE.Color(); readonly fill = new THREE.Color(); readonly air = new THREE.Color(); readonly room = new THREE.Color();
   constructor() { this.read(); }
-  get look() { return LOOKS[this.name]; }
+  private own: Look | null = null; /** The light that was asked for, or the one a film makes of it. */ get look() { return this.own ?? LOOKS[this.name]; }
+  /** A film lights every shot anew. Nothing gives the room its own light back. */
+  direct(l: Look | null, now: boolean) { if (l === this.own) return; this.own = l; const name = this.name; this.choose(name, now); }
   choose(name: string, now = false) { this.name = name in LOOKS ? name : FIRST; this.to = numbers(this.look); if (now) { this.at.set(this.to); this.glow = this.look.glow; this.grey = +!!this.look.grey; this.expose = this.look.expose ?? 1; this.read(); } }
   take(o: Mood) { this.name = o.name; this.to = numbers(this.look); this.at.set(o.at); this.glow = o.glow; this.grey = o.grey; this.expose = o.expose; this.read(); }
   private read() { this.lamp.fromArray(this.at, 0); this.rim.fromArray(this.at, 3); this.fill.fromArray(this.at, 6); this.air.fromArray(this.at, 9); this.room.fromArray(this.at, 12); this.turn++; }
