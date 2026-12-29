@@ -22,8 +22,8 @@ async function takes() {
   const list = await Promise.all(SOUNDS.filter(s => have.has(s.id + '.json')).map(async s => { const { title, by, length } = await Bun.file(`${from}/${s.id}.json`).json(); return { id: s.id, title, by, length, hands: OWN.filter(k => have.has(k === s.kind ? `${s.id}.hands` : `${s.id}.${k}.hands`)) }; }));
   await Bun.write(dist + '/takes/index.json', JSON.stringify(list));
 }
-/** Which commit this is, so that what the log says can be told apart by version. */
-const version = () => process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || Bun.spawnSync(['git', 'rev-parse', '--short=7', 'HEAD'], { cwd: root, stderr: 'ignore' }).stdout.toString().trim() || 'unknown';
+/** Which commit this is, so that what the log says can be told apart by version. Sent up from a checkout, a build knows only its deployment: vercel api /v13/deployments/<id> has the commit under meta. */
+const version = () => process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || Bun.spawnSync(['git', 'rev-parse', '--short=7', 'HEAD'], { cwd: root, stderr: 'ignore' }).stdout.toString().trim() || process.env.VERCEL_DEPLOYMENT_ID || 'unknown';
 export async function build(minify = true) {
   await rm(dist, { recursive: true, force: true }); const rest = { target: 'browser', minify, sourcemap: minify ? 'none' : 'inline', format: 'esm' } as const, done = (r: Bun.BuildOutput) => { if (!r.success) { console.error(r.logs.join('\n')); throw new Error('build failed'); } };
   await cp(root + 'static', dist, { recursive: true }); for (const [a, b] of FONTS) await cp(root + 'node_modules/' + a, `${dist}/${b}`);
