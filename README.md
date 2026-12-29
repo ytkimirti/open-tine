@@ -129,7 +129,8 @@ The hammers' speed and weight, the grommets' stiffness, the rails' mass and the 
 | `bun run scale` | `src/model/scale.json`, the 73 tine and tone bar pairs, and `reeds.json`, the 64 reeds |
 | `bun tools/plugin-data.ts` | `plugin/src/Data.h`, everything the C++ engine needs |
 | `bun tools/music.ts` | `src/music/pieces.json`, the setlist |
-| `bun tools/log.ts` | `usage/events.jsonl`, what the owner of the site played and pressed (`src/usage.ts`); nobody else is recorded |
+| `bun tools/log.ts` | `usage/events.jsonl`, what everyone on the site played, pressed and pointed at, and how well it ran for them (`src/usage.ts`, `src/measure.ts`). `?log=off` on the page ends it in that browser, `?who=name` puts a name on it |
+| `bun tools/report.ts` | The same in short: who, how fast it loads, late pictures by computer and view, the worst moments, waits, what is clicked and what never is. `--days 7`, `--who name`, `--version abc1234` |
 | `bun tools/render.ts out` | Every piece as a WAV |
 | `tools/hands` | `static/hands/*.hands`, how two hands play each piece on each of the three kinds of keyboard (the upright has the grand's), and the same for the takes; see its README |
 | `tools/upright/export.py` | `static/upright/piano.bin`, the body of the upright, from a copy of [OpenPiano](https://github.com/qiao/openpiano) and Blender: the command is at its top |

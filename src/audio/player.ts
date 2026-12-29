@@ -1,5 +1,5 @@
 // Page side of the instrument: talks to the worklet and keeps a drawable copy of its state.
-import { EXTRAS, type Extras } from './extras.ts'; import { BAR, FACTORY, KEYS, LOW, MODES, REED, STRING, tines, hears, zoneOf, type Ev, type Voicing } from './engine.ts'; import { flat, type Rig } from './fx.ts'; import { down, strokes, type Stroke } from './touch.ts'; import type { Msg } from './worklet.ts'; import { Host, type Settings } from './host.ts'; import { hosted } from './hosted.ts'; import { rooms } from '../match/rooms.ts'; import { fileAt } from '../files.ts'; import type { AnySound } from '../match/sounds.ts'; import { Motion, STATE } from '../scene/motion.ts';
+import { EXTRAS, type Extras } from './extras.ts'; import { BAR, FACTORY, KEYS, LOW, MODES, REED, STRING, tines, hears, zoneOf, type Ev, type Voicing } from './engine.ts'; import { flat, type Rig } from './fx.ts'; import { down, strokes, type Stroke } from './touch.ts'; import type { Load, Msg } from './worklet.ts'; import { Host, type Settings } from './host.ts'; import { hosted } from './hosted.ts'; import { rooms } from '../match/rooms.ts'; import { fileAt } from '../files.ts'; import type { AnySound } from '../match/sounds.ts'; import { Motion, STATE } from '../scene/motion.ts';
 const HEAD = 6, HOME = STRING ? 'string/' : REED ? 'reed/' : ''; // where this piano's own sound engine is
 export class Player {
   /** `ctx` can be made beforehand: a browser only lets it sound if that happened in a click. */
@@ -26,10 +26,12 @@ export class Player {
       if (this.node) { if (this.sound) await this.setSound(this.sound); return; }
       const c = this.ctx!; await c.audioWorklet.addModule(fileAt(HOME + 'worklet.js'));
       const n = new AudioWorkletNode(c, 'open-tine', { numberOfInputs: 0, outputChannelCount: [2] }); n.connect(c.destination); this.node = n;
-      n.port.onmessage = ({ data }: MessageEvent<Float32Array>) => this.take(data);
+      n.port.onmessage = ({ data }: MessageEvent<Float32Array | Load>) => { if (data instanceof Float32Array) this.take(data); else this.weigh(data); };
       const init: Msg[] = [{ k: 'rig', r: this.rig }, { k: 'voicing', v: this.voicing }, { k: 'tap', v: this.tap }, { k: 'noise', v: this.noise }, { k: 'knock', v: this.knock }, { k: 'rate', v: this.rate }, { k: 'space', wet: this.wet, noise: this.hiss, vibrato: this.vibrato }, { k: 'extras', x: this.extras }, { k: 'instant', on: this.instant }, { k: 'heard', file: this.heard }, { k: 'pedal', v: this.pedalLive }]; for (const m of init) n.port.postMessage(m); this.flush(); if (this.sound) await this.setSound(this.sound);
     })().catch(e => { this.starting = null; if (!this.node) { void this.ctx?.close(); this.ctx = null; } /* so that it can be tried again: a context remembers a file it could not get */ throw e; });
   }
+  /** How hard the sound engine has worked since this was last read (src/measure.ts). */
+  private load_ = { work: 0, sound: 0, worst: 0, slips: 0, lost: 0 }; private weigh(l: Load) { const o = this.load_; o.work += l.work; o.sound += l.sound; o.worst = Math.max(o.worst, l.worst); if (l.lost) { o.slips++; o.lost += l.lost; } } strain() { const o = this.load_; this.load_ = { work: 0, sound: 0, worst: 0, slips: 0, lost: 0 }; return o; }
   private take(f: Float32Array) { if (f[5] >= this.serial && !this.byHand) { this.pos = f[0]; this.stamp = performance.now(); this.seen = f[5]; } this.pan = [f[1], f[2]]; this.level = f[3]; this.focus = f[4]; this.modes.set(f.subarray(HEAD)); this.motion.read(this.modes); for (let i = 0; i < KEYS; i++) if (!this.struck[i]) this.motion.mute(i); this.quiet = 0; }
   /** Inside the plugin: the host plays too, so keys follow what the plugin says is held. */
   attach() {

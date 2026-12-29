@@ -22,6 +22,8 @@ async function takes() {
   const list = await Promise.all(SOUNDS.filter(s => have.has(s.id + '.json')).map(async s => { const { title, by, length } = await Bun.file(`${from}/${s.id}.json`).json(); return { id: s.id, title, by, length, hands: OWN.filter(k => have.has(k === s.kind ? `${s.id}.hands` : `${s.id}.${k}.hands`)) }; }));
   await Bun.write(dist + '/takes/index.json', JSON.stringify(list));
 }
+/** Which commit this is, so that what the log says can be told apart by version. */
+const version = () => process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || Bun.spawnSync(['git', 'rev-parse', '--short=7', 'HEAD'], { cwd: root, stderr: 'ignore' }).stdout.toString().trim() || 'unknown';
 export async function build(minify = true) {
   await rm(dist, { recursive: true, force: true }); const rest = { target: 'browser', minify, sourcemap: minify ? 'none' : 'inline', format: 'esm' } as const, done = (r: Bun.BuildOutput) => { if (!r.success) { console.error(r.logs.join('\n')); throw new Error('build failed'); } };
   await cp(root + 'static', dist, { recursive: true }); for (const [a, b] of FONTS) await cp(root + 'node_modules/' + a, `${dist}/${b}`);
@@ -38,6 +40,6 @@ export async function build(minify = true) {
   const { 'main.js': main, 'style.css': _, ...files } = list, needs = (c: string, seen = new Set<string>()) => { const o = chunks.find(x => x.path === c); if (o && !seen.has(c)) { seen.add(c); for (const m of o.code.matchAll(/(?:from|import)\s*"\.\/([\w-]+\.js)"/g)) needs(m[1], seen); } return [...seen].filter(x => x !== 'main.js'); };
   const CHUNKS = Object.fromEntries((Object.keys(KINDS) as Kind[]).map(k => [k, needs(chunks.find(c => c.path.startsWith(k + '-'))!.path)])), OTHERS = Object.fromEntries(SOUNDS.filter(s => s.kind !== 'string').map(s => [s.id, s.kind]));
   /* Part of the page, or nothing could be painted before one more trip to the server. */ const style = (await Bun.file(dist + '/style.css').text()).trim(), early = await Bun.build({ entrypoints: [root + 'src/early.ts'], target: 'browser', format: 'iife', minify: true, define: { CHUNKS: JSON.stringify(CHUNKS), OTHERS: JSON.stringify(OTHERS) } }); done(early); const code0 = (await early.outputs[0].text()).trim(), first = [`main.js?v=${main}`, ...needs('main.js')].map(c => `<link rel="modulepreload" href="${c}">`).join('');
-  await Bun.write(dist + '/index.html', (await Bun.file(root + 'static/index.html').text()).replace('main.js?v=dev', `main.js?v=${main}`).replace('<link rel="stylesheet" href="style.css?v=dev">', () => `<style>${style}</style>`).replace('<!--early-->', () => `${first}<script type="application/json" id="files">${JSON.stringify(files)}</script><script>${code0}</script>`));
+  await Bun.write(dist + '/index.html', (await Bun.file(root + 'static/index.html').text()).replace('<!--version-->', `<meta name="version" content="${version()}">`).replace('main.js?v=dev', `main.js?v=${main}`).replace('<link rel="stylesheet" href="style.css?v=dev">', () => `<style>${style}</style>`).replace('<!--early-->', () => `${first}<script type="application/json" id="files">${JSON.stringify(files)}</script><script>${code0}</script>`));
 }
 if (import.meta.main) { await build(); console.log('built dist/'); }

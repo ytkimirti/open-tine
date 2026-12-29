@@ -1,5 +1,5 @@
-import { build } from './build.ts'; import { watch } from 'node:fs';
+import { build } from './build.ts'; import { watch } from 'node:fs'; import { appendFile, mkdir } from 'node:fs/promises';
 const root = new URL('..', import.meta.url).pathname, port = +(process.env.PORT ?? 4873); await build(false);
 let t: Timer | undefined; for (const d of ['src', 'static']) watch(root + d, { recursive: true }, () => { clearTimeout(t); t = setTimeout(() => build(false).then(() => console.log('rebuilt'), e => console.error(String(e))), 120); });
-Bun.serve({ port, hostname: '127.0.0.1', async fetch(q) { const p = new URL(q.url).pathname, f = Bun.file(root + 'dist' + (p.endsWith('/') ? p + 'index.html' : p)); return await f.exists() ? new Response(f, { headers: { 'cache-control': 'no-store' } }) : new Response('not found', { status: 404 }); } });
+Bun.serve({ port, hostname: '127.0.0.1', async fetch(q) { const p = new URL(q.url).pathname; if (p === '/api/log' && q.method === 'POST') { /* what the site keeps in its store goes into a file here */ const { events } = await q.json() as { events: object[] }; await mkdir(root + 'usage', { recursive: true }); await appendFile(root + 'usage/dev.jsonl', events.map(e => JSON.stringify(e) + '\n').join('')); return Response.json({ ok: true, count: events.length }); } const f = Bun.file(root + 'dist' + (p.endsWith('/') ? p + 'index.html' : p)); return await f.exists() ? new Response(f, { headers: { 'cache-control': 'no-store' } }) : new Response('not found', { status: 404 }); } });
 console.log(`http://localhost:${port}`);
