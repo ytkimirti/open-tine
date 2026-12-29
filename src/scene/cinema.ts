@@ -123,7 +123,7 @@ export function direct(t: Track | null, p: Path | null, kind: Kind, man: boolean
   const pick = (h: number, quick: boolean, long: number, when?: 'act') => {
     let best = '', most = -1e9; const last = takes[used[used.length - 1]], says_ = says.of(at, at + long), wide = far(), old = acts[act].act === 'old', apart = p ? along(p, 3, at + long / 2) : 0;
     for (const [k, s] of can) { if (s.when !== when || quick && s.size === 'wide') continue; const times = used.filter(u => u === k).length, ago = used.length - used.lastIndexOf(k), seen = times > 0; if (seen && ago < (when ? 7 : 3)) continue;
-      let v = -0.8 * Math.abs(s.heat - h) + 0.7 * rnd() - (seen ? 2.8 / ago : -0.25) - 0.2 * times; for (const [q, w] of Object.entries(s.loves ?? {}) as [Play, number][]) v += 1.5 * w * says_[q];
+      let v = -0.8 * Math.abs(s.heat - h) + 0.7 * rnd() - (seen ? 2.8 / ago : -0.25) - 0.2 * times; const love = Object.entries(s.loves ?? {}) as [Play, number][]; for (const [q, w] of love) v += 1.5 * w * says_[q]; if (love.length && !love.some(([q]) => says_[q] > 0.1)) v -= 0.8; /* nothing of what it is there for */
       if (last) { if (last.size === s.size) v -= s.size === 'close' ? 0.3 : 0.9; if (last.side && last.side === s.side) v -= quick ? 0.7 : 0.35; } if (s.size === 'wide') v -= Math.max(0, wide - 0.12) * 9 + (used.slice(-3).some(x => takes[x].size === 'wide') ? 1.2 : 0); if (s.size === 'works') v += (used.slice(quick ? -1 : -2).some(x => takes[x].size === 'works') ? -1.6 : 0.35);
       if (old && (s.size === 'works' && when || k === 'bar')) v -= 3; if (s.size === 'close' && s.on === 'hands' && apart > 430) v -= 0.9; if (s.on === 'foot') v -= 0.5; if (v > most) { most = v; best = k; } }
     return best; };
