@@ -324,7 +324,7 @@ async function warmUp(n: Piano) {
   // Whoever plays it is fetched too, but if someone is waiting for the piano it comes first and they come in when they are here.
   let come = false; const people = (async () => { if (hurry) return; if (!(s.events && await track(s, n))) await n.hands.load(`${raw[0].id}.${family(n.of.KIND)}`, undefined, 'hands'); if (man.want && n.hands.track) await n.man.ready(); come = true; })(); void people.catch(() => { come = true; }); while (!come && !hurry) await new Promise(r => setTimeout(r, 30));
   if (come) for (let k = 0; k < 2; k++) { n.hands.update(1, 0, 1); n.man.update(1, 0, 0, stage.lights, n.stage.camera.position, n.stage.controls.target); }
-  await n.stage.ready(); n.stage.park(); for (const _ of n.stage.parts()) { await rest(); view(); } await rest(); view();
+  if (LOOKS[light].wash) await n.stage.furnish(); await n.stage.ready(); n.stage.park(); for (const _ of n.stage.parts()) { await rest(); view(); } await rest(); view();
 }
 const warm = (n: Piano) => { let w = warmed.get(n); if (!w) warmed.set(n, w = warmUp(n)); return w; };
 /** The single key of a piano, for the other two views. */
@@ -346,7 +346,7 @@ void (async () => {
 /** Pose a chord without audio and draw one frame. */
 const snap = (notes: [number, number][] = [], steps = 1) => { p.modes.fill(0); for (const [k, a] of notes) { const i = k - LOW; p.modes[i * 8] = a * (STRING ? 0.002 : REED ? 0.004 : 0.006) * Math.exp((STRING ? -4.6 : -3.3) * i / (KEYS - 1)); p.modes[i * 8 + 1] = p.modes[i * 8] * 0.05; p.focus = i; p.heldLive[i] = 1; p.light(i); } p.modes.fill(1e3, KEYS * 16); p.motion.read(p.modes); p.freeze = true; for (let n = 0; n < 30; n++) p.update(1 / 60); stage.wake(9); stage.settle(); for (let n = 0; n < steps; n++) frame(last + 16); const g = stage.renderer.getContext(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4)); return 'ok'; };
 Object.assign(window, { tine: { get p() { return p; }, get stage() { return stage; }, get action() { return action; }, get pickup() { return pickup; }, get now() { return now; }, here, noteName, play, snap, go, camera, pick, frame: (dt: number) => { frame(last + dt * 1000); } } }); body.classList.add('up'); reached('up'); if (still) requestAnimationFrame(t => frame(t)); else void (async () => {
-  requestAnimationFrame(t => frame(t)); const t = performance.now(); await stage.ready();
+  requestAnimationFrame(t => frame(t)); const t = performance.now(); if (LOOKS[light].wash) await stage.furnish(); await stage.ready();
   // A graphics card that has never seen this piano takes seconds. It then gets a few things at a time, so that whatever sounds meanwhile goes on and every button answers.
   if (performance.now() - t > 600) for (const _ of stage.parts()) { stage.frame(0, pose(), action.pose); await new Promise(r => setTimeout(r)); }
   reached('shaders'); stage.wake(1); drawing = true; requestAnimationFrame(() => { reached('drawn'); setTimeout(drawn, 60); setTimeout(() => body.classList.add('settled'), 800); });

@@ -1,6 +1,8 @@
 // Lights that can be seen themselves: candles, bulbs, the lamps over the bar. A blur made out of a finished picture turns a small bright thing into mush, so each of them is drawn as what a lens would make of it:
 // a clear oval disc as large as it is far from the focus, cut off towards the corners, a glow in the smoky air around it, and for the strongest a streak across the picture.
-import * as THREE from 'three'; import type { Spark } from './club.ts';
+import * as THREE from 'three';
+/** A light you can see. `s`: how large it is. `kind`: 0 steady, 1 a candle. `flare`: how much of a streak it draws across the lens. */
+export type Spark = { p: [number, number, number]; c: [number, number, number]; s: number; kind?: number; flare?: number; halo?: number };
 /** `u`: what the lens knows (lens.ts). Places are in the room, sizes in its units. */
 export class Bokeh {
   readonly mesh: THREE.Mesh; private room = new THREE.InstancedBufferGeometry(); private lamp: THREE.InstancedBufferAttribute; private tint: THREE.InstancedBufferAttribute; readonly own = { uHere: { value: 0 }, uHouse: { value: 1 }, uBlink: { value: 0 } };
