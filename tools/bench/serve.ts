@@ -1,0 +1,4 @@
+// Serves a built page as its host does: packed with Brotli wherever that helps. bun tools/bench/serve.ts <dist> <port>
+import { brotliCompressSync, constants } from 'node:zlib'; const [root, port] = process.argv.slice(2), had = new Map<string, Uint8Array>();
+Bun.serve({ port: +port, hostname: '127.0.0.1', async fetch(r) { const p = decodeURIComponent(new URL(r.url).pathname), path = root + (p.endsWith('/') ? p + 'index.html' : p), f = Bun.file(path); if (p.includes('..') || !await f.exists()) return new Response('no', { status: 404 }); const headers: Record<string, string> = { 'content-type': f.type, 'cache-control': 'no-store' }; if (/\.(webp|jpg|woff2)$/.test(path)) return new Response(f, { headers });
+  let b = had.get(path); if (!b) had.set(path, b = brotliCompressSync(await f.bytes(), { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } })); return new Response(b as BodyInit, { headers: { ...headers, 'content-encoding': 'br' } }); } });
