@@ -18,7 +18,7 @@ class Card {
   }
   /** `drew`: something was drawn, so the answer means something. */
   end(drew: boolean) { const gl = this.open; if (!gl) return; this.open = null; gl.endQuery(this.ext.get(gl)!.TIME_ELAPSED_EXT); if (!drew) { gl.deleteQuery(this.asked!.q); this.asked = null; } }
-  private read() { const a = this.asked; if (!a) return; const { gl, q } = a, x = this.ext.get(gl)!; if (gl.isContextLost() || performance.now() - a.at > 3000) { gl.deleteQuery(q); this.asked = null; return; } if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) return; if (!gl.getParameter(x.GPU_DISJOINT_EXT)) this.ms.push(gl.getQueryParameter(q, gl.QUERY_RESULT) as number / 1e6); gl.deleteQuery(q); this.asked = null; }
+  private read() { const a = this.asked; if (!a) return; const { gl, q } = a, x = this.ext.get(gl)!, waited = performance.now() - a.at; if (waited < 150) return; /* asking makes the page wait a little too */ if (gl.isContextLost() || waited > 3000) { gl.deleteQuery(q); this.asked = null; return; } if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) return; if (!gl.getParameter(x.GPU_DISJOINT_EXT)) this.ms.push(gl.getQueryParameter(q, gl.QUERY_RESULT) as number / 1e6); gl.deleteQuery(q); this.asked = null; }
 }
 /** The same small sum over and over on a thread of its own. It takes longer when other programs keep the processor busy or it has been slowed down by heat, in any browser. */
 const SUM = `onmessage=()=>{const r=[];let x=1;for(let k=0;k<3;k++){const t=performance.now();for(let i=0;i<1500000;i++)x=Math.imul(x^i,1664525)+1013904223|0;r.push(performance.now()-t)}postMessage([Math.min(...r),Math.max(...r),x])}`;
