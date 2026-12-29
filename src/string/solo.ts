@@ -2,7 +2,7 @@
 import * as THREE from 'three'; import { BALANCE, DAMPED, FALL, FRONT, K, TAIL, X, Y, Z, bar, block, far, isBlack, keyBody, keyTop, keyX, lane, merge, near, rod, side, slot, thick, turned, count, SPACE, type P } from './parts.ts';
 
 export type Rides = 'still' | 'key' | 'wippen' | 'jack' | 'hammer' | 'damper' | 'lever';
-export type Finish = 'key' | 'frame' | 'beech' | 'maple' | 'walnut' | 'ivory' | 'ebony' | 'steel' | 'brass' | 'felt' | 'red' | 'green' | 'leather' | 'gold' | 'wire' | 'ply' | 'black' | 'graphite' | 'pin' | 'plaque' | 'agraffe';
+export type Finish = 'key' | 'frame' | 'beech' | 'maple' | 'walnut' | 'ivory' | 'ebony' | 'steel' | 'brass' | 'felt' | 'red' | 'wine' | 'green' | 'leather' | 'gold' | 'wire' | 'ply' | 'black' | 'graphite' | 'pin' | 'plaque' | 'agraffe';
 export type Part = { name: string; geo: THREE.BufferGeometry; on: Rides; finish: Finish; own?: boolean };
 
 /** Turning points, [z, y]. */
