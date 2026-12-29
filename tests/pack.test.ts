@@ -1,0 +1,4 @@
+import { expect, test } from 'bun:test'; import { gunzipSync } from 'node:zlib'; import { pack } from '../tools/pack.ts'; import { open } from '../src/pack.ts';
+const top = `${import.meta.dir}/../static/`, round = (b: Uint8Array) => { const z = pack(b); return { z, same: Buffer.compare(open(new Uint8Array(gunzipSync(z))), b) === 0 }; };
+test('the pianist and the hands come out of the packed files byte for byte', async () => { for (const [f, most] of [['pianist/man.bin', 0.37], ['hands/hand.bin', 0.52]] as const) { const b = await Bun.file(top + f).bytes(), { z, same } = round(b); expect(same).toBe(true); expect(z.length / b.length).toBeLessThan(most); } });
+test('so does anything else, of any length', () => { for (const n of [0, 1, 3071, 3073, 20011]) { const b = new Uint8Array(n); for (let i = 0; i < n; i++) b[i] = i < 9000 ? i * 7 >> 3 : Math.imul(i, 2654435761) >>> 13; expect(round(b).same).toBe(true); } });

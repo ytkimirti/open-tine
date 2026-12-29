@@ -1,7 +1,7 @@
 // Two hands that play the piece. Their whole movement was worked out beforehand (tools/hands), one set of joint angles every 1/60 s,
 // together with when each key goes down and up under which finger. Here they are only posed and drawn.
 import * as THREE from 'three'; import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'; import { LOW } from '../audio/engine.ts'; import { down, risen } from '../audio/touch.ts'; import { sleeve } from './sleeve.ts'; import { dyed, fingers, point } from './playing.ts';
-import { hair, mapSkin, cutSkin, skin, type SkinLight } from './skin.ts'; import { SHEEN } from './mirror.ts'; import { PANEL } from './panel.ts'; import { fileAt } from '../files.ts'; import { tidy } from './coarse.ts'; import { bender, ride } from './reach.ts';
+import { hair, mapSkin, cutSkin, skin, type SkinLight } from './skin.ts'; import { SHEEN } from './mirror.ts'; import { PANEL } from './panel.ts'; import { fileAt } from '../files.ts'; import { opened } from '../pack.ts'; import { tidy } from './coarse.ts'; import { bender, ride } from './reach.ts';
 type Bone = { name: string; parent: number; at: number[]; axes: number[][] };
 export type Body = { verts: number; index: number; bones: Bone[]; arm: number[]; dof: string[]; balls: number[][] };
 /** key 0 to 87, hand 0 left 1 right, finger 1 to 5; seconds: starts down, lands, starts up, the finger is up, and the key after it. */
@@ -118,7 +118,7 @@ export class Hands {
   /** Asked to make a thing ready to be drawn before it is shown. */ prepare: ((o: THREE.Object3D) => Promise<void>) | null = null;
   private ready() {
     return this.loading ??= (async () => {
-      const get = (f: string) => fetch(fileAt(`hands/${f}`), { priority: 'low' }), [j, b] = await Promise.all([get('hand.json').then(r => r.json() as Promise<Body>), get('hand.bin').then(r => r.arrayBuffer())]), n = j.verts; let o = 0;
+      const get = (f: string) => fetch(fileAt(`hands/${f}`), { priority: 'low' }), [j, b] = await Promise.all([get('hand.json').then(r => r.json() as Promise<Body>), get('hand.pack').then(opened)]), n = j.verts; let o = 0;
       const take = <T extends { length: number }>(A: { new(b: ArrayBuffer, o: number, n: number): T; BYTES_PER_ELEMENT: number }, k: number) => { const a = new A(b, o, k); o += k * A.BYTES_PER_ELEMENT; return a; };
       const p = Float32Array.from(take(Int16Array, n * 3), x => x * 0.008), nr = take(Int8Array, n * 3).slice(); if (o % 2) o++; const uv = take(Uint16Array, n * 2), si = take(Uint8Array, n * 4), sw = take(Uint8Array, n * 4); if (o % 2) o++; const ix = take(Uint16Array, j.index), g = new THREE.BufferGeometry();
       const n3 = Float32Array.from(nr, x => x / 127), uvs = Float32Array.from(uv, x => x / 65535); g.setAttribute('aCut', new THREE.BufferAttribute(cutSkin(p, uvs), 1)); g.setAttribute('aSkin', new THREE.BufferAttribute(mapSkin(p, n3, si, sw, j.bones, j.balls), 4)); for (const [name, a, k] of [['position', p, 3], ['normal', n3, 3], ['uv', uvs, 2], ['skinWeight', Float32Array.from(sw, x => x / 255), 4], ['skinIndex', Uint16Array.from(si), 4]] as const) g.setAttribute(name, new THREE.BufferAttribute(a, k));

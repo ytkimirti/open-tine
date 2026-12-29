@@ -17,5 +17,5 @@ if (!('__JUCE__' in window)) {
   // In the order it is needed: the piano, its sound and its song while the piano is being built, and then whoever plays it, who is by far the biggest.
   void Promise.all([...CHUNKS[kind].map(c => link('modulepreload', c)), get('takes/index.json'), ...(kind === 'upright' ? [get('upright/piano.bin')] : [])])
     .then(() => Promise.all([...(sound ? [get(`sounds/${sound}.json`)] : []), ...(id ? [get(`takes/${id}.json`), get(`takes/${id}.heard`)] : []), fetch(fileAt(`${k === 'string' ? 'string/' : k === 'reed' ? 'reed/' : ''}worklet.js`)).then(r => r.arrayBuffer()).catch(() => {})]))
-    .then(() => { if (who) { void get('hands/hand.json'); void get('hands/hand.bin'); if (id) void get(`takes/${id}${(OTHERS[id] ?? 'string') === k ? '' : `.${k}`}.hands`); } if (who === 'man') { void get('pianist/man.json'); void get('pianist/man.bin'); } });
+    .then(() => { if (who) { void get('hands/hand.json'); void get('hands/hand.pack'); if (id) void get(`takes/${id}${(OTHERS[id] ?? 'string') === k ? '' : `.${k}`}.hands`); } if (who === 'man') { void get('pianist/man.json'); void get('pianist/man.pack'); } });
 }

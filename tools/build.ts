@@ -1,6 +1,6 @@
 // Bundles the page into dist/. It holds four pianos that share most of their code: src/kinds/ asks for src/instrument.ts four times, and each time gets a copy
 // of it, and of all it uses, made for that kind. three.js and the page itself are there once. bun tools/build.ts
-import type { BunPlugin } from 'bun'; import { mkdir, cp, readdir, rm } from 'node:fs/promises'; import { SOUNDS } from '../src/match/sounds.ts'; import { songOf } from '../src/files.ts';
+import type { BunPlugin } from 'bun'; import { mkdir, cp, readdir, rm } from 'node:fs/promises'; import { SOUNDS } from '../src/match/sounds.ts'; import { songOf } from '../src/files.ts'; import { pack } from './pack.ts';
 const root = new URL('..', import.meta.url).pathname, dist = root + 'dist', KINDS = { tine: 'rhodes', reed: 'wurlitzer', string: 'grand', upright: 'upright' } as const; type Kind = keyof typeof KINDS;
 /** Those with a sound and hands of their own. The upright has the grand's: the same 88 notes under keys of the same size. */
 const OWN = (Object.keys(KINDS) as Kind[]).filter(k => k !== 'upright');
@@ -27,6 +27,7 @@ const version = () => process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || Bun.spaw
 export async function build(minify = true) {
   await rm(dist, { recursive: true, force: true }); const rest = { target: 'browser', minify, sourcemap: minify ? 'none' : 'inline', format: 'esm' } as const, done = (r: Bun.BuildOutput) => { if (!r.success) { console.error(r.logs.join('\n')); throw new Error('build failed'); } };
   await cp(root + 'static', dist, { recursive: true }); for (const [a, b] of FONTS) await cp(root + 'node_modules/' + a, `${dist}/${b}`);
+  for (const f of ['pianist/man', 'hands/hand']) { await Bun.write(`${dist}/${f}.pack`, pack(await Bun.file(`${dist}/${f}.bin`).bytes())); await rm(`${dist}/${f}.bin`); }
   let chunks: { path: string; code: string }[] = [];
   await Promise.all([takes(), Bun.build({ entrypoints: [root + 'src/main.ts'], outdir: dist, splitting: true, naming: { entry: '[name].js', chunk: '[name]-[hash].js' }, plugins: [pianos()], ...rest }).then(async r => { done(r); chunks = await Promise.all(r.outputs.map(async o => ({ path: o.path.split('/').pop()!, code: await o.text() }))); }), ...OWN.map(async kind => {
     const out = kind === 'tine' ? dist : `${dist}/${kind}`; done(await Bun.build({ entrypoints: ['src/audio/worklet.ts', 'src/audio/export-worker.ts', 'src/match/room-worker.ts'].map(f => root + f), outdir: out, naming: '[name].js', plugins: [pianos(kind)], define: { 'process.env.INSTRUMENT': JSON.stringify(kind) }, ...rest }));
