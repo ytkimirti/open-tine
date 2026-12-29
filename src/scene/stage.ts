@@ -53,8 +53,8 @@ export class Stage {
   /** What the music does, and how bright that makes the lamp. */ private beat: Pulse | null = null; private swell = 1; /** What he plays, for a camera that goes along with it. */ private says: Phrase | null = null; /** The film is on television just now. */ private old = false; readonly takes = TAKES;
   /** How much room there is for hands on the keys: none where the piano comes apart, but in a film he goes on playing. */ get room() { return this.apart ? 0 : this.filming ? 1 : Math.max(0, 1 - this.shape[0] * 12); }
   /** Has the club and the stage of the old pictures brought and their shaders made, while the screen is still black or the room as it was. */
-  private stageSet() { if (this.set || this.club || !this.build) return; this.set = this.build().then(async c => { this.club = c; this.scene.add(c.group); this.bokeh = new Bokeh(c.sparks, c.group, this.film.known); this.film.sparks = this.bokeh.mesh; this.bokeh.mesh.visible = false; c.show(true); const hall = this.hall?.show(1), all = Promise.all([this.ready(c.group), this.hall ? this.ready(this.hall.group) : null, ahead(this.renderer, this.film.film, this.scene, this.camera, [this.bokeh.mesh])]); c.show(false); if (hall) this.hall?.show(0); await all; }).catch(() => {}).then(() => { this.set = null; this.stood_ = true; this.wake(1); }); }
-  private stood_ = false;
+  private stageSet() { if (this.set || this.stood_ || !this.build) return; this.set = this.build().then(async c => { this.club = c; this.scene.add(c.group); this.bokeh = new Bokeh(c.sparks, c.group, this.film.known); this.film.sparks = this.bokeh.mesh; this.bokeh.mesh.visible = false; c.show(true); const hall = this.hall?.show(1), all = Promise.all([this.ready(c.group), this.hall ? this.ready(this.hall.group) : null, ahead(this.renderer, this.film.film, this.scene, this.camera, [this.bokeh.mesh])]); c.show(false); if (hall) this.hall?.show(0); await all; }).catch(() => {}).then(() => { this.set = null; this.stood_ = true; this.wake(1); }); }
+  private stood_ = false; /** The same for whoever wants to wait for it, before anything is shown in a light that has a room. */ async furnish() { this.stageSet(); await this.set; }
   /** The light between the keys. */ private between: KeyShade | null = null;
   /** Lets the keys be seen from close by, with these hands on them. */
   meet(h: Hands) {
@@ -332,7 +332,7 @@ export class Stage {
   }
   /** Lacquer mirrors what stands round it. The plate and its strings are photographed from above whenever the light in the room has changed. */
   private mirror() {
-    const a = (this.piano as unknown as { around: Around }).around, d = Math.round(this.lit * 8); if (this.apart || this.shape.some(v => v > 0.001) || d === this.seen) return; if (this.seen < 0) a.veneer(this.renderer); this.seen = d;
+    const a = (this.piano as unknown as { around: Around }).around, d = Math.round(this.lit * 8); if (this.parting || this.apart || this.shape.some(v => v > 0.001) || d === this.seen) return; if (this.seen < 0) a.veneer(this.renderer); this.seen = d;
     const keep = new Set<string>(['strings', 'plate', 'board', 'dampers']), off = [...Object.entries(this.piano.groups).filter(([k]) => !keep.has(k)).map(([, g]) => g), ...this.others()], was = off.map(o => o.visible);
     a.look(this.renderer, this.scene, on => off.forEach((o, n) => { o.visible = on ? false : was[n]; })); this.wake(0.1);
   }
