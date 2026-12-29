@@ -1,4 +1,4 @@
-"""The body under the clothes: MakeHuman's CC0 mesh as a slim man of 1.80 m, sat down the way he sits in the Kongsberg photograph. Nobody sees it; the clothes are laid over it (cloth.py). -> body.npz"""
+"""The body under the clothes: MakeHuman's CC0 mesh as a slim man of 1.80 m, sat down the way he sits in the Kongsberg photograph, his head a little higher so that the piano does not hide his face. Nobody sees it; the clothes are laid over it (cloth.py). -> body.npz"""
 import re, gzip; from common import *
 V, _, F, _ = obj(MH + '3dobjs/base.obj', 'body'); sk = json.load(open(MH + 'rigs/default.mhskel')); wt = json.load(open(MH + 'rigs/default_weights.mhw'))['weights']
 def target(name, k):
@@ -26,7 +26,7 @@ for b, l in wt.items():
     for i, w in l: W[i, k] += w
 W[W.sum(1) == 0, 0] = 1; W /= W.sum(1, keepdims=True)
 # How he sits. Degrees each piece of the spine leans forward, against standing.
-LEAN = dict(root=-19, spine05=-13, spine04=-3, spine03=11, spine02=27, spine01=43, neck01=57, neck02=58, head=53); HIP = np.array([0, -112., 972.]); WRIST = {'L': np.array([-172., 90, 642]), 'R': np.array([172., 90, 642])}
+LEAN = dict(root=-20, spine05=-16, spine04=-9, spine03=1, spine02=14, spine01=29, neck01=45, neck02=50, head=46); HIP = np.array([0, -112., 972.]); WRIST = {'L': np.array([-172., 90, 642]), 'R': np.array([172., 90, 642])}
 def joint(a, b, l1, l2, pole):
     d = b - a; L = min(np.linalg.norm(d), (l1 + l2) * .9995); d = unit(d); c = (l1 * l1 + L * L - l2 * l2) / (2 * l1 * L); p = unit(pole - d * (pole @ d)); return a + d * l1 * c + p * l1 * np.sqrt(max(0, 1 - c * c))
 def pose(t):
@@ -48,6 +48,16 @@ def pose(t):
 ends, knees = {}, {}; ANKLE = {'R': np.array([62., -588, 470]), 'L': np.array([-88., -588, 610])}; KNEE = {'R': np.array([.22, 1, -.6]), 'L': np.array([-.30, 1, -.6])}
 def skin(t):
     R, P = pose(t); M = np.einsum('bij,vj->vbi', R, V) + (P - np.einsum('bij,bj->bi', R, A0)); return np.einsum('vb,vbi->vi', W, M)
+def neck_frame():
+    """a spot in the middle of his neck where the collar of the shirt goes round it, which way is up along the neck, and which way is front. Seated"""
+    at = lambda n: pose(1.)[1][name.index(n)]; up = unit(unit(at('head') - at('neck01')) + np.array([0, .30, 0])); fw = unit(np.array([0, -1., 0]) - up * (up @ np.array([0, -1., 0]))); return at('spine01') * .28 + at('neck01') * .72 + np.array([0, 4., 0]) + fw * 27 + up * 21, up, fw
+def collar_top(front):
+    """how high the collar of the shirt stands, by how far round from the front, radians"""
+    return 24 + 14 * soft(.3, 2.3, front) + 6 * np.exp(-((front - 1.5) / .6) ** 2)
+SHOW, STAND = 15., 30.
+def fold_line(front):
+    """where the collar of the jacket folds over: a narrow band of white shows above it"""
+    return collar_top(front) - SHOW - 26 * soft(1.0, .5, front)
 if __name__ == '__main__':
     used = np.zeros(len(V), bool); used[body] = 1; re_ = np.cumsum(used) - 1; f4 = np.array([[re_[i] for i in f] if len(f) == 4 else [re_[f[0]], re_[f[1]], re_[f[2]], re_[f[2]]] for f in F]); R, P = pose(1.)
     N = 24; frames = np.stack([skin(k / N)[used] for k in range(N + 1)]).astype('f4'); np.savez_compressed(WORK + 'body.npz', V0=V[used], F=f4, W=W[used].astype('f4'), frames=frames, name=name, par=par, A0=A0, R=R, P=P, wrist0=np.stack([W0['L'], W0['R']]), wrist=np.stack([WRIST['L'], WRIST['R']]))

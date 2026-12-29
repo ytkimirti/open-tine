@@ -48,36 +48,54 @@ def snip(v, f, g):
     vs = np.array(vs); out = np.array(out); u, inv = np.unique(out, return_inverse=True); return vs[u], inv.reshape(-1, 3)
 def tidy(v, f, edge):
     """even triangles again, borders kept"""
-    ms = pymeshlab.MeshSet(verbose=False); ms.add_mesh(pymeshlab.Mesh(v, f)); ms.meshing_merge_close_vertices(threshold=pymeshlab.PureValue(edge * .12)); ms.meshing_isotropic_explicit_remeshing(iterations=6, targetlen=pymeshlab.PureValue(edge), adaptive=False, checksurfdist=True, maxsurfdist=pymeshlab.PureValue(2.)); ms.meshing_remove_unreferenced_vertices(); m = ms.current_mesh(); return m.vertex_matrix(), m.face_matrix()
+    ms = pymeshlab.MeshSet(verbose=False); ms.add_mesh(pymeshlab.Mesh(v, f)); ms.meshing_merge_close_vertices(threshold=pymeshlab.PureValue(edge * .12)); ms.meshing_isotropic_explicit_remeshing(iterations=6, targetlen=pymeshlab.PureValue(edge), adaptive=False, checksurfdist=True, maxsurfdist=pymeshlab.PureValue(2.)); ms.meshing_remove_connected_component_by_face_number(mincomponentsize=2000); ms.meshing_repair_non_manifold_edges(); ms.meshing_repair_non_manifold_vertices(); ms.meshing_remove_unreferenced_vertices(); m = ms.current_mesh(); return m.vertex_matrix(), m.face_matrix()
 # ---- jacket
 g = G.copy(); jy = Y[0, :, 0]
 for j in np.where(jy < at('spine04')[1])[0]:  # one tube round belly, seat and both legs
     s = g[:, j] & (np.abs(X[:, j]) < 300); p = np.argwhere(s)
     if len(p) > 20: q = p[ConvexHull(p).vertices]; m = Path(q[np.argsort(np.arctan2(*(q - q.mean(0)).T))]).contains_points(np.argwhere(np.ones(s.shape))).reshape(s.shape); g[:, j] |= m
-g &= ~((np.abs(X) < 90) & (Y > C7[1] + 90)); S = nd.gaussian_filter(sdf(g), 2.6)
+g &= ~((np.abs(X) < 90) & (Y > C7[1] + 90))
 arm = np.zeros(X.shape); along = {}
 for s in 'LR': a = sh[s]; e = at('lowerarm01.' + s); w = d['wrist0'][0 if s == 'L' else 1]; m = -1 if s == 'L' else 1; q = ((X - a[0]) * (e - a)[0] + (Y - a[1]) * (e - a)[1] + (Z - a[2]) * (e - a)[2]) / ((e - a) @ (e - a)); k_ = np.clip(q, 0, 2); far = np.sqrt((X - a[0] - k_ * (e - a)[0]) ** 2 + (Y - a[1] - k_ * (e - a)[1]) ** 2 + (Z - a[2] - k_ * (e - a)[2]) ** 2); arm = np.maximum(arm, soft(.05, .45, q) * (X * m > 0) * soft(125, 90, far)); along[s] = (a, e, w)
-off = 20 + 20 * soft(1330, 1120, Y) + 2 * soft(1120, 900, Y) + 14 * soft(960, 740, Y) + 5 * np.exp(-((np.abs(X) - 165) / 45) ** 2) * soft(C7[1] - 90, C7[1] - 40, Y); wr = np.zeros(X.shape)
+def bridged(m, r):
+    """cloth goes straight over a hollow narrower than r"""
+    b_ = nd.find_objects(m.astype(int))[0]; q = np.pad(m[b_], 15); q = H * nd.distance_transform_edt(~q) <= r; q = H * nd.distance_transform_edt(q) > r; o_ = m.copy(); o_[b_] |= q[15:-15, 15:-15, 15:-15]; return o_
+trunk = g & (arm < .12) & (np.abs(X) < 215) & ~((np.hypot(X, (Z + 40) * .9) < 82) & (Y > C7[1] - 75)); g |= bridged(trunk, 78) & (Y < C7[1] - 40)
+for s in 'LR': g |= bridged(g & (arm > .3) & (X * (1 if s == 'R' else -1) > 0), 60) & (arm > .3)
+S = nd.gaussian_filter(sdf(g), 3.4)
+off = 15 - 7 * soft(1435, 1490, Y) * soft(155, 105, np.abs(X)) + 10 * np.exp(-((Y - 1105) / 95) ** 2) + 2 * soft(900, 780, Y) + 9 * np.exp(-((np.abs(X) - 176) / 30) ** 2) * soft(C7[1] - 100, C7[1] - 55, Y); wr = np.zeros(X.shape)
 for s in 'LR': a, e, w = along[s]; u = unit(w - e); wr = np.maximum(wr, soft(20, 240, (X - e[0]) * u[0] + (Y - e[1]) * u[1] + (Z - e[2]) * u[2]) * (X * (1 if s == 'R' else -1) > 0))
-off = off * (1 - arm) + arm * (18.5 - 12.5 * wr); jv, jf = shell(S - off, EDGE)
-HEM = 766.; TOP = 1205.; LOW = 1015.; neckc = C7 + [0, 8, -52]
-def body_cut(p): return p[:, 1] - HEM
-def neck(p): r = np.hypot(p[:, 0] / 86, (p[:, 2] - neckc[2]) / 80); return np.minimum(np.where(p[:, 1] > 1400, (r - 1) * 80, 1.), np.where(np.abs(p[:, 0]) < 160, C7[1] + 6 - p[:, 1], 1.))  # round the neck
+off = off * (1 - arm) + arm * (14.5 - 6.5 * wr); jv, jf = shell(S - off, EDGE)
+HEM = 826.; TOP = 1212.; LOW = 1162.; neckc = C7 + [0, 8, -52]
+def body_cut(p):
+    """the hem; below the button the two fronts curve away from each other"""
+    a = p[:, 1] - HEM - np.maximum(40 * soft(-50, 60, p[:, 2]), 26 * soft(105, 165, np.abs(p[:, 0]))); far = np.clip((LOW - p[:, 1]) / (LOW - HEM), 0, 1.2); b = np.where((p[:, 2] < -20) & (p[:, 1] < LOW), np.abs(p[:, 0]) - 2.5 - 70 * far ** 1.5, 1e3); k = 46.; h = np.clip(k - np.abs(a - b), 0, None) / k; return np.minimum(a, b) - h * h * k / 4
+import body as bd; _NB, _NU, _NF = bd.neck_frame(); _R, _P = bd.pose(1.); _P = _P - np.einsum('bij,bj->bi', _R, d['A0']); _TR = cKDTree(V0)
+def sits(p):
+    """where a place on the standing jacket is once he sits"""
+    dd, i = _TR.query(p, k=12); w = 1 / (dd + 4) ** 2; w /= w.sum(1, keepdims=True); w = np.einsum('vk,vkb->vb', w, W[i]); return np.einsum('vb,vbi->vi', w, np.einsum('bij,vj->vbi', _R, p) + _P)
+def neck(p):
+    """round the neck, so low that a collar standing on it folds over where it should when he sits"""
+    g = np.ones(len(p)); m = (p[:, 1] > C7[1] - 190) & (np.abs(p[:, 0]) < 150)
+    if m.any(): q = sits(p[m]) - _NB; th = np.abs(np.arctan2(q[:, 0], q @ _NF)); g[m] = np.where(th > .3, np.maximum(bd.fold_line(th) - bd.STAND * soft(.6, 1.3, th) - 6 - q @ _NU, np.hypot(q[:, 0], q @ _NF) - 97 - 24 * soft(1.4, 2.2, th)), 1.)
+    return g
 def vee(p): # the opening down to the first button
-    w = 74 * np.clip((p[:, 1] - TOP) / (C7[1] - 75 - TOP), 0, 1.4) ** .92; return np.where((p[:, 2] < neckc[2] - 10) & (p[:, 1] > TOP - 1), np.abs(p[:, 0]) - w, 1.)
+    w = 70 * np.clip((p[:, 1] - TOP) / (C7[1] - 75 - TOP), 0, 1.4) ** .92; return np.where((p[:, 2] < neckc[2] - 10) & (p[:, 1] > TOP - 1), np.abs(p[:, 0]) - w, 1.)
 def cuffs(p):
     o_ = np.full(len(p), 1e3)
     for s in 'LR': a, e, w = along[s]; u = unit(w - e); t = (p - w) @ u; m = p[:, 0] * (1 if s == 'R' else -1) > 250; o_ = np.where(m, -27.5 - t, o_)
     return o_
 for g_ in (body_cut, cuffs, neck, vee): jv, jf = snip(jv, jf, g_)
 # the front stays open below the last button, and the back has a vent: the two halves are parted by a hair there, elsewhere sewn together again
-front = lambda p: (p[:, 2] < -20) & (p[:, 1] < TOP + 4); VENT = 955.; back = lambda p: p[:, 2] > 20
+front = lambda p: (p[:, 2] < -20) & (p[:, 1] < TOP + 4); VENT = 950.; back = lambda p: p[:, 2] > 20
 av, af = snip(jv, jf, lambda p: p[:, 0]); bv, bf = snip(jv, jf, lambda p: -p[:, 0]); mid_ = lambda p: np.abs(p[:, 0]) < .02
 bv[mid_(bv) & ((front(bv) & (bv[:, 1] < LOW)) | (back(bv) & (bv[:, 1] < VENT))), 0] -= 3.; jv = np.r_[av, bv]; jf = np.r_[af, bf + len(av)]; jv, jf = tidy(jv, jf, EDGE)
 # ---- trousers
-g = G & (Y < at('spine05')[1] + 95) & (np.abs(X) < 330); S = nd.gaussian_filter(sdf(g), 1.8); leg = soft(crotch + 5, crotch - 45, Y); kn = at('lowerleg01.R')[1]
-off = 13 + 9 * soft(1000, 760, Y) + 5 * soft(700, 420, Y) + 13 * soft(430, 120, Y); phi = nd.gaussian_filter(S - off, .8)
-phi = np.where(Y < crotch - 5, np.maximum(phi, (3.2 - np.abs(X))), phi); tv, tf = shell(phi, EDGE); WAIST = at('spine05')[1] + 40; HEMT = at('foot.R')[1] + 38
+g = G & (Y < at('spine05')[1] + 95) & (np.abs(X) < 330)
+for m in (1, -1): g |= bridged(g & (X * m > 0) & (Y < crotch - 10), 82) & (X * m > 0)
+g |= bridged(g & (Y > crotch - 20), 60) & (Y > crotch + 10); S = nd.gaussian_filter(sdf(g), 2.6); leg = soft(crotch + 5, crotch - 45, Y); kn = at('lowerleg01.R')[1]
+off = 10 + 4 * soft(1000, 860, Y) + 4 * soft(420, 120, Y); phi = nd.gaussian_filter(S - off, .8)
+phi = np.where(Y < crotch - 5, np.maximum(phi, (3.2 - np.abs(X))), phi); tv, tf = shell(phi, EDGE); WAIST = at('spine05')[1] + 40; HEMT = at('foot.R')[1] + 86
 tv, tf = snip(tv, tf, lambda p: WAIST - p[:, 1]); tv, tf = snip(tv, tf, lambda p: p[:, 1] - HEMT - .22 * (p[:, 2] - at('foot.R')[2]) * -1); tv, tf = tidy(tv, tf, EDGE)
 # ---- how each point goes along with the body before the cloth hangs by itself
 tree = cKDTree(V0); out = {}

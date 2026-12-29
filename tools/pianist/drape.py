@@ -44,18 +44,27 @@ def bench(x, up):
     dx = 318 - np.abs(x[:, 0]); dz = 186 - np.abs(x[:, 2] - SEATZ); top = SEAT - up + 5 * np.clip(1 - (x[:, 0] / 318) ** 4, 0, 1) * np.clip(1 - ((x[:, 2] - SEATZ) / 186) ** 4, 0, 1) + 2.5; dy = top - x[:, 1]; m = np.where((dx > 0) & (dz > 0) & (dy > 0) & (dy < 110))[0]
     if len(m): a = np.stack([dy[m], dx[m], dz[m]]); k = a.argmin(0); x[m[k == 0], 1] = top[m[k == 0]]; q = m[k == 1]; x[q, 0] += np.sign(x[q, 0]) * dx[q]; q = m[k == 2]; x[q, 2] += np.sign(x[q, 2] - SEATZ) * dz[q]
     return m
-XN = normals(X0, f); far_ = cKDTree(X0).query_pairs(34 if what == 'jacket' else 24, output_type='ndarray'); fl = np.linalg.norm(X0[far_[:, 0]] - X0[far_[:, 1]], axis=1); ok_ = (fl > (27 if what == 'jacket' else 19)) & ((XN[far_[:, 0]] * XN[far_[:, 1]]).sum(1) > .75); far_, fl = far_[ok_].astype(np.int64), fl[ok_]; q_ = rng.permutation(len(far_))[:n * 5]; far_, fl = far_[q_], fl[q_] * .86
+XN = normals(X0, f); far_ = cKDTree(X0).query_pairs(34 if what == 'jacket' else 30, output_type='ndarray'); fl = np.linalg.norm(X0[far_[:, 0]] - X0[far_[:, 1]], axis=1); ok_ = (fl > (27 if what == 'jacket' else 24)) & ((XN[far_[:, 0]] * XN[far_[:, 1]]).sum(1) > .75); far_, fl = far_[ok_].astype(np.int64), fl[ok_]; q_ = rng.permutation(len(far_))[:n * 5]; far_, fl = far_[q_], fl[q_] * .86
 y0 = X0[:, 1]; im = np.ones(n); hold = np.zeros(n); side = np.sign(X0[:, 0])
-if what == 'trousers': im[y0 > c['WAIST'] - 26] = 0; STIFF, PRESS, BEND, THICK = .98, .55, .14, 5.
+if what == 'trousers': im[y0 > c['WAIST'] - 26] = 0; STIFF, PRESS, BEND, THICK = .98, .6, .3, 5.
 else:
     for s, W0 in zip('LR', b['wrist0']): u = unit(W0 - A0[name.index('lowerarm01.' + s)]); im[((X0 - OFF - W0) @ u > -47) & (X0[:, 0] * (1 if s == 'R' else -1) > 250)] = 0
-    C7 = A0[name.index('neck01')]; im[(y0 > C7[1] - 34) & (np.abs(X0[:, 0]) < 100) & (X0[:, 2] - 972 > C7[2] - 45)] = 0; STIFF, PRESS, BEND, THICK = .98, .7, .4, 5.
+    C7 = A0[name.index('neck01')]; im[(y0 > C7[1] - 82 + 24 * soft(-60, -10, X0[:, 2] - 972)) & (np.abs(X0[:, 0]) < 112)] = 0;  # canvas and collar hold it in shape round the neck
+    STIFF, PRESS, BEND, THICK = .98, .7, .4, 5.
     tr = np.load(WORK + 'trousers.npz'); TF = tr['frames']; TT = tr['f']; tn = np.array([normals(v, TT) for v in TF])
 free = im > 0; Er, Lr = Ed[::-1].copy(), L0[::-1].copy(); x = X0.copy(); v = np.zeros_like(x); R, P = turns(0.); base = X0 - OFF; last = carry(R, P, base, w); print('off at the start', np.abs(last - X0).max().round(2)); x = last.copy(); G = 7000.; dt = 1 / 30 / SUB; T0 = time.time(); keepf = []; r = np.median(L0) * .8; pairs = np.zeros((0, 2), np.int64); down = np.array([0, -G * dt * dt, 0])
 arms = PW[:, [i for i, b_ in enumerate(name) if 'arm' in b_]].sum(1); cl_arm = w[:, [i for i, b_ in enumerate(name) if 'arm' in b_]].sum(1)
 # which part of him a point of cloth may touch: a sleeve only its arm, the trunk of the jacket not the arms
 groups = [((side >= 0), PV[:, 0] > -30), ((side < 0), PV[:, 0] < 30)] if what == 'trousers' else [((cl_arm > .55) & (side > 0), (arms > .35) & (PV[:, 0] > 0)), ((cl_arm > .55) & (side < 0), (arms > .35) & (PV[:, 0] < 0)), (cl_arm <= .55, arms < .65)]; groups = [(np.where(a)[0], np.where(q)[0]) for a, q in groups]
 total = (SINK + REST) * SUB
+SL, TK = np.where(cl_arm > .55)[0], np.where(cl_arm < .45)[0]
+def beside(x):
+    """the sleeves lie on the outside of the trunk and do not go through it"""
+    n_ = normals(x, f); dd, i = cKDTree(x[TK]).query(x[SL], k=3, workers=4, distance_upper_bound=45); m = np.isfinite(dd).all(1); a, q = SL[m], TK[i[m]]; nn = unit(n_[q].mean(1)); h = ((x[a] - x[q].mean(1)) * nn).sum(1); hit = (h < 5) & (h > -34) & (np.linalg.norm(X0[a] - X0[q[:, 0]], axis=1) > 55); a, q, nn, h = a[hit], q[hit], nn[hit], h[hit]
+    if not len(a): return
+    p = nn * np.minimum(5 - h, 6)[:, None]; x[a] += p * .5 * free[a][:, None]; d = np.zeros_like(x); c_ = np.zeros(len(x))
+    for j in range(3): np.add.at(d, q[:, j], p); np.add.at(c_, q[:, j], 1)
+    g = (c_ > 0) & free; x[g] -= .5 * d[g] / c_[g][:, None]
 for k in range(1, total + 1):
     t = min(1., k / (SINK * SUB)); t = t * t * (3 - 2 * t) if t < 1 else 1.; moving = k <= SINK * SUB
     if moving:
@@ -63,7 +72,7 @@ for k in range(1, total + 1):
         if k % 2 == 0: BP = carry(R, P, PV, PW); BN = carryn(R, PN, PW); trees = [cKDTree(BP[q]) for _, q in groups]
     else: go = 0
     old = x.copy(); x = x + go; x[free] += v[free] * dt * .985 + down; x[~free] = now[~free]; start = x - v * dt - down if False else old + go
-    pull(x, im, Bd, B0, BEND, BEND); round_(x, im, far_, fl, .45 if what == 'jacket' else .2)
+    pull(x, im, Bd, B0, BEND, BEND); round_(x, im, far_, fl, .45 if what == 'jacket' else .4)
     for _ in range(7): pull(x, im, Ed, L0, STIFF, PRESS); pull(x, im, Er, Lr, STIFF, PRESS)
     if what == 'jacket':
         if k % 5 == 1: pairs = cKDTree(x).query_pairs(r * 1.25, output_type='ndarray'); pairs = pairs[np.linalg.norm(X0[pairs[:, 0]] - X0[pairs[:, 1]], axis=1) > r * 1.6].astype(np.int64)
@@ -72,6 +81,7 @@ for k in range(1, total + 1):
         for (a, q), tree in zip(groups, trees):
             if not len(a): continue
             dd, i = tree.query(x[a], k=3, workers=4); nn = unit(BN[q][i].mean(1)); h = ((x[a] - BP[q][i].mean(1)) * nn).sum(1); hit = (h < THICK) & free[a]; j = a[hit]; x[j] += nn[hit] * (THICK - h[hit])[:, None]; s = x[j] - start[j]; s -= nn[hit] * (s * nn[hit]).sum(1, keepdims=True); x[j] -= s * .35
+        if what == 'jacket' and k > SINK * SUB * .25: beside(x)
         if what == 'jacket':
             fi = min(len(TF) - 1.001, t * (tr['ts'].searchsorted(1.) if False else 1) * 0 + np.interp(k, tr['ks'], np.arange(len(TF)))); i0 = int(fi); tv = TF[i0] * (1 - fi + i0) + TF[min(i0 + 1, len(TF) - 1)] * (fi - i0); tN = tn[i0]; low = np.where((x[:, 1] < tv[:, 1].max() + 25) & (cl_arm < .5) & free)[0]
             if len(low): dd, i = cKDTree(tv).query(x[low], k=3, workers=4); nn = unit(tN[i].mean(1)); h = ((x[low] - tv[i].mean(1)) * nn).sum(1); hit = (h < 4) & (h > -45) & (dd[:, 0] < 60); j = low[hit]; x[j] += nn[hit] * (4 - h[hit])[:, None] * .8; lie = (t > .9) & (h > 4) & (h < 60) & (dd[:, 0] < 75) & (x[low, 2] < 960) & (np.abs(x[low, 0]) > 40); j = low[lie]; x[j] -= nn[lie] * np.minimum(.5, .06 * (h[lie] - 4))[:, None]  # wool lies on wool
