@@ -1,6 +1,6 @@
 // Puts the upright together from its parts (model.ts) and moves every one of them from the playing state. The body is OpenPiano's; how it moves, its strings and its light are ours.
 import * as THREE from 'three'; import { whole } from '../scene/slices.ts'; import { KEYS, LOW, MODES, zoneOf } from '../string/engine.ts'; import { ZONES } from '../palette.ts'; import type { Motion } from '../scene/motion.ts'; import type { Sung } from '../scene/playing.ts'; import { GRAIN, felt as woollen, solid, wood } from '../scene/materials.ts'; import { hollow, sunk } from '../scene/hollow.ts'; import { mark } from '../scene/wear.ts'; import { swinging } from '../string/wires.ts'; import { batch, keyboard } from '../string/keyboard.ts';
-import { FLOOR, K, SPACE, WRAPPED, X, Y, Z, bar, block, count, far, isBlack, lane, merge, near, slot, thick } from './parts.ts'; import { PIN, frameOf, lift, shape, shared, solids, type Rides } from './solo.ts'; import { model, type Chunk } from './model.ts';
+import { FLOOR, K, TREADLE, pedal, SPACE, WRAPPED, X, Y, Z, bar, block, count, far, isBlack, lane, merge, near, slot, thick } from './parts.ts'; import { PIN, frameOf, lift, shape, shared, solids, type Rides } from './solo.ts'; import { model, type Chunk } from './model.ts';
 
 export type Pose = { press: Float32Array; hammer: Float32Array; damp: Float32Array; glow: Float32Array; pedal: number; motion: Motion; squash?: number; exact?: boolean; sung?: Sung };
 export const FINISHES = { dark: 'Dark walnut', black: 'Polished ebony', walnut: 'Walnut', cream: 'Cream lacquer', tomato: 'Tomato lacquer', teal: 'Teal lacquer' } as const;
@@ -22,12 +22,6 @@ function own<T extends THREE.MeshStandardMaterial>(m: T, id: string): T {
 }
 /** Like `batch`, for shapes whose corners share points. */
 function flock(g: THREE.Object3D, geos: THREE.BufferGeometry[], m: THREE.Material) { const sum = (f: (x: THREE.BufferGeometry) => number) => geos.reduce((n, x) => n + f(x), 0), b = new THREE.BatchedMesh(geos.length, sum(x => x.attributes.position.count), sum(x => x.index!.count), m); for (const x of geos) { b.addInstance(b.addGeometry(x)); x.dispose(); } b.frustumCulled = b.perObjectFrustumCulled = b.sortObjects = false; b.castShadow = b.receiveShadow = true; g.add(b); return b; }
-/** A pedal, from its hinge behind the board to the round end under the foot. */
-function pedal() {
-  const s = new THREE.Shape([[0, -6], [40, -8], [74, -2], [98, -1], [114, -6], [112, -13], [96, -10], [74, -11], [40, -17], [0, -13]].map(([z, y]) => new THREE.Vector2(-z * K, y * K))), g = new THREE.ExtrudeGeometry(s, { depth: 17 * K, bevelSize: K, bevelThickness: K, bevelSegments: 2 }).translate(0, 0, -8.5 * K).rotateY(Math.PI / 2);
-  return merge([g, new THREE.SphereGeometry(1, 20, 12).scale(22 * K, 6 * K, 38 * K).translate(0, -4.4 * K, 88 * K)]);
-}
-
 export function* building() {
   const all = new THREE.Group(), grp = () => { const g = new THREE.Group(); all.add(g); return g; }, S = THREE.MeshStandardMaterial, M = new THREE.Matrix4(), HOLD = new THREE.Matrix4(), { chunks, strings } = model();
   const caseG = grp(), legsG = grp(), keysG = grp(), actionG = grp(), boardG = grp(), plateG = grp(), stringsG = grp(), dampersG = grp(), lidG = grp(), slabG = grp(), soloG = grp(), deep = hollow({ x0: X(-740), x1: X(740), z0: Z(-30), z1: Z(580) });
@@ -80,7 +74,7 @@ export function* building() {
       const k = v.scale[i], g = p.glow[i]; uGlow.value[i] = g; for (let m = 0, o = i * MODES * 4; m < MODES; m++, o += 4) { T[o] = v.mean(i, m) * k; T[o + 1] = v.smear(i, m) * k; } if (g > 0.003) moving = true;
       const mt = caps[i].material as THREE.MeshStandardMaterial, bl = isBlack(i), sung = solo < 0 ? p.sung : undefined, dye = sung ? sung.level[i] : press, dyeOf = sung ? sung.hue[i] : zoneColor[zoneOf(i + LOW)]; mt.emissive.copy(dyeOf); mt.emissiveIntensity = dye * (solo >= 0 ? 0 : bl ? 0.5 : 0.16); mt.color.copy(base[bl ? 0 : 1]); if (solo < 0) mt.color.lerp(white.copy(dyeOf).multiplyScalar(0.62), dye * 0.94); const is = Math.fround(dye + dyeOf.r * 8); if (solo < 0 && down[i] !== is) { down[i] = is; tops.setColorAt(i, hue4.set(mt.color.r, mt.color.g, mt.color.b, dye)); }
     }
-    table.needsUpdate = true; pedals[2].rotation.x = p.pedal * 0.1; dirty = false; return moving;
+    table.needsUpdate = true; pedals[2].rotation.x = TREADLE.turn(p.pedal); dirty = false; return moving;
   }
   const groups = { lid: lidG, dampers: dampersG, strings: stringsG, plate: plateG, board: boardG, action: actionG, keys: keysG, case: caseG, legs: legsG }, spread: Record<string, [number, number]> = { lid: [5.6, -1], dampers: [4.4, 2.4], strings: [4.4, -0.6], plate: [4.4, -2.6], board: [4.4, -5], action: [2.6, 4], keys: [0.6, 6.4], case: [-0.4, 0], legs: [-0.4, 0] };
   const e = { explode: 0, lift: 0 };
@@ -96,6 +90,6 @@ export function* building() {
   }
   function finish(f: Finish) { if (f === 'dark') { uPaint.value.w = 0; Object.assign(paint, { clearcoat: 0.5, clearcoatRoughness: 0.06 }); } else { const [c, r] = PAINT[f], q = new THREE.Color(c); uPaint.value.set(q.r, q.g, q.b, 1); Object.assign(paint, { clearcoat: 1, clearcoatRoughness: r * 0.4 }); } }
   finish('dark'); setSolo(-1); layout(0, 0, 0);
-  return { all, caps, /** What the tops of the keys are drawn with. */ ivories: [board] as THREE.MeshStandardMaterial[], cloth, deep, pose, layout, setSolo, finish, groups, fanMat, pixel, floor: Y(FLOOR), /** Half the size of the shadow under it. */ foot: [4.4, 1.9], gilt: [mat.metal, brass], height: undefined as ((i: number) => number) | undefined, get solo() { return solo; } };
+  return { all, caps, treadle: TREADLE, /** What the tops of the keys are drawn with. */ ivories: [board] as THREE.MeshStandardMaterial[], cloth, deep, pose, layout, setSolo, finish, groups, fanMat, pixel, floor: Y(FLOOR), /** Half the size of the shadow under it. */ foot: [4.4, 1.9], gilt: [mat.metal, brass], height: undefined as ((i: number) => number) | undefined, get solo() { return solo; } };
 }
 export const build = () => whole(building());

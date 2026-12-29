@@ -83,7 +83,7 @@ export function* building() {
 
   // Legs, cross braces, sustain pedal.
   const tube = (g: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3, r: number, m: THREE.Material) => { const o = add(g, G.rod(r, a.distanceTo(b), 18), m); o.position.copy(a).add(b).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); return o; };
-  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), FLOOR = -6.2;
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), FLOOR = G.FLOOR;
   for (const s of [-1, 1]) for (const f of [-1, 1]) {
     const a = V(s * 4.7, 0, f * 2.05), b = V(s * 5.55, FLOOR + 0.12, f * 2.75);
     tube(legsG, a, b, 0.1, mat.chrome); tube(legsG, a, a.clone().lerp(b, 0.07), 0.19, mat.chrome); tube(legsG, b.clone().lerp(a, 0.035), b.clone().add(V(0, -0.12, 0)), 0.15, mat.black); tube(legsG, a.clone().lerp(b, 0.52), a.clone().lerp(b, 0.56), 0.13, mat.chrome);
@@ -91,7 +91,7 @@ export function* building() {
   }
   const pedal = new THREE.Group(); legsG.add(pedal); pedal.position.set(0.9, FLOOR, 1.4);
   add(pedal, new RoundedBoxGeometry(0.95, 0.1, 2.1, 3, 0.04).translate(0, 0.05, 0), mat.black); add(pedal, new RoundedBoxGeometry(0.5, 0.36, 0.32, 3, 0.05).translate(0, 0.22, -0.5), mat.chrome);
-  const treadle = new THREE.Group(); treadle.position.set(0, 0.3, -0.5); pedal.add(treadle); add(treadle, new RoundedBoxGeometry(0.42, 0.055, 1.35, 3, 0.025).translate(0, 0, 0.6), mat.chrome);
+  const treadle = new THREE.Group(); treadle.position.set(0, 0.3, -0.5); pedal.add(treadle); add(treadle, G.TREADLE.geo(), mat.chrome);
   const trap = tube(legsG, V(0.9, FLOOR + 0.35, 0.72), V(0.9, 0.02, Z(1237)), 0.035, mat.chrome);
   yield;
 
@@ -271,7 +271,7 @@ export function* building() {
     }
     for (const m of [pedestal, pedFelt, hammer, tipM, arm, felt, strap, spring, springs]) m.instanceMatrix.needsUpdate = true;
     winding.instanceColor!.needsUpdate = true; swing.needsUpdate = over.needsUpdate = extra.needsUpdate = rock.needsUpdate = true;
-    for (const g of [bar, soloBarG]) { const c = Math.cos(p.pedal * G.TILT), s = Math.sin(p.pedal * G.TILT), y = Y(G.ROD[1]), z = Z(G.ROD[0]); g.rotation.x = p.pedal * G.TILT; g.position.set(0, y - y * c + z * s, z - y * s - z * c); } treadle.rotation.x = 0.1 + p.pedal * 0.1; trap.position.y = (FLOOR + 0.37) / 2 + p.pedal * 0.05;
+    for (const g of [bar, soloBarG]) { const c = Math.cos(p.pedal * G.TILT), s = Math.sin(p.pedal * G.TILT), y = Y(G.ROD[1]), z = Z(G.ROD[0]); g.rotation.x = p.pedal * G.TILT; g.position.set(0, y - y * c + z * s, z - y * s - z * c); } treadle.rotation.x = G.TREADLE.turn(p.pedal); trap.position.y = (FLOOR + 0.37) / 2 + p.pedal * 0.05;
     dirty = false; return moving;
   }
 
@@ -295,7 +295,7 @@ export function* building() {
   let soloBar: THREE.Group | null = null;
   function finish(f: Finish) { const old = lid.material as THREE.Material; if (f === 'smoke') lid.material = mat.smoke; else if (f === 'black') lid.material = mat.tolex; else lid.material = sparkle(...SPARK[f]); lid.castShadow = f !== 'smoke'; if (old !== mat.smoke && old !== mat.tolex) old.dispose(); }
   fixed(); layout(0, 0, 0);
-  return { all, caps, ivories: caps.map(c => c.material as THREE.MeshStandardMaterial), cloth, deep, pose, layout, setSolo, finish, groups, knobs, fanMat, pixel, pickups: [pole, bobbin, winding, stem], floor: FLOOR, height: undefined as ((i: number) => number) | undefined, get solo() { return solo; } };
+  return { all, caps, treadle: G.TREADLE, ivories: caps.map(c => c.material as THREE.MeshStandardMaterial), cloth, deep, pose, layout, setSolo, finish, groups, knobs, fanMat, pixel, pickups: [pole, bobbin, winding, stem], floor: FLOOR, height: undefined as ((i: number) => number) | undefined, get solo() { return solo; } };
 }
 export const build = () => whole(building());
 export type Piano = ReturnType<typeof build>;

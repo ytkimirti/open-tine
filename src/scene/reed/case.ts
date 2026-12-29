@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { HALF, K, Y, Z, across, block, box, capped, merge, prof, rod } from './parts.ts';
-import type { P } from './linkage.ts';
+import type { P } from './linkage.ts'; import type { Treadle } from '../shoe.ts';
 
 /** Where the lid's front leans back, from the keys up to its shoulder. The panel, the grilles and the speakers lie along it. */
 const LOW: P = [714, 672], SHOULDER: P = [784, 512];
@@ -79,3 +79,5 @@ export function leg(a: THREE.Vector3, b: THREE.Vector3) {
 /** Cast pedal housing, wider at its foot, and the treadle's outline from the side. */
 export const housing = () => { const g = new RoundedBoxGeometry(1, 0.86, 1.2, 4, 0.09).translate(0, 0.45, 0), p = g.attributes.position; for (let k = 0; k < p.count; k++) { const t = 1 - 0.26 * p.getY(k); p.setX(k, p.getX(k) * t); p.setZ(k, p.getZ(k) * t); } g.computeVertexNormals(); return g; };
 export const treadle = () => prof([[0, 0], [150, -4], [212, 8], [218, 16], [212, 17], [150, 6], [0, 10]], 0.42, { at: [0, 5], bevel: 0.012, round: 6 }).rotateY(Math.PI);
+/** Where it is and how it turns, and the plate on the floor on which his heel stands: for the piano and for the foot on it. */
+export const TREADLE: Treadle = { geo: treadle, at: [-0.5, FLOOR + 0.36, 0.92], turn: p => 0.02 + p * 0.13, plate: [-1.03, 0.03, FLOOR + 0.03, -0.35, 3.25] };

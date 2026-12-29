@@ -1,7 +1,7 @@
 // The case of a New York Model D: rim, arms, fallboard, legs, lyre, lid and music desk. Millimetres, as in parts.ts.
 import * as THREE from 'three'; import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BED, BOTTOM, EDGE, FALL, FLOOR, FRONT, K, NOSE, RIM, SKIN, SLIP, TOP, X, Y, Z, band, bar, block, curve, inset, merge, plan, rod, side, soften, type P } from './parts.ts';
-import type { Finish } from './solo.ts';
+import type { Finish } from './solo.ts'; import type { Treadle } from '../scene/shoe.ts';
 
 /** The flat part of the fallboard, which mirrors the keys: where it stands at its foot, from where to where it is flat, and how far it leans back for every millimetre up. */
 export const BOARD = { z: FALL - 1.6, low: 53.4, high: 222, lean: -0.01, x0: EDGE[0] + 70, x1: EDGE[1] - 70 };
@@ -74,6 +74,9 @@ export function legs(): Part[] {
 }
 /** One pedal, drawn about the point where it leaves the box. */
 export const pedal = () => merge([side([[0, -6], [40, -8], [74, -2], [98, -1], [114, -6], [112, -13], [96, -10], [74, -11], [40, -17], [0, -13]], 19, 0, { at: [0, 0], round: 4, bevel: 1.4 }), new THREE.SphereGeometry(1, 20, 12).scale(22 * K, 6 * K, 38 * K).rotateX(0.05).translate(0, -4.4 * K, 88 * K)]);
+
+/** The one that lifts the dampers, for the piano and for the foot on it. */
+export const TREADLE: Treadle = { geo: pedal, at: [X(58), Y(-610), Z(204)], turn: p => p * 0.1 };
 
 /** The lid, lying flat with its hinge line at x 0 and its underside at y 0, and the front part folded back over it. */
 export function lid(): Part[] {
