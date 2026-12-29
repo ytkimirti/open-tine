@@ -8,8 +8,9 @@ These scripts make `static/pianist/`: Bill Evans as he looked about 1965 to 1970
 | --- | --- | --- |
 | Head before it was shaped after him, lids, mouth | [ICT-FaceKit](https://github.com/ICT-VGL/ICT-FaceKit) | MIT, © USC Institute for Creative Technologies |
 | Body under the clothes and its bones | [MakeHuman](https://static.makehumancommunity.org) base mesh | CC0 |
-| Shoes and socks | MakeHuman system assets, `shoes03` | CC0 |
+| The shade his shoes throw on the trousers | MakeHuman system assets, `shoes03` | CC0 |
 | Hair, brows, lashes, glasses, eyes, skin, jacket, trousers, shirt, tie, buttons | these scripts | as the repository |
+| Shoes, laces, socks | `src/scene/shoe.ts`, built in the page | as the repository |
 
 The hands are the ones in `static/hands` (see `src/scene/hands.ts`).
 
@@ -32,9 +33,10 @@ python skin.py              # colour, relief and shine of the skin (a few minute
 python cut.py 8             # patterns of jacket and trousers
 python drape.py trousers    # cloth falls on the seated body (a few minutes each)
 python drape.py jacket
-python shoes.py
+python shoes.py             # stand-ins, only for the shade in pack.py
 python tailor.py            # turned edges, collar, lapels, sleeve ends, flaps, buttons, crease; shirt and tie are in shirt.py
 python pack.py              # shade in the folds, the air round his head for the smoke, and the files. RAYS=60 for a quick look, 220 for the page
+python mend.py              # small repairs to the finished files, which need nothing of the above
 ```
 
 `fit/marks.py` holds the points read off the photographs by eye, `fit/points.json` those a face detector found, `fit/corr.json` where these lie on the ICT head.

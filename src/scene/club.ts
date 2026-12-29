@@ -95,7 +95,7 @@ export class Club {
   }
   /** Dark boards that have been polished for years, so that every light in the room stands on its head in them, and a rug. The big lamp throws its shadows here. */
   private ground(F: number) {
-    const g = new THREE.PlaneGeometry(16000, 14000).rotateX(-Math.PI / 2).translate(2200, F + 1.5, 1200), m = new THREE.ShaderMaterial({ uniforms: { ...THREE.UniformsUtils.merge([THREE.UniformsLib.lights]), ...this.u }, lights: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+    const g = new THREE.PlaneGeometry(16000, 14000).rotateX(-Math.PI / 2).translate(2200, F, 1200), m = new THREE.ShaderMaterial({ uniforms: { ...THREE.UniformsUtils.merge([THREE.UniformsLib.lights]), ...this.u }, lights: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
       vertexShader: `#include <common>\n#include <shadowmap_pars_vertex>\nvarying vec3 vW; varying vec2 vM; void main(){ vM=position.xz; vec3 objectNormal=vec3(0.,1.,0.), transformedNormal=normalMatrix*objectNormal; vec4 worldPosition=modelMatrix*vec4(position,1.); vW=worldPosition.xyz; gl_Position=projectionMatrix*viewMatrix*worldPosition;\n#include <shadowmap_vertex>\n}`,
       fragmentShader: `#include <common>\n#include <packing>\n#include <lights_pars_begin>\n#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>\nuniform float uHere, uHouse, uUnit; uniform vec3 uCurtain, uStage, uHaze; uniform vec4 uLamp[14]; uniform vec3 uTint[14]; varying vec3 vW; varying vec2 vM; ${VALUE}
         float ring(float d, float w, float soft){ return 1.-smoothstep(w,w+soft,abs(d)); }

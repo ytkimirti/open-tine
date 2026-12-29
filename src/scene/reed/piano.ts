@@ -175,7 +175,7 @@ export function* building() {
       caps[i].visible = solo < 0 || solo === i; const mt = caps[i].material as THREE.MeshStandardMaterial; const sung = solo < 0 ? p.sung : undefined, dye = sung ? sung.level[i] : P, dyeOf = sung ? sung.hue[i] : zoneColor[zoneOf(i + LOW)]; mt.emissive.copy(dyeOf); mt.emissiveIntensity = dye * (G.isBlack(i) ? 0.5 : solo < 0 ? 0.16 : 0); mt.color.copy(G.isBlack(i) ? mat.ebony.color : mat.ivory.color); if (solo < 0) mt.color.lerp(col.copy(dyeOf).multiplyScalar(0.62), dye * 0.94);
     }
     if (busy || dirty) for (const [m] of moving) m.instanceMatrix.needsUpdate = true; swing.needsUpdate = over.needsUpdate = extra.needsUpdate = true;
-    const r = turns(0, 0, p.pedal).rail; for (const g of [rail]) { g.position.set(0, Y(PIVOT.rail[1]), Z(PIVOT.rail[0])); g.rotation.x = r; } soloRail.matrix.makeRotationX(r).setPosition(0, Y(PIVOT.rail[1]), Z(PIVOT.rail[0])); soloRail.matrixWorldNeedsUpdate = true; const drop = 93.5 * K * Math.sin(-r); pull.position.y = -drop; const seat = Y(672) - drop - 0.01, foot = Y(801); sustain.position.set(ARM - 0.07, (seat + foot) / 2, Z(1240)); sustain.scale.y = seat - foot - 0.022; treadle.rotation.x = 0.02 + p.pedal * 0.13;
+    const r = turns(0, 0, p.pedal).rail; for (const g of [rail]) { g.position.set(0, Y(PIVOT.rail[1]), Z(PIVOT.rail[0])); g.rotation.x = r; } soloRail.matrix.makeRotationX(r).setPosition(0, Y(PIVOT.rail[1]), Z(PIVOT.rail[0])); soloRail.matrixWorldNeedsUpdate = true; const drop = 93.5 * K * Math.sin(-r); pull.position.y = -drop; const seat = Y(672) - drop - 0.01, foot = Y(801); sustain.position.set(ARM - 0.07, (seat + foot) / 2, Z(1240)); sustain.scale.y = seat - foot - 0.022; treadle.rotation.x = C.TREADLE.turn(p.pedal);
     dirty = false; return busy;
   }
 
@@ -192,6 +192,6 @@ export function* building() {
   }
   function finish(f: Finish) { mat.shell.color.setHex(PAINT[f]); mat.shell.roughness = f === 'black' ? 0.42 : 0.36; }
   still(); layout(0, 0, 0);
-  return { all, caps, ivories: caps.map(c => c.material as THREE.MeshStandardMaterial), cloth, deep, pose, layout, setSolo, finish, groups, knobs, fanMat, pixel, floor: FLOOR, height: (i: number) => was[i * 3 + 1], get solo() { return solo; } };
+  return { all, caps, treadle: C.TREADLE, ivories: caps.map(c => c.material as THREE.MeshStandardMaterial), cloth, deep, pose, layout, setSolo, finish, groups, knobs, fanMat, pixel, floor: FLOOR, height: (i: number) => was[i * 3 + 1], get solo() { return solo; } };
 }
 export const build = () => whole(building());

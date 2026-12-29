@@ -1,7 +1,7 @@
 // Geometry, drawn from the side view in the 1979 Rhodes service manual (figure 2-1).
 // Profile points are in that drawing's pixels; one pixel is 0.46 mm. World units are 100 mm.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'; import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'; import type { Treadle } from './shoe.ts';
 import { tines, KEYS, LOW } from '../audio/engine.ts'; import { NUDGE, sharpTop, whiteFront, whiteTop, type Plan } from './keytop.ts';
 export { tines };
 
@@ -207,3 +207,5 @@ export const bed: P[] = [[108, 393.2], [252, 393.2], [262, 420], [530, 420], [53
 export const nameRail: P[] = [[474, 300], [482, 240], [500, 232], [514, 236], [514, 304]], nameFelt: P[] = [[469, 299], [474, 299], [474, 332], [469, 332]], frontRail: P[] = [[57, 352], [66, 340], [98, 340], [98, 447], [57, 475]], cheek: P[] = [[96, 349], [500, 262], [500, 446], [96, 446]];
 /** The parts that keys move past, for tools/collide.ts. */
 export const fixtures = () => ({ 'key bed': prof(bed, 10.12), 'action rail': prof(actionRail, 10.3, { holes: actionHoles }), 'release bar': prof(releaseBar, 10.3, { holes: releaseHole }), 'name rail': prof(nameRail, 10.24), 'name rail felt': prof(nameFelt, 10.2), 'front rail': prof(frontRail, 11), 'cheek blocks': merge([-1, 1].map(s => prof(cheek, 0.46).translate(s * (HALF - 0.44), 0, 0))) });
+/** The pedal on its plate, and how it turns: for the piano and for the foot on it. */
+export const FLOOR = -6.2, TREADLE: Treadle = { geo: () => new RoundedBoxGeometry(0.42, 0.055, 1.35, 3, 0.025).translate(0, 0, 0.6), at: [0.9, FLOOR + 0.3, 0.9], turn: p => 0.1 + p * 0.1, plate: [0.425, 1.375, FLOOR + 0.1, 0.35, 2.45] };
