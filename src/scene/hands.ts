@@ -83,6 +83,10 @@ export class Hands {
   watch(near: number, lamp: THREE.OrthographicCamera, tall: number) { this.light.uSkinNear.value = near; this.light.uLampDeep.value = lamp.far - lamp.near; this.light.uLampWide.value = lamp.right - lamp.left; this.light.uLampTall.value = (lamp.right - lamp.left) / (lamp.top - lamp.bottom); this.tall.value = tall; for (const f of this.fuzz) f.visible = near > 0.02; }
   /** Where the middle of a hand is, in the room: the knuckle of its middle finger. */
   palm(s: 0 | 1, out: THREE.Vector3) { const k = this.sk[s]; if (!k) return out.set(0, -1e3, 0); out.copy(k.P[k.body.bones.findIndex(b => b.name === 'middle0')]); if (s) out.x = -out.x; return out.applyMatrix4(this.group.matrixWorld); }
+  /** Where all ten fingertips are at any moment of the song, from his left thumb to his right little finger: across, up, towards him in the room's directions, millimetres from `spot(0, 0, 0)`, and how far down each has its key. */
+  tips(t: number, out: Float32Array, o = 0) { const tr = this.track, B = this.sk[0]?.body; if (!tr || !B) { out.fill(0, o, o + 40); return; } const sk = this.other ??= new Skeleton(B), q = this.q2, v = this.v; for (const s of [0, 1] as const) { pose(tr, s, t, q); sk.set(q); B.balls.forEach(([b, x, y, z], f) => { v.set(x - B.bones[b].at[0], y - B.bones[b].at[1], z - B.bones[b].at[2]).applyQuaternion(sk.R[b]).add(sk.P[b]); if (s) v.x = -v.x; v.applyQuaternion(this.group.quaternion); const a = o + (s * 5 + f) * 4; out[a] = v.x; out[a + 1] = v.y; out[a + 2] = v.z; out[a + 3] = 0; }); }
+    const l = tr.touches; let a = 0, b = l.length; while (a < b) { const m = (a + b) >> 1; if (l[m].s <= t) a = m + 1; else b = m; } for (let i = a; --i >= 0 && i > a - 60;) { const n = l[i], k = o + (n.hand * 5 + n.finger - 1) * 4 + 3; if (n.u > t) out[k] = Math.max(out[k], depth(n, t)); } }
+  private other: Skeleton | null = null; private q2 = new Float32Array(64);
   constructor() { this.group.visible = false; }
   /** Which of the 88 keys are black. */ black: (i: number) => boolean = () => false; readonly play = fingers();
   /** Draw again even if the moment is the same. */
