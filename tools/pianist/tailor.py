@@ -122,6 +122,10 @@ for k in range(9):
     for _ in range(8): j.v = j.v + (m_ * .7)[:, None] * (j.L @ j.v - j.v)
     j.n = normals(j.v, j.f)
 print()
+for c_, wide_ in (((186, -2, 893), 30), ((178, 6, 872), 30)):  # where the crease of the waist runs out on his right hip the cloth crumples into itself: opened by hand
+    m_ = np.exp(-(np.linalg.norm(j.v - c_, axis=1) / wide_) ** 2) * (arm < .3); m_[j.edge] = 0
+    for _ in range(45): j.v = j.v + (m_ * .8)[:, None] * (j.L @ j.v - j.v)
+j.n = normals(j.v, j.f)
 # ---- how far every point is from where the sleeve is set in, millimetres. The sleeve head stands up a little behind that seam
 ft = j.f; am_ = arm.copy()
 for _ in range(14): am_ = .4 * am_ + .6 * (j.L @ am_)
@@ -151,7 +155,7 @@ even_ = (soft(16, 30, np.abs(S1 - GORGE - 8)) * soft(30, 60, S1))[None, :, None]
 for k in range(40): V[6:] = V[6:] + .5 * even_ * (np.concatenate([V[6:, :1], (V[6:, :-2] + V[6:, 2:]) / 2, V[6:, -1:]], 1) - V[6:])  # the outer edge runs in one line
 uv = np.stack([np.repeat((S1 + 4200)[None], len(rows), 0), np.r_[np.linspace(-34, -2, 6)[:, None] * np.ones(nn), Q[:, None] * WIDE[None]]], -1); piece('jacket', *skirt(V, W, n, uv, (1,), 2.6))
 # ---- the shirt front stays under the jacket, and ends where nobody can see it
-v_, t_x, w_, *more = parts['shirt'][1]; tr, ba = j.tri(j.v, v_, front_ok); g_ = lambda q: (q[tr] * ba[..., None]).sum(1); p_, n_ = g_(j.v), unit(g_(j.n)); deep = cKDTree(j.rest[L]).query(g_(j.rest))[0]; near_ = np.linalg.norm(v_ - p_, axis=1) < 45; push = np.where(near_ & (deep > 1.5), np.clip(((v_ - p_) * n_).sum(1) + 4.5, 0, 40), 0); v_ = v_ - n_ * push[:, None]; print('shirt outside the jacket', int((push > 4.5).sum())); q_ = v_ - base; h_ = q_ @ ax_; a_ = np.arctan2(q_ @ rt, q_ @ fw); r_ = np.hypot(q_ @ rt, q_ @ fw); fr_ = np.abs(a_); leaf = (h_ > hi_(fr_) - long_(fr_) - 9) & (fr_ < 1.6); v_ = v_ - np.where(leaf, np.maximum(0, r_ - outside(a_, h_) + 3.), 0)[:, None] * out_(a_); keep_ = ~((deep > 125) & near_ | leaf & (h_ > hi_(fr_) - 24))[t_x].all(1); m_ = parts['shirt'][0][3][:, 1] > 44; lv, ln = parts['shirt'][0][0][m_], parts['shirt'][0][5][m_]; ln = ln * np.sign((ln * out_(np.arctan2((lv - base) @ rt, (lv - base) @ fw))).sum(1))[:, None]
+v_, t_x, w_, *more = parts['shirt'][1]; tr, ba = j.tri(j.v, v_, front_ok); g_ = lambda q: (q[tr] * ba[..., None]).sum(1); p_, n_ = g_(j.v), unit(g_(j.n)); deep = cKDTree(j.rest[L]).query(g_(j.rest))[0]; near_ = np.linalg.norm(v_ - p_, axis=1) < 45; push = np.where(near_ & (deep > 1.5), np.clip(((v_ - p_) * n_).sum(1) + 4.5, 0, 40), 0); v_ = v_ - n_ * push[:, None]; print('shirt outside the jacket', int((push > 4.5).sum())); q_ = v_ - base; h_ = q_ @ ax_; a_ = np.arctan2(q_ @ rt, q_ @ fw); r_ = np.hypot(q_ @ rt, q_ @ fw); fr_ = np.abs(a_); leaf = (h_ > hi_(fr_) - long_(fr_) - 9) & (fr_ < 1.6); v_ = v_ - np.where(leaf, np.maximum(0, r_ - outside(a_, h_) + 3.), 0)[:, None] * out_(a_); keep_ = ~((deep > 125) & near_ | leaf & (h_ > hi_(fr_) - 24) | (np.abs(P[..., 0]).ravel() > 48 + .27 * np.maximum(P[..., 1].ravel() - 1120, 0)))[t_x].all(1); m_ = parts['shirt'][0][3][:, 1] > 44; lv, ln = parts['shirt'][0][0][m_], parts['shirt'][0][5][m_]; ln = ln * np.sign((ln * out_(np.arctan2((lv - base) @ rt, (lv - base) @ fw))).sum(1))[:, None]
 dir_ = unit(np.stack([gaussian_filter(nn_[..., k], 4) for k in range(3)], -1)).reshape(-1, 3)
 for k in range(3): d_, i_ = cKDTree(lv).query(v_, k=6); p_ = (((v_[:, None] - lv[i_]) * dir_[:, None]).sum(2).max(1) + 3.5) * (d_[:, 0] < 16); p_ = gaussian_filter(maximum_filter(np.clip(p_, 0, 22).reshape(nn_.shape[:2]), 5), 2.2).ravel(); v_ = v_ - dir_ * p_[:, None]
 more[1][:, 1] = soft(13, 3, cKDTree(lv).query(v_)[0])  # the shade under the collar
