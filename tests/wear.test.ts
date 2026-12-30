@@ -1,5 +1,5 @@
 // The wear on the keys.
-import * as THREE from 'three'; import { expect, test } from 'bun:test'; import { ACROSS, ALONG, COLS, FRONT, TALL, WHITES, WIDE, mark, worn } from '../src/scene/wear.ts'; import { isBlack, keyTop } from '../src/string/parts.ts';
+import * as THREE from 'three'; import { expect, test } from 'bun:test'; import { mark } from '../src/scene/wear.ts'; import { ACROSS, ALONG, COLS, FRONT, TALL, WHITES, WIDE, worn } from '../src/scene/worn.ts'; import { isBlack, keyTop } from '../src/string/parts.ts';
 test('every key top has scratches, dirt and fingerprints, none is ruined, and none is a copy of another', () => {
   const a = worn(), C = WIDE / COLS, sums = Array.from({ length: COLS }, (_, c) => [0, 1, 2].map(ch => { let s = 0; for (let j = 0; j < TALL; j++) for (let i = c * C; i < c * C + C; i++) s += a[(j * WIDE + i) * 4 + ch]; return s / 255 / C / TALL; }));
   sums.forEach(([cut, dirt, dull], c) => { expect(cut).toBeGreaterThan(0.002); expect(cut).toBeLessThan(0.04); expect(dirt).toBeGreaterThan(c < WHITES ? 0.004 : 0.0001); expect(dirt).toBeLessThan(0.05); expect(dull).toBeGreaterThan(0.01); expect(dull).toBeLessThan(0.2); }); expect(new Set(sums.map(s => s.join())).size).toBe(COLS);

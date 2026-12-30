@@ -2,7 +2,7 @@
 import { ahead, apart, quadAhead, shades } from './ahead.ts'; import * as THREE from 'three'; import { LAMP, spread } from './shade.ts'; import { KeyShade } from './keyshade.ts'; // before any material is made
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { building as tine, type Pose } from './piano.ts'; import { building as reed } from './reed/piano.ts'; import { whole } from './slices.ts'; import { afar, alike, ERRORS, EYE, STEP, toSlim, welded } from './coarse.ts'; import { slimmed } from './aside.ts';
+import { building as tine, type Pose } from './piano.ts'; import { building as reed } from './reed/piano.ts'; import { whole } from './slices.ts'; import { afar, alike, ERRORS, EYE, STEP, toSlim, welded } from './coarse.ts'; import { slimmed } from './aside.ts'; import { drawn, wearMap } from './wear.ts';
 import { slot as tineSlot } from './parts.ts'; import { slot as reedSlot } from './reed/parts.ts'; import { KEYS, LOW, REED, STRING, UPRIGHT } from '../audio/engine.ts'; import * as piano from './piano.ts'; import type { Around } from '../string/lacquer.ts'; import type { Hollow } from './hollow.ts';
 import { ZONES } from '../palette.ts'; import { FLIGHT, along, flatten, flight, fling, omit, type Move } from './flight.ts'; import { AHEAD, Fall, SPEED } from './fall.ts'; import { Mood } from './looks.ts'; import type { Hall } from './hall.ts'; import { TILT } from './board.ts'; import { Held } from './held.ts'; import { GROUND } from './floor.ts'; import { isBlack } from './parts.ts'; import { Film } from './lens.ts'; import { Unseen } from './unseen.ts'; import { Bare } from './bare.ts'; import { Pace } from './pace.ts'; import { Mirror, polish, SHEEN } from './mirror.ts'; import { PANEL, type Panel } from './panel.ts'; import { SHOTS, along as beside, path, stand, type Path } from './shots.ts'; import { direct, FACE, frame, held, light, nightly, opened, place as rail, pulse, TAKES, type Cut, type On, type Other, type Pulse, type Sharp, type Take, type V3 } from './cinema.ts'; import { phrase, type Phrase } from './phrase.ts'; import { within, type Club } from './club.ts'; import { Bokeh } from './bokeh.ts'; import { MARK, Sound } from './sound.ts'; import type { Hands, Track } from './hands.ts';
 
@@ -10,7 +10,7 @@ import { ZONES } from '../palette.ts'; import { FLIGHT, along, flatten, flight, 
 const GRAND = STRING && !UPRIGHT;
 const slot = REED ? reedSlot : tineSlot;
 /** Builds this kind of piano, piece by piece. */
-export const building = function* () { const b = yield* (REED ? reed : tine)(); yield* welded(b.all); alike(b.all); return b; } as unknown as typeof tine; type Piano = ReturnType<typeof piano.build>;
+export const building = function* () { wearMap(); const b = yield* (REED ? reed : tine)(); yield* welded(b.all); alike(b.all); return b; } as unknown as typeof tine; type Piano = ReturnType<typeof piano.build>;
 type View = { name: string; p: [number, number, number]; t: [number, number, number]; /** Where from on an upright screen. */ tall?: [number, number, number]; fov?: number; explode?: number; flip?: number; lift?: number; /** Follows the hands (shots.ts). */ shot?: string; /** A film of the performance (cinema.ts). */ film?: boolean };
 export const VIEWS: Record<string, View> = STRING ? (piano as unknown as { VIEWS: Record<string, View> }).VIEWS : REED ? {
   hero: { name: 'Three-quarter', p: [-14.3, 9.9, 19.8], t: [0.2, -1.15, 0] },
@@ -234,7 +234,7 @@ export class Stage {
   /** Has the graphics card make ready all it needs for this, without anyone waiting. For the whole room that is what can be seen from here, its shadows, and every step from there to the screen. */
   async ready(o: THREE.Object3D = this.scene) {
     const r = this.renderer, all: THREE.Object3D[] = [], whole = o === this.scene; o[whole ? 'traverseVisible' : 'traverse'](x => { if ((x as THREE.Mesh).material) all.push(x); });
-    const seen = this.film.film; await Promise.all([...(whole ? [quadAhead(r, this.env, this.quad)] : []), ahead(r, seen, this.scene, this.camera, all, this.shades), ...this.film.ahead(r, all, whole), ahead(r, seen, this.scene, this.camera, all)]);
+    const seen = this.film.film; await Promise.all([drawn, ...(whole ? [quadAhead(r, this.env, this.quad)] : []), ahead(r, seen, this.scene, this.camera, all, this.shades), ...this.film.ahead(r, all, whole), ahead(r, seen, this.scene, this.camera, all)]);
   }
   private shades = shades();
   /** Gives whatever has many small triangles a shape for when it is far away. The strings are as thin as they are, and stay. */
