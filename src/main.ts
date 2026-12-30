@@ -274,7 +274,7 @@ async function pick(k: Kind, id = family(k) === family(KIND) ? now.tuned : here.
     // All that takes time goes on at once: the sound engine, the room, the hands and the pictures.
     const engine = !hosted && (p.awake || wanted) ? n.p.start() : null, room = tuned && ctx ? rooms().get(tuned, ctx.sampleRate) : null; engine?.catch(() => {}); room?.catch(() => {}); const tune = song.events ?? (song.own ? notes(song.own).catch(() => null) : null); if (song.own && song.own === id) void Promise.all([engine, room, tune]).then(() => n.hands.ask(id)).catch(() => {}); await warm(n); song.events ??= await tune; if (me !== picks) return;
     n.tuned = id; if (!hosted) { if (song.events) put(song, n); await engine; } await Promise.all([n.p.sound === tuned ? null : n.p.setSound(tuned), song.events && Promise.race([track(song, n), new Promise(r => setTimeout(r, 200))])]);
-    if (me !== picks) return; picking = false; coming = null; if (song !== pieces[index] && pieces[index].events) put(pieces[index], n); swap(n); took('piano', began, { to: k, id: id || undefined });
+    if (me !== picks) return; picking = false; coming = null; if (song !== pieces[index] && pieces[index].events) put(pieces[index], n); swap(n); took('piano', began, { to: k, id: id || undefined }); void thinner(n);
   } catch (e) { if (me === picks) { picking = false; coming = null; label(); instruments(); toast((e as Error).message || 'That piano could not be loaded.'); } } finally { if (me === picks) picking = hurry = false; }
 }
 /** Put a finished piano where the old one stands, and let it carry on from the same moment. */
@@ -329,8 +329,10 @@ async function warmUp(n: Piano) {
 const warm = (n: Piano) => { let w = warmed.get(n); if (!w) warmed.set(n, w = warmUp(n)); return w; };
 /** The single key of a piano, for the other two views. */
 async function second(n: Piano) { if (!n.stage.twice) n.stage.second(await inPieces(n.of.building(), () => hurry ? 24 : 7, rest)); n.pickup.warm(); await rest(); await n.stage.ready(n.stage.one.all); }
+/** Gives a piano that is on show the shapes for whatever does not need all of its points. */
+const thinned = new Set<Piano>(), thinner = async (n: Piano) => { if (thinned.has(n)) return; thinned.add(n); await new Promise(r => setTimeout(r, 600)); await rest(); await inPieces(n.stage.thin(), () => hurry ? 24 : 7, rest); };
 // Once the page has come to rest: the single key, and then the other pianos, so that they are there when asked for. A phone gets them only when asked for.
-if (!still) void there.then(async () => { warmed.set(now, Promise.resolve()); await new Promise(r => setTimeout(r, 600)); await rest(); await second(now); if (hosted || matchMedia('(pointer:coarse)').matches) return; for (const k of Object.keys(NAMES) as Kind[]) if (k !== KIND) { while (picking || waiting) await new Promise(r => setTimeout(r, 200)); const n = await bring(k); await rest(); await warm(n); await n.p.prepare(); await rest(); await second(n); } });
+if (!still) void there.then(async () => { warmed.set(now, Promise.resolve()); await thinner(now); await second(now); if (hosted || matchMedia('(pointer:coarse)').matches) return; for (const k of Object.keys(NAMES) as Kind[]) if (k !== KIND) { while (picking || waiting) await new Promise(r => setTimeout(r, 200)); const n = await bring(k); await rest(); await warm(n); await n.p.prepare(); await rest(); await second(n); } });
 looks(); boards(); dress();
 stage.resize();
 if (q.has('camera') && VIEWS[q.get('camera')!]) { stage.jump(q.get('camera')!); slide('explode', q.get('camera') === 'exploded' ? 100 : 0); } if (q.has('day')) lit('day', false, true); if (q.has('light')) lit(q.get('light')!, false, true); if (q.has('near')) { action.near = true; press('closer', true); } if (q.has('key')) action.key = Math.max(LOW, Math.min(LOW + KEYS - 1, +q.get('key')!)); action.compute(); if (q.has('view')) go(q.get('view')!);
