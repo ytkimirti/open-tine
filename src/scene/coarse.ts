@@ -28,3 +28,26 @@ export function darn(ix: ArrayLike<number>, p: THREE.BufferAttribute | THREE.Int
 }
 /** Everything of `scene` that has a rough shape to stand in for it (`userData.rough`) takes it on, until the function given back is called. */
 export function standIn(all: THREE.Mesh[]) { const was = all.map(m => m.geometry); for (const m of all) m.geometry = m.userData.rough; return () => all.forEach((m, i) => { m.geometry = was[i]; }); }
+/** Points that say the same in everything are kept once: `ix` tells which of them each corner is, `keep` where each was found first. Not a bit of the picture changes. */
+export function same(all: readonly Uint32Array[], sizes: readonly number[], n: number) {
+  let room = 1024; while (room < n * 2) room *= 2; const at = new Int32Array(room), ix = new Uint32Array(n), keep = new Uint32Array(n); let m = 0;
+  for (let i = 0; i < n; i++) {
+    let h = 0; for (let a = 0; a < all.length; a++) { const d = all[a], s = sizes[a]; for (let k = i * s, e = k + s; k < e; k++) { h = Math.imul(h ^ d[k], 0x9e3779b1); h ^= h >>> 15; } } h &= room - 1;
+    search: for (;; h = h + 1 & room - 1) { const j = at[h] - 1; if (j < 0) { at[h] = m + 1; keep[m] = i; ix[i] = m++; break; } const o = keep[j]; for (let a = 0; a < all.length; a++) { const d = all[a], s = sizes[a]; for (let k = 0; k < s; k++) if (d[i * s + k] !== d[o * s + k]) continue search; } ix[i] = j; break; }
+  }
+  return { ix, keep: keep.subarray(0, m) };
+}
+/** Joins the corners of a thing whose triangles each have three of their own, in place: a third of the work for the graphics card and of the room it takes. */
+export function weld(g: THREE.BufferGeometry, always = false): THREE.BufferGeometry {
+  const list = Object.entries(g.attributes) as [string, THREE.BufferAttribute][], n = g.attributes.position?.count ?? 0; if (g.index || !always && n < 96 || Object.keys(g.morphAttributes).length || list.some(([, a]) => !(a instanceof THREE.BufferAttribute) || a instanceof THREE.InstancedBufferAttribute || a.count !== n || !(a.array instanceof Float32Array) || a.usage !== THREE.StaticDrawUsage)) return g;
+  const { ix, keep } = same(list.map(([, a]) => new Uint32Array(a.array.buffer, a.array.byteOffset, a.array.length)), list.map(([, a]) => a.itemSize), n), m = keep.length; if (!always && m > n * 0.8) return g;
+  for (const [k, a] of list) { const s = a.itemSize, from = a.array, to = new Float32Array(m * s); for (let i = 0; i < m; i++) for (let c = 0; c < s; c++) to[i * s + c] = from[keep[i] * s + c]; g.setAttribute(k, new THREE.BufferAttribute(to, s, a.normalized)); }
+  g.setIndex(new THREE.BufferAttribute(m > 65535 ? ix : new Uint16Array(ix), 1)); return g;
+}
+/** The same for all there is of something, before it is drawn for the first time. */
+export function* welded(all: THREE.Object3D): Generator<void> { const it: THREE.BufferGeometry[] = []; all.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && !(o as THREE.BatchedMesh).isBatchedMesh) it.push(m.geometry); }); let n = 0; for (const g of new Set(it)) { n += g.index ? 0 : g.attributes.position?.count ?? 0; weld(g); if (n > 40000) { n = 0; yield; } } }
+/** Whatever shares its material with something that is there many times is drawn like that too, once: the graphics card needs a program less, and three.js need not look for the other one at every picture. */
+export function alike(all: THREE.Object3D) {
+  const many = new Set<unknown>(); all.traverse(o => { if (o instanceof THREE.InstancedMesh) many.add(o.material); }); all.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && !(o instanceof THREE.InstancedMesh) && !(o as THREE.BatchedMesh).isBatchedMesh && many.has(m.material)) Object.assign(o, { isInstancedMesh: true, instanceMatrix: STILL, previousInstanceMatrix: null, instanceColor: null, morphTexture: null, count: 1 }); });
+}
+const STILL = new THREE.InstancedBufferAttribute(new Float32Array(new THREE.Matrix4().elements), 16);
