@@ -43,7 +43,7 @@ export function* building() {
   const small = /pins|Coils|Agraffes|slots|panel|Name|Crest/; for (const p of yield* plates()) add(p.name.startsWith('Bridge') ? boardG : plateG, p.geo, mat[p.finish], !small.test(p.name) || p.name === 'Tuning pins').name = p.name;
 
   // Strings: every one of them, front, speaking and back lengths.
-  const { T, table, uSolo, uGlow, pixel, fanMat } = yield* swinging(stringsG, { near, far, count, thick, space: SPACE, wrapped: BASS, K, at: p => [X(p[0]), Y(p[1]), Z(p[2])], pit: deep.u.uPit });
+  const { T, table, uSolo, uGlow, pixel, fanMat, sweep } = yield* swinging(stringsG, { near, far, count, thick, space: SPACE, wrapped: BASS, K, at: p => [X(p[0]), Y(p[1]), Z(p[2])], pit: deep.u.uPit });
   const ends = add(stringsG, merge(Array.from({ length: KEYS }, (_, i) => tails(i)).flat()), mat.wire, false);
   yield;
   yield;
@@ -97,7 +97,7 @@ export function* building() {
       const k = v.scale[i], g = p.glow[i]; uGlow.value[i] = g; for (let m = 0, o = i * MODES * 4; m < MODES; m++, o += 4) { T[o] = v.mean(i, m) * k; T[o + 1] = v.smear(i, m) * k; } if (g > 0.003) moving = true;
       const mt = caps[i].material as THREE.MeshStandardMaterial, bl = isBlack(i); const sung = solo < 0 ? p.sung : undefined, dye = sung ? sung.level[i] : press, dyeOf = sung ? sung.hue[i] : zoneColor[zoneOf(i + LOW)]; mt.emissive.copy(dyeOf); mt.emissiveIntensity = dye * (solo >= 0 ? 0 : bl ? 0.5 : 0.16); mt.color.copy(base[bl ? 0 : 1]); if (solo < 0) mt.color.lerp(white.copy(dyeOf).multiplyScalar(0.62), dye * 0.94); const is = Math.fround(dye + dyeOf.r * 8); if (solo < 0 && down[i] !== is) { down[i] = is; tops.setColorAt(i, hue4.set(mt.color.r, mt.color.g, mt.color.b, dye)); }
     }
-    table.needsUpdate = true; if (solo < 0) round.keys(i => (caps[i].material as THREE.MeshStandardMaterial).color, i => p.press[i]); pedals[2].rotation.x = C.TREADLE.turn(p.pedal); dirty = false; return moving;
+    sweep(); table.needsUpdate = true; if (solo < 0) round.keys(i => (caps[i].material as THREE.MeshStandardMaterial).color, i => p.press[i]); pedals[2].rotation.x = C.TREADLE.turn(p.pedal); dirty = false; return moving;
   }
   const groups = { lid: lidG, desk: deskG, dampers: dampersG, strings: stringsG, plate: plateG, board: boardG, action: actionG, keys: keysG, case: caseG, legs: legsG }, spread: Record<string, [number, number]> = { lid: [7.4, -1.4], desk: [7.2, 1.6], dampers: [6.2, 0], strings: [5.2, 0], plate: [4.1, 0], board: [2.4, -0.4], action: [2.2, 3.6], keys: [0.9, 4.2], case: [0, 0], legs: [0, 0] };
   const e = { explode: 0, lift: 0 };

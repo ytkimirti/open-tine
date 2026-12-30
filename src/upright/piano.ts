@@ -44,7 +44,7 @@ export function* building() {
   { const wires = strings.flat(), geo = merge(chunks.filter(c => c.group === 'pin').map(c => shape(c, 0, [0, 0]))), pins = new THREE.InstancedMesh(geo, mat.metal, wires.length); wires.forEach(([, , p], n) => pins.setMatrixAt(n, M.makeRotationZ(n * 2.4).setPosition(X(p[0]), Y(p[1]), Z(0)))); pins.castShadow = pins.receiveShadow = true; pins.frustumCulled = false; plateG.add(pins); }
   const ends = add(stringsG, merge(strings.flat().map(([, a, b, r]) => bar(a, b, r, 6))), new S({ color: 0xb9bbbd, roughness: 0.3, metalness: 1 }), false);
   yield;
-  const { T, table, uSolo, uGlow, pixel, fanMat } = yield* swinging(stringsG, { near, far, count, thick, space: SPACE, wrapped: WRAPPED, K, at: p => [X(p[0]), Y(p[1]), Z(p[2])], out: true });
+  const { T, table, uSolo, uGlow, pixel, fanMat, sweep } = yield* swinging(stringsG, { near, far, count, thick, space: SPACE, wrapped: WRAPPED, K, at: p => [X(p[0]), Y(p[1]), Z(p[2])], out: true });
   // Behind the strings, for when it all comes apart: the soundboard and its two bridges, and the pedals the drawings leave out.
   add(boardG, block([0, -110, 62], [1300, 900, 9]), wood('board', 0xad7e39, 0x936a2a, 0.022, 'x', 0.52)); { const over = (a: number, b: number, z: number) => merge(Array.from({ length: b - a }, (_, k) => { const p = far(a + k), q = far(a + k + 1); return bar([p[0], p[1], z], [q[0], q[1], z], 17, 10); })); add(boardG, merge([over(0, WRAPPED - 1, 122), over(WRAPPED, KEYS - 1, 116)]), wood('maple', 0xd2b27a, 0xab8650, 0.0165, 'x', 0.42)); }
   const pedals = [-58, 0, 58].map(x => { const g = new THREE.Group(); g.position.set(X(x), Y(FLOOR + 70), Z(204)); add(g, pedal(), brass); legsG.add(g); return g; });
@@ -74,7 +74,7 @@ export function* building() {
       const k = v.scale[i], g = p.glow[i]; uGlow.value[i] = g; for (let m = 0, o = i * MODES * 4; m < MODES; m++, o += 4) { T[o] = v.mean(i, m) * k; T[o + 1] = v.smear(i, m) * k; } if (g > 0.003) moving = true;
       const mt = caps[i].material as THREE.MeshStandardMaterial, bl = isBlack(i), sung = solo < 0 ? p.sung : undefined, dye = sung ? sung.level[i] : press, dyeOf = sung ? sung.hue[i] : zoneColor[zoneOf(i + LOW)]; mt.emissive.copy(dyeOf); mt.emissiveIntensity = dye * (solo >= 0 ? 0 : bl ? 0.5 : 0.16); mt.color.copy(base[bl ? 0 : 1]); if (solo < 0) mt.color.lerp(white.copy(dyeOf).multiplyScalar(0.62), dye * 0.94); const is = Math.fround(dye + dyeOf.r * 8); if (solo < 0 && down[i] !== is) { down[i] = is; tops.setColorAt(i, hue4.set(mt.color.r, mt.color.g, mt.color.b, dye)); }
     }
-    table.needsUpdate = true; pedals[2].rotation.x = TREADLE.turn(p.pedal); dirty = false; return moving;
+    sweep(); table.needsUpdate = true; pedals[2].rotation.x = TREADLE.turn(p.pedal); dirty = false; return moving;
   }
   const groups = { lid: lidG, dampers: dampersG, strings: stringsG, plate: plateG, board: boardG, action: actionG, keys: keysG, case: caseG, legs: legsG }, spread: Record<string, [number, number]> = { lid: [5.6, -1], dampers: [4.4, 2.4], strings: [4.4, -0.6], plate: [4.4, -2.6], board: [4.4, -5], action: [2.6, 4], keys: [0.6, 6.4], case: [-0.4, 0], legs: [-0.4, 0] };
   const e = { explode: 0, lift: 0 };
