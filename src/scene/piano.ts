@@ -1,5 +1,5 @@
 // Assembles the instrument and poses every moving part from the playing state.
-import * as THREE from 'three'; import { whole } from './slices.ts'; import { batched } from './coarse.ts';
+import * as THREE from 'three'; import { whole } from './slices.ts'; import { batched } from './coarse.ts'; import { blacks, keyboard, topsOf } from '../string/keyboard.ts';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { tines, KEYS, LOW, zoneOf, setting } from '../audio/engine.ts';
 import { ZONES } from '../palette.ts';
@@ -98,7 +98,8 @@ export function* building() {
   // Keys.
   const caps = Array.from({ length: KEYS }, (_, i) => { const m = (G.isBlack(i) ? mat.ebony : mat.ivory).clone(); m.emissive = zoneColor[zoneOf(i + LOW)].clone(); m.emissiveIntensity = 0; const o = add(keysG, mark(G.keyTop(i), i, G.isBlack(i), G.WHITE / 23.56), m); o.position.set(slot(i), Y(PIVOT.key[1]), Z(PIVOT.key[0])); o.userData.key = i; return o; });
   yield;
-  const box = caps.reduce((b, c) => b.expandByObject(c), new THREE.Box3()), deep = hollow({ x0: box.min.x - 0.3, x1: box.max.x + 0.3, z0: box.min.z - 0.4, z1: box.max.z + 0.3 }); for (const c of caps) sunk(c.material as THREE.MeshStandardMaterial, deep);
+  const box = caps.reduce((b, c) => b.expandByObject(c), new THREE.Box3()), deep = hollow({ x0: box.min.x - 0.3, x1: box.max.x + 0.3, z0: box.min.z - 0.4, z1: box.max.z + 0.3 }); for (const c of caps) { sunk(c.material as THREE.MeshStandardMaterial, deep); c.layers.set(1); }
+  /* the whole keyboard is drawn at once. The single keys are there to be picked, and to be seen when one stands alone */ const board = sunk(keyboard(mat.ivory, mat.ebony, true), deep), tops = topsOf(keysG, caps, G.isBlack, board), dark = blacks(keysG, caps, G.isBlack, board), down = new Float32Array(KEYS).fill(-1), hue4 = new THREE.Vector4();
   yield;
   const st = G.pedestal(), pedestal = inst(keysG, st.block, mat.wood), pedFelt = inst(keysG, st.felt, mat.greenFelt);
   yield;
@@ -249,7 +250,7 @@ export function* building() {
       const drop = p.damp[i] * G.CLEAR, a = i * 3;
       if (dirty || Math.abs(was[a] - p.press[i]) > 1e-4 || Math.abs(was[a + 1] - p.hammer[i]) > 1e-4 || Math.abs(was[a + 2] - drop) > 1e-5) {
         was[a] = p.press[i]; was[a + 1] = p.hammer[i]; was[a + 2] = drop; moving = true;
-        const x = slot(i), rk = G.REST + G.DIP * p.press[i], rh = -G.SWING * Math.max(p.hammer[i], G.lift(p.press[i])), w = armWidth(i); if (solo === i) for (const g of [soloKey, own.get(i)!.key]) g.rotation.x = rk; caps[i].rotation.x = rk; for (const m of [pedestal, pedFelt]) put(m, i, x, Y(PIVOT.key[1]), Z(PIVOT.key[0]), rk);
+        const x = slot(i), rk = G.REST + G.DIP * p.press[i], rh = -G.SWING * Math.max(p.hammer[i], G.lift(p.press[i])), w = armWidth(i); if (solo === i) for (const g of [soloKey, own.get(i)!.key]) g.rotation.x = rk; caps[i].rotation.x = rk; caps[i].updateMatrix(); tops.setMatrixAt(i, caps[i].matrix); dark.put(i, caps[i].matrix); for (const m of [pedestal, pedFelt]) put(m, i, x, Y(PIVOT.key[1]), Z(PIVOT.key[0]), rk);
         o.position.set(x, Y(PIVOT.key[1]), Z(PIVOT.key[0])); o.rotation.set(rk, 0, 0); o.scale.setScalar(1); o.updateMatrix(); stick.setMatrixAt(i, o.matrix); stick.setVisibleAt(i, solo < 0 || solo === i);
         put(hammer, i, x, Y(PIVOT.hammer[1]), Z(PIVOT.hammer[0]), rh); put(tipM, i, x, Y(PIVOT.hammer[1]), Z(PIVOT.hammer[0]), rh); if (i === solo && p.squash) { const by = (PIVOT.hammer[1] - 239) * K, bz = (PIVOT.hammer[0] - 762) * K; o.matrix.multiply(m4.makeTranslation(0, by, bz)).multiply(m4.makeRotationX(G.SWING)).multiply(m4.makeScale(1, 1 - p.squash / 0.1, 1)).multiply(m4.makeRotationX(-G.SWING)).multiply(m4.makeTranslation(0, -by, -bz)); tipM.setMatrixAt(spot(tipM, i), o.matrix); }
         put(arm, i, x, Y(PIVOT.damper[1]), Z(PIVOT.damper[0]), drop, w); put(felt, i, x, Y(PIVOT.damper[1]), Z(PIVOT.damper[0]), drop, w);
@@ -266,7 +267,7 @@ export function* building() {
       // The mounting springs stretch and shorten between the bar and the rail.
       for (let j = 0; j < 2; j++) { const u = lean(atMount[i][j]); put(springs, i + j * KEYS, slot(i), Y(G.COIL_Y) + u / 2, Z(root(i) + G.MOUNTS[j]), 0, 1, Math.max(0.3, 1 + u / G.COIL), 1); }
       caps[i].visible = solo < 0 || solo === i;
-      const mt = caps[i].material as THREE.MeshStandardMaterial; const sung = solo < 0 ? p.sung : undefined, dye = sung ? sung.level[i] : p.press[i], dyeOf = sung ? sung.hue[i] : zoneColor[zoneOf(i + LOW)]; mt.emissive.copy(dyeOf); mt.emissiveIntensity = dye * (solo >= 0 ? 0 : G.isBlack(i) ? 0.5 : 0.16); mt.color.copy(G.isBlack(i) ? mat.ebony.color : mat.ivory.color); if (solo < 0) mt.color.lerp(col.copy(dyeOf).multiplyScalar(0.62), dye * 0.94);
+      const mt = caps[i].material as THREE.MeshStandardMaterial; const sung = solo < 0 ? p.sung : undefined, dye = sung ? sung.level[i] : p.press[i], dyeOf = sung ? sung.hue[i] : zoneColor[zoneOf(i + LOW)]; mt.emissive.copy(dyeOf); mt.emissiveIntensity = dye * (solo >= 0 ? 0 : G.isBlack(i) ? 0.5 : 0.16); mt.color.copy(G.isBlack(i) ? mat.ebony.color : mat.ivory.color); if (solo < 0) mt.color.lerp(col.copy(dyeOf).multiplyScalar(0.62), dye * 0.94); const is = Math.fround(dye + dyeOf.r * 8); if (solo < 0 && down[i] !== is) { down[i] = is; tops.setColorAt(i, hue4.set(mt.color.r, mt.color.g, mt.color.b, dye)); dark.dye(i, hue4); }
       if (solo < 0 || solo === i) winding.setColorAt(spot(winding, i), col.set(0xb8622e).lerp(zoneColor[zoneOf(i + LOW)], Math.min(0.8, p.glow[i])).multiplyScalar(1 + p.glow[i] * 1.6));
     }
     for (const m of [pedestal, pedFelt, hammer, tipM, arm, felt, strap, spring, springs]) m.instanceMatrix.needsUpdate = true;
@@ -287,7 +288,7 @@ export function* building() {
     strap.visible = explode < 0.02; harpG.visible = solo >= 0 || lid.material === mat.smoke || explode + Math.abs(flip) + liftOff > 1e-4; // half of all there is to draw, and nobody sees it under a lid that lets no light through
   }
   function setSolo(i: number) {
-    solo = i; dirty = true; for (const [m, n] of lone) m.count = i < 0 ? n : n / KEYS; slabG.visible = i >= 0; caseG.visible = legsG.visible = nameG.visible = i < 0; for (const r of [...rails, ...beds, ...supports, bars, guide, punch, balance, pedestal, pedFelt, stick]) r.visible = i < 0;
+    solo = i; dirty = true; tops.visible = i < 0; for (const c of caps) c.layers.set(i < 0 ? 1 : 0); for (const [m, n] of lone) m.count = i < 0 ? n : n / KEYS; slabG.visible = i >= 0; caseG.visible = legsG.visible = nameG.visible = i < 0; for (const r of [...rails, ...beds, ...supports, bars, guide, punch, balance, pedestal, pedFelt, stick]) r.visible = i < 0;
     if (soloBar) { harpG.remove(soloBar); (soloBar.children[0] as THREE.Mesh).geometry.dispose(); soloBar = null; }
     if (i >= 0) { slab(i); soloBar = new THREE.Group(); const g = barFor([i]); soloBar.add(new THREE.Mesh(g, barMat), ...ghosts.map(q => new THREE.Mesh(g, q.m))); for (const o of soloBar.children) o.castShadow = o === soloBar.children[0]; harpG.add(soloBar); }
     fixed(); layout(e.explode, e.flip, e.lift);
@@ -295,7 +296,7 @@ export function* building() {
   let soloBar: THREE.Group | null = null;
   function finish(f: Finish) { const old = lid.material as THREE.Material; if (f === 'smoke') lid.material = mat.smoke; else if (f === 'black') lid.material = mat.tolex; else lid.material = sparkle(...SPARK[f]); lid.castShadow = f !== 'smoke'; if (old !== mat.smoke && old !== mat.tolex) old.dispose(); }
   fixed(); layout(0, 0, 0);
-  return { all, caps, treadle: G.TREADLE, ivories: caps.map(c => c.material as THREE.MeshStandardMaterial), cloth, deep, pose, layout, setSolo, finish, groups, knobs, fanMat, pixel, pickups: [pole, bobbin, winding, stem], floor: FLOOR, height: undefined as ((i: number) => number) | undefined, get solo() { return solo; } };
+  return { all, caps, treadle: G.TREADLE, ivories: [board, ...caps.map(c => c.material as THREE.MeshStandardMaterial)], cloth, deep, pose, layout, setSolo, finish, groups, knobs, fanMat, pixel, pickups: [pole, bobbin, winding, stem], floor: FLOOR, height: undefined as ((i: number) => number) | undefined, get solo() { return solo; } };
 }
 export const build = () => whole(building());
 export type Piano = ReturnType<typeof build>;

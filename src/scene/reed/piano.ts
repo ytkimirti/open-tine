@@ -1,5 +1,5 @@
 // Assembles the reed piano and poses every moving part from the playing state. Same shape as ../piano.ts.
-import * as THREE from 'three'; import { whole } from '../slices.ts'; import { batched } from '../coarse.ts';
+import * as THREE from 'three'; import { whole } from '../slices.ts'; import { batched } from '../coarse.ts'; import { blacks, keyboard, topsOf } from '../../string/keyboard.ts';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { tines, reeds, KEYS, LOW, zoneOf } from '../../audio/engine.ts'; import { ZONES } from '../../palette.ts';
 import { tolex, type Pose } from '../piano.ts'; import { extruded, felt as woollen, ply, stained, wood } from '../materials.ts'; import { hollow, sunk } from '../hollow.ts'; import { mark } from '../wear.ts';
@@ -56,7 +56,8 @@ export function* building() {
   // Keys.
   const caps = Array.from({ length: KEYS }, (_, i) => { const m = (G.isBlack(i) ? mat.ebony : mat.ivory).clone(); m.emissive = zoneColor[zoneOf(i + LOW)].clone(); m.emissiveIntensity = 0; const o = add(keysG, mark(G.keyTop(i), i, G.isBlack(i), G.WHITE / 23.56), m), p = G.pivotOf(i); o.position.set(slot(i), Y(p[1]), Z(p[0])); o.userData.key = i; return o; });
   yield;
-  const box = caps.reduce((b, c) => b.expandByObject(c), new THREE.Box3()), deep = hollow({ x0: box.min.x - 0.3, x1: box.max.x + 0.3, z0: box.min.z - 0.4, z1: box.max.z + 0.3 }); for (const c of caps) sunk(c.material as THREE.MeshStandardMaterial, deep);
+  const box = caps.reduce((b, c) => b.expandByObject(c), new THREE.Box3()), deep = hollow({ x0: box.min.x - 0.3, x1: box.max.x + 0.3, z0: box.min.z - 0.4, z1: box.max.z + 0.3 }); for (const c of caps) { sunk(c.material as THREE.MeshStandardMaterial, deep); c.layers.set(1); }
+  /* the whole keyboard is drawn at once. The single keys are there to be picked, and to be seen when one stands alone */ const board = sunk(keyboard(mat.ivory, mat.ebony, true), deep), tops = topsOf(keysG, caps, G.isBlack, board), dark = blacks(keysG, caps, G.isBlack, board), down = new Float32Array(KEYS).fill(-1), hue4 = new THREE.Vector4();
   yield;
   /* the board they stand on, which shows through the gaps between them */ { const m = mat.ply.clone(); m.onBeforeCompile = mat.ply.onBeforeCompile; m.customProgramCacheKey = mat.ply.customProgramCacheKey; floorboard.material = sunk(m, deep); }
   const stick = batch(keysG, i => G.keyBody(i), mat.keyWood), pads = batch(keysG, G.keyPad, mat.cream), bushes = batch(keysG, G.bushing, mat.felt);
@@ -166,13 +167,13 @@ export function* building() {
       const P = p.press[i], H = p.hammer[i]; if (H > 0.95) flown[i] = 1; else if (P < 0.25) flown[i] = 0; const rest = Math.min(0.88, P * 0.88), low = flown[i] ? Math.min(floor(P, true), lift(P)) : lift(P), h = p.exact ? H : low + Math.max(0, H - rest) / (1 - rest) * (1 - low), a = i * 3;
       if (dirty || Math.abs(was[a] - P) > 1e-4 || Math.abs(was[a + 1] - h) > 1e-4 || Math.abs(was[a + 2] - p.pedal) > 1e-4) {
         was[a] = P; was[a + 1] = h; was[a + 2] = p.pedal; busy = true; const hide = solo >= 0 && i !== solo, black = G.isBlack(i); frames(turns(P, h, p.pedal), black, at);
-        if (i === solo) { soloKey.matrix.copy(at.key); soloKey.matrixWorldNeedsUpdate = true; } for (const m of Object.values(at)) m.elements[12] = slot(i); caps[i].rotation.x = Math.atan2(at.key.elements[6], at.key.elements[5]); for (const b of [stick, pads, bushes]) b.setMatrixAt(i, at.key); damp.setMatrixAt(i, at.damper); bushes.setVisibleAt(i, !hide); for (const b of [stick, pads, bases]) b.setVisibleAt(i, solo < 0); damp.setVisibleAt(i, !hide);
+        if (i === solo) { soloKey.matrix.copy(at.key); soloKey.matrixWorldNeedsUpdate = true; } for (const m of Object.values(at)) m.elements[12] = slot(i); caps[i].rotation.x = Math.atan2(at.key.elements[6], at.key.elements[5]); caps[i].updateMatrix(); tops.setMatrixAt(i, caps[i].matrix); dark.put(i, caps[i].matrix); for (const b of [stick, pads, bushes]) b.setMatrixAt(i, at.key); damp.setMatrixAt(i, at.damper); bushes.setVisibleAt(i, !hide); for (const b of [stick, pads, bases]) b.setVisibleAt(i, solo < 0); damp.setVisibleAt(i, !hide);
         for (const [m, on] of moving) m.setMatrixAt(i, hide ? zero : at[on]);
         if (i === solo && p.squash) { const by = (PIVOT.butt[1] - 603) * K, bz = (PIVOT.butt[0] - 1006) * K, up = G.SWING; head.setMatrixAt(i, m4.copy(at.hammer).multiply(o.matrix.makeRotationX(up)).multiply(o.matrix.makeTranslation(0, by, bz)).multiply(o.matrix.makeScale(1, 1 - p.squash / 0.18, 1)).multiply(o.matrix.makeTranslation(0, -by, -bz)).multiply(o.matrix.makeRotationX(-up))); }
       }
       // Reed: every mode where the slow clock has it, at one enlargement for the whole key.
       const k = v.scale[i], n = i * 8; for (let m = 0; m < 8; m++) y[m] = v.mean(i, m) * k; swing.setXYZW(i, v.size[n] * k, v.from[n], v.to[n], p.glow[i]); over.setXYZW(i, y[1], y[2], y[3], y[4]); extra.setXY(i, (v.smear(i, 1) + v.smear(i, 2)) * k, v.size[n + 1] * k); if (p.glow[i] > 0.003) busy = true;
-      caps[i].visible = solo < 0 || solo === i; const mt = caps[i].material as THREE.MeshStandardMaterial; const sung = solo < 0 ? p.sung : undefined, dye = sung ? sung.level[i] : P, dyeOf = sung ? sung.hue[i] : zoneColor[zoneOf(i + LOW)]; mt.emissive.copy(dyeOf); mt.emissiveIntensity = dye * (G.isBlack(i) ? 0.5 : solo < 0 ? 0.16 : 0); mt.color.copy(G.isBlack(i) ? mat.ebony.color : mat.ivory.color); if (solo < 0) mt.color.lerp(col.copy(dyeOf).multiplyScalar(0.62), dye * 0.94);
+      caps[i].visible = solo < 0 || solo === i; const mt = caps[i].material as THREE.MeshStandardMaterial; const sung = solo < 0 ? p.sung : undefined, dye = sung ? sung.level[i] : P, dyeOf = sung ? sung.hue[i] : zoneColor[zoneOf(i + LOW)]; mt.emissive.copy(dyeOf); mt.emissiveIntensity = dye * (G.isBlack(i) ? 0.5 : solo < 0 ? 0.16 : 0); mt.color.copy(G.isBlack(i) ? mat.ebony.color : mat.ivory.color); if (solo < 0) mt.color.lerp(col.copy(dyeOf).multiplyScalar(0.62), dye * 0.94); const is = Math.fround(dye + dyeOf.r * 8); if (solo < 0 && down[i] !== is) { down[i] = is; tops.setColorAt(i, hue4.set(mt.color.r, mt.color.g, mt.color.b, dye)); dark.dye(i, hue4); }
     }
     if (busy || dirty) for (const [m] of moving) m.instanceMatrix.needsUpdate = true; swing.needsUpdate = over.needsUpdate = extra.needsUpdate = true;
     const r = turns(0, 0, p.pedal).rail; for (const g of [rail]) { g.position.set(0, Y(PIVOT.rail[1]), Z(PIVOT.rail[0])); g.rotation.x = r; } soloRail.matrix.makeRotationX(r).setPosition(0, Y(PIVOT.rail[1]), Z(PIVOT.rail[0])); soloRail.matrixWorldNeedsUpdate = true; const drop = 93.5 * K * Math.sin(-r); pull.position.y = -drop; const seat = Y(672) - drop - 0.01, foot = Y(801); sustain.position.set(ARM - 0.07, (seat + foot) / 2, Z(1240)); sustain.scale.y = seat - foot - 0.022; treadle.rotation.x = C.TREADLE.turn(p.pedal);
@@ -187,11 +188,11 @@ export function* building() {
     coverG.position.y += off * 5; coverG.position.z -= off * 3; coverG.rotation.x = -off * 0.35; coverG.visible = solo < 0 && off < 0.98; harpG.visible = dampersG.visible = solo >= 0 || explode + Math.abs(flip) + off > 1e-4; // nothing shows under the closed lid
   }
   function setSolo(i: number) {
-    solo = i; dirty = true; slabG.visible = i >= 0; caseG.visible = legsG.visible = ampG.visible = i < 0; for (const r of [...rails, ...beds, ...fixed, pins, punches, rail, pull, sustain]) r.visible = i < 0; for (const c of hammersG.children) if (c instanceof THREE.Mesh && !(c instanceof THREE.InstancedMesh)) c.visible = i < 0;
+    solo = i; dirty = true; tops.visible = i < 0; for (const c of caps) c.layers.set(i < 0 ? 1 : 0); slabG.visible = i >= 0; caseG.visible = legsG.visible = ampG.visible = i < 0; for (const r of [...rails, ...beds, ...fixed, pins, punches, rail, pull, sustain]) r.visible = i < 0; for (const c of hammersG.children) if (c instanceof THREE.Mesh && !(c instanceof THREE.InstancedMesh)) c.visible = i < 0;
     if (i >= 0) slab(i); still(); layout(e.explode, e.flip, e.lift);
   }
   function finish(f: Finish) { mat.shell.color.setHex(PAINT[f]); mat.shell.roughness = f === 'black' ? 0.42 : 0.36; }
   still(); layout(0, 0, 0);
-  return { all, caps, treadle: C.TREADLE, ivories: caps.map(c => c.material as THREE.MeshStandardMaterial), cloth, deep, pose, layout, setSolo, finish, groups, knobs, fanMat, pixel, floor: FLOOR, height: (i: number) => was[i * 3 + 1], get solo() { return solo; } };
+  return { all, caps, treadle: C.TREADLE, ivories: [board, ...caps.map(c => c.material as THREE.MeshStandardMaterial)], cloth, deep, pose, layout, setSolo, finish, groups, knobs, fanMat, pixel, floor: FLOOR, height: (i: number) => was[i * 3 + 1], get solo() { return solo; } };
 }
 export const build = () => whole(building());
