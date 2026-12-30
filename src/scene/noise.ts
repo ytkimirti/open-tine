@@ -1,7 +1,7 @@
 // Random patterns, looked up. A graphics card reads a texture in the time it takes for a handful of sums, and noise worked out on the spot takes a few hundred for every point.
 // The lattice repeats after 64 steps, or 256 in the plane, which is further than anything here reaches at a scale where that would show.
 import * as THREE from 'three';
-const rnd = (() => { let s = 90210; return () => (s = s * 16807 % 2147483647) / 2147483647; })(), fill = (n: number) => { const a = new Uint8Array(n); for (let i = 0; i < n; i++) a[i] = Math.round(rnd() * 255); return a; };
+/* s * 16807 % 2147483647, by Schrage's way: whole numbers all along, many times faster */ let s = 90210; const rnd = () => { const h = s / 127773 | 0; s = 16807 * (s - h * 127773) - 2836 * h; if (s <= 0) s += 2147483647; return s / 2147483647; }, fill = (n: number) => { const a = new Uint8Array(n); for (let i = 0; i < n; i++) a[i] = Math.round(rnd() * 255); return a; };
 const solid = new THREE.Data3DTexture(fill(64 ** 3), 64, 64, 64), four = new THREE.Data3DTexture(fill(4 * 32 ** 3), 32, 32, 32), flat = new THREE.DataTexture(fill(256 ** 2), 256, 256);
 for (const t of [solid, flat, four]) { t.format = t === four ? THREE.RGBAFormat : THREE.RedFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.unpackAlignment = 1; t.needsUpdate = true; } solid.wrapR = four.wrapR = THREE.RepeatWrapping;
 /** What `VALUE` needs. */

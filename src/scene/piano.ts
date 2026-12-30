@@ -20,8 +20,8 @@ export function tolex() {
   const cell = 16, grid = Array.from({ length: cell * cell }, () => [] as number[][]); for (const p of pts) grid[Math.floor(p[1] / 16) * cell + Math.floor(p[0] / 16)].push(p);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     let a = 1e9, b = 1e9; const cx = x >> 4, cy = y >> 4;
-    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const p of grid[((cy + j + cell) % cell) * cell + (cx + i + cell) % cell]) { let dx = Math.abs(p[0] - x), dy = Math.abs(p[1] - y); if (dx > n / 2) dx = n - dx; if (dy > n / 2) dy = n - dy; const q = Math.hypot(dx, dy); if (q < a) { b = a; a = q; } else if (q < b) b = q; }
-    const v = Math.min(255, 60 + (b - a) * 46), o = (y * n + x) * 4; d[o] = d[o + 1] = d[o + 2] = v; d[o + 3] = 255;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const p of grid[((cy + j + cell) % cell) * cell + (cx + i + cell) % cell]) { let dx = Math.abs(p[0] - x), dy = Math.abs(p[1] - y); if (dx > n / 2) dx = n - dx; if (dy > n / 2) dy = n - dy; const q = dx * dx + dy * dy; if (q < a) { b = a; a = q; } else if (q < b) b = q; }
+    const v = Math.min(255, 60 + (Math.sqrt(b) - Math.sqrt(a)) * 46), o = (y * n + x) * 4; d[o] = d[o + 1] = d[o + 2] = v; d[o + 3] = 255;
   }
   const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.9, 0.9); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
