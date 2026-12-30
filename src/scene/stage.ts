@@ -128,7 +128,7 @@ export class Stage {
     this.envs = [this.studio()]; this.env = this.blank(); this.scene.environment = this.env.texture; this.scene.environmentIntensity = 0.62;
     if (STRING) this.gild(this.piano, this.dome());
     this.key = new THREE.DirectionalLight(0xffe7c8, 2.6); this.key.position.set(-9, 17, 11); this.key.castShadow = true;
-    const s = this.key.shadow; s.mapSize.set(2048, matchMedia('(pointer: coarse)').matches ? 2048 : 4096); Object.assign(s.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 4, far: 46 }); s.bias = -0.0006; s.normalBias = 0.03; s.radius = spread(22, 42);
+    const s = this.key.shadow; s.mapSize.set(2048, matchMedia('(pointer: coarse)').matches ? 2048 : 4096); Object.assign(s.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 4, far: 46 }); s.bias = -0.0006; s.normalBias = 0.03; s.radius = spread(22, 42); { /* three.js would give it colours too, 64 MB of them that nobody looks at, and write them at every picture */ const n = s.mapSize.x, m = s.map = new THREE.WebGLRenderTarget(n, n, { format: THREE.RedFormat }), d = m.depthTexture = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); d.name = 'shadow'; d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; s.camera.updateProjectionMatrix(); }
     this.rim = new THREE.DirectionalLight(0xd0dcf2, 1.5); this.rim.position.set(10, 8, -12); this.fill = new THREE.DirectionalLight(0xffd6b8, 0.7); this.fill.position.set(12, 3, 9);
     if (STRING) this.key.color.setHex(0xfff1df);
     this.scene.add(this.key, this.key.target, this.rim, this.fill, this.piano.all, this.fall.group, this.held.group);
