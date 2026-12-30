@@ -5,7 +5,7 @@ export const ROOM = {
   left: -3300, right: 6300, back: -3400, front: 6600, /** The ceiling, above the boards of the stage, and how high those lie over the floor. */ high: 2980, step: 190,
   /** Its right edge, its front edge, and the corner between them, which is cut off. */ stage: { right: 2250, front: 2500, turn: [1450, 1750] },
   /** From the front on his left round the corner and across behind the piano. `off`: how far it hangs from the walls. */ curtain: { front: 2620, end: 2700, turn: 700, off: 240 },
-  bar: { from: -2300, to: 3700, face: 5180 }, sign: [-700, 2500],
+  bar: { from: -2300, to: 3700, face: 5180 },
   /** Where the tables are, the colour of the cloth if there is one, and who sits there, `on` degrees round from the side away from the stage. */
   tables: [
     [3330, 1390, 0, [{ who: 'suit', on: 14 }, { who: 'lap', on: -74, far: 660 }]],
