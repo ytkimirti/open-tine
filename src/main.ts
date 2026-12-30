@@ -12,7 +12,7 @@ const still = q.has('still'), audible = !hosted && 'AudioWorkletNode' in window;
 type Piano = (typeof Instrument.make extends (...a: never[]) => Generator<void, infer T> ? T : never) & { of: typeof Instrument };
 const NAMES: Record<Kind, string> = { string: 'Grand piano', upright: 'Upright piano', tine: 'Rhodes', reed: 'Wurlitzer' };
 const CODE: Record<Kind, () => Promise<typeof Instrument>> = { tine: () => import('./kinds/tine.ts'), reed: () => import('./kinds/reed.ts'), string: () => import('./kinds/string.ts'), upright: () => import('./kinds/upright.ts') };
-const built = new Map<Kind, Promise<Piano>>(), here = new Map<Kind, Piano>(); let hurry = false; /** A bit of time between two pieces of work: soon while someone waits for a piano, else whenever the page has nothing to do. */
+const built = new Map<Kind, Promise<Piano>>(), here = new Map<Kind, Piano>(); let hurry = false; const haste = (on: boolean) => { hurry = on; for (const n of here.values()) n.of.hold(on); }; /** A bit of time between two pieces of work: soon while someone waits for a piano, else whenever the page has nothing to do. */
 const rest = async () => { while (holding && !hurry) await new Promise(r => setTimeout(r, 150)); await new Promise<void>(r => { if (hurry || !window.requestIdleCallback) setTimeout(() => requestAnimationFrame(() => r()), hurry ? 0 : 30); else requestIdleCallback(() => r(), { timeout: 400 }); }); };
 /** Let whatever has arrived meanwhile have its turn, and go on at once. */
 const breathe = () => new Promise<void>(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
@@ -20,7 +20,7 @@ const breathe = () => new Promise<void>(r => { const c = new MessageChannel(); c
 function bring(k: Kind, ctx: AudioContext | null = null, first = false) {
   let w = built.get(k); if (!w) built.set(k, w = (async () => {
     const began = performance.now(), of = await CODE[k](); await (of as { ready?: () => Promise<void> }).ready?.(); const room = document.querySelector<HTMLTemplateElement>('#room')!.content.firstElementChild!.cloneNode(true) as HTMLElement, graph = $<HTMLCanvasElement>('graphs').appendChild(document.createElement('canvas')), one = <T extends Element>(c: string) => room.querySelector<T>('.' + c)!; graph.hidden = true; graph.setAttribute('aria-label', 'The force of the blow, the movement and the sound over time. Drag to scrub.'); one('stage').setAttribute('aria-label', `3D ${NAMES[k]}. Drag to orbit, scroll to zoom, click the keys to play.`); document.querySelector('main')!.prepend(room);
-    const n: Piano = Object.assign(await inPieces(of.make({ room, stage: one('stage'), pickup: one('pickup'), graph, labels: one('labels') }, ctx), () => first ? 60 : hurry ? 24 : 7, first ? breathe : rest), { of }); n.mine = hosted; here.set(k, n); wire(n); took('build', began, { piano: k, first }); return n;
+    const n: Piano = Object.assign(await inPieces(of.make({ room, stage: one('stage'), pickup: one('pickup'), graph, labels: one('labels') }, ctx), () => first ? 60 : hurry ? 24 : 7, first ? breathe : rest), { of }); n.mine = hosted; here.set(k, n); of.hold(hurry); wire(n); took('build', began, { piano: k, first }); return n;
   })()); w.catch(() => built.delete(k)); return w;
 }
 /** What the address asks for. src/early.ts has already sent for the files. */
@@ -266,7 +266,7 @@ const label = (k = KIND, id = now.tuned) => { const s = SOUNDS.find(x => x.id ==
 let picks = 0, picking = false, coming: { k: Kind; id: string } | null = null; // `picking`: another piano is on its way, and `coming` says which
 /** Change instrument. The song, the camera, the view and everything else about the page stay as they are; each piano keeps its own sound, and the two with the same strings pass it on. */
 async function pick(k: Kind, id = family(k) === family(KIND) ? now.tuned : here.get(k)?.tuned ?? '') {
-  const me = ++picks, began = performance.now(); label(k, id); coming = k === KIND ? null : { k, id }; if (!coming) { picking = hurry = false; instruments(); if (id !== now.tuned) await sound(id); return; } instruments(); picking = hurry = true;
+  const me = ++picks, began = performance.now(); label(k, id); coming = k === KIND ? null : { k, id }; if (!coming) { picking = false; haste(false); instruments(); if (id !== now.tuned) await sound(id); return; } instruments(); picking = true; haste(true);
   // A page may only start to sound in a click, so that is done now, before the piano is there.
   const old = here.get(k)?.p.ctx, ctx = old ?? (hosted || !('AudioWorkletNode' in window) ? null : new AudioContext({ latencyHint: 'interactive' })); void ctx?.resume();
   try {
@@ -275,7 +275,7 @@ async function pick(k: Kind, id = family(k) === family(KIND) ? now.tuned : here.
     const engine = !hosted && (p.awake || wanted) ? n.p.start() : null, room = tuned && ctx ? rooms().get(tuned, ctx.sampleRate) : null; engine?.catch(() => {}); room?.catch(() => {}); const tune = song.events ?? (song.own ? notes(song.own).catch(() => null) : null); if (song.own && song.own === id) void Promise.all([engine, room, tune]).then(() => n.hands.ask(id)).catch(() => {}); await warm(n); song.events ??= await tune; if (me !== picks) return;
     n.tuned = id; if (!hosted) { if (song.events) put(song, n); await engine; } await Promise.all([n.p.sound === tuned ? null : n.p.setSound(tuned), song.events && Promise.race([track(song, n), new Promise(r => setTimeout(r, 200))])]);
     if (me !== picks) return; picking = false; coming = null; if (song !== pieces[index] && pieces[index].events) put(pieces[index], n); swap(n); took('piano', began, { to: k, id: id || undefined }); void thinner(n);
-  } catch (e) { if (me === picks) { picking = false; coming = null; label(); instruments(); toast((e as Error).message || 'That piano could not be loaded.'); } } finally { if (me === picks) picking = hurry = false; }
+  } catch (e) { if (me === picks) { picking = false; coming = null; label(); instruments(); toast((e as Error).message || 'That piano could not be loaded.'); } } finally { if (me === picks) { picking = false; haste(false); } }
 }
 /** Put a finished piano where the old one stands, and let it carry on from the same moment. */
 function swap(n: Piano) {
@@ -330,7 +330,7 @@ const warm = (n: Piano) => { let w = warmed.get(n); if (!w) warmed.set(n, w = wa
 /** The single key of a piano, for the other two views. */
 async function second(n: Piano) { if (!n.stage.twice) n.stage.second(await inPieces(n.of.building(), () => hurry ? 24 : 7, rest)); n.pickup.warm(); await rest(); await n.stage.ready(n.stage.one.all); }
 /** Gives a piano that is on show the shapes for whatever does not need all of its points. */
-const thinned = new Set<Piano>(), thinner = async (n: Piano) => { if (thinned.has(n)) return; thinned.add(n); await new Promise(r => setTimeout(r, 600)); await rest(); await inPieces(n.stage.thin(), () => hurry ? 24 : 7, rest); };
+const thinned = new Set<Piano>(), thinner = async (n: Piano) => { if (thinned.has(n)) return; thinned.add(n); const calm = async () => { /* not while someone waits for another piano */ while (picking) await new Promise(r => setTimeout(r, 200)); await rest(); }; await new Promise(r => setTimeout(r, 600)); await calm(); await inPieces(n.stage.thin(), () => 7, calm); };
 // Once the page has come to rest: the single key, and then the other pianos, so that they are there when asked for. A phone gets them only when asked for.
 if (!still) void there.then(async () => { warmed.set(now, Promise.resolve()); await thinner(now); await second(now); if (hosted || matchMedia('(pointer:coarse)').matches) return; for (const k of Object.keys(NAMES) as Kind[]) if (k !== KIND) { while (picking || waiting) await new Promise(r => setTimeout(r, 200)); const n = await bring(k); await rest(); await warm(n); await n.p.prepare(); await rest(); await second(n); } });
 looks(); boards(); dress();

@@ -1,8 +1,8 @@
 // One of the four pianos with all that belongs to it: its sound, its body, its views and whoever plays it.
 // tools/build.ts makes a copy of this file and of everything it uses for each kind, and the page keeps one of each once it has been asked for.
-import { Club } from './scene/club.ts'; import { hosted } from './audio/hosted.ts'; import { FACTORY, KEYS, LOW, REED, STRING, UPRIGHT } from './audio/engine.ts'; import { flat } from './audio/fx.ts'; import { reach } from './scene/reach.ts'; import { Player } from './audio/player.ts'; import { building, Stage, VIEWS } from './scene/stage.ts'; import { FINISHES as TINE_LIDS } from './scene/piano.ts'; import { FINISHES as REED_LIDS } from './scene/reed/piano.ts';
+import { Club } from './scene/club.ts'; import { hold } from './scene/aside.ts'; import { hosted } from './audio/hosted.ts'; import { FACTORY, KEYS, LOW, REED, STRING, UPRIGHT } from './audio/engine.ts'; import { flat } from './audio/fx.ts'; import { reach } from './scene/reach.ts'; import { Player } from './audio/player.ts'; import { building, Stage, VIEWS } from './scene/stage.ts'; import { FINISHES as TINE_LIDS } from './scene/piano.ts'; import { FINISHES as REED_LIDS } from './scene/reed/piano.ts';
 import type * as THREE from 'three'; import { plain } from './scene/board.ts'; import { PickupView } from './views/pickup.ts'; import { ActionView } from './views/action.ts'; import { setDay } from './views/canvas.ts'; import type { Kind } from './match/sounds.ts'; import { Hands } from './scene/hands.ts'; import { Pianist } from './scene/pianist.ts'; import { Hall } from './scene/hall.ts'; import { isBlack } from './scene/parts.ts';
-export { FACTORY, KEYS, LOW, REED, STRING, VIEWS, flat, setDay, building };
+export { FACTORY, KEYS, LOW, REED, STRING, VIEWS, flat, setDay, building, hold };
 const GRAND = STRING && !UPRIGHT;
 export const KIND: Kind = UPRIGHT ? 'upright' : STRING ? 'string' : REED ? 'reed' : 'tine', FINISHES: Record<string, string> = REED ? REED_LIDS : TINE_LIDS, /** Where this kind's own files are. */ HOME = STRING ? 'string/' : REED ? 'reed/' : '';
 /** Its own part of the page. */
