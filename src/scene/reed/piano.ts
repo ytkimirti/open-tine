@@ -1,5 +1,5 @@
 // Assembles the reed piano and poses every moving part from the playing state. Same shape as ../piano.ts.
-import * as THREE from 'three'; import { whole } from '../slices.ts';
+import * as THREE from 'three'; import { whole } from '../slices.ts'; import { batched } from '../coarse.ts';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { tines, reeds, KEYS, LOW, zoneOf } from '../../audio/engine.ts'; import { ZONES } from '../../palette.ts';
 import { tolex, type Pose } from '../piano.ts'; import { extruded, felt as woollen, ply, stained, wood } from '../materials.ts'; import { hollow, sunk } from '../hollow.ts'; import { mark } from '../wear.ts';
@@ -26,7 +26,7 @@ export function* building() {
   const add = (g: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, shadow = true) => { const o = new THREE.Mesh(geo, m); o.castShadow = shadow; o.receiveShadow = true; g.add(o); return o; };
   const inst = (g: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, n = KEYS, shadow = true) => { const o = new THREE.InstancedMesh(geo, m, n); o.castShadow = shadow; o.receiveShadow = true; o.frustumCulled = false; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.add(o); return o; };
   const each = (f: (i: number) => THREE.BufferGeometry) => G.merge(Array.from({ length: KEYS }, (_, i) => f(i).translate(slot(i), 0, 0)));
-  const batch = (g: THREE.Object3D, f: (i: number) => THREE.BufferGeometry, m: THREE.Material) => { const q = Array.from({ length: KEYS }, (_, i) => { const x = f(i); return x.index ? x.toNonIndexed() : x; }), b = new THREE.BatchedMesh(KEYS, q.reduce((n, x) => n + x.attributes.position.count, 0), 1, m.clone()); (b.material as THREE.Material).onBeforeCompile = m.onBeforeCompile; (b.material as THREE.Material).customProgramCacheKey = m.customProgramCacheKey; for (const x of q) b.addInstance(b.addGeometry(x)); Object.assign(b, { castShadow: true, receiveShadow: true, frustumCulled: false, perObjectFrustumCulled: false, sortObjects: false }); g.add(b); return b; };
+  const batch = (g: THREE.Object3D, f: (i: number) => THREE.BufferGeometry, m: THREE.Material) => { const b = batched(Array.from({ length: KEYS }, (_, i) => f(i)), m.clone()); (b.material as THREE.Material).onBeforeCompile = m.onBeforeCompile; (b.material as THREE.Material).customProgramCacheKey = m.customProgramCacheKey; g.add(b); return b; };
 
   // Case: a black tray, the keybed, and the lid moulded in one with its cheeks and the slip in front of the keys.
   const paint: THREE.Mesh[] = []; add(caseG, C.pan(), mat.pan); add(caseG, C.trim(), mat.steel); const floorboard = add(caseG, G.prof(G.keybed, 9.99), mat.ply); for (const r of [G.frontRim, G.backRim]) add(caseG, G.prof(r, 9.99, { bevel: 0.004 }), mat.pine);

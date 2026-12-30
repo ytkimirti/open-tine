@@ -21,7 +21,7 @@ function own<T extends THREE.MeshStandardMaterial>(m: T, id: string): T {
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{ float a=vGlint.z; reflectedLight.indirectDiffuse*=a; reflectedLight.indirectSpecular*=a; float d=.45+.55*a; reflectedLight.directDiffuse*=d; reflectedLight.directSpecular*=d; }'); }; return m;
 }
 /** Like `batch`, for shapes whose corners share points. */
-function flock(g: THREE.Object3D, geos: THREE.BufferGeometry[], m: THREE.Material) { const sum = (f: (x: THREE.BufferGeometry) => number) => geos.reduce((n, x) => n + f(x), 0), b = new THREE.BatchedMesh(geos.length, sum(x => x.attributes.position.count), sum(x => x.index!.count), m); for (const x of geos) { b.addInstance(b.addGeometry(x)); x.dispose(); } b.frustumCulled = b.perObjectFrustumCulled = b.sortObjects = false; b.castShadow = b.receiveShadow = true; g.add(b); return b; }
+const flock = batch;
 export function* building() {
   const all = new THREE.Group(), grp = () => { const g = new THREE.Group(); all.add(g); return g; }, S = THREE.MeshStandardMaterial, M = new THREE.Matrix4(), HOLD = new THREE.Matrix4(), { chunks, strings } = model();
   const caseG = grp(), legsG = grp(), keysG = grp(), actionG = grp(), boardG = grp(), plateG = grp(), stringsG = grp(), dampersG = grp(), lidG = grp(), slabG = grp(), soloG = grp(), deep = hollow({ x0: X(-740), x1: X(740), z0: Z(-30), z1: Z(580) });

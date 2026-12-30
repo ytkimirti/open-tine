@@ -51,6 +51,23 @@ export function alike(all: THREE.Object3D) {
   const many = new Set<unknown>(); all.traverse(o => { if (o instanceof THREE.InstancedMesh) many.add(o.material); }); all.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && !(o instanceof THREE.InstancedMesh) && !(o as THREE.BatchedMesh).isBatchedMesh && many.has(m.material)) Object.assign(o, { isInstancedMesh: true, instanceMatrix: STILL, previousInstanceMatrix: null, instanceColor: null, morphTexture: null, count: 1 }); });
 }
 const STILL = new THREE.InstancedBufferAttribute(new Float32Array(new THREE.Matrix4().elements), 16);
+/* three.js draws the shapes of a batch one after another, and what a browser puts between a page and its graphics card makes a draw of its own of each: a keyboard costs eighty-eight, in every pass. Here every point knows which shape it belongs to, and shapes that follow each other in the list are drawn as one. */
+/* once: every piano is a program of its own with this file in it, and they share three.js */
+{ const C = THREE.ShaderChunk as Record<string, string>; if (!C.batching_pars_vertex.includes('batchAt')) { C.batching_pars_vertex += '\n#ifdef USE_BATCHING\nattribute float batchAt;\n#endif\n'; for (const k of ['batching_vertex', 'color_vertex']) C[k] = C[k].replace('getIndirectIndex( gl_DrawID )', 'batchAt'); } }
+/** Where the triangles of each shape of a batch begin and how many corners they have, for every step of coarseness. */
+export type Lists = { at: number[][]; count: number[][]; /** The step that is drawn. */ now: number };
+export type Batch = THREE.BatchedMesh & { _geometryInfo: { start: number; count: number; vertexStart: number; vertexCount: number }[]; _instanceInfo: { visible: boolean; active: boolean }[]; _visibilityChanged: boolean; _multiDrawStarts: Int32Array; _multiDrawCounts: Int32Array; _multiDrawCount: number; _multiDrawBytesPerElement: number };
+/** Draws many shapes of one material at once, each with a place of its own. */
+export function batched(geos: THREE.BufferGeometry[], m: THREE.Material) {
+  const q = geos.map((g, i) => { const { attributes, index } = g.index ? g : weld(g, true), x = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(attributes)) x.setAttribute(k, a); x.setIndex(index); return x.setAttribute('batchAt', new THREE.BufferAttribute(new Uint16Array(x.attributes.position.count).fill(i), 1)); });
+  const sum = (f: (x: THREE.BufferGeometry) => number) => q.reduce((n, x) => n + f(x), 0), b = new THREE.BatchedMesh(q.length, sum(x => x.attributes.position.count), sum(x => x.index!.count), m) as Batch; for (const x of q) b.addInstance(b.addGeometry(x));
+  const own: Lists = b.userData.lists = { at: [b._geometryInfo.map(x => x.start)], count: [b._geometryInfo.map(x => x.count)], now: 0 }; let was = -1;
+  b.onBeforeRender = b.onBeforeShadow = () => {
+    if (own.now === was && !b._visibilityChanged) return; was = own.now; b._visibilityChanged = false; const at = own.at[was], count = own.count[was], size = b.geometry.index!.array.BYTES_PER_ELEMENT; let n = 0, end = -1;
+    for (let i = 0; i < at.length; i++) { const x = b._instanceInfo[i]; if (!x.visible || !x.active) continue; if (at[i] === end) b._multiDrawCounts[n - 1] += count[i]; else { b._multiDrawStarts[n] = at[i] * size; b._multiDrawCounts[n++] = count[i]; } end = at[i] + count[i]; } b._multiDrawCount = n; b._multiDrawBytesPerElement = size;
+  };
+  return Object.assign(b, { castShadow: true, receiveShadow: true, frustumCulled: false, perObjectFrustumCulled: false, sortObjects: false });
+}
 /** Where the picture is taken from, and how large a point of it is at a distance of one. */
 export const EYE = { at: new THREE.Vector3(1e9), px: 1e-3, /** How wide a point of the shadow map is in the room. */ shade: 0 };
 /** The triangles of a thing with one point in every little cube `cell` wide, for each side it faces and each place on its cloth: what is thinner than that keeps both its sides, and a seam stays a seam. `also` is what else must be alike. With `flat` it must face the same way more closely: the light on a wide smooth board comes from its corners, and one off its round edge would spoil all of it. */

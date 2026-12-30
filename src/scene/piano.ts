@@ -1,5 +1,5 @@
 // Assembles the instrument and poses every moving part from the playing state.
-import * as THREE from 'three'; import { whole } from './slices.ts';
+import * as THREE from 'three'; import { whole } from './slices.ts'; import { batched } from './coarse.ts';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { tines, KEYS, LOW, zoneOf, setting } from '../audio/engine.ts';
 import { ZONES } from '../palette.ts';
@@ -102,8 +102,8 @@ export function* building() {
   yield;
   const st = G.pedestal(), pedestal = inst(keysG, st.block, mat.wood), pedFelt = inst(keysG, st.felt, mat.greenFelt);
   yield;
-  const bodies = Array.from({ length: KEYS }, (_, i) => G.keyBody(i)), stick = new THREE.BatchedMesh(KEYS, bodies.reduce((n, g) => n + g.attributes.position.count, 0), 1, mat.wood.clone());
-  for (const g of bodies) stick.addInstance(stick.addGeometry(g)); Object.assign(stick, { castShadow: true, receiveShadow: true, frustumCulled: false, perObjectFrustumCulled: false, sortObjects: false }); keysG.add(stick);
+  const bodies = Array.from({ length: KEYS }, (_, i) => G.keyBody(i)), stick = batched(bodies, mat.wood.clone());
+  keysG.add(stick);
   yield;
   const bed = (g: THREE.Object3D, w: number) => [add(g, G.prof(G.bed, w), mat.wood), add(g, G.prof([[552, 391], [580, 392], [580, 399.5], [552, 398.8]], w), mat.felt), add(g, G.prof([[944, 414], [990, 414], [990, 420], [944, 420]], w), mat.felt)];
   const beds = bed(keysG, 10.12);
