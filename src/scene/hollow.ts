@@ -20,15 +20,15 @@ export function hollow(AT: Field) {
 export type Hollow = ReturnType<typeof hollow>;
 /** Lets a material know how deep it sits. `extra` runs after it, with `sky`, `sun` and `on` from 0 to 1. */
 export function sunk<T extends THREE.MeshStandardMaterial>(m: T, a: Hollow, extra = ''): T {
-  const AT = a.at, before = m.onBeforeCompile, id = m.customProgramCacheKey(), own = Object.hasOwn(m, 'customProgramCacheKey') ? id : ''; const pit = (m.userData.pit as [number, number, number] | undefined) ?? [0.6, 0.6, 0.6]; m.customProgramCacheKey = () => `sunk-${own}-${extra.length}-${pit}`;
-  m.onBeforeCompile = (s, r) => { before.call(m, s, r); Object.assign(s.uniforms, a.u);
+  const AT = a.at, before = m.onBeforeCompile, id = m.customProgramCacheKey(), own = Object.hasOwn(m, 'customProgramCacheKey') ? id : ''; const pit = (m.userData.pit as [number, number, number] | undefined) ?? [0.6, 0.6, 0.6]; m.customProgramCacheKey = () => `sunk-${own}-${extra}`;
+  m.onBeforeCompile = (s, r) => { before.call(m, s, r); Object.assign(s.uniforms, a.u, { uPitOf: { value: new THREE.Vector3(...pit) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot;').replace('#include <project_vertex>', `#include <project_vertex>\n{ vec4 at=vec4(transformed,1.);
       #ifdef USE_BATCHING\n at=batchingMatrix*at;\n #endif\n #ifdef USE_INSTANCING\n at=instanceMatrix*at;\n #endif\n vSpot=(modelMatrix*at).xyz; }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot; uniform sampler2D uHollow; uniform float uSunk; uniform float uSun; uniform float uPit;').replace('#include <aomap_fragment>', `#include <aomap_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot; uniform sampler2D uHollow; uniform float uSunk; uniform float uSun; uniform float uPit; uniform vec3 uPitOf;').replace('#include <aomap_fragment>', `#include <aomap_fragment>
 #ifndef KEY_TOP /* keys know better, see keyshade.ts */
       { vec2 q=(vSpot.xz+inverseTransformDirection(nonPerturbedNormal,viewMatrix).xz*.045-vec2(${f(AT.x0)},${f(AT.z0)}))/vec2(${f(AT.x1 - AT.x0)},${f(AT.z1 - AT.z0)}); vec3 g=texture2D(uHollow,vec2(q.x,1.-q.y)).rgb; float under=max(0.,g.g-vSpot.y-.012), on=uSunk*step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.), over=smoothstep(.03,.12,vSpot.y-g.g), sky=mix(1.,mix(g.r/(1.+under*2.4),1.,over),on), sun=mix(1.,mix(g.b,1.,over),on*uSun);
         reflectedLight.indirectDiffuse*=sky; reflectedLight.indirectSpecular*=mix(sky,sky*sky,.5); reflectedLight.directDiffuse*=mix(1.,sky,.3)*mix(.3,1.,sun); reflectedLight.directSpecular*=mix(.25,1.,sky)*mix(.5,1.,sun); ${extra}
-        vec3 pit=mix(vec3(1.),vec3(${pit.map(f)})*mix(.42,1.8,smoothstep(-.8,2.4,vSpot.x)),uPit*uSunk); /* the lid is open on the right, and that is where the light comes in */ reflectedLight.directDiffuse*=pit; reflectedLight.indirectDiffuse*=pit; reflectedLight.directSpecular*=pit; reflectedLight.indirectSpecular*=pit; }
+        vec3 pit=mix(vec3(1.),uPitOf*mix(.42,1.8,smoothstep(-.8,2.4,vSpot.x)),uPit*uSunk); /* the lid is open on the right, and that is where the light comes in */ reflectedLight.directDiffuse*=pit; reflectedLight.indirectDiffuse*=pit; reflectedLight.directSpecular*=pit; reflectedLight.indirectSpecular*=pit; }
 #endif`); };
   return m;
 }

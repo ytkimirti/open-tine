@@ -9,7 +9,14 @@ export function ahead(r: THREE.WebGLRenderer, to: THREE.WebGLRenderTarget | null
 const FLAT = new THREE.OrthographicCamera();
 /** The same for a step that fills a whole picture. */
 export function quadAhead(r: THREE.WebGLRenderer, to: THREE.WebGLRenderTarget | null, q: FullScreenQuad): Promise<unknown> { const o = new THREE.Mesh(PLANE, q.material as THREE.Material), was = r.getRenderTarget(); r.setRenderTarget(to); const done = r.compileAsync(o, FLAT); r.setRenderTarget(was); return done; }
-const PLANE = new THREE.PlaneGeometry();
+/* with no more to it than what is drawn in the end, or it would be another program that is made ready */ const PLANE = new THREE.PlaneGeometry(); PLANE.deleteAttribute('normal');
+const kind = (o: THREE.Object3D) => { const m = o as THREE.InstancedMesh & THREE.SkinnedMesh & THREE.BatchedMesh; return (m.isBatchedMesh ? 1 : m.isInstancedMesh ? 2 : m.isSkinnedMesh ? 3 : 0) + (m.geometry?.morphAttributes.position ? 4 : 0); };
+/** Depths are drawn with one material for everything. But three.js looks for its program anew whenever the next thing is of another kind, thirty times a picture: so every kind gets a copy of its own. */
+export function apart(r: THREE.WebGLRenderer) {
+  const draw = r.renderBufferDirect, own = new Map<THREE.Material, { first: number; copies: THREE.Material[] }>(); r.renderBufferDirect = (c, s, g, m, o, q) => {
+    if ((m as THREE.MeshDepthMaterial).isMeshDepthMaterial || m.userData.every) { const k = kind(o); let e = own.get(m); if (!e) own.set(m, e = { first: k, copies: [] }); if (k !== e.first) { const a = m as THREE.MeshDepthMaterial; let b = e.copies[k] as THREE.MeshDepthMaterial; if (!b) { b = e.copies[k] = a.clone(); b.onBeforeCompile = a.onBeforeCompile; if (Object.hasOwn(a, 'customProgramCacheKey')) b.customProgramCacheKey = a.customProgramCacheKey; } b.side = a.side; b.map = a.map; b.alphaMap = a.alphaMap; b.alphaTest = a.alphaTest; m = b; } }
+    draw(c, s, g, m, o, q); };
+}
 /** What three.js draws a thing with into a shadow map, which it keeps to itself: a program is shared by all materials that would make the same one. */
 export function shades() {
   const other = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide }, made = new Map<string, THREE.MeshDepthMaterial>();
