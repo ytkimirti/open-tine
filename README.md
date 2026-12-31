@@ -35,7 +35,7 @@ The metal moves the way the sound engine says it is moving. Every mode of every 
 
 Colours always mean the same thing: the five hardness zones of the hammer tips, from soft rubber in the bass to wrapped wood in the treble.
 
-Keys: `Space` plays or pauses, `C` starts and ends the film, `Z` and `X` go back and forward 2.5 seconds (hold them to run through the song), `Q` and `W` slow it down and speed it up. The notes stay in sight while it is stopped. MIDI keyboards work, and connect by themselves once you have allowed it; the keys you hold glow green, even under the hands. You can drop a MIDI file on the page. While a song plays and the mouse rests, the controls fade away.
+Keys: `Space` plays or pauses, `C` starts and ends the film, `Z` and `X` go back and forward 2.5 seconds (hold them to run through the song), `Q` and `W` slow it down and speed it up. The notes stay in sight while it is stopped. In **Learn**, scrolling up and down on a touchpad moves through the song, sideways moves along the keys, and a pinch makes them wider or narrower. MIDI keyboards work, and connect by themselves once you have allowed it; the keys you hold glow green, even under the hands. You can drop a MIDI file on the page. While a song plays and the mouse rests, the controls fade away.
 
 ## Run it
 

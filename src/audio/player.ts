@@ -67,10 +67,13 @@ export class Player {
   setNoise(v: number) { this.noise = v; this.send({ k: 'noise', v }); }
   setKnock(v: number) { this.knock = v; this.send({ k: 'knock', v }); }
   setRate(v: number) { this.pos = this.position; this.stamp = performance.now(); this.rate = v; this.send({ k: 'rate', v }); }
-  load(ev: Ev[], length: number) { this.byHand = false; this.events = ev; this.length = length; this.serial++; this.send({ k: 'load', ev }); this.reset(0); }
+  load(ev: Ev[], length: number) { this.byHand = false; this.resume(); this.events = ev; this.length = length; this.serial++; this.send({ k: 'load', ev }); this.reset(0); }
   /** What the record of this very performance holds of it, or null. */
   heard: ArrayBuffer | null = null; setHeard(file: ArrayBuffer | null) { if (file === this.heard) return; this.heard = file; if (this.node) this.send({ k: 'heard', file }); }
-  seek(t: number) { this.byHand = false; t = Math.max(0, Math.min(this.length, t)); this.serial++; this.send({ k: 'seek', t }); this.reset(t); }
+  seek(t: number) { this.byHand = false; t = Math.max(0, Math.min(this.length, t)); this.serial++; this.send({ k: 'seek', t }); this.resume(); this.reset(t); }
+  /** Move the song by hand without a sound. If it plays it is held meanwhile, and `seek` to where it ends up lets it play on. */
+  swipe(t: number) { if (this.playing && !this.swiping) this.send({ k: 'play', on: false }); this.swiping = this.byHand = true; this.reset(Math.max(0, Math.min(this.length, t))); }
+  swiping = false; private resume() { if (this.swiping && this.playing) this.send({ k: 'play', on: true }); this.swiping = false; }
   /** Run a stopped piece past by hand, sounding the notes on the way. `seek` to where it ends up when done. */
   scrub(t: number) {
     t = Math.max(0, Math.min(this.length, t)); const a = Math.min(this.pos, t), b = Math.max(this.pos, t); void this.start();
@@ -83,11 +86,11 @@ export class Player {
   /** The moment the picture shows. The sound says where it is in small bursts, a little early or late, and what lies between it and the ear is only known once it plays: shown as it comes, that shakes whatever is looked at closely. So this runs evenly beside it, leans towards it, and never goes back. */
   clock = 0; private lean = 0; private behind = true;
   private tick(dt: number) {
-    if (!this.playing || this.seen < this.serial) { this.clock = this.pos; this.lean = 0; this.behind = true; return; }
+    if (!this.playing || this.byHand || this.seen < this.serial) { this.clock = this.pos; this.lean = 0; this.behind = true; return; }
     const t = this.pos + (Math.min(0.25, (performance.now() - this.stamp) / 1000) - (this.ctx?.outputLatency ?? 0)) * this.rate, off = t - this.clock; if (Math.abs(off) > 0.3 * Math.max(1, this.rate)) { this.clock = Math.max(0, Math.min(this.length, t)); this.lean = 0; return; }
     if (this.behind && off < 0) return; /* not heard yet */ this.behind = false; this.lean += (off - this.lean) * Math.min(1, dt * 12); this.clock = Math.min(this.length, this.clock + dt * Math.max(0, this.rate + 3 * this.lean));
   }
-  get position() { return this.playing && this.seen >= this.serial ? Math.max(0, Math.min(this.length, this.pos + Math.min(0.25, (performance.now() - this.stamp) / 1000) * this.rate - (this.ctx?.outputLatency ?? 0) * this.rate)) : this.pos; }
+  get position() { return this.playing && !this.byHand && this.seen >= this.serial ? Math.max(0, Math.min(this.length, this.pos + Math.min(0.25, (performance.now() - this.stamp) / 1000) * this.rate - (this.ctx?.outputLatency ?? 0) * this.rate)) : this.pos; }
   get heldLive() { return this.live; }
 
   /** Advance the drawable state. Keys in a score start moving just before the hammer lands. */
@@ -97,7 +100,7 @@ export class Player {
       const p = this.clock;
       while (this.pre < this.events.length && this.events[this.pre].t <= p + 0.04 * this.rate) { const e = this.events[this.pre++]; if (e.kind === 1) this.want[e.key - LOW] = 1; else if (e.kind === 2) this.pedalScore = e.v; else if (e.kind === 0) this.want[e.key - LOW] = 0; }
       while (this.hit < this.events.length && this.events[this.hit].t <= p) { const e = this.events[this.hit++]; if (e.kind === 1) this.blow(e.key - LOW); }
-      if (p >= this.length - 0.02) { this.playing = false; this.send({ k: 'play', on: false }); this.want.fill(0); this.pedalScore = 0; this.onend?.(); }
+      if (p >= this.length - 0.02 && !this.byHand) { this.playing = false; this.send({ k: 'play', on: false }); this.want.fill(0); this.pedalScore = 0; this.onend?.(); }
     }
     const led = this.hands?.on || !!this.events.length; if (this.hands?.on) this.hands.keys(this.clock, this.under, this.want); else if (led) { if (this.of !== this.events) this.score = strokes(this.of = this.events, LOW); down(this.score, this.clock, 0, this.under, this.want); } else if (this.led) this.want.fill(0); this.led = led;
     if ((this.quiet += dt) > 0.3 && !this.freeze) { this.modes.fill(0); this.motion.still(); }

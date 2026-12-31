@@ -1,6 +1,6 @@
 // The page: one set of controls for four pianos. The one you see is `now`; the others are built while nothing else goes on, and wait.
 import { EXTRAS, type Extras } from './audio/extras.ts'; import type { Ev, Voicing } from './audio/engine.ts'; import type { Rig } from './audio/fx.ts'; import { hosted } from './audio/hosted.ts'; import { events, parse } from './music/midi.ts'; import raw from './music/pieces.json';
-import { FIRST as LAMP, LOOKS } from './scene/looks.ts'; import type * as Instrument from './instrument.ts'; import type { Finish } from './scene/piano.ts'; import { noteName } from './palette.ts'; import { fetchSound, family, SOUNDS, type Kind, type Pick } from './match/sounds.ts'; import { rooms } from './match/rooms.ts'; import { fileAt } from './files.ts'; import { first, WORDS } from './first.ts'; import { pieces as inPieces } from './scene/slices.ts'; import { FASTEST, known, shortcuts, SLOWEST } from './shortcuts.ts'; import { Keyboard } from './keyboard.ts'; import { log, record, took } from './usage.ts'; import { mark as reached, Meter } from './measure.ts';
+import { FIRST as LAMP, LOOKS } from './scene/looks.ts'; import type * as Instrument from './instrument.ts'; import type { Finish } from './scene/piano.ts'; import { noteName } from './palette.ts'; import { fetchSound, family, SOUNDS, type Kind, type Pick } from './match/sounds.ts'; import { rooms } from './match/rooms.ts'; import { fileAt } from './files.ts'; import { first, WORDS } from './first.ts'; import { pieces as inPieces } from './scene/slices.ts'; import { scrolling } from './scroll.ts'; import { FASTEST, known, shortcuts, SLOWEST } from './shortcuts.ts'; import { Keyboard } from './keyboard.ts'; import { log, record, took } from './usage.ts'; import { mark as reached, Meter } from './measure.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T, body = document.body, q = new URLSearchParams(location.search);
 /** `own`: the sound that was matched to this very performance. `events` are fetched when a transcribed song is chosen. */
@@ -108,7 +108,7 @@ const idle = (now: number) => { if (p.playing || p.heldLive.includes(1)) listene
 
 // Playing by hand
 function wire(n: Piano) {
-  const { stage, pickup, p, action, of: { REED } } = n, el = stage.canvas; new ResizeObserver(() => { if (n === now) stage.resize(); }).observe(el);
+  const { stage, pickup, p, action, of: { REED } } = n, el = stage.canvas; scrolling(el, stage, p, () => n === now && !waiting, () => { void play(false); }); new ResizeObserver(() => { if (n === now) stage.resize(); }).observe(el);
   el.addEventListener('pointermove', e => { if (!e.buttons && !pickup.over) el.style.cursor = ''; });
   pickup.onvoice = () => { for (const k of knobs) k.draw!(); }; action.onchange = facts; p.onend = over; p.onsettings = () => redraw(); p.onother = () => { void pick(REED ? 'tine' : 'reed'); };
 }

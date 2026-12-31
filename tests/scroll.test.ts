@@ -1,0 +1,16 @@
+// The touchpad while learning: it moves the song, the keyboard and the width of the keys the way Reel does.
+import { expect, test } from 'bun:test'; import { NARROW, pinch, scrolling, SETTLE, WIDEST, within } from '../src/scroll.ts'; import { Player } from '../src/audio/player.ts';
+const pad = (playing: boolean, learning = true) => {
+  const el = new EventTarget(), did: unknown[] = [], sent: { k: string; t?: number; on?: boolean }[] = [], p = new Player(); p.node = { port: { postMessage: m => { sent.push(m as never); } } }; p.load([{ t: 1, kind: 1, key: 60, v: 0.5 }, { t: 2, kind: 0, key: 60, v: 0 }], 20); p.seek(10); p.playing = playing; sent.length = 0;
+  scrolling(el as HTMLElement, { learning, pace: 100, slide: x => did.push(['slide', x]), pinch: y => did.push(['pinch', y]), wake: () => {} }, p, () => true, () => { did.push('stop'); void p.play(false); });
+  const wheel = (o: object) => { const e = Object.assign(new Event('wheel', { cancelable: true }), { deltaX: 0, deltaY: 0, deltaMode: 0, ctrlKey: false, metaKey: false, shiftKey: false }, o); el.dispatchEvent(e); return e.defaultPrevented; }; return { p, did, sent, wheel };
+}, settled = () => new Promise(r => setTimeout(r, SETTLE + 60));
+test('a song that plays is held while you scroll, moves as far as your fingers, and plays on from there with one jump', async () => {
+  const { p, sent, wheel } = pad(true); for (let i = 0; i < 20; i++) expect(wheel({ deltaY: 10 })).toBe(true); expect(p.position).toBeCloseTo(12, 9); expect(p.playing).toBe(true); expect(sent).toEqual([{ k: 'play', on: false }]); await settled(); expect(sent.slice(1).map(m => m.k)).toEqual(['seek', 'play']); expect(sent[1].t).toBeCloseTo(12, 9); expect(sent[2].on).toBe(true); expect(p.swiping).toBe(false);
+});
+test('a stopped song moves without a sound, and stops at both ends', async () => { const { p, sent, wheel } = pad(false); wheel({ deltaY: -5000 }); expect(p.position).toBe(0); wheel({ deltaY: 9000 }); expect(p.position).toBe(20); await settled(); expect(sent.map(m => m.k)).toEqual(['seek']); });
+test('scrolled to its end it stops there, and the next song does not begin', async () => { const { p, did, wheel } = pad(true); let over = 0; p.onend = () => over++; wheel({ deltaY: 9000 }); p.update(0.016); await settled(); expect(did).toEqual(['stop']); expect(p.playing).toBe(false); expect(over).toBe(0); });
+test('sideways and with shift it moves along the keys, a pinch changes their width, and in other views it is left alone', () => {
+  const { p, did, wheel } = pad(true); wheel({ deltaX: 30, deltaY: 4 }); wheel({ deltaY: 7, shiftKey: true }); wheel({ deltaY: -9, ctrlKey: true }); expect(did).toEqual([['slide', 30], ['slide', 7], ['pinch', -9]]); expect(p.swiping).toBe(false); const other = pad(true, false); expect(other.wheel({ deltaY: 10 })).toBe(false); expect(other.p.swiping).toBe(false);
+});
+test('keys stay between the narrowest and the widest, and the picture on the keyboard', () => { expect(pinch(40, 10, 30)).toBeCloseTo(38.8, 9); expect(pinch(7, 300, 30)).toBe(NARROW); expect(pinch(79, -300, 30)).toBe(WIDEST); expect(pinch(100, -9, 100)).toBe(100); expect(within(0, 4, 0, 10)).toBe(2); expect(within(9, 4, 0, 10)).toBe(8); expect(within(5, 4, 0, 10)).toBe(5); expect(within(1, 40, 0, 10)).toBe(5); });
