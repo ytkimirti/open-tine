@@ -22,7 +22,7 @@ def onball(X, out=None):
     return X
 exec(open(os.path.dirname(os.path.abspath(__file__)) + '/sculpt.py').read()); V = onball(V); np.save(WORK + 'sculpted.npy', V)
 # What his face does. Each is a way every point goes: eyes shut; brows pulled together; singing with the mouth open; teeth bared, half in pain
-DO = dict(lid=dict(eyeBlink=.94), frown=dict(browDown=.95, browInnerUp=.25, noseSneer=.35, eyeSquint=.35), sing=dict(jawOpen=.50, mouthFunnel=.12, mouthStretch=.22, mouthUpperUp=.34, noseSneer=.30, cheekSquint=.35, mouthLowerDown=.15), wince=dict(mouthUpperUp=.75, mouthLowerDown=.45, mouthStretch=.55, mouthSmile=.45, cheekSquint=.9, noseSneer=.55, jawOpen=.16, eyeSquint=.5))
+DO = dict(lid=dict(eyeBlink=.94), frown=dict(browDown=1.25, browInnerUp=.12, noseSneer=.45, eyeSquint=.25, cheekSquint=.25), sing=dict(jawOpen=.41, mouthFunnel=.10, mouthStretch=.26, mouthUpperUp=.42, noseSneer=.30, cheekSquint=.35, mouthLowerDown=.15), wince=dict(mouthUpperUp=.75, mouthLowerDown=.45, mouthStretch=.55, mouthSmile=.45, cheekSquint=.9, noseSneer=.55, jawOpen=.16, eyeSquint=.5))
 DID = {k: ex(**w) for k, w in DO.items()}; DID['lid'] = onball(V + DID['lid'], V) - V
 # the inside of his mouth goes with it, moved to where his own mouth is: the plain head's lips tell how far
 lips_ = cKDTree(MEAN); IN = [(a, m) for a, m in zip(M['f'], M['m']) if m in ('M_Teeth', 'M_GumsTongue')]; bag = [(a, 'bag') for a, m in zip(M['f'], M['m']) if m == 'M_BackHead' and min(a) >= n0 and ALL[a][:, 1].mean() < .5 and np.abs(ALL[a][:, 0]).mean() < 4.5]
