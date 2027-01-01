@@ -33,7 +33,7 @@ export type View = { /** From where and to where the camera called Pianist looks
 export type Man = {
   /** Pictures in his folder (`<name>.webp`), and whether they are colour. */ pictures: Record<string, 'colour' | 'data'>;
   /** A material for every part of his file, by its name, and for his hair. `sleeves` is for the sleeves of the part named in `sleeves`. */ dress: (p: Palette, pictures: Record<string, THREE.Texture>) => Record<string, THREE.Material>;
-  /** Makes his hair from the locks in his file. */ hair?: (grow: Grow, count: number[]) => void;
+  /** Makes his hair from the locks in his file, or grows it himself on a part of his head: `part` is the shape of one by its name, as it lies in his file. */ hair?: (grow: Grow, count: number[], part: (name: string) => THREE.BufferGeometry | undefined) => void;
   build?: (b: Build) => void;
   /** Builds what he sits on. */ sit: (s: Seat) => void;
   /** The part whose sleeves stay in a close view of the hands, where the rest of him goes. */ sleeves?: string;

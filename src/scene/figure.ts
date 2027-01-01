@@ -81,7 +81,7 @@ export class Figure {
     man.build?.({ file: j, paint, put: (g, name, on) => on === 'body' ? bent(g, name) : show(new THREE.Mesh(g, paint[name]), name, on === 'seat' ? chair : crown) });
     for (const o of this.solid) { await turn(); const g = o.geometry; if (!g.index) continue; g.setIndex(new THREE.BufferAttribute(tidy(g.index.array, g.attributes.position.count), 1)); o.userData.rough = rough(g, 6); o.userData.front = 1; } if (this.gone) return;
     await turn(); const s: Seat = { height: j.seat, z: j.bench, floor: this.floor, dust: dusty(this.who, this.u.uRest), add: (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; chair.add(o); this.solid.push(o); return o; } }; man.sit(s); this.body.push(chair);
-    await turn(); if (j.locks && man.hair) man.hair(locks(b, j, paint, this.point_, o => { crown.add(o); this.body.push(o); o.layers.enable(PANEL); }), j.locks.count);
+    await turn(); if (j.locks && man.hair) man.hair(locks(b, j, paint, this.point_, o => { crown.add(o); this.body.push(o); o.layers.enable(PANEL); }), j.locks.count, n => (crown.children.find(o => o.name === n) as THREE.Mesh | undefined)?.geometry);
     if (smokes && j.air) { await turn(); this.smoke = new Smoke(j.air, new Int8Array(b, j.air.data, j.air.size[0] * j.air.size[1] * j.air.size[2])); this.puff = new Breath(this.smoke.light); this.group.add(this.smoke.mesh, this.puff.group); this.body.push(this.smoke.mesh, this.puff.group); }
     await turn(); if (this.gone) return; await prepare?.(this.group); if (this.gone) return; this.done = true; setTimeout(() => { if (!this.gone) void this.finer(); }, 2500);
   }
