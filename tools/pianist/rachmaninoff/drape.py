@@ -38,7 +38,7 @@ def round_(x, im, P, L, stiff):
 def turns(t): R, P = bd.pose(t); return R, P - np.einsum('bij,bj->bi', R, A0)
 def carry(R, P, V, W): return np.einsum('vb,vbi->vi', W, np.einsum('bij,vj->vbi', R, V) + P)
 def carryn(R, N, W): return unit(np.einsum('vb,vbi->vi', W, np.einsum('bij,vj->vbi', R, N)))
-SEAT = float(b['frames'][-1][:, 1][b['frames'][-1][:, 2] > 850].min()) + 10; SEATZ = 954.
+SEAT = float(b['frames'][-1][:, 1][b['frames'][-1][:, 2] > 850].min()) + 10; SEATZ = (1006. + 70) / bd.K
 def bench(x, up):
     """pushes out of the cushion: its top, or the nearest side"""
     dx = 318 - np.abs(x[:, 0]); dz = 186 - np.abs(x[:, 2] - SEATZ); top = SEAT - up + 5 * np.clip(1 - (x[:, 0] / 318) ** 4, 0, 1) * np.clip(1 - ((x[:, 2] - SEATZ) / 186) ** 4, 0, 1) + 2.5; dy = top - x[:, 1]; m = np.where((dx > 0) & (dz > 0) & (dy > 0) & (dy < 110))[0]
@@ -60,7 +60,7 @@ total = (SINK + REST) * SUB
 SL, TK = np.where(cl_arm > .55)[0], np.where(cl_arm < .45)[0]
 def beside(x):
     """the sleeves lie on the outside of the trunk and do not go through it"""
-    n_ = normals(x, f); dd, i = cKDTree(x[TK]).query(x[SL], k=3, workers=4, distance_upper_bound=45); m = np.isfinite(dd).all(1); a, q = SL[m], TK[i[m]]; nn = unit(n_[q].mean(1)); h = ((x[a] - x[q].mean(1)) * nn).sum(1); hit = (h < 5) & (h > -34) & (np.linalg.norm(X0[a] - X0[q[:, 0]], axis=1) > 55); a, q, nn, h = a[hit], q[hit], nn[hit], h[hit]
+    n_ = normals(x, f); dd, i = cKDTree(x[TK]).query(x[SL], k=3, workers=3, distance_upper_bound=45); m = np.isfinite(dd).all(1); a, q = SL[m], TK[i[m]]; nn = unit(n_[q].mean(1)); h = ((x[a] - x[q].mean(1)) * nn).sum(1); hit = (h < 5) & (h > -34) & (np.linalg.norm(X0[a] - X0[q[:, 0]], axis=1) > 55); a, q, nn, h = a[hit], q[hit], nn[hit], h[hit]
     if not len(a): return
     p = nn * np.minimum(5 - h, 6)[:, None]; x[a] += p * .5 * free[a][:, None]; d = np.zeros_like(x); c_ = np.zeros(len(x))
     for j in range(3): np.add.at(d, q[:, j], p); np.add.at(c_, q[:, j], 1)
@@ -80,11 +80,11 @@ for k in range(1, total + 1):
     if k % 2 == 0:
         for (a, q), tree in zip(groups, trees):
             if not len(a): continue
-            dd, i = tree.query(x[a], k=3, workers=4); nn = unit(BN[q][i].mean(1)); h = ((x[a] - BP[q][i].mean(1)) * nn).sum(1); hit = (h < THICK) & free[a]; j = a[hit]; x[j] += nn[hit] * (THICK - h[hit])[:, None]; s = x[j] - start[j]; s -= nn[hit] * (s * nn[hit]).sum(1, keepdims=True); x[j] -= s * .35
+            dd, i = tree.query(x[a], k=3, workers=3); nn = unit(BN[q][i].mean(1)); h = ((x[a] - BP[q][i].mean(1)) * nn).sum(1); hit = (h < THICK) & free[a]; j = a[hit]; x[j] += nn[hit] * (THICK - h[hit])[:, None]; s = x[j] - start[j]; s -= nn[hit] * (s * nn[hit]).sum(1, keepdims=True); x[j] -= s * .35
         if what == 'jacket' and k > SINK * SUB * .25: beside(x)
         if what == 'jacket':
             fi = min(len(TF) - 1.001, t * (tr['ts'].searchsorted(1.) if False else 1) * 0 + np.interp(k, tr['ks'], np.arange(len(TF)))); i0 = int(fi); tv = TF[i0] * (1 - fi + i0) + TF[min(i0 + 1, len(TF) - 1)] * (fi - i0); tN = tn[i0]; low = np.where((x[:, 1] < tv[:, 1].max() + 25) & (cl_arm < .5) & free)[0]
-            if len(low): dd, i = cKDTree(tv).query(x[low], k=3, workers=4); nn = unit(tN[i].mean(1)); h = ((x[low] - tv[i].mean(1)) * nn).sum(1); hit = (h < 4) & (h > -45) & (dd[:, 0] < 60); j = low[hit]; x[j] += nn[hit] * (4 - h[hit])[:, None] * .8; lie = (t > .9) & (h > 4) & (h < 60) & (dd[:, 0] < 75) & (x[low, 2] < 960) & (np.abs(x[low, 0]) > 40); j = low[lie]; x[j] -= nn[lie] * np.minimum(.5, .06 * (h[lie] - 4))[:, None]  # wool lies on wool
+            if len(low): dd, i = cKDTree(tv).query(x[low], k=3, workers=3); nn = unit(tN[i].mean(1)); h = ((x[low] - tv[i].mean(1)) * nn).sum(1); hit = (h < 4) & (h > -45) & (dd[:, 0] < 60); j = low[hit]; x[j] += nn[hit] * (4 - h[hit])[:, None] * .8; lie = (t > .9) & (h > 4) & (h < 60) & (dd[:, 0] < 75) & (x[low, 2] < 960) & (np.abs(x[low, 0]) > 40); j = low[lie]; x[j] -= nn[lie] * np.minimum(.5, .06 * (h[lie] - 4))[:, None]  # wool lies on wool
     on = bench(x, 700 * (1 - soft(.62, .95, t)))
     if len(on): x[on, 0] -= .5 * (x[on, 0] - start[on, 0]); x[on, 2] -= .5 * (x[on, 2] - start[on, 2])
     v = (x - start) / dt; sp = np.linalg.norm(v, axis=1); v *= np.minimum(1, 900 / np.maximum(sp, 1e-9))[:, None]

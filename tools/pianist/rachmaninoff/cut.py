@@ -66,10 +66,10 @@ S = nd.gaussian_filter(sdf(g), 3.4)
 off = 15 - 7 * soft(1435, 1490, Y) * soft(155, 105, np.abs(X)) + 10 * np.exp(-((Y - 1105) / 95) ** 2) + 2 * soft(900, 780, Y) + 9 * np.exp(-((np.abs(X) - 176) / 30) ** 2) * soft(C7[1] - 100, C7[1] - 55, Y); wr = np.zeros(X.shape)
 for s in 'LR': a, e, w = along[s]; u = unit(w - e); wr = np.maximum(wr, soft(20, 240, (X - e[0]) * u[0] + (Y - e[1]) * u[1] + (Z - e[2]) * u[2]) * (X * (1 if s == 'R' else -1) > 0))
 off = off * (1 - arm) + arm * (14.5 - 6.5 * wr); jv, jf = shell(S - off, EDGE)
-HEM = 826.; TOP = 1212.; LOW = 1162.; neckc = C7 + [0, 8, -52]
+HEM = 826.; TOP = 1288.; LOW = 985.; neckc = C7 + [0, 8, -52]
 def body_cut(p):
-    """the hem; below the button the two fronts curve away from each other"""
-    a = p[:, 1] - HEM - np.maximum(40 * soft(-50, 60, p[:, 2]), 26 * soft(105, 165, np.abs(p[:, 0]))); far = np.clip((LOW - p[:, 1]) / (LOW - HEM), 0, 1.2); b = np.where((p[:, 2] < -20) & (p[:, 1] < LOW), np.abs(p[:, 0]) - 2.5 - 70 * far ** 1.5, 1e3); k = 46.; h = np.clip(k - np.abs(a - b), 0, None) / k; return np.minimum(a, b) - h * h * k / 4
+    """the hem; below the lower buttons the two fronts hang straight down beside each other"""
+    a = p[:, 1] - HEM - np.maximum(40 * soft(-50, 60, p[:, 2]), 26 * soft(105, 165, np.abs(p[:, 0]))); far = np.clip((LOW - p[:, 1]) / (LOW - HEM), 0, 1.2); b = np.where((p[:, 2] < -20) & (p[:, 1] < LOW), np.abs(p[:, 0]) - 2.5 - 12 * far, 1e3); k = 12.; h = np.clip(k - np.abs(a - b), 0, None) / k; return np.minimum(a, b) - h * h * k / 4
 import body as bd; _NB, _NU, _NF = bd.neck_frame(); _R, _P = bd.pose(1.); _P = _P - np.einsum('bij,bj->bi', _R, d['A0']); _TR = cKDTree(V0)
 def sits(p):
     """where a place on the standing jacket is once he sits"""

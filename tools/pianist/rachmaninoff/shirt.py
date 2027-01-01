@@ -13,7 +13,7 @@ def him_r(a, h): a, h = np.broadcast_arrays(wrap_(a), np.clip(h, -70, 45)); retu
 R0 = np.minimum(him_r(GA, np.full(73, 14.)), 66); R0 = np.array([np.average(R0, weights=np.exp(-(wrap_(GA - a) / .3) ** 2)) for a in GA]) + 3.6; neck_ring = lambda a: np.interp(wrap_(a), GA, R0); print('neck', R0[::9].round())
 ring_ = lambda a, r, h: base + rt * (np.sin(a) * r)[..., None] + fw * (np.cos(a) * r)[..., None] + ax_ * np.asarray(h)[..., None]; out_ = lambda a: rt * np.sin(a)[..., None] + fw * np.cos(a)[..., None]
 # the band, and the collar folded over it: low and close, open in front over the knot, with two long points
-hi_ = bd.collar_top; long_ = lambda fr: 43 + 33 * np.exp(-((fr - .02) / .50) ** 2)
+hi_ = bd.collar_top; long_ = lambda fr: 41 + 21 * np.exp(-((fr - .02) / .46) ** 2)
 def outside(a, h):
     """how far out the fallen collar lies at a height"""
     fr = np.abs(wrap_(a)); return np.maximum(neck_ring(a) + 5.2 + .10 * np.maximum(hi_(fr) - h, 0), him_r(a, h) + 6.5 + 2.5 * soft(1.2, .4, fr))

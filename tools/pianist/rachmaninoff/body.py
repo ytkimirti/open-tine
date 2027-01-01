@@ -1,4 +1,4 @@
-"""The body under the clothes: MakeHuman's CC0 mesh as a slim man of 1.80 m, sat down the way he sits in the Kongsberg photograph, his head a little higher so that the piano does not hide his face. Nobody sees it; the clothes are laid over it (cloth.py). -> body.npz"""
+"""The body under the clothes: MakeHuman's CC0 mesh as a lean man, sat down the way he sits in MAIN: deep on the chair, the back bowed from the shoulders, the knees wide apart in front of a piano they do not fit under. He is 1.95 m tall. All clothes are cut and hung in a measure of his own in which he is 1.80 m, K times smaller than life, so that the patterns of an ordinary man fit him; pack.py makes him as large as he was. Nobody sees it; the clothes are laid over it (cloth.py). -> body.npz"""
 import re, gzip; from common import *
 V, _, F, _ = obj(MH + '3dobjs/base.obj', 'body'); sk = json.load(open(MH + 'rigs/default.mhskel')); wt = json.load(open(MH + 'rigs/default_weights.mhw'))['weights']
 def target(name, k):
@@ -6,7 +6,8 @@ def target(name, k):
     for l in open(p):
         if l[0] in '#\n': continue
         i, x, y, z = l.split(); V[int(i)] += k * np.array([float(x), float(y), float(z)])
-for a, w in (('young', .8), ('old', .2)):
+K = 1950 / 1800
+for a, w in (('young', .62), ('old', .38)):
     target(f'macrodetails/caucasian-male-{a}', w); target(f'macrodetails/universal-male-{a}-averagemuscle-averageweight', w * .6); target(f'macrodetails/universal-male-{a}-averagemuscle-minweight', w * .4)
 V[:, 0] *= -1; V[:, 2] *= -1; body = np.unique(np.concatenate([np.array(f) for f in F])); V[:, 1] -= V[body, 1].min(); V *= 1800 / V[body, 1].max()
 J = lambda n: V[sk['joints'][n]].mean(0); head = lambda b: J(sk['bones'][b]['head'])
@@ -26,7 +27,7 @@ for b, l in wt.items():
     for i, w in l: W[i, k] += w
 W[W.sum(1) == 0, 0] = 1; W /= W.sum(1, keepdims=True)
 # How he sits. Degrees each piece of the spine leans forward, against standing.
-LEAN = dict(root=-20, spine05=-16, spine04=-9, spine03=1, spine02=14, spine01=29, neck01=45, neck02=50, head=46); HIP = np.array([0, -112., 972.]); WRIST = {'L': np.array([-172., 90, 642]), 'R': np.array([172., 90, 642])}
+LEAN = dict(root=-17, spine05=-10, spine04=-3, spine03=7, spine02=20, spine01=36, neck01=47, neck02=42, head=35); HIP = np.array([0, -134., 1006.]) / K; WRIST = {'L': np.array([-172., 90, 642]) / K, 'R': np.array([172., 90, 642]) / K}
 def joint(a, b, l1, l2, pole):
     d = b - a; L = min(np.linalg.norm(d), (l1 + l2) * .9995); d = unit(d); c = (l1 * l1 + L * L - l2 * l2) / (2 * l1 * L); p = unit(pole - d * (pole @ d)); return a + d * l1 * c + p * l1 * np.sqrt(max(0, 1 - c * c))
 def pose(t):
@@ -45,7 +46,7 @@ def pose(t):
         elif b.startswith('lowerleg'): f = name.index('foot.' + s); R[i] = slerp(between(A0[f] - A0[i], ANKLE[s] - knees[s]), t)
         elif b.startswith('foot'): R[i] = np.eye(3)
     return np.array(R), P
-ends, knees = {}, {}; ANKLE = {'R': np.array([62., -588, 470]), 'L': np.array([-88., -588, 610])}; KNEE = {'R': np.array([.22, 1, -.6]), 'L': np.array([-.30, 1, -.6])}
+ends, knees = {}, {}; ANKLE = {'R': np.array([70., -588, 470]) / K, 'L': np.array([-130., -588, 590]) / K}; KNEE = {'R': np.array([.62, 1, -.6]), 'L': np.array([-.62, 1, -.6])}
 def skin(t):
     R, P = pose(t); M = np.einsum('bij,vj->vbi', R, V) + (P - np.einsum('bij,bj->bi', R, A0)); return np.einsum('vb,vbi->vi', W, M)
 def neck_frame():
@@ -62,4 +63,5 @@ if __name__ == '__main__':
     used = np.zeros(len(V), bool); used[body] = 1; re_ = np.cumsum(used) - 1; f4 = np.array([[re_[i] for i in f] if len(f) == 4 else [re_[f[0]], re_[f[1]], re_[f[2]], re_[f[2]]] for f in F]); R, P = pose(1.)
     N = 24; frames = np.stack([skin(k / N)[used] for k in range(N + 1)]).astype('f4'); np.savez_compressed(WORK + 'body.npz', V0=V[used], F=f4, W=W[used].astype('f4'), frames=frames, name=name, par=par, A0=A0, R=R, P=P, wrist0=np.stack([W0['L'], W0['R']]), wrist=np.stack([WRIST['L'], WRIST['R']]))
     for b in ('upperleg01.R', 'lowerleg01.R', 'foot.R', 'spine01', 'neck01', 'neck02', 'head', 'upperarm01.R', 'lowerarm01.R'): print(b, P[name.index(b)].round())
+    for b in ('root', 'spine01', 'neck01', 'head', 'upperarm01.R', 'lowerarm01.R', 'lowerleg01.R', 'lowerleg01.L'): print('life size', b, (P[name.index(b)] * K).round())
     print('arm', np.linalg.norm(A0[name.index('lowerarm01.R')] - A0[name.index('upperarm01.R')]).round(), np.linalg.norm(W0['R'] - A0[name.index('lowerarm01.R')]).round(), 'top', frames[-1][:, 1].max().round(), 'back', frames[-1][:, 2].max().round())
