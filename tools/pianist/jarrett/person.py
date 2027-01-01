@@ -14,7 +14,7 @@ CUV = np.c_[.815 + .17 * (CV[:, 0] + 130) / 260, .30 + .66 * (CV[:, 1] - 1230) /
 e = h['eye']; EV, EN, ET, EU = [], [], [], []; a = np.r_[np.linspace(0, .56, 13), np.linspace(.62, 1.75, 9)]; m = 36; B = np.linspace(0, 2 * np.pi, m, endpoint=False); A_, B_ = np.meshgrid(a, B, indexing='ij'); d = np.stack([np.sin(A_) * np.cos(B_), np.sin(A_) * np.sin(B_), np.cos(A_)], -1).reshape(-1, 3); r = 1.56 * .795 * (1 + .062 * np.clip(1 - (A_.ravel() / .52) ** 2, 0, 1)); i = (np.arange(len(a) - 1)[:, None] * m + np.arange(m)).ravel(); j = (np.arange(len(a) - 1)[:, None] * m + (np.arange(m) + 1) % m).ravel(); ft = np.r_[np.c_[i, i + m, j], np.c_[j, i + m, j + m]]
 for n_, c_ in enumerate(e):
     # a ball of a real eye's size, where the edges of his lids rest on it, open and shut
-    EYE_R = 1.17; m_ = np.linalg.norm(v - c_, axis=1) < 2.1; lids = [v[m_], v[m_] + .9 * h['lid'][m_]]; rim = np.linalg.norm(h['lid'][m_], axis=1); rim = rim > np.percentile(rim, 97); best = (9e9,)
+    EYE_R = 1.22; m_ = np.linalg.norm(v - c_, axis=1) < 2.1; lids = [v[m_], v[m_] + .9 * h['lid'][m_]]; rim = np.linalg.norm(h['lid'][m_], axis=1); rim = rim > np.percentile(rim, 97); best = (9e9,)
     for p in np.stack(np.meshgrid(np.linspace(-.1, .1, 5), np.linspace(-.15, .15, 7), np.linspace(-.35, .35, 15), indexing='ij'), -1).reshape(-1, 3):
         ctr = c_ + p; cost = (p ** 2).sum() * .004
         for l in lids: dn = np.linalg.norm(l - ctr, axis=1); fr = unit(l - ctr)[:, 2] > .35; cost += (np.clip(EYE_R + .012 - dn[fr], 0, .3) ** 2).mean() * 6 + (np.clip(dn[rim] - EYE_R - .03, 0, 1) ** 2).mean()

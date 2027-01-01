@@ -59,12 +59,12 @@ pore = cells(.085, 5); fine = cells(.045, 6); nose = np.exp(-((ax / 1.9) ** 2 + 
 relief += skin_ * (-(.045 + .07 * nose + .05 * cheek) * np.exp(-(pore / .30) ** 2) - .022 * np.exp(-(fine / .4) ** 2) + .035 * n4 + .05 * n3 * .6)
 # beard: shaved, but it shows
 dy = -y; jaw = soft(-1.2, -2.4, y + .35 * np.clip(ax - 3.0, 0, 4) * -1 * .55) ; upper = np.exp(-((y + 1.95) / .75) ** 2) * soft(3.1, 2.2, ax) * soft(9, 10.5, z); chin = soft(-3.6, -4.8, y) * soft(6.8, 5.2, ax); side = soft(3.0, 4.2, ax) * soft(-.6, -2.2, y - .28 * (ax - 5)) ; beard = np.clip(np.maximum(np.maximum(upper, chin), side), 0, 1) * soft(-12.2, -9.4, y) * soft(1.0, 3.2, z + .25 * np.minimum(y + 6, 0) * 0) * (1 - lips); beard = cv2.GaussianBlur(beard, (0, 0), H / 146) * (1 - lips); burnline = soft(5.0, 5.8, ax) * soft(5.3, 4.2, z) * soft(1.7, 2.5, z) * soft(-1., .9, y) * soft(5.4, 4.6, y); beard *= .40
-mline = np.interp(ax, [0, .16, .7, 1.3, 2.0, 2.6, 3.05, 3.3], [-2.0, -2.0, -2.0, -2.1, -2.45, -2.98, -3.6, -4.0]) - .02; mwide = np.interp(ax, [0, .12, .5, 1.3, 2.0, 2.6, 3.05, 3.4], [.14, .28, .54, .61, .55, .44, .30, .03]); must = soft(1.25, .55, np.abs(y - mline + .06 * n3) / mwide) * (z > 8) * soft(3.45, 3.0, ax) * (1 - .8 * lips)
+mline = np.interp(ax, [0, .34, .8, 1.35, 1.95, 2.5, 2.95, 3.2], [-2.0, -1.98, -1.90, -1.98, -2.24, -2.62, -3.02, -3.36]) - .02; mwide = np.interp(ax, [.12, .34, .8, 1.35, 1.95, 2.5, 2.95, 3.2, 3.4], [.02, .36, .54, .62, .62, .56, .46, .28, .03]); must = soft(1.25, .55, np.abs(y - mline + .06 * n3) / mwide) * (z > 8) * soft(3.45, 3.0, ax) * (1 - .8 * lips)
 hairs = cells(.062, 9); dots = np.exp(-(hairs / .30) ** 2); relief += beard * dots * .035
 # brows: the shade under the hairs
 upb = [at(i)[:2] for i in (70, 63, 105, 66, 107)]; lob = [at(i)[:2] for i in (55, 65, 52, 53, 46)]; dbR = poly(upb + lob, 0); dbL = nd.map_coordinates(dbR, [np.arange(H)[:, None] * np.ones(W), np.arange(W)[None] * np.ones((H, 1))], order=0) if False else poly([(-a, b_) for a, b_ in upb + lob], 0); brow = soft(-.16, .16, np.maximum(dbR, dbL) + .06 * n3) * (z > 6)
 # colour, linear
-base = np.array([.585, .365, .250]); col = np.ones((H, W, 3), 'f4') * base
+base = np.array([.66, .432, .312]); col = np.ones((H, W, 3), 'f4') * base
 def tint(m, c): global col; col *= 1 + m[..., None] * (np.array(c, 'f4') - 1)
 eyez = np.exp(-(((ax - 3.0) / 1.9) ** 2 + ((y - 3.2) / 1.2) ** 2)) * soft(5, 7, z); ear = soft(7.2, 7.8, ax) * soft(5.2, 4.6, y) * soft(-3.4, -2.6, y)
 tint(np.clip(.75 * nose * soft(2.2, -.4, y), 0, 1), (1.03, .82, .80)); tint(cheek * .7, (1.02, .84, .81)); tint(ear, (1.05, .76, .72)); tint(soft(5, 9, y) * front, (1.03, 1.02, .97)); tint(eyez * .6, (.86, .77, .78)); tint(np.exp(-(((ax - 2.9) / 1.6) ** 2 + ((y - 1.9) / .55) ** 2)) * front, (.86, .76, .80)); tint(soft(-8, -11, y), (.97, .94, .93)); tint(np.exp(-((ax / 1.2) ** 2 + ((y + 6.6) / 1.1) ** 2)) * front, (1.02, .90, .88))
@@ -73,11 +73,33 @@ tint(lips, (.78, .66, .67)); tint(lips * soft(.0, .5, dl) * .5, (.92, .84, .85))
 from scipy.spatial import cKDTree; JP, JO, JN = h['jaw']; q_ = S.astype('f8'); q_[..., 0] = np.abs(q_[..., 0]); m_ = on & (q_[..., 1] < .5) & (q_[..., 2] > -4); dj, ij = cKDTree(JP).query(q_[m_]); uj = ((q_[m_] - JP[ij]) * JN[ij]).sum(1); ny = spread(normals(h['v'], t))[..., 1][m_]; ey, ez = q_[m_][:, 1], q_[m_][:, 2]
 under_, ridge_ = np.zeros((H, W), 'f4'), np.zeros((H, W), 'f4'); under_[m_] = np.maximum(soft(.10, .85, uj) * soft(7.5, 2.4, dj) * soft(-1.6, -4.2, ey) * soft(-2.2, 2.6, ez + .25 * np.minimum(ey + 5, 0)), soft(-.35, -.85, ny) * soft(-5.8, -7.0, ey)); ridge_[m_] = np.exp(-((uj + .35) / .55) ** 2) * soft(1.6, .5, dj) * soft(-2.4, -3.8, ey)
 under_, ridge_ = [cv2.GaussianBlur(m, (0, 0), H / 700) / np.maximum(cv2.GaussianBlur(on.astype('f4'), (0, 0), H / 700), .02) for m in (under_, ridge_)]; tint(under_ * .9, (.50, .43, .40)); tint(ridge_ * .8, (1.10, 1.09, 1.07)); tint(np.exp(-(((ax - 4.9 + .25 * (y + 1.6)) / 1.25) ** 2 + ((y + 1.7) / 2.2) ** 2)) * soft(3, 6, z) * .75, (.80, .76, .76))
-tint(beard, (.66, .72, .80)); tint(beard * dots, (.50, .52, .55)); tint(brow * .72, (.40, .35, .33)); tint(must * .80, (.27, .23, .21)); 
+tint(beard, (.66, .72, .80)); tint(beard * dots, (.50, .52, .55)); tint(brow * .42, (.45, .39, .36)); tint(must * .62, (.32, .27, .25)); 
 for mx, my, mr in ((-2.78, 5.92, .12), (-3.72, -.31, .085)): md = np.hypot(x - mx, y - my) / mr * (1 + .12 * n3); tint(soft(1.25, .7, md) * (z > 6) * .9, (.26, .17, .15)); relief += .22 * soft(1.3, .2, md) * (z > 6)
+# inside of his nostrils it is dark, whatever lamp is near
+nv, nm_, nn_ = h['v'], h['mean'], normals(h['v'], t); box = (np.abs(nm_[:, 0]) < 1.9) & (nm_[:, 1] > -1.6) & (nm_[:, 1] < .9) & (nm_[:, 2] > 9.2) & (nm_[:, 2] < 12.6); bt = t[(np.abs(nv[t].mean(1) - nv[box].mean(0)) < 2.2).all(1)]; dirs = unit(np.random.default_rng(5).normal(size=(64, 3)))
+@_nb.njit(parallel=True, fastmath=True)
+def shut_(P, N, A, B, C, D):
+    o = np.zeros(len(P))
+    for i in _nb.prange(len(P)):
+        n = 0; k = 0
+        for d in D:
+            c = d[0] * N[i, 0] + d[1] * N[i, 1] + d[2] * N[i, 2]; e = d if c > 0 else -d
+            if abs(c) < .1: continue
+            n += 1
+            for j in range(len(A)):
+                a, b = B[j] - A[j], C[j] - A[j]; p = np.array([e[1] * b[2] - e[2] * b[1], e[2] * b[0] - e[0] * b[2], e[0] * b[1] - e[1] * b[0]]); q = a[0] * p[0] + a[1] * p[1] + a[2] * p[2]
+                if abs(q) < 1e-9: continue
+                s = P[i] + N[i] * .01 - A[j]; u = (s[0] * p[0] + s[1] * p[1] + s[2] * p[2]) / q
+                if u < 0 or u > 1: continue
+                r = np.array([s[1] * a[2] - s[2] * a[1], s[2] * a[0] - s[0] * a[2], s[0] * a[1] - s[1] * a[0]]); w = (e[0] * r[0] + e[1] * r[1] + e[2] * r[2]) / q
+                if w < 0 or u + w > 1: continue
+                if (b[0] * r[0] + b[1] * r[1] + b[2] * r[2]) / q > .01: k += 1; break
+        o[i] = k / max(n, 1)
+    return o
+hole = np.zeros((len(nv), 1), 'f4'); hole[box, 0] = soft(.55, .88, shut_(nv[box], nn_[box], nv[bt[:, 0]], nv[bt[:, 1]], nv[bt[:, 2]], dirs)); print('nostrils', int((hole > .5).sum())); hole = spread(hole)[..., 0]; tint(hole, (.10, .065, .055))
 spots = cells(.95, 21); tint((spots < .055 + .02 * n2) * .5 * skin_, (.72, .6, .52))
 hold = spread(np.load(WORK + 'hair.npz')['hold'].astype('f4')[:, None])[..., 0][tuple(fill)]; roots = cells(.10, 31); scalp = soft(-.25, 1.25, hold + .16 * n2 + .10 * n3) * (ear < .3); tint(soft(-.15, .55, hold + .12 * n2 + .08 * n3) * .93, (.11, .09, .085)); tint(scalp * soft(5.0, 6.0, ax) * soft(3.2, 2.0, y) * soft(1, 2.5, z) * .8, (.35, .33, .33)); tint(soft(-.45, .3, hold + .1 * n2) * np.exp(-(roots / .28) ** 2) * (ear < .3), (.42, .38, .36))
-shine = .50 + .05 * n2 + .06 * beard - .10 * nose - .07 * np.exp(-((ax / 3.6) ** 2 + ((y - 7.6) / 1.8) ** 2)) * front - .12 * lips + .06 * cheek + .05 * eyez + .05 * soft(-8, -10, y); warm = np.clip(.55 * ear + .35 * nose + .25 * lips + .2 * eyez, 0, 1)
+shine = .50 + .4 * hole + .05 * n2 + .06 * beard - .10 * nose - .07 * np.exp(-((ax / 3.6) ** 2 + ((y - 7.6) / 1.8) ** 2)) * front - .12 * lips + .06 * cheek + .05 * eyez + .05 * soft(-8, -10, y); warm = np.clip(.55 * ear + .35 * nose + .25 * lips + .2 * eyez, 0, 1)
 # relief to normals
 du = np.linalg.norm(cv2.Sobel(S, cv2.CV_32F, 1, 0, ksize=3) / 8, axis=2) * 10 + 1e-3; dv = np.linalg.norm(cv2.Sobel(S, cv2.CV_32F, 0, 1, ksize=3) / 8, axis=2) * 10 + 1e-3; du, dv = np.maximum(cv2.GaussianBlur(du, (0, 0), 3), .02), np.maximum(cv2.GaussianBlur(dv, (0, 0), 3), .02); relief[~on] = 0
 gx = cv2.Sobel(relief, cv2.CV_32F, 1, 0, ksize=3) / 8 / du; gy = cv2.Sobel(relief, cv2.CV_32F, 0, 1, ksize=3) / 8 / dv; e = nd.binary_erosion(on, iterations=2); gx, gy = np.where(e, np.clip(gx, -1.2, 1.2), 0), np.where(e, np.clip(gy, -1.2, 1.2), 0); N = unit(np.stack([-gx, gy, np.ones_like(gx)], -1))
