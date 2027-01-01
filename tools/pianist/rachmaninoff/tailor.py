@@ -68,7 +68,7 @@ def press(c, m, n, k0=.5, k1=-.515):
     for k in range(6): D_ = D_ + (keep_ * m)[:, None] * (.5 if k % 2 == 0 else -.51) * (c.L @ D_ - D_)
     c.v = D_; c.n = normals(c.v, c.f)
 # ---- the ends of the sleeves: straight on from the arm to a round opening that lets a finger's breadth of shirt cuff be seen (its shape is in src/scene/sleeve.ts, in the frame of the hand)
-ALONG = unit(np.array([-.164, -.082, 1.])); OPEN = 27.5
+ALONG = unit(np.array([-.164, -.082, 1.])); OPEN = 33.
 def hand(s):
     """from him to the frame of a hand, and back; the right hand is the left one mirrored"""
     m = np.array([1 if s == 'L' else -1, 1, 1.]); w = b['wrist'][0 if s == 'L' else 1] * m; Q = between(ALONG, at('lowerarm01.' + s) * m - w); return lambda p: (p * m - w) @ Q * bd.K, lambda q: (w + q @ Q.T / bd.K) * m  # the hand is as large as life
@@ -151,6 +151,7 @@ def turned(WIDE):
         bez = F * (1 - q) ** 3 + (F + radial * 7 + ax_ * 2.5) * 3 * q * (1 - q) ** 2 + (P3 + up_ * far * .42) * 3 * q * q * (1 - q) + P3 * q ** 3; a_ = WIDE * q; X, W, n = laid(a_, 3.2 + 3.6 * np.exp(-(a_ / 9) ** 2)); rows.append(bez * B + X * (1 - B)); wr.append((NF_ * (1 - q) + W3 * q) * B + W * (1 - B)); nr.append(unit((radial * (1 - q) + n3 * q) * B + n * (1 - B)))
     V, W, n = np.stack(rows), np.stack(wr), np.stack(nr); even_ = (soft(30, 60, S1))[None, :, None] * np.linspace(0, 1, len(rows) - 6)[:, None, None]
     for k in range(40): V[6:] = V[6:] + .5 * even_ * (np.concatenate([V[6:, :1], (V[6:, :-2] + V[6:, 2:]) / 2, V[6:, -1:]], 1) - V[6:])  # the outer edge runs in one line
+    on_ = (soft(.25, .5, np.r_[np.zeros(6), Q])[:, None] * soft(20, 60, S1)[None])[..., None]; V = V * (1 - on_) + np.stack([gaussian_filter(V[..., c], (1.5, 3.5), mode='nearest') for c in range(3)], -1) * on_  # stiffer than the cloth under it
     return V, W, n
 # The lapel ends in a point that stands out beyond the collar. Both are cut wider than they end up, and along the same line: from the fold down towards the notch, then straight out
 LAPEL = np.interp(S1, [0, 12, 50, 110, 170, GORGE, GORGE + 30, U / 2], [10, 15, 34, 58, 78, 97, 100, 100]); COLLAR = np.interp(S1, [0, GORGE - 60, GORGE, GORGE + 30, GORGE + 70, U / 2 - 60, U / 2], [70, 70, 68, 61, 54, 49, 48])
@@ -158,11 +159,15 @@ def along(a, WIDE, s0, s1, m):
     """the columns from s0 to s1 along the neck, which near the notch run as the seam does"""
     d = np.r_[np.full(6, 0.), Q]; wide_ = WIDE[np.argmin(np.abs(S1 - GORGE))] * d; lean = 30 * np.clip(1 - wide_ / 44, 0, 1) ** 1.2 + 7 * soft(60, 97, wide_); s_ = np.linspace(s0, s1, m) if s1 < U / 2 else np.r_[np.arange(s0, s0 + 30, 1.5), np.arange(s0 + 30, s1, 6.), s1]; k_ = soft(110, 0, np.abs(s_ - GORGE)); at_ = s_[None] + lean[:, None] * k_[None]
     half_ = A <= U / 2 + 1e-6; pick = lambda q, side: np.stack([np.stack([np.interp(at_[i], A[half_], (q[i] if side else q[i, ::-1])[half_, c]) for c in range(q.shape[2])], 1) for i in range(len(q))]); return at_, wide_, pick, d
-rims = []
+def clear(V, d, on_):
+    """a fold of the front lifts what lies on it and does not come through"""
+    for k in range(3): _, i_ = jt_.query(V.reshape(-1, 3), k=3); n_ = unit(j.sn[i_].mean(1)); h_ = ((V.reshape(-1, 3) - j.v[i_].mean(1)) * n_).sum(1); p_ = (np.clip(3.6 - h_, 0, 12) * (h_ > -25)).reshape(V.shape[:2]) * soft(.25, .5, d)[:, None] * on_; V = V + n_.reshape(V.shape) * gaussian_filter(maximum_filter(p_, 3), (1, 1.5), mode='nearest')[..., None]
+    return V
+jt_ = cKDTree(j.v); rims = []
 for WIDE_, s0, s1, m_, sides, lift in ((LAPEL, 0., GORGE, 64, (1, 3), 0.), (COLLAR, GORGE, U / 2, 0, (1, 2), .5)):
     V, W, n = turned(WIDE_); mirror = []
     for side in (1, 0):
-        at_, wide_, pick, d = along(None, WIDE_, s0, s1, m_); Vp, Wp, np_ = pick(V, side), pick(W, side), unit(pick(n, side)); Vp = Vp + np_ * lift * d[:, None, None]; uv = np.stack([at_ + 4200, np.r_[np.linspace(-34, -2, 6)[:, None] * np.ones(at_.shape[1]), Q[:, None] * np.stack([np.interp(at_[6 + i], S1[:nn // 2 + 1], WIDE_[:nn // 2 + 1]) for i in range(len(Q))]).mean(0)[None]]], -1); mirror.append((Vp, Wp, np_, uv)); rims.append(Vp[-1, at_[-1] > 14])
+        at_, wide_, pick, d = along(None, WIDE_, s0, s1, m_); Vp, Wp, np_ = pick(V, side), pick(W, side), unit(pick(n, side)); Vp = Vp + np_ * lift * d[:, None, None]; Vp = clear(Vp, d, soft(GORGE + 60, GORGE + 10, at_)); uv = np.stack([at_ + 4200, np.r_[np.linspace(-34, -2, 6)[:, None] * np.ones(at_.shape[1]), Q[:, None] * np.stack([np.interp(at_[6 + i], S1[:nn // 2 + 1], WIDE_[:nn // 2 + 1]) for i in range(len(Q))]).mean(0)[None]]], -1); mirror.append((Vp, Wp, np_, uv)); rims.append(Vp[-1, at_[-1] > 14])
     if s1 == U / 2: R_, L_ = mirror; piece('jacket', *skirt(*[np.concatenate([R_[i], L_[i][:, -2::-1]], 1) for i in range(4)], (1, 2, 3), 2.4))
     else:
         for side, (Vp, Wp, np_, uv) in zip((1, 0), mirror): o_ = slice(None) if side else slice(None, None, -1); piece('jacket', *skirt(Vp[:, o_], Wp[:, o_], np_[:, o_], uv[:, o_], (1, 3 if side else 2), 2.4))
@@ -205,10 +210,13 @@ for q in bodies: q[4][:, 1] = soft(12, 2, cKDTree(rim_).query(q[0])[0])
 # ---- small buttons along the opening of each sleeve
 for s in 'RL':
     to, back_ = hand(s); wl = one('lowerarm01.' + s, 1)[0]
-    for z_ in (40., 53., 66.): a_ = np.pi * .93; p, q = back_(round_sleeve(z_, a_, .7)[None])[0], back_(round_sleeve(z_, a_, 5.)[None])[0]; button(p, q - p, back_(round_sleeve(z_ + 5, a_)[None])[0] - p, wl, 7.)
+    for z_ in (45., 60., 75.): a_ = np.pi * .93; p, q = back_(round_sleeve(z_, a_, .7)[None])[0], back_(round_sleeve(z_, a_, 5.)[None])[0]; button(p, q - p, back_(round_sleeve(z_ + 5, a_)[None])[0] - p, wl, 6.3)
 np.savez_compressed(WORK + 'jacket_marks.npz', opening=j.v[L])
 # ======== trousers: the crease is pressed in once they hang
-t = Cloth('trousers'); r = t.rest; a_ = np.abs(np.arctan2(r[:, 0] - np.sign(r[:, 0]) * 95, r[:, 2] + 15)) * 95; low = [l for l in loops(t.f) if r[l][:, 1].max() < 700]; press(t, np.max([np.exp(-(cKDTree(r[l]).query(r)[0] / 40) ** 2) for l in low], 0), 20)
+t = Cloth('trousers'); r = t.rest
+for s_, m_ in (('R', 1), ('L', -1)):  # a hand's breadth longer below the knee: they end on his boots and show nothing of the leg
+    on_ = np.sign(r[:, 0]) * np.sign(at('foot.' + s_)[0] - at('foot.' + ('L' if s_ == 'R' else 'R'))[0]) > 0; dn_ = unit(at('foot.' + s_) - at('lowerleg01.' + s_)); k_ = np.clip((470 - r[:, 1]) / (470 - r[:, 1].min()), 0, 1) * on_; mid_ = at('lowerleg01.' + s_) + dn_ * ((t.v - at('lowerleg01.' + s_)) @ dn_)[:, None]; t.v = t.v + dn_ * (k_ * (44 + 12 * np.clip((t.v - mid_)[:, 2] / 50, -1, 1)))[:, None]; low_ = soft(75, 0, r[:, 1] - r[:, 1].min()) * np.clip(-(t.v - mid_)[:, 2] / 50, 0, 1) * on_; t.v = t.v + dn_ * (17 * low_)[:, None] + np.array([0, 0, -13.]) * (low_ ** 1.6)[:, None]  # in front they break on the laces
+t.n = normals(t.v, t.f); a_ = np.abs(np.arctan2(r[:, 0] - np.sign(r[:, 0]) * 95, r[:, 2] + 15)) * 95; low = [l for l in loops(t.f) if r[l][:, 1].max() < 700]; press(t, np.max([np.exp(-(cKDTree(r[l]).query(r)[0] / 40) ** 2) for l in low], 0), 20)
 crease = np.exp(-(np.abs(a_ - 298.5) / 7)) + .55 * np.exp(-(a_ / 7)); t.v = t.v + t.n * (crease * 4.2 * soft(690, 520, r[:, 1]))[:, None]; t.n = normals(t.v, t.f)
 legm = (r[:, 1] < 880); uvt = np.where((r[:, 1] < 840)[:, None], np.stack([np.arctan2(r[:, 0] - np.sign(r[:, 0]) * 95, r[:, 2] + 15) * 95 + np.sign(r[:, 0]) * 900, r[:, 1]], 1), np.stack([np.arctan2(r[:, 0], r[:, 2] + 20) * 170, r[:, 1]], 1)); T = t.f; hi = r[T][:, :, 1].mean(1) > 840; o = 0
 for sel in (hi, ~hi & (r[T][:, :, 0].mean(1) > 0), ~hi & (r[T][:, :, 0].mean(1) <= 0)):
