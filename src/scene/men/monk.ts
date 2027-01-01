@@ -33,7 +33,7 @@ export const man = (): Man => {
     },
     /** Close curls on his head, his beard, the grey hairs in it, brows and lashes. */
     hair(grow, count) { const at = count.reduce<number[]>((a, c) => [...a, a[a.length - 1] + c], [0]); grow(at[0], at[1], 'curls', () => 2, () => 0.9, () => 0.42); grow(at[1], at[2], 'beard', () => 2, () => 0.8, () => 0.2); grow(at[2], at[3], 'grey', () => 1, () => 0, () => 0.13); grow(at[3], at[5], 'brows', () => 1, () => 0, i => i < at[4] ? 0.15 : 0.085, 3); },
-    sit: s => bench(s, { wide: 560, deep: 350, hide: 0x121010 }),
+    /** He sits a little further back than in his file, and so does the bench. */ sit: s => bench({ ...s, z: s.z + 16 }, { wide: 560, deep: 350, hide: 0x121010 }),
     wear: {
       tone: { back: [0.235, 0.17, 0.125], palm: [0.50, 0.385, 0.315], nail: [0.44, 0.35, 0.295], shine: 1.2, hair: [0.12, 0.1, 0.09] },
       on(h) {
@@ -70,7 +70,7 @@ export const man = (): Man => {
       // He does not hang over the keys but looks past them, at the others and into the air, with his eyes open; now and then down at his hands.
       { const k = Math.floor(t / 3.1), f = soft(0.9, 1, t / 3.1 - k), low = (n: number) => 0.3 + 0.36 * soft(0.45, 0.8, chance(n + 5)), y = low(k) * (1 - f) + low(k + 1) * f; p.gaze.set(p.gaze.x * 1.3, -y, -0.9).normalize(); /* the lid goes down with what it covers */ const rest = 0.03 + 1.05 * (Math.atan(y / 0.9) - 0.19); p.lid = rest + (p.lid - 0.05) * (1.5 - 1.5 * rest); }
       /* they hang, and come up a little with a hand that hangs in the air */ p.shoulder.L = [0, 0, 1.5 - 2.4 * loose(m.hands[0])]; p.shoulder.R = [0, 0, -1.5 + 2.4 * loose(m.hands[1])];
-      p.mouth = Math.min(0.62, 0.05 + hum * (0.12 + 0.34 * nod) * (0.6 + 0.4 * Math.sin(two * 2 + 1)));
+      p.mouth = Math.min(0.52, 0.05 + hum * (0.12 + 0.34 * nod) * (0.6 + 0.4 * Math.sin(two * 2 + 1)));
       // Where the song leaves the pedal alone his right foot goes beside it: it turns on the heel, out and back, and comes down flat with the beat.
       const off = m.foot.up(0.45, 0.4) * soft(0.8, 1.7, m.foot.since + m.foot.until); if (off > 0) {
         const r = m.feet.R, k = Math.floor(b), f = b - k, lift = Math.max(0, soft(0.35, 0.78, f) - soft(0.86, 1, f)) * deep, way = (n: number) => 16 + (n % 2 ? 11 : -11) * (0.5 + 0.5 * chance(n + 70)), D = Math.PI / 180;
