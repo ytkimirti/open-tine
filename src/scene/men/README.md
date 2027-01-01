@@ -54,3 +54,5 @@ His proportions are his own: a longer upper arm or a lower seat in the file is e
 ## Tests
 
 `tests/men-<id>.test.ts`. `tests/sit.ts` sits him at any piano without a browser: `const s = sit('gould', man(), file, await song('prelude'), 'grand'); s.at(12, 0.3)`, then `s.bone('head')` is where his head is. `tests/pianist.test.ts` has the checks each of them should pass: arms that reach every note, no broken points, wrists that bend no further than real ones.
+
+`tests/through.test.ts` finds by itself whoever goes through the piano, his seat, the floor or himself, and cloth that comes out through what lies over it. It puts every man together whole (`tests/whole.ts`) and looks where three songs bend him most. For one man: `bun test tests/through.test.ts -t Monk`, and once more with `INSTRUMENT=reed` for the Wurlitzer. Each fault says how deep it is, and in which song and second to open the page to see it. Something that only its material puts in its place, such as a hem laid over a shoe, says so with `mesh.userData.laid`.
