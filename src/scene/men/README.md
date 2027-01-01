@@ -18,14 +18,14 @@ Look at him with `bun run dev` and `?pianist=<id>&camera=pianist`, with any song
 | Field | For |
 | --- | --- |
 | `pictures`, `dress` | Textures, and a material for every part of his file by name. The palette has `skin`, `eyes`, `cloth`, `silk`, `horn`, `glass`, `shoes`, `hair`, `strands`, `soft`, `cigarette`, and `make` for anything else. Every material must come from it: that is how he fades. |
-| `hair` | Grows his hair from the locks in his file. Short hair can be grown here instead: `part('hair')` is the shape of his scalp, and the last argument of `grow` takes hairs of your own. |
-| `build` | Puts on more than his file has: a hat (`on: 'head'`), a coat skirt (`'body'`), a cushion (`'seat'`). |
+| `hair` | Grows his hair from the locks in his file. Short hair can be grown here instead: `part('hair')` is his scalp, and the last argument of `grow` takes hairs of your own. |
+| `build` | Puts on more than his file has: a hat (`on: 'head'`), a coat skirt (`'body'`), a cushion (`'seat'`). It also gets the parts that are there (`part`, as in `hair`) and all of man.bin (`bin`), so a part can be given other shapes as three.js morph targets. |
 | `sit` | Builds his seat. `bench(s, {...})` is the bench; for a chair use `s.add` and give every material `s.dust(...)`. `s.height` and `s.z` come from his file, `s.floor` from the piano. |
 | `sleeves`, `wear` | The part whose sleeves stay in a close view of the hands. What his wrists and fingers wear, and the tone of his hands. |
 | `smokes` | Only for those who do. His file then needs `tip`, `along` and `air`. |
 | `shoes`, `elbows` | Size and soles, or shoes of his own. How near his elbows stay and how much they hang. |
 | `camera` | Where he is best seen from at each piano. |
-| `listen`, `move`, `after`, `hand` | How he plays, below. |
+| `listen`, `move`, `after`, `posed`, `hand` | How he plays, below. `posed` comes last, when every bone stands: for what follows from a limb. |
 
 ## His file
 
