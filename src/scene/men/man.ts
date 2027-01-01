@@ -27,13 +27,15 @@ export type Pose = {
   /** More for each shoulder, degrees. */ shoulder: Record<Side, V3>; foot: Partial<Record<Side, Foot>>; /** Which way a knee points, if not as in his file. */ knee: Partial<Record<Side, V3>>;
   /** Where he looks, in the frame of his skull, and his lids: 0 open, 1 shut. Comes filled in with eyes that go from hand to hand. */ gaze: THREE.Vector3; lid: number; /** How far his mouth is open, 0 to 1, if his skin has `jaw`. */ mouth: number;
 };
+/** A part of him that is there already, by its name, its points as they lie in his file. */
+export type Parts = (name: string) => THREE.Mesh | undefined;
 /** What `build` gets to put more on him than his file has: glasses, a watch chain, a cushion. */
-export type Build = { file: File; /** All of man.bin, for what only his own code reads. */ bin: ArrayBuffer; paint: Record<string, THREE.Material>; /** A part that is there already, to give it more: shapes it can take, for example. */ mesh: (name: string) => THREE.Mesh | undefined; /** `body` bends with the bones and needs skinIndex and skinWeight. */ put: (g: THREE.BufferGeometry, name: string, on: 'head' | 'body' | 'seat') => THREE.Mesh };
+export type Build = { file: File; /** All of man.bin, for what only his own code reads. */ bin: ArrayBuffer; paint: Record<string, THREE.Material>; /** A part that is there already, to give it more: shapes it can take, for example. */ part: Parts; /** `body` bends with the bones and needs skinIndex and skinWeight. */ put: (g: THREE.BufferGeometry, name: string, on: 'head' | 'body' | 'seat') => THREE.Mesh };
 export type View = { /** From where and to where the camera called Pianist looks, in his millimetres. */ eye: V3; look: V3; /** From where on an upright screen. */ tall?: V3; fov: number };
 export type Man = {
   /** Pictures in his folder (`<name>.webp`), and whether they are colour. */ pictures: Record<string, 'colour' | 'data'>;
   /** A material for every part of his file, by its name, and for his hair. `sleeves` is for the sleeves of the part named in `sleeves`. */ dress: (p: Palette, pictures: Record<string, THREE.Texture>) => Record<string, THREE.Material>;
-  /** Makes his hair from the locks in his file. */ hair?: (grow: Grow, count: number[]) => void;
+  /** Makes his hair from the locks in his file, or grows it himself on a part of his head. */ hair?: (grow: Grow, count: number[], part: Parts) => void;
   build?: (b: Build) => void;
   /** Builds what he sits on. */ sit: (s: Seat) => void;
   /** The part whose sleeves stay in a close view of the hands, where the rest of him goes. */ sleeves?: string;
