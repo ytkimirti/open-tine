@@ -167,6 +167,11 @@ export function place(s: Take, k: number, tall = false, o?: Other): { eye: V3; l
 }
 /** How far the piano has come apart after a share `k` of its take: it opens, hangs in the air, and is whole again when the take ends. */
 export const opened = (s: Take, k: number) => s.burst ? s.burst * smooth(0.12, 0.45, k) * (1 - smooth(0.74, 0.97, k)) : 0;
+/** The takes were made with Bill Evans, who bends low over the keys. For somebody who stands up, or sits lower: how far the camera looks up and aside, and how much more it sees, for his head to stay in the picture. All are tangents. `heads`: where it is during the take as the camera sees it, across, up, how far away, and how large. `high`, `wide`: half the picture. */
+export function room(heads: readonly (readonly [number, number, number, number])[], high: number, wide: number): { up: number; side: number; more: number } {
+  let top = 0, low = 0, right = 0, left = 0; const h = 0.95 * high, w = 0.95 * wide; for (const [x, y, z, r] of heads) { if (z <= r) continue; const a = r / z; top = Math.max(top, y / z + a - h); low = Math.max(low, a - y / z - h); right = Math.max(right, x / z + a - w); left = Math.max(left, a - x / z - w); }
+  /* mostly by looking there, a little by seeing more, so that his hands stay in it as well */ return { up: 0.62 * (top - low), side: 0.62 * (right - left), more: 1.06 * Math.max(top - 0.62 * Math.max(0, top - low), low - 0.62 * Math.max(0, low - top), (right - 0.62 * Math.max(0, right - left)) * high / wide, (left - 0.62 * Math.max(0, left - right)) * high / wide) };
+}
 /** Somebody holds it: a slow drift that never repeats, about one in size. */
 export const held = (t: number, n: number) => Math.sin(t * 0.83 + n * 2.1) * 0.5 + Math.sin(t * 1.37 + n * 4.7) * 0.32 + Math.sin(t * 2.21 + n * 1.3) * 0.18 + Math.sin(t * 4.3 + n * 3.9) * 0.05;
 /** Width over height of the picture in a film, and on television in its time. */
