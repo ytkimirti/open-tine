@@ -35,6 +35,17 @@ for k in ('skin', 'hair', 'eyes', 'hat'): parts[k]['ao'] = sky(parts[k]['v'], pa
 L = p['locks']; K = p['kind']; sel = np.argsort(K, kind='stable'); L, K = L[sel], K[sel]; o = unit(L - p['skull']); la = sky(L.reshape(-1, 3), o.reshape(-1, 3), [near[0], near[1], near[2], near[-1]], 2., 7., max(60, ND // 3), 1.).reshape(L.shape[:2]); deep = np.linspace(.45, 1, L.shape[1])[None]; JW = p['jaw'][sel] @ np.diag([-1, 1, -1]) @ RH.T; lit = np.where(K[:, None] < 3, la * deep, .9)
 # ---- mouth
 ict = p['ict']; ix = json.load(open(os.path.dirname(os.path.abspath(__file__)) + '/../fit/corr.json'))['idx']; mean = p['mean']; mv = np.load(WORK + 'head.npz')['mean']; import pickle; MV = pickle.load(open(WORK + 'ict.pkl', 'rb'))['v']; near_ = cKDTree(mv); lipv = lambda *q: p['head'][near_.query(MV[[ix[a] for a in q]])[1]].mean(0); groove = lipv(81, 178, 80, 88); side = np.array([1., 0, 0]); mouth = groove + fwd * 5.5 + side * 0; along = unit(side * .44 + fwd * .87 - upw * .20); tip = mouth + along * 65; print('mouth', mouth.round(1), 'face', fwd.round(3), 'along', along.round(3), 'eyes', E.mean(0).round())
+# ---- what is behind his lips: the open edge of his mouth drawn inwards to a dark hollow that goes along with the jaw, or one would look through his head when he sings
+q_ = np.unique(np.round(p['head'].astype(float), 3), axis=0, return_inverse=True)[1].ravel(); Tk = q_[p['headt']]; e_ = np.r_[Tk[:, :2], Tk[:, 1:], Tk[:, [2, 0]]]; u_, c_ = np.unique(np.sort(e_, 1), axis=0, return_counts=True); rep = np.zeros(q_.max() + 1, int); rep[q_] = np.arange(len(q_)); open_ = u_[c_ == 1]; open_ = open_[np.linalg.norm(p['head'][rep[open_[:, 0]]] - groove, axis=1) < 32]; nb = {}
+for a, b_ in open_: nb.setdefault(a, []).append(b_); nb.setdefault(b_, []).append(a)
+ring_ = [open_[0, 0]]; was = -1
+while True:
+    nx = [k for k in nb[ring_[-1]] if k != was]; was = ring_[-1]
+    if not nx or nx[0] == ring_[0]: break
+    ring_.append(nx[0])
+E_ = rep[np.array(ring_)]; M0, J0 = p['head'][E_].astype(float), p['sing'][E_].astype(float); mid_ = M0.mean(0); across = (M0 - mid_) @ side; high = (M0 - mid_) @ upw; lower = (J0 @ upw) < .4 * (J0 @ upw).min() + .6 * np.median(J0 @ upw) if False else high < np.interp(across, *[np.array(z) for z in zip(*[(x_, high[np.abs(across - x_) < 4].mean()) for x_ in np.linspace(-21, 21, 15)])]); mv_, mj_, ma_ = [], [], []
+for back, narrow, more in ((0, 1, 0), (3, 1.0, 1.5), (8, .97, 4), (16, .90, 7), (26, .72, 8), (33, .40, 6), (36, .02, 0)): mv_.append(mid_ + side * (across * narrow)[:, None] + upw * (high * (narrow if narrow < .5 else 1) + np.where(lower, -more, more) * np.sqrt(np.clip(1 - (across / 24) ** 2, 0, 1)))[:, None] + fwd * ((M0 - mid_) @ fwd)[:, None] - fwd * back); mj_.append(J0 * (1 if narrow > .5 else narrow)); ma_.append(np.full(len(E_), max(.05, .8 - back / 30)))
+m_ = len(E_); i_ = (np.arange(6)[:, None] * m_ + np.arange(m_)).ravel(); k_ = (np.arange(6)[:, None] * m_ + (np.arange(m_) + 1) % m_).ravel(); hv = np.concatenate(mv_); part('mouth', hv, np.r_[np.c_[i_, k_, i_ + m_], np.c_[k_, k_ + m_, i_ + m_]], one(len(hv)), np.zeros((len(hv), 2)), None, unit(mid_ - fwd * 16 - hv + fwd * 1e-3), 'mm', dict(jaw=np.concatenate(mj_))); parts['mouth']['ao'] = np.concatenate(ma_); print('mouth', m_)
 # ---- write
 STEP = .04; blob = bytearray(); js = []
 def put(a, al=4):
@@ -42,10 +53,11 @@ def put(a, al=4):
     o = len(blob); blob.extend(a.tobytes()); return o
 def four(W): W = W / W.sum(1, keepdims=True); k = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, k, 1); w /= w.sum(1, keepdims=True); q = np.floor(w * 255 + 1e-6).astype(int); r = 255 - q.sum(1); q[:, 0] += r; k = np.where(q == 0, 0, k); return k.astype(np.uint8), q.astype(np.uint8)
 for k, a in parts.items():
-    used, inv = np.unique(a['t'], return_inverse=True); T = inv.reshape(-1, 3); m = len(used); bi, bw = four(a['w'][used]); head = k in ('hair', 'eyes', 'hat'); uv = a['uv'][used]; uv = np.clip(uv * 65535, 0, 65535) if a['code'] == 'unit' else np.clip((uv + 1000) * 10, 0, 65535); tag = np.c_[np.clip(a['ao'][used], 0, 1), np.clip(a['tag'][used], 0, 1)]; j = dict(name=k, verts=m, index=T.size, pos=put(np.round(a['v'][used] * G / STEP).astype('<i2')), nor=put(np.round(unit(a['n'][used]) * 127).astype(np.int8)), uv=put(np.round(uv).astype('<u2')), tag=put(np.round(tag * 255).astype(np.uint8)), **({} if head else dict(bone=put(bi), weight=put(bw))), ix=put(T.astype('<u2' if m < 65536 else '<u4')))
+    used, inv = np.unique(a['t'], return_inverse=True); T = inv.reshape(-1, 3); m = len(used); bi, bw = four(a['w'][used]); head = k in ('hair', 'eyes', 'hat', 'mouth'); uv = a['uv'][used]; uv = np.clip(uv * 65535, 0, 65535) if a['code'] == 'unit' else np.clip((uv + 1000) * 10, 0, 65535); tag = np.c_[np.clip(a['ao'][used], 0, 1), np.clip(a['tag'][used], 0, 1)]; j = dict(name=k, verts=m, index=T.size, pos=put(np.round(a['v'][used] * G / STEP).astype('<i2')), nor=put(np.round(unit(a['n'][used]) * 127).astype(np.int8)), uv=put(np.round(uv).astype('<u2')), tag=put(np.round(tag * 255).astype(np.uint8)), **({} if head else dict(bone=put(bi), weight=put(bw))), ix=put(T.astype('<u2' if m < 65536 else '<u4')))
     if 'lid' in a['extra']: j['lid'] = put(np.clip(np.round(a['extra']['lid'][used] * G / .1), -127, 127).astype(np.int8))
     if 'jaw' in a['extra']: j['jaw'] = put(np.clip(np.round(a['extra']['jaw'][used] * G / .25), -127, 127).astype(np.int8))
     if 'tangent' in a: j['tan'] = put(np.round(unit(a['tangent'][used]) * 127).astype(np.int8))
+    if k == 'mouth': j['on'] = 'head'
     js.append(j); print(k, m, T.size // 3)
 locks = dict(count=[int((K == k).sum()) for k in range(5)], points=L.shape[1], pos=put(np.round(L * G / STEP).astype('<i2')), lit=put(np.round(np.clip(lit, 0, 1) * 255).astype(np.uint8)))
 r3 = lambda a: [round(float(x), 3) for x in np.asarray(a).ravel()]; W1 = b['wrist']

@@ -11,7 +11,7 @@ def grid(P, close=True):
     a, b = P.shape[:2]; i = np.arange(a - 1)[:, None] * b + np.arange(b); j = np.arange(a - 1)[:, None] * b + (np.arange(b) + 1) % b; i, j = (i, j) if close else (i[:, :-1], j[:, :-1]); i, j = i.ravel(), j.ravel(); return P.reshape(-1, 3), np.r_[np.c_[i, j, i + b], np.c_[j, j + b, i + b]]
 def add(P, uv, tag, out, close=True):
     V, T = grid(P, close); cr = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); T = T if (cr * out.reshape(-1, 3)[T[:, 0]]).sum() > 0 else T[:, ::-1]; parts.append((V, T, normals(V, T), uv.reshape(-1, 2), np.tile(np.array(tag, float), (len(V), 1))))
-ringp = lambda r, y: np.stack([S_ * r, np.broadcast_to(y, r.shape), C_ * r], -1); H = 9.9 + .1 * C_  # how tall the crown is, a little more in front
+ringp = lambda r, y: np.stack([S_ * r, np.broadcast_to(y, r.shape), C_ * r], -1); H = 10.5 + .15 * C_  # how tall the crown is, a little more in front
 def dents(P):
     """the crease along the top, and the two fingers' pinch in front"""
     x, y, z = P[..., 0], P[..., 1], P[..., 2]; up = soft(5.2, 9.0, y); along = soft(-8.6, -3.5, z) * soft(8.8, 5.5, z); P = P.copy(); P[..., 1] = y - up * 1.0 * np.exp(-(x / 2.1) ** 2) * along - up * .35 * np.exp(-((z - 7.6) / 2.2) ** 2) * np.exp(-(x / 2.) ** 2); pin = np.exp(-((np.abs(x) - 5.3) / 2.4) ** 2 - ((z - 6.6) / 2.6) ** 2) * soft(3.2, 8.2, y); P[..., 0] = P[..., 0] - np.sign(x) * .75 * pin; P[..., 2] = P[..., 2] - .25 * pin; return P
@@ -22,7 +22,7 @@ for a in np.linspace(0, np.pi / 2, 9)[1:]: rows.append(ringp(top - .85 * (1 - np
 for t in np.linspace(1, 0, 15)[1:]: rows.append(ringp((top - .85) * max(t, .004), H + .18 * (1 - t * t))); out.append(np.tile([0, 1., 0], (M, 1)))
 P = dents(np.stack(rows)); w = .06 * np.sin(3 * ph + 1.)[None] * np.linspace(0, 1, len(rows))[:, None]; P[..., 1] += w; L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[:, 0], axis=0), axis=1))]; add(P, np.stack([np.repeat((ph * 85)[None], len(rows), 0), np.repeat(L[:, None] * 10, M, 1)], -1), (0, 0), np.stack(out)); crown = P
 # the brim: wider in front and behind, curled up at the sides and the back, its raw edge round
-WIDE = 4.35 + .35 * np.clip(C_, 0, 1) + .05 * np.clip(-C_, 0, 1) - .55 * side ** 2; CURL = .55 + 1.75 * side ** 1.6 + 1.0 * np.clip(-C_, 0, 1) ** 1.5; DIP = .55 * np.clip(C_, 0, 1) ** 2
+WIDE = 4.1 + .32 * np.clip(C_, 0, 1) + .05 * np.clip(-C_, 0, 1) - .55 * side ** 2; CURL = .55 + 1.75 * side ** 1.6 + 1.0 * np.clip(-C_, 0, 1) ** 1.5; DIP = .55 * np.clip(C_, 0, 1) ** 2
 def brim(k): return R0 - .05 + WIDE * k * (1 - .10 * (CURL / 2.3) * k ** 2), CURL * np.maximum(0, k) ** 2.3 - DIP * k - .10 * np.sin(np.pi * k)
 K = np.r_[np.linspace(0, 1, 15)]; TH = .17; up_, lo_ = [], []
 for k in K: r, y = brim(k); up_.append(ringp(r, y + TH)); lo_.append(ringp(r, y - TH))

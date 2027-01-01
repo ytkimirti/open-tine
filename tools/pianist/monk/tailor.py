@@ -132,6 +132,15 @@ for _ in range(14): am_ = .4 * am_ + .6 * (j.L @ am_)
 e_ = np.unique(np.sort(np.r_[ft[:, :2], ft[:, 1:], ft[:, [0, 2]]], 1), axis=0); x_ = (am_[e_[:, 0]] - .5) * (am_[e_[:, 1]] - .5) < 0; e_ = e_[x_]; k_ = ((.5 - am_[e_[:, 0]]) / (am_[e_[:, 1]] - am_[e_[:, 0]]))[:, None]; line = j.rest[e_[:, 0]] * (1 - k_) + j.rest[e_[:, 1]] * k_; dd, i_ = cKDTree(line).query(j.rest, k=3); seamd = np.clip(np.where(dd[:, 0] < 1, 0, dd[:, 0]) * np.sign(am_ - .5), -39, 39)
 for _ in range(3): seamd = .5 * seamd + .5 * (j.L @ seamd)
 top_ = soft(1395, 1450, j.rest[:, 1]); j.v = j.v + j.n * (top_ * (3.4 * np.exp(-((seamd - 13) / 10) ** 2) - 1.2 * np.exp(-((seamd + 3) / 7) ** 2)))[:, None]
+# his sleeves are cut narrow: closer round the upper arm than the cloth fell by itself
+_, JP_ = bd.pose(1.)
+for s_ in 'LR':
+    a_, e_ = JP_[name.index('upperarm01.' + s_)], JP_[name.index('lowerarm01.' + s_)]; u_ = e_ - a_; lg_ = np.linalg.norm(u_); u_ = u_ / lg_; q_ = j.v - a_; t_ = q_ @ u_ / lg_; rad_ = q_ - (q_ @ u_)[:, None] * u_; m_ = arm * (j.rest[:, 0] * (1 if s_ == 'R' else -1) > 0); k_ = .17 * soft(.30, .75, m_) * soft(1.15, .70, t_) * soft(.35, .02, j.w[:, name.index('lowerarm01.' + s_)]); j.v = j.v - rad_ * k_[:, None] - np.array([(12 if s_ == 'R' else -12), 0, 0]) * (soft(.25, .7, m_) * soft(.8, .2, t_))[:, None]
+j.n = normals(j.v, j.f)
+# a light pad on each shoulder, so that it runs out straight and ends at the sleeve
+xr_ = np.abs(j.rest[:, 0]); pad_ = 15 * soft(88, 128, xr_) * soft(190, 130, xr_) - 20 * soft(165, 222, xr_) * soft(345, 245, xr_) * soft(1430, 1500, j.rest[:, 1]) * soft(-.15, .55, j.n[:, 1]); pad_[j.edge] = 0
+for _ in range(8): pad_ = .5 * pad_ + .5 * (j.L @ pad_)
+j.v = j.v + pad_[:, None] * [0, 1., 0]; j.n = normals(j.v, j.f)
 exec(open(__file__.replace('tailor.py', 'shirt.py')).read())
 # ---- collar and lapels, one line from button to button round his neck: up the edge of the opening, then where the collar folds over, close to the collar of the shirt
 LP = loops(ft); L = max((l for l in LP if j.rest[l][:, 1].max() > 1500), key=len); r = j.rest[L]; ok = (r[:, 1] > max(TOP, r[:, 1].min()) + 1) & (r[:, 2] < 200); k0 = np.where(ok & ~np.roll(ok, 1))[0]; k0 = max(k0, key=lambda k: np.argmin(np.roll(ok, -k)) if not np.roll(ok, -k).all() else len(ok)); L = np.roll(L, -k0); L = L[:np.argmin(ok[(np.arange(len(L)) + k0) % len(L)])]

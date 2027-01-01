@@ -56,7 +56,11 @@ def neck_frame():
 def collar_top(front):
     """how high the collar of the shirt stands, by how far round from the front, radians"""
     return 24 + 14 * soft(.3, 2.3, front) + 6 * np.exp(-((front - 1.5) / .6) ** 2)
-SHOW, STAND = 15., 30.
+_RA, _RR = np.radians([-180, -135, -90, -45, 0, 45, 90, 135, 180]), np.array([66., 71, 74, 67, 60, 67, 74, 71, 66])
+def neck_ring(a):
+    """how thick his neck is inside the collar, all round from the front"""
+    return np.interp((np.asarray(a) + np.pi) % (2 * np.pi) - np.pi, _RA, _RR)
+SHOW, STAND = 12., 30.
 def fold_line(front):
     """where the collar of the jacket folds over: a narrow band of white shows above it"""
     return collar_top(front) - SHOW - 26 * soft(1.0, .5, front)
