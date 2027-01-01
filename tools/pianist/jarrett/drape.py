@@ -52,7 +52,9 @@ def bench(x, up):
     return m
 arms = PW[:, [i for i, b_ in enumerate(name) if 'arm' in b_]].sum(1); cl_arm = w[:, [i for i, b_ in enumerate(name) if 'arm' in b_]].sum(1)
 # which part of him a point of cloth may touch: a sleeve only its arm, the trunk not the arms, a leg only itself
-groups = [((cl_arm > .5) & (side > 0), (arms > .3) & (PV[:, 0] > 0)), ((cl_arm > .5) & (side < 0), (arms > .3) & (PV[:, 0] < 0)), (cl_arm <= .5, arms < .7)] if KNIT else [((side >= 0), PV[:, 0] > -30), ((side < 0), PV[:, 0] < 30)]; groups = [(np.where(a)[0], np.where(q)[0]) for a, q in groups]; SL, TK = np.where(cl_arm > .55)[0], np.where(cl_arm < .45)[0]
+groups = [((cl_arm > .5) & (side > 0), (arms > .3) & (PV[:, 0] > 0)), ((cl_arm > .5) & (side < 0), (arms > .3) & (PV[:, 0] < 0)), (cl_arm <= .5, arms < .7)] if KNIT else [((side >= 0), PV[:, 0] > -30), ((side < 0), PV[:, 0] < 30)]; groups = [(np.where(a)[0], np.where(q)[0]) for a, q in groups]
+if not KNIT: _, sn_, nl_ = bd.shoes(bd.turns('sit')); m_ = len(PV); groups = [(groups[0][0], np.r_[groups[0][1], np.arange(m_ + nl_, m_ + len(sn_))]), (groups[1][0], np.r_[groups[1][1], np.arange(m_, m_ + nl_)])]  # and his shoes
+SL, TK = np.where(cl_arm > .55)[0], np.where(cl_arm < .45)[0]
 from scipy.spatial import ConvexHull
 q_ = X0[np.abs(y0 - (BELT - 4 if KNIT else BELT - 44)) < 9][:, [0, 2]]; q_ = q_[np.abs(q_[:, 0]) < 215]; q_ = q_[ConvexHull(q_).vertices]; mid_ = q_.mean(0); aq = np.arctan2(*(q_ - mid_).T); o_ = np.argsort(aq); aq, rq = np.r_[aq[o_] - 2 * np.pi, aq[o_], aq[o_] + 2 * np.pi], np.tile(np.hypot(*(q_ - mid_).T)[o_], 3)
 def strap(x, RT):
@@ -74,7 +76,10 @@ def go(x, a, b_, move, rest, first=False, log=''):
         t = min(1., k / (move * SUB)); t = t * t * (3 - 2 * t); moving = k <= move * SUB
         if moving:
             RT = at(t); now = bd.carry(RT, base, w); step = now - last; last = now
-            if k % 2 == 0 or k == 1: BP = bd.carry(RT, PV, PW); BN = carryn(RT[0], PN, PW); trees = [cKDTree(BP[q]) for _, q in groups]
+            if k % 2 == 0 or k == 1:
+                BP = bd.carry(RT, PV, PW); BN = carryn(RT[0], PN, PW)
+                if not KNIT: sp_, sn_, _ = bd.shoes(RT); BP, BN = np.r_[BP, sp_], np.r_[BN, sn_]
+                trees = [cKDTree(BP[q]) for _, q in groups]
         else: step = 0
         old = x + step; x = old.copy(); x[free] += v[free] * dt * .985 + down; x[~free] = now[~free]; pull(x, im, Bd, B0, BEND, BEND); apart(x, im, far_, fl, WIDE)
         for _ in range(8 if KNIT else 6): pull(x, im, Ed, L0, STIFF, PRESS); pull(x, im, Er, Lr, STIFF, PRESS)

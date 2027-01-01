@@ -81,12 +81,12 @@ if np.median(pts[pts[:, 2] > 60][:, 1]) < -60: pass
 back_sign = np.sign(loc(ax0 + np.array([0, 0, 100.]))[1]); ang = np.arctan2(pts[:, 0], -pts[:, 1] * back_sign)  # 0 in front, pi at the nape
 near = (pts[:, 2] > -60) & (pts[:, 2] < 90) & (rr_ < 125); ta = cKDTree(np.c_[np.cos(ang[near]) * 60, np.sin(ang[near]) * 60, pts[near, 2]])
 def neck_r(a, z): d, i = ta.query(np.c_[np.cos(a) * 60, np.sin(a) * 60, z], k=8); w = np.exp(-(d / 7) ** 2) + 1e-9; w /= w.sum(1, keepdims=True); return (rr_[near][i] * w).sum(1), np.einsum('vk,vkb->vb', w, pw[near][i])
-M_ = 97; a1 = np.radians(20); A_ = np.linspace(a1, 2 * np.pi - a1, M_); fr = np.minimum(A_ - a1, 2 * np.pi - a1 - A_) / (np.pi - a1); nape = soft(.1, .95, fr); sewn = -14 - 20 * (1 - nape) ** 1.5 + 2 * nape; STAND = 13 + 18 * soft(0, .24, fr) + 15 * nape; FALL = 44 + 9 * nape + 30 * np.exp(-(fr / .11) ** 1.3)
+M_ = 97; a1 = np.radians(20); A_ = np.linspace(a1, 2 * np.pi - a1, M_); fr = np.minimum(A_ - a1, 2 * np.pi - a1 - A_) / (np.pi - a1); nape = soft(.1, .95, fr); sewn = -12 - 20 * (1 - nape) ** 1.5 + 2 * nape; STAND = 4 + 30 * soft(0, .36, fr) + 20 * nape; FALL = 46 + 16 * nape + 30 * np.exp(-(fr / .11) ** 1.3)
 shirt_tree = cKDTree(r); sn_rest = normals(r, c.f); rows = []; lens = []; R0 = []; nst, nf = 7, 12
 for k in range(nst + 3 + nf):
-    if k < nst: f = k / (nst - 1); z = sewn + STAND * f; rad, _ = neck_r(A_, z); rad = rad + 5.5 - 1.5 * nape + 2.5 * (1 - f); l = STAND * f
-    elif k < nst + 3: t = (k - nst + 1) / 3 * np.pi * .9; z = sewn + STAND + 2.6 * np.sin(t); rad, _ = neck_r(A_, sewn + STAND); rad = rad + 5.5 - 1.5 * nape + 2.4 * (1 - np.cos(t)); l = STAND + 2 * t
-    else: f = (k - nst - 2) / nf; z = sewn + STAND - FALL * f * .96; rad, _ = neck_r(A_, np.maximum(z, sewn - 4)); rad = np.minimum(rad, neck_r(A_, sewn + STAND)[0] + 30) + 9.8 - 1.5 * nape + 6 * f ** 1.6 + 3 * f * (1 - nape); l = STAND + 6 + FALL * f
+    if k < nst: f = k / (nst - 1); z = sewn + STAND * f; rad, _ = neck_r(A_, z); rad = rad + 3.6 - 1.2 * nape + 2.5 * (1 - f); l = STAND * f
+    elif k < nst + 3: t = (k - nst + 1) / 3 * np.pi * .9; z = sewn + STAND + 2.6 * np.sin(t); rad, _ = neck_r(A_, sewn + STAND); rad = rad + 3.6 - 1.2 * nape + 2.4 * (1 - np.cos(t)); l = STAND + 2 * t
+    else: f = (k - nst - 2) / nf; z = sewn + STAND - FALL * f * .96; rad, _ = neck_r(A_, np.maximum(z, sewn - 4)); rad = np.minimum(rad, neck_r(A_, sewn + STAND)[0] + 30) + 7.9 - 1.2 * nape + 6 * f ** 1.6 + 3 * f * (1 - nape); l = STAND + 6 + FALL * f
     rad = gaussian_filter1d(rad, 2.2, mode='nearest'); spread = np.where(k >= nst + 2, (k - nst - 2) / nf, 0); a_ = A_ - np.sign(np.pi - A_) * np.radians(5.) * np.clip(spread, 0, 1) * np.exp(-(fr / .10) ** 2); p = ax0 + E1 * (np.sin(a_) * rad)[:, None] + E2 * (back_sign * np.cos(a_) * rad)[:, None] + AX * z[:, None]; rows.append(p); lens.append(np.broadcast_to(l, M_).copy())
 CP = np.stack(rows, 1); CL = np.stack(lens, 1)
 for _ in range(3):  # the fall lies on the shirt, the stand outside of the neck
