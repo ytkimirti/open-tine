@@ -8,6 +8,9 @@ export const man = (): Man => {
   const loose = (g: Gap) => g.up(0.24, 0.2) * soft(0.2, 1, g.since + g.until);
   /** In some phrases he sings along, in others he only hums. */
   const voice = (t: number) => { const k = Math.floor(t / 5.2), f = soft(0.75, 1, t / 5.2 - k), v = (n: number) => soft(0.3, 0.75, chance(n + 17)); return v(k) * (1 - f) + v(k + 1) * f; };
+  const elbows = { near: 184, low: 2 }, /** He lets his arms do the reaching: his trunk follows only when they go far. */ follows = (m: Moment) => m.over * soft(0.1, 0.75, Math.abs(m.over));
+  /** What a heavy man does for a hand that plays close before him or past his middle: he sits back from it, leans to where it goes and brings that elbow in before him, or the sleeve would go into his coat and the wrist be bent. For an arm that goes far out he comes forward again. `inner` is how far out from his middle the nearer hand is. */
+  const room = (m: Moment) => { const mid = 53 * follows(m), l = mid - m.x + m.apart / 2, r = m.x + m.apart / 2 - mid, inner = Math.min(l, r), close = soft(120, 45, inner), far = soft(290, 410, Math.max(l, r)) * (1 - 0.7 * close); return { inner, aside: 54 * (soft(20, -80, l) - soft(20, -80, r)), back: 16 + 21 * soft(622, 672, m.z) * close - 26 * far }; };
   return {
     pictures: { face: 'colour', relief: 'data', shine: 'data' }, sleeves: 'jacket',
     dress(p, { face, relief, shine }) {
@@ -47,20 +50,20 @@ export const man = (): Man => {
         return [...h.cloths({ shirt: [0.80, 0.79, 0.75], coat: [0.036, 0.035, 0.0368] }), { g: left.g, m: gold, bone: 'ring0', hand: 0 }, { g: right.g, m: gold, bone: 'little0', hand: 1 }, { g: foot, m: gold, bone: 'little0', hand: 1 }, { g: stones, m: stone, bone: 'little0', hand: 1 }];
       },
     },
-    elbows: { near: 168, low: 2 },
+    elbows,
     /** From his right, at the height of his shoulders and only a little before him, as the Danish camera saw him most of the time: over the cheek of the grand one sees his hands come up. */
     camera: kind => ({ eye: [5300, 470, 170], look: kind === 'grand' || kind === 'upright' ? [0, 120, 500] : [0, 60, 600], tall: [5400, 470, 300], fov: 13.6 }),
     listen(song) { beat = beats(song); lively = stretches(song, beat); },
     /** He sits still and heavy, and leans into the strong notes. Where the music is lively he is carried along for a while: a slow rocking over two beats, and the head goes with every beat. */
     move(m: Moment, p) {
-      const { t, loud, air, z } = m, b = count(beat, t), two = Math.PI * b, D = (x: number) => Math.sin(two + x), bob = Math.cos(2 * two), deep = 0.35 + 0.65 * soft(0.1, 0.9, loud), go = carried(lively, b), /* only what is really struck makes his head go */ nod = m.nod * soft(0.25, 0.8, m.nod) * (0.45 + 0.55 * soft(0.1, 0.7, loud)), /* he lets his arms do the reaching: his trunk follows only when they go far */ over = m.over * soft(0.1, 0.75, Math.abs(m.over)), side = m.side * soft(0.15, 0.7, Math.abs(m.side)),
+      const { t, loud, air, z } = m, b = count(beat, t), two = Math.PI * b, D = (x: number) => Math.sin(two + x), bob = Math.cos(2 * two), deep = 0.35 + 0.65 * soft(0.1, 0.9, loud), go = carried(lively, b), /* only what is really struck makes his head go */ nod = m.nod * soft(0.25, 0.8, m.nod) * (0.45 + 0.55 * soft(0.1, 0.7, loud)), over = follows(m), { aside, back } = room(m), side = m.side * soft(0.15, 0.7, Math.abs(m.side)),
         /** Looks somewhere, stays there, looks elsewhere. */ rests = (every: number, n: number) => { const x = t / every + chance(n), k = Math.floor(x), f = soft(1 - 1.5 / every, 1, x - k); return (chance(k * 3 + n) * (1 - f) + chance(k * 3 + 3 + n) * f) * 2 - 1; }, slow = rests(6.4, 11), free = (loose(m.hands[0]) + loose(m.hands[1])) / 2;
-      const lean = -2.1 * loud - 1.9 * nod * deep - 0.014 * (625 - z) + 2.2 * free, rock = 1.5 * deep * D(0.3) * (0.08 + 0.92 * go), sway = bob * deep * (0.05 + 0.95 * go);
-      p.shift = [38 * over + 5 * rock, 0, 0]; p.hips = [0, 0, 0.5 * rock];
-      /* his back is straight and his head comes forward from it */ for (const [n, a] of [['spine05', 1], ['spine04', 1.5], ['spine03', 2.5], ['spine02', 4], ['spine01', 4.5], ['neck01', -3], ['neck02', -2], ['head', -3]] as const) add(p, n, a);
-      add(p, 'spine05', lean * 0.34 + 0.25 * sway, side * -1, -over * 1.9 + rock * 0.55); add(p, 'spine04', lean * 0.3, side * -1.2, -over * 1.5 + rock * 0.45); add(p, 'spine03', lean * 0.22 + 0.2 * air.chest, side * -1.4, -over * 0.9 + rock * 0.2); add(p, 'spine02', lean * 0.16 + 0.4 * air.chest, side * -1.2, -over * 0.5 - rock * 0.2); add(p, 'spine01', lean * 0.1, side * -0.8, -rock * 0.3);
+      const lean = -2.1 * loud - 1.9 * nod * deep - 0.014 * (625 - z) + 2.2 * free, rock = 1.5 * deep * D(0.3) * go, sway = bob * deep * go;
+      p.shift = [38 * over + 5 * rock + aside, 0, back]; p.hips = [lean * 0.34, 0, 0.5 * rock - over * 1.2 - aside / 20]; /* the pelvis tips with him, so that his shirt stays in his trousers */
+      /* his back is straight and his head comes forward from it */ for (const [n, a] of [['spine05', 3], ['spine04', -0.5], ['spine03', 2.5], ['spine02', 4], ['spine01', 4.5], ['neck01', -3], ['neck02', -2], ['head', -3]] as const) add(p, n, a);
+      add(p, 'spine05', 0.25 * sway, side * -1, -over * 0.7 + rock * 0.55); add(p, 'spine04', lean * 0.3, side * -1.2, -over * 1.5 + rock * 0.45 - aside / 20); add(p, 'spine03', lean * 0.22 + 0.2 * air.chest, side * -1.4, -over * 0.9 + rock * 0.2 - aside / 30); add(p, 'spine02', lean * 0.16 + 0.4 * air.chest, side * -1.2, -over * 0.5 - rock * 0.2); add(p, 'spine01', lean * 0.1, side * -0.8, -rock * 0.3);
       const hum = voice(t), turn = 6 * slow;
-      add(p, 'neck01', -1.1 * nod - 1.4 * sway + 1.5 * free, side * -3 + turn * 0.3, over * 1.5 - rock * 0.4); add(p, 'neck02', -1.2 * nod - 1.3 * sway, side * -3.4 + turn * 0.4, over * 1.3 - rock * 0.5); add(p, 'head', -1.6 * nod - 1.6 * sway + 2.2 * hum + 2 * free, side * -4 + turn * 0.6, over * 1 + 1.2 * rests(9.1, 40) - rock * 0.9);
+      add(p, 'neck01', -1.1 * nod - 1.4 * sway + 1.5 * free, side * -3 + turn * 0.3, over * 1.5 - rock * 0.4 + aside / 40); add(p, 'neck02', -1.2 * nod - 1.3 * sway, side * -3.4 + turn * 0.4, over * 1.3 - rock * 0.5 + aside / 40); add(p, 'head', -1.6 * nod - 1.6 * sway + 2.2 * hum + 2 * free, side * -4 + turn * 0.6, over * 1 + 1.2 * rests(9.1, 40) - rock * 0.9 + aside / 40);
       // He does not hang over the keys but looks past them, at the others and into the air, with his eyes open; now and then down at his hands.
       { const k = Math.floor(t / 3.1), f = soft(0.9, 1, t / 3.1 - k), low = (n: number) => 0.3 + 0.36 * soft(0.45, 0.8, chance(n + 5)), y = low(k) * (1 - f) + low(k + 1) * f; p.gaze.set(p.gaze.x * 1.3, -y, -0.9).normalize(); /* the lid goes down with what it covers */ const rest = 0.03 + 1.05 * (Math.atan(y / 0.9) - 0.19); p.lid = rest + (p.lid - 0.05) * (1.5 - 1.5 * rest); }
       /* they hang, and come up a little with a hand that hangs in the air */ p.shoulder.L = [0, 0, 1.5 - 2.4 * loose(m.hands[0])]; p.shoulder.R = [0, 0, -1.5 + 2.4 * loose(m.hands[1])];
@@ -74,7 +77,7 @@ export const man = (): Man => {
         const over = 22 * Math.sin(Math.PI * off) ** 0.6 / Math.max(off, 0.02); p.foot.R = { at: [r[0] + 42 + z * Math.sin(out * D), r[1] - 100 - y + over, r[2] + 76 - z * Math.cos(out * D)], turn: [up, out, 0], bend: 0, much: off };
       }
     },
-    after(_, p) { sing.value = p.mouth; },
+    after(m, p) { sing.value = p.mouth; elbows.near = 182 - 46 * soft(35, -25, room(m).inner); },
     /** His hands come off the keys high, and hang there from the wrist with long flat fingers until they are wanted. */
     hand(g, q) { const k = loose(g), long = soft(0.5, 2, g.since + g.until), w = k * (0.55 + 0.45 * long); if (w <= 0) return; const s = Math.sin(g.t * 1.9 + g.hand * 2); q[1] += w * (104 + 9 * s); q[2] += w * 34; q[4] += w * -0.34; q[5] += w * 0.1; for (const [f, a] of [[7, 0.5], [8, 0.35], [11, 0.5], [12, 0.35], [15, 0.5], [16, 0.35], [19, 0.5], [20, 0.35]] as const) q[6 + f] *= 1 - a * k; },
   };
