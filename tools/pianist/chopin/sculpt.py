@@ -2,7 +2,7 @@
 # first the lumps the fit left round the mouth are ironed out: what it added to the plain face is spread wide there
 ident = MEAN + np.tensordot(D['x'][:100], M['ids'][:, :n0].astype('f8'), 1); ident = (ident + ident[MIR] * [-1, 1, 1]) / 2
 V = ident + iron(V - ident, 160, (0, -3.8, 10.5), (4.6, 3.4, 5)); V = (V + V[MIR] * [-1, 1, 1]) / 2
-V = V + ex(browDown=.30, eyeSquint=.03, browInnerUp=.22, mouthPucker=.09)
+V = V + ex(browDown=.17, browInnerUp=.31, mouthPucker=.09)
 # the skull: the mask and the bust stand higher over the forehead than the drawing, and it is round on top
 brush((0, 13.2, 3.5), (8.5, 5, 8), (0, .02, .06))
 CC = np.array([0, 4., 1.5]); q_ = V - CC; r_ = np.linalg.norm(q_, axis=1); u_ = q_ / r_[:, None]; up_ = np.where(V[:, 1] > 5)[0]; U_ = np.exp((u_[up_] @ u_[up_].T - 1) / .055); round_ = r_.copy(); round_[up_] = (U_ * r_[up_]).sum(1) / U_.sum(1); V = V + (u_ * (round_ - r_)[:, None] + u_ * .02) * soft(8.0, 11.5, V[:, 1])[:, None]
