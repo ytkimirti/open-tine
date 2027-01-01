@@ -1,6 +1,6 @@
 // The body of the upright piano, as tools/upright/export.py wrote it: every part of OpenPiano's upright with its name, its finish and how much of the room each point of it sees.
 // Millimetres as in ../string/parts.ts: x along the keys, y up, z towards the player.
-import { fileAt } from '../files.ts';
+import { fileAt } from '../files.ts'; import { opened } from '../pack.ts';
 export type Rides = 'still' | 'key' | 'wippen' | 'hammer' | 'damper'; const RIDES: Rides[] = ['still', 'key', 'wippen', 'hammer', 'damper'];
 /** Colour in linear light, then how rough, how metallic, and how much lacquer. */
 export type Look = [r: number, g: number, b: number, rough: number, metal: number, coat: number];
@@ -16,10 +16,11 @@ export function decode(raw: ArrayBuffer): Model {
     for (let i = 0, last = 0; i < corners; i++) index[i] = last += I(q + i); p += points; q += corners; return { name: h.names[name], group: h.groups[group], finish: h.order[finish], on: RIDES[on], key, at, normal, open, index };
   }); return { chunks, finishes: h.finishes, lanes: h.lanes, strings: h.strings };
 }
-export const unpack = async (packed: Blob | Response) => decode(await new Response((packed instanceof Response ? packed.body! : packed.stream()).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+/** From the file as it was made. The site has it laid out anew, see tools/pack.ts. */
+export const unpack = async (packed: Blob) => decode(await new Response(packed.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 let here: Model | null = null; /** There once `ready` is done, which the page waits for before it builds this piano. */
 export const model = () => { if (!here) throw new Error('The upright has not been loaded.'); return here; };
 /** Some boards in the drawings end in the same plane, and there the two show through each other in stripes. The back stands a little inside the cheeks, and the leather lies on its felt. */
 const apart = (m: Model) => { for (const c of m.chunks) { const back = c.group === 'case' && c.finish === 'satin' && c.at.some((v, i) => i % 3 === 0 && v < -700) && c.at.some((v, i) => i % 3 === 0 && v > 700), leather = c.group === 'rails' && c.finish === 'leather'; if (back || leather) for (let i = 2; i < c.at.length; i += 3) { if (back && c.at[i] < -14) c.at[i] += 3; if (leather && Math.abs(c.at[i] - 167) < 0.05) c.at[i] = 167.3; } } return m; };
 export const use = (m: Model) => { here = apart(m); };
-export async function ready() { if (here) return; const r = await fetch(fileAt('upright/piano.bin')); if (!r.ok) throw new Error('That piano could not be loaded.'); use(await unpack(r)); }
+export async function ready() { if (here) return; const r = await fetch(fileAt('upright/piano.pack')); if (!r.ok) throw new Error('That piano could not be loaded.'); use(decode(await opened(r))); }
