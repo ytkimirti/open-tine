@@ -60,7 +60,8 @@ function shaped({ file, bin, part }: Build, name: string, also: string[] = [], s
 }
 /** The thick soles of his shoes: from under the leather down to the floor, a little wider than it, and bending with the toes. */
 function crepe({ part, put, file }: Build, size: number, thick: number) {
-  const g = part('shoes')!.geometry, P = g.attributes.position, pos: number[] = [], uv: number[] = [], ix: number[] = [], bone: number[] = [], weight: number[] = [], id = (n: string) => file.bones.findIndex(b => b.name === n), M = 44;
+  const g = part('shoes')!.geometry, P = (g.attributes.position as THREE.BufferAttribute).clone() /* all four pianos share what is in the file */, pos: number[] = [], uv: number[] = [], ix: number[] = [], bone: number[] = [], weight: number[] = [], id = (n: string) => file.bones.findIndex(b => b.name === n), M = 44;
+  g.setAttribute('position', P);
   for (const S of ['L', 'R'] as const) {
     const a = file.bones[id('foot.' + S)].at, top = a[1] - 4; /* under these wide trousers the socks need not go up his shins, where a bent leg would push them out */ for (let i = 0; i < P.count; i++) if (Math.sign(P.getX(i)) === Math.sign(a[0]) && P.getY(i) > top) { const h = P.getY(i) - top, thin = 1 - 0.4 * sat(h / 40); P.setXYZ(i, a[0] + (P.getX(i) - a[0]) * thin, top + h * 0.12, a[2] + (P.getZ(i) - a[2]) * thin); }
     const wide = Array.from({ length: M + 1 }, () => [1e9, -1e9]), long = 300 * size, s0 = (z: number) => ANKLE[0] * size - z; for (let i = 0; i < P.count; i++) { const x = P.getX(i) - a[0], y = P.getY(i) - a[1], s = s0(P.getZ(i) - a[2]); if (Math.abs(x) > 90 || y > -ANKLE[1] * size + 34 || s < -3 || s > long + 3) continue; const k = Math.round(sat(s / long) * M), w = wide[k]; w[0] = Math.min(w[0], x); w[1] = Math.max(w[1], x); }
