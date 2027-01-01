@@ -283,4 +283,6 @@ for k, L in parts.items():
 # he sits on the bench (src/scene/seats.ts) and not above it: what is within a finger of its leather is pressed down to it, and a little into it: he rocks
 for k in ('jacket', 'trousers'):
     p = out[k + '_v'] * bd.GROW; x_, z_ = p[:, 0] / 280, (p[:, 2] - 976) / 175; h_ = p[:, 1] - float(np.load(WORK + 'trousers.npz')['seat']) * bd.GROW - 3 - 9 * (1 - x_ ** 2) * (1 - z_ ** 2) + 7 * np.exp(-((x_ * 280) ** 2 + (z_ * 175) ** 2) / 26000); m_ = soft(0, .08, np.minimum(1 - np.abs(x_), 1 - np.abs(z_))); print(k, 'over the bench', np.percentile(h_[(m_ > .5) & (h_ < 15)], [5, 50]).round(1)); out[k + '_v'][:, 1] -= (h_ + 2.6) * m_ * soft(24, 8, h_) * (h_ > -2.6) / bd.GROW
+    if k == 'jacket':  # its back is clear of the leather, for he rocks backwards
+        h_ = h_ - (h_ + 2.6) * m_ * soft(24, 8, h_) * (h_ > -2.6); up_ = np.clip(2. - h_, 0, 14) * m_ * soft(.2, .6, z_) * (h_ > -40); print('back of the jacket lifted off the bench', up_.max().round(1)); out[k + '_v'][:, 1] += up_ / bd.GROW
 np.savez_compressed(WORK + 'clothes.npz', **out)
