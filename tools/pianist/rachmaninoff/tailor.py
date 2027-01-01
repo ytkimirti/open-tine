@@ -97,13 +97,13 @@ for a_ in (el, er): j.n[a_] = unit(j.n[a_] + mv[a_])
 NV_ = {i: j.n[i].copy() for i in e_}
 # ---- the skirts lie on the trousers and go where they go: a little above them everywhere, and hung on the same bones where the two are close
 under = Cloth('trousers'); him = seat(b['V0'].astype(float), BW)
-def inside_out(c, T, ok, ND=70, cell=2.5):
+def inside_out(c, T, ok, ND=70, cell=2.5, lim=.4):
     out_ = c.v.copy()
     for _ in range(60): out_ = c.L @ out_
     out_ = unit(normals(out_, T)[T].sum(1))
     i = np.arange(ND) + .5; e_ = 1 - 1.25 * i / ND; g = np.pi * (1 + 5 ** .5) * i; s_ = np.sqrt(1 - e_ ** 2); D = np.stack([s_ * np.cos(g), e_, s_ * np.sin(g)], 1); bad = np.zeros(len(c.v)); fn = np.cross(c.v[T[:, 1]] - c.v[T[:, 0]], c.v[T[:, 2]] - c.v[T[:, 0]]); good = ok[T].all(1); O_ = np.r_[c.v, under.v, him]; OT = np.r_[T, under.f + len(c.v), BT + len(c.v) + len(under.v)].astype(np.int32)
     for d in D:
-        x = unit(np.cross(d, [.3, .9, .2])); y = np.cross(d, x); q = np.stack([O_ @ x, O_ @ y, -(O_ @ d)], 1); lo = q[:, :2].min(0) - cell; S = np.ceil((q[:, :2].max(0) - lo) / cell).astype(int) + 2; _, id_, _ = raster(np.c_[(q[:, :2] - lo) / cell, q[:, 2]], OT, S[1], S[0]); seen = np.bincount(id_[id_ >= 0].ravel(), minlength=len(OT))[:len(T)]; k = (seen > 0) & good & ((fn @ d) < -.15 * np.linalg.norm(fn, axis=1)) & (out_ @ d > .4); np.add.at(bad, T[k].ravel(), np.repeat(seen[k], 3))
+        x = unit(np.cross(d, [.3, .9, .2])); y = np.cross(d, x); q = np.stack([O_ @ x, O_ @ y, -(O_ @ d)], 1); lo = q[:, :2].min(0) - cell; S = np.ceil((q[:, :2].max(0) - lo) / cell).astype(int) + 2; _, id_, _ = raster(np.c_[(q[:, :2] - lo) / cell, q[:, 2]], OT, S[1], S[0]); seen = np.bincount(id_[id_ >= 0].ravel(), minlength=len(OT))[:len(T)]; k = (seen > 0) & good & ((fn @ d) < -.15 * np.linalg.norm(fn, axis=1)) & (out_ @ d > lim); np.add.at(bad, T[k].ravel(), np.repeat(seen[k], 3))
     return bad
 near = cKDTree(under.v)
 def above(v): d_, i_ = near.query(v, k=3); n_ = unit(under.n[i_].mean(1)); return ((v - under.v[i_].mean(1)) * n_).sum(1), n_, d_[:, 0], i_, unit(1 / (d_ + 1.))
@@ -125,6 +125,19 @@ for k in range(9):
     for _ in range(3): m_ = j.L @ m_
     m_[j.edge] = 0
     for _ in range(8): j.v = j.v + (m_ * .7)[:, None] * (j.L @ j.v - j.v)
+    j.n = normals(j.v, j.f)
+print()
+# deep in the folds of his lap too, where "out" cannot be told from the cloth round it: there any inside that shows is wrong
+lapf = (arm < .3) & (j.rest[:, 1] < 1160) & (j.rest[:, 1] > HEM + 90) & (np.abs(j.rest[:, 0]) > 75) & (j.rest[:, 2] < 90)
+for k in range(14):
+    bad = inside_out(j, j.f, lapf, lim=-2.); print('in the lap', int(bad.sum()), end=' ')
+    if bad.sum() < 60: break
+    m_ = (bad > 1).astype(float)
+    for _ in range(3): m_ = np.maximum(m_, .94 * (j.L @ m_ > .02))
+    for _ in range(4): m_ = j.L @ m_
+    m_[j.edge] = 0
+    for _ in range(14): j.v = j.v + (m_ * .8)[:, None] * (j.L @ j.v - j.v)
+    for _ in range(3): h_, n_, d_, _, _ = above(j.v); push = np.where((m_ > .02) & (d_ < 45) & (h_ > -40), np.clip(4 - h_, 0, 8), 0); push = np.maximum(push, j.L @ push); j.v = j.v + n_ * (push * .6)[:, None]
     j.n = normals(j.v, j.f)
 print()
 j.n = normals(j.v, j.f)
