@@ -1,5 +1,5 @@
 // How Keith Jarrett plays, after films of 1972 to 1974 (tools/pianist/jarrett/README.md). Loud and dense music throws him about: the head dives to the keys on a strong note and is flung back after it, the shoulders twist with the hands, and at the strongest moments his hips leave the bench, forwards, sometimes until he stands. In quiet music he only listens. All of it is worked out from the notes before the song begins.
-import * as THREE from 'three'; import { add, chance, soft, type Moment, type Pose, type Side } from './man.ts'; import type { Track } from '../hands.ts'; import { AT, POSES, SPINE, WRIST } from './jarrett-body.ts'; import type { Sway } from './jarrett-hair.ts';
+import * as THREE from 'three'; import { add, chance, soft, type Moment, type Pose, type Side } from './man.ts'; import { pose as hold, type Track } from '../hands.ts'; import { AT, POSES, SPINE, WRIST } from './jarrett-body.ts'; import type { Sway } from './jarrett-hair.ts';
 type V3 = [number, number, number]; /** Where a bone lies in his file. */ const bone0 = (n: string) => new THREE.Vector3(...AT[n] as V3), hand0 = (s: Side) => new THREE.Vector3(...WRIST[s] as V3);
 const sat = (x: number) => Math.min(1, Math.max(0, x)), ease = (x: number) => x * x * (3 - 2 * x), D = Math.PI / 180, FPS = 30, V = THREE.Vector3, Q = THREE.Quaternion;
 /** Smoothed three times over, so many seconds wide. */
@@ -7,7 +7,8 @@ const blur = (a: Float32Array, s: number) => { let o = a; const n = a.length, w 
 type Key = { t: number; x: number; /** How fast he gets there: 1 is even, more waits first. */ k?: number };
 /** When he is up: from, until, how far (1 off the bench, 2 standing). */
 export type Rise = { from: number; to: number; high: number };
-export type Plan = { /** How strong the music is, 0 to 1, by itself and not against the rest of the song. */ force: Float32Array; /** 1 is the head at the keys, -1 thrown back. */ keys: Key[]; rises: Rise[]; /** Which hand leads: -1 left, 1 right. */ lead: Float32Array; /** How much he sings along. */ voice: Float32Array };
+export type Plan = { /** How strong the music is, 0 to 1, by itself and not against the rest of the song. */ force: Float32Array; /** 1 is the head at the keys, -1 thrown back. */ keys: Key[]; rises: Rise[]; /** Which hand leads: -1 left, 1 right. */ lead: Float32Array; /** How much he sings along. */ voice: Float32Array; /** Where his wrists are, twelve times a second: three numbers for the left, three for the right. */ wrists: Float32Array };
+const OFTEN = 12;
 const at = (a: Float32Array, t: number) => { const x = Math.min(a.length - 2, Math.max(0, t * FPS)), i = Math.floor(x), f = ease(x - i); return a[i] * (1 - f) + a[i + 1] * f; };
 export function plan(tr: Track): Plan {
   const n = Math.ceil(tr.frames / tr.fps * FPS) + 90, all = new Float32Array(n), L = new Float32Array(n), R = new Float32Array(n), put = (a: Float32Array, t: number, w: number) => { a[Math.min(n - 1, Math.max(0, Math.round(t * FPS)))] += w * FPS; };
@@ -20,7 +21,8 @@ export function plan(tr: Track): Plan {
   // He gets up where the music is strongest for a while, never twice within a few seconds, and not at all in a quiet song.
   const rises: Rise[] = [], order = Array.from({ length: Math.floor(n / 6) }, (_, i) => i * 6).filter(i => force[i] > 0.60 && i > 5 * FPS && i < n - 8 * FPS && force[i] >= force[i - 6] && force[i] >= (force[i + 6] ?? 0)).sort((a, b) => force[b] - force[a]), most = Math.ceil(end / 14);
   for (const i of order) { if (rises.length >= most) break; const c = i / FPS, r = { from: c - 1.1 - 0.5 * chance(i), to: c + 0.9 + 1.1 * chance(i + 1), high: force[i] > 0.80 && chance(i + 2) > 0.45 ? 2 : 1 }; if (rises.every(o => r.from > o.to + 5 || r.to < o.from - 5)) rises.push(r); }
-  return { force, keys, rises: rises.sort((a, b) => a.from - b.from), lead, voice };
+  const m = Math.ceil(tr.frames / tr.fps * OFTEN) + 2, wrists = new Float32Array(m * 6), o = new Float32Array(64); for (let i = 0; i < m; i++) for (const h of [0, 1] as const) { hold(tr, h, Math.min(i / OFTEN, tr.frames / tr.fps), o); wrists.set([h ? -o[0] : o[0], o[1], o[2]], i * 6 + h * 3); }
+  return { force, keys, rises: rises.sort((a, b) => a.from - b.from), lead, voice, wrists };
 }
 /** Where a line of keys is at a moment. */
 function along(keys: Key[], t: number) { let a = 0, b = keys.length - 1; if (t <= keys[0].t) return keys[0].x; if (t >= keys[b].t) return keys[b].x; while (b - a > 1) { const m = a + b >> 1; if (keys[m].t <= t) a = m; else b = m; } const p = keys[a], q = keys[b]; return p.x + (q.x - p.x) * ease(((t - p.t) / (q.t - p.t)) ** (q.k ?? 1)); }
@@ -34,7 +36,7 @@ function shoulder(p: Pose, s: Side, out: THREE.Vector3, r = new Q(), q = new Q()
   out.add(v.copy(bone0('clavicle.' + s)).sub(bone0(was)).applyQuaternion(r)); r.premultiply(set(p.shoulder[s])); return out.add(v.copy(bone0('upperarm01.' + s)).sub(bone0('clavicle.' + s)).applyQuaternion(r));
 }
 export function moves() {
-  let now: Plan = { force: new Float32Array(2), keys: [{ t: 0, x: 0 }, { t: 1, x: 0 }], rises: [], lead: new Float32Array(2), voice: new Float32Array(2) }; const s0 = new V(), w0 = new V();
+  let now: Plan = { force: new Float32Array(2), keys: [{ t: 0, x: 0 }, { t: 1, x: 0 }], rises: [], lead: new Float32Array(2), voice: new Float32Array(2), wrists: new Float32Array(0) }; const s0 = new V(), w0 = new V();
   const state = (m: Moment) => { const f = at(now.force, m.t), x = along(now.keys, m.t), u = up(now.rises, m.t); return { f, x, ...u, lead: at(now.lead, m.t), voice: at(now.voice, m.t) }; };
   const pose = (m: Moment, p: Pose, back: number, dive: number, s: ReturnType<typeof state>) => {
     const { f, u, lead } = s, rise = u < 1 ? u : 2 - u, stand = Math.max(0, u - 1), held = 1 - 0.55 * Math.min(1, u), w: [keyof typeof POSES, number][] = [['dive', dive * held], ['back', back * held], ['rise', rise], ['stand', stand]], { t, side, over } = m, sway = Math.sin(t * 0.53 + 1) * 0.7 + Math.sin(t * 0.31) * 0.8 + Math.sin(t * 0.97 + 2) * 0.35;
@@ -48,8 +50,8 @@ export function moves() {
   };
   const move = (m: Moment, p: Pose) => {
     const s = state(m); let back = Math.max(0, -s.x), dive = Math.max(0, s.x); pose(m, p, back, dive, s);
-    // his arms have to reach: as far as they do not, he leans back less, and then goes with them
-    for (let k = 0; k < 4; k++) { let far = 0, dx = 0, dz = 0; for (const S of ['L', 'R'] as const) { const o = S === 'L' ? -1 : 1, a = shoulder(p, S, s0), d = w0.set(m.x + o * m.apart / 2, 95, m.z + 20).sub(a), l = d.length() / REACH[S === 'L' ? 0 : 1] - 0.955; if (l > far) { far = l; dx = d.x / d.length(); dz = d.z / d.length(); } } if (far <= 0) break; if (back > 0.05) { back = Math.max(0, back - far * 3.2 - 0.04); pose(m, p, back, dive, s); } else { const g = far * REACH[0] * 1.15; p.shift[0] += dx * g; p.shift[2] += dz * g * 0.6; add(p, 'spine04', -g * 0.05); add(p, 'spine02', -g * 0.05); } }
+    // his arms have to reach, also where his hands are a moment before and after: as far as they do not, he leans back less, and then goes with them
+    const W = now.wrists, last = W.length / 6 - 1; if (last > 0) for (let k = 0; k < 6; k++) { let far = 0, dx = 0, dz = 0; for (const S of ['L', 'R'] as const) { const o = S === 'L' ? 0 : 1, a = shoulder(p, S, s0); for (let j = -3; j <= 3; j++) { const x = Math.min(last - 1e-3, Math.max(0, (m.t + j * 0.09) * OFTEN)), i = Math.floor(x), f = x - i, n = (c: number) => W[i * 6 + o * 3 + c] * (1 - f) + W[i * 6 + 6 + o * 3 + c] * f, d = w0.set(n(0), n(1), n(2)).sub(a), l = d.length() / REACH[o] - 0.95 - 0.006 * Math.abs(j); if (l > far) { far = l; dx = d.x / d.length(); dz = d.z / d.length(); } } } if (far <= 0.001) break; if (back > 0.05) { back = Math.max(0, back - far * 3.2 - 0.04); pose(m, p, back, dive, s); } else { const g = far * REACH[0] * 1.15; p.shift[0] += dx * g; p.shift[2] += dz * g * 0.6; add(p, 'spine04', -g * 0.05); add(p, 'spine02', -g * 0.05); } }
     const L = m.feet.L, to = s.high > 1 ? POSES.stand : POSES.rise; if (s.foot || s.lift) p.foot.L = { at: [L[0] + (to.foot[0] + 112) * s.foot, L[1] + 46 * s.lift, L[2] + (to.foot[2] - POSES.sit.foot[2]) * s.foot], turn: [-6 * s.lift, 10, 0], much: 1 };
     /* his head is held higher than it looks down: the keys are a little below straight ahead */ const g = p.gaze; g.set(g.x, -0.46 + 0.5 * (g.y + 0.9), -0.86).normalize();
     const shut = sat(0.15 + 1.5 * s.f + 0.5 * soft(0.4, 0.9, Math.sin(m.t * 0.23 + 1) * 0.5 + 0.5)); p.lid = Math.max(p.lid, 0.12 + 0.88 * ease(sat(shut * 1.25 - 0.12)));
@@ -66,7 +68,7 @@ export function moves() {
   /** His hair is a little late when his head is thrown, and is pushed up where it comes down on his collar. */
   const hair = (bone: (n: string) => THREE.Matrix4, m: Moment, w: Sway) => {
     const v = (along(now.keys, m.t + 0.02) - along(now.keys, m.t - 0.06)) / 0.08 * (at(now.force, m.t) + 0.2); w.uLag.value.set(0, -0.25 * Math.abs(v), 1).multiplyScalar(Math.max(-9, Math.min(9, v * 2.2))); w.uLag.value.y = -Math.abs(w.uLag.value.y) * 0.2;
-    M.copy(bone('head')).invert().multiply(bone('spine01')); const at0 = a.set(0, AT.neck01[1] + 34, AT.neck01[2] + 52).applyMatrix4(M), n = b.set(0, 0.95, 0.32).normalize().transformDirection(M); w.uWall.value.set(n.x, n.y, n.z, n.dot(at0));
+    M.copy(bone('head')).invert().multiply(bone('spine01')); const at0 = a.set(0, AT.neck01[1] + 25, AT.neck01[2] + 42).applyMatrix4(M), n = b.set(0, 0.93, 0.36).normalize().transformDirection(M); w.uWall.value.set(n.x, n.y, n.z, n.dot(at0));
   };
   return { listen(tr: Track) { now = plan(tr); }, move, face, shapes, hair, get plan() { return now; } };
 }
