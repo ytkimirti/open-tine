@@ -1,7 +1,7 @@
 // Sergei Rachmaninoff about 1921, 48 years old, as large photographic plates of those years show him: very tall, his long back bowed from the shoulders, cropped hair gone grey at the sides, a dark double-breasted suit, and almost no movement but in his forearms and hands (tools/pianist/rachmaninoff).
 import * as THREE from 'three'; import { add, soft, type Man } from './man.ts'; import { still, type Still } from './rachmaninoff-moves.ts'; import { LEG, TRUNK } from '../paint.ts'; import { chair } from './rachmaninoff-chair.ts'; import { crop } from './rachmaninoff-hair.ts'; import { cuffs } from './rachmaninoff-cuffs.ts';
 /** Charcoal worsted with fine pale flecks in it. */
-const COAT = [0.0535, 0.0540, 0.0615] as const, LINEN_ = [0.90, 0.885, 0.845] as const;
+const COAT = [0.0810, 0.0812, 0.0822] as const, LINEN_ = [0.90, 0.885, 0.845] as const;
 const PEPPER = 'cloth_=twill(q,1.05,-vViewPosition,uMm); { float px_=length(fwidth(vRest)), a_=solidNoise(vRest*2.5+11.), b_=solidNoise(vRest*1.15+3.); cloth_.w*=1.+(1.-smoothstep(.5,1.9,px_))*1.1*(smoothstep(.5,.85,a_)-.2)+(1.-smoothstep(.9,3.2,px_))*.55*(b_-.45); }',
   /** Fine shirting: close by the threads can just be told apart, a step back it is white. */ FINE = 'vec4 t_=twill(q,.34,-vViewPosition,uMm); cloth_=vec4(t_.xyz*.3,mix(1.,t_.w,.2));';
 /** A hair is dark or it is grey; `vDown` says how many are grey where it stands. Too far away to tell them apart there is only the mixture. */
@@ -17,11 +17,11 @@ const SEAMS = TRUNK.slice(0, TRUNK.indexOf('else if(q.x>4200.'));
 export const man = (): Man => { let calm: Still | null = null; return {
   pictures: { face: 'colour', relief: 'data', shine: 'data' }, sleeves: 'jacket',
   dress(p, { face, relief, shine }) {
-    const wool = (id: string, seams: string) => { const m = p.cloth(id, { color: COAT, weave: PEPPER, nap: 0x7c7b84, seams, edit: f => f.replace('#include <opaque_fragment>', 'outgoingLight/=1.+2.2*dot(outgoingLight,vec3(.2126,.7152,.0722));\n#include <opaque_fragment>') }), was = m.onBeforeCompile; /* the flecks are where they are in the room before he moves, so that they are as large everywhere */ m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest=position;'); s.fragmentShader = s.fragmentShader.replace('uniform float uHere, uRest;', 'varying vec3 vRest; uniform float uHere, uRest;'); }; return m; }, unseen = p.P({}); unseen.visible = false;
+    const wool = (id: string, seams: string) => { const m = p.cloth(id, { color: COAT, weave: PEPPER, nap: 0x83817f, seams, edit: f => f.replace('#include <opaque_fragment>', '/* by day he sits against the window: what the room gives back has to show his lapels */ outgoingLight+=.45*uDay*reflectedLight.indirectDiffuse; outgoingLight/=1.+2.2*dot(outgoingLight,vec3(.2126,.7152,.0722));\n#include <opaque_fragment>') }), was = m.onBeforeCompile; /* the flecks are where they are in the room before he moves, so that they are as large everywhere */ m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest=position;'); s.fragmentShader = s.fragmentShader.replace('uniform float uHere, uRest;', 'varying vec3 vRest; uniform float uHere, uRest;'); }; return m; }, unseen = p.P({}); unseen.visible = false;
     return {
       skin: p.skin({ face, relief, shine, soak: '.15,.075,.05', more: { side: THREE.DoubleSide } }), eyes: small(p.eyes({ iris: ['.095,.104,.102', '.33,.352,.34'], white: '.53,.49,.455' })), hair: unseen,
       ...once(level(p.strands('crop', shade('vec3(.012,.0095,.008)', 'vec3(.15,.144,.136)'), shade('vec3(.030,.0245,.021)', 'vec3(.43,.418,.40)'), 3, 1))), ...level(p.soft('brows', 'vec3(.040,.032,.026)', 'vec3(.17,.145,.125)')),
-      jacket: wool('wool', SEAMS), sleeves: wool('sleeves', SEAMS), trousers: wool('slacks', LEG), shirt: p.cloth('shirt', { color: LINEN_, weave: FINE, seams: 's=q.x<330.||q.y<300.?abs(q.y-103.):abs(abs(q.x-500.)-15.);', nap: 0x15151a, shirt: true }), tie: p.silk('tie', { color: 0x2a2933, sheen: 0x5c5a68 }), horn: p.horn({ color: 0x0f0e0e }), shoes: p.shoes(),
+      jacket: wool('wool', SEAMS), sleeves: wool('sleeves', SEAMS), trousers: wool('slacks', LEG), shirt: p.cloth('shirt', { color: LINEN_, weave: FINE, seams: 's=q.x<330.||q.y<300.?abs(q.y-103.):abs(abs(q.x-500.)-15.);', nap: 0x15151a, shirt: true }), tie: p.silk('tie', { color: 0x524c4b, sheen: 0x6a6664 }), horn: p.horn({ color: 0x0f0e0e }), shoes: p.shoes(),
     };
   },
   hair(grow, count, part) {
@@ -32,7 +32,7 @@ export const man = (): Man => { let calm: Still | null = null; return {
   wear: { on: h => { const gold = h.fades(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0.78, 0.56, 0.27), metalness: 1, roughness: 0.27, envMapIntensity: 1.2 }), 'gold'), { at, wide, high } = h.finger('ring0', 0.5), ring = new THREE.TorusGeometry(1, 0.12, 12, 64); ring.rotateX(Math.PI / 2); ring.scale(wide + 0.45, 19, high + 0.45); return [...cuffs(h, h.cloths({ shirt: LINEN_, coat: COAT, buttons: false })), { g: ring.applyMatrix4(at), m: gold, bone: 'ring0', hand: 1 }]; } },
   shoes: { size: 1.09, sole: 1, boot: true }, elbows: { near: 138, low: 2.2 },
   /** From his right, as the one photograph of him playing in these years shows him. */
-  camera: kind => ({ eye: [8980, 60, -300], look: kind === 'grand' || kind === 'upright' ? [0, 90, 560] : [0, 20, 660], tall: [8980, 60, 300], fov: 13.4 }),
+  camera: kind => ({ eye: [8850, 720, kind === 'grand' ? 620 : 120], look: [0, 0, kind === 'grand' ? 500 : 530], tall: [5300, 440, kind === 'grand' ? 540 : 300], fov: 11.8 }),
   listen(song) { calm = still(song); },
   /** "Brooding over the keys", with a minimum of exertion (rachmaninoff-moves.ts). What is the same for all men, a breath like a clock and shoulders that rise with the music, is taken out again. */
   move({ t, nod, loud, air, over }, p) {
