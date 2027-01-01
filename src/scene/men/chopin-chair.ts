@@ -8,7 +8,7 @@ function bar(points: number[][], size: (t: number) => [number, number], side: TH
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
 }
 /** Half as wide as the seat is at a depth, 0 in front and 1 behind. */
-const half = (v: number) => 212 - 26 * v;
+const half = (v: number) => 199 - 24 * v;
 export function chair(s: Seat) {
   const { height: top, z, floor, dust, add } = s, L = 372, front = z - L / 2, back = z + L / 2, y = top - 6;
   const wood = dust(new THREE.MeshPhysicalMaterial({ color: 0x4a1f10, roughness: 0.36, clearcoat: 0.55, clearcoatRoughness: 0.22, envMapIntensity: 0.9 }), 'mahogany');

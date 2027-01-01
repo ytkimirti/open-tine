@@ -2,7 +2,7 @@
 # first the lumps the fit left round the mouth are ironed out: what it added to the plain face is spread wide there
 ident = MEAN + np.tensordot(D['x'][:100], M['ids'][:, :n0].astype('f8'), 1); ident = (ident + ident[MIR] * [-1, 1, 1]) / 2
 V = ident + iron(V - ident, 160, (0, -3.8, 10.5), (4.6, 3.4, 5)); V = (V + V[MIR] * [-1, 1, 1]) / 2
-V = V + ex(browDown=.42, eyeSquint=.10, browInnerUp=.10)
+V = V + ex(browDown=.50, eyeSquint=.06, browInnerUp=.05, eyeWide=.16)
 # the skull: the mask and the bust stand higher over the forehead than the drawing, and it is round on top
 brush((0, 13.2, 3.5), (8.5, 5, 8), (0, .28, .06))
 CC = np.array([0, 4., 1.5]); q_ = V - CC; r_ = np.linalg.norm(q_, axis=1); u_ = q_ / r_[:, None]; up_ = np.where(V[:, 1] > 5)[0]; U_ = np.exp((u_[up_] @ u_[up_].T - 1) / .055); round_ = r_.copy(); round_[up_] = (U_ * r_[up_]).sum(1) / U_.sum(1); V = V + (u_ * (round_ - r_)[:, None] + u_ * .02) * soft(8.0, 11.5, V[:, 1])[:, None]
@@ -12,14 +12,14 @@ brush((0, 2.3, 11.8), (.8, 1.9, 1.6), (0, .0, .08)); brush((0, .75, 12.7), (.75,
 brush((0, -.35, 13.0), (1.0, .9, 1.3), (0, -.20, .05)); brush((.7, -.05, 12.6), (.75, .9, 1.1), (-.12, -.04, .02)); brush((1.7, -.35, 10.9), (.95, .9, 1.2), (-.05, .10, 0)); brush((1.25, .35, 11.8), (.7, .7, .9), (-.08, 0, -.05)); brush((0, 3.55, 10.9), (1.2, .8, 1.3), (0, 0, -.06))
 V = iron(V, 10, (0, 1.6, 12.0), (1.7, 2.6, 2.4), .45)
 # the brow: low, straight and heavy over deep-set eyes; the temples a little hollow
-brush((2.7, 4.75, 10.0), (2.7, .85, 1.8), (0, -.12, .26)); brush((1.1, 4.5, 10.7), (1.2, .9, 1.5), (0, -.10, .12)); brush((4.5, 4.7, 8.3), (1.6, 1.1, 2.2), (.06, -.10, .16)); brush((5.8, 5.2, 5.6), (1.8, 2.2, 2.6), (-.12, 0, 0))
+brush((2.7, 4.75, 10.0), (2.7, .85, 1.8), (0, -.12, .26)); brush((1.1, 4.5, 10.7), (1.2, .9, 1.5), (0, -.10, .12)); brush((4.5, 4.7, 8.3), (1.6, 1.1, 2.2), (.06, -.04, .18)); brush((5.8, 5.2, 5.6), (1.8, 2.2, 2.6), (-.12, 0, 0))
 brush((3.0, 4.05, 9.6), (2.1, .5, 1.5), (0, -.10, .04)); EYEIN = .05
 # cheeks: the bone stands out, under it a long hollow, but with the flesh the mask has lost
-brush((4.9, 1.0, 8.6), (2.1, 1.3, 2.6), (.16, .05, .22)); brush((4.5, -2.0, 8.2), (2.1, 2.3, 2.6), (-.10, 0, -.05)); brush((3.0, -1.2, 9.9), (1.3, 1.8, 1.8), (0, 0, .10)); brush((2.9, 1.9, 9.6), (1.9, .7, 1.4), (0, 0, -.06))
+brush((4.9, 1.0, 8.6), (2.7, 1.9, 3.0), (.14, .04, .13)); brush((4.5, -2.0, 8.2), (2.1, 2.3, 2.6), (-.10, 0, -.05)); brush((3.0, -1.2, 9.9), (1.3, 1.8, 1.8), (0, 0, .10)); brush((2.9, 1.9, 9.6), (1.9, .7, 1.4), (0, 0, -.06))
 # from the wings of the nose to the corners of the mouth
-brush((2.35, -1.6, 10.2), (.55, 1.5, 1.4), (-.02, 0, -.10)); brush((3.05, -3.4, 9.9), (.8, .8, 1.3), (0, -.03, -.08))
+brush((2.35, -1.6, 10.2), (.60, 1.7, 1.4), (-.02, 0, -.17)); brush((3.0, -.9, 9.9), (.9, 1.5, 1.5), (0, -.06, .10)); brush((3.15, -3.5, 9.9), (.8, .9, 1.3), (0, -.03, -.13)); brush((2.5, -3.75, 10.2), (1.25, .7, 1.6), (.16, .09, -.05))
 # lips: the lower one full, the upper drawn in two bows, the corners quiet
-brush((0, -4.2, 11.6), (2.2, .62, 1.6), (0, -.06, .15)); brush((0, -5.0, 11.2), (2.0, .55, 1.4), (0, .03, -.13)); brush((.62, -2.75, 11.6), (1.0, .45, 1.2), (0, .07, .10)); brush((0, -2.75, 11.8), (.32, .4, 1.2), (0, -.05, -.01)); brush((1.9, -3.1, 11.0), (1.0, .5, 1.3), (0, -.03, .02))
+brush((0, -4.2, 11.6), (2.3, .66, 1.6), (0, -.09, .19)); brush((0, -5.0, 11.2), (2.0, .55, 1.4), (0, .03, -.13)); brush((.62, -2.75, 11.6), (1.0, .45, 1.2), (0, .07, .10)); brush((0, -3.15, 11.6), (1.7, .50, 1.4), (0, .06, .16)); brush((1.9, -4.15, 10.9), (1.0, .6, 1.4), (0, .05, -.07)); brush((0, -2.75, 11.8), (.32, .4, 1.2), (0, -.05, -.01)); brush((1.9, -3.1, 11.0), (1.0, .5, 1.3), (0, -.03, .02))
 # chin: small and round, set a little back
 brush((0, -6.3, 11.0), (1.5, 1.2, 1.7), (0, 0, .12)); brush((2.9, -6.4, 8.8), (1.9, 1.7, 2.4), (-.10, .08, 0))
 # the jawbone: a soft clear edge from under the ear to the chin, hollow below it, and the throat well back
