@@ -26,7 +26,7 @@ type Feet = { uFoot: { value: THREE.Matrix4[] }; uBare: { value: THREE.Matrix4[]
 /** Light skin lights itself: what it sends back falls on it again where it is hollow, redder each time, so that under his jaw and hair it is never as dark as the sky above it says (Jimenez, Wu, Pesce and Jarabo, 2016). And his white shirt and the keys throw light up at his chin and throat. */
 const lively = (f: string) => { const shade = 'vec3 t=pow(vec3(a),vec3(.74,.91,.97));'; if (!f.includes(shade)) throw new Error('skin is shaded differently now'); return f.replace(shade, `vec3 k_=diffuseColor.rgb, t=max(vec3(a),((a*(2.0404*k_-.3324)-4.7951*k_+.6417)*a+2.7552*k_+.6903)*a), up_=(viewMatrix*vec4(0.,1.,0.,0.)).xyz; float low_=.5-.5*dot(normal,up_);
   #if defined(USE_ENVMAP) && defined(STANDARD)
-  reflectedLight.indirectDiffuse+=k_*RECIPROCAL_PI*getIBLIrradiance(up_)*low_*vec3(.55,.51,.47);
+  reflectedLight.indirectDiffuse+=k_*RECIPROCAL_PI*getIBLIrradiance(up_)*low_*vec3(.44,.41,.38);
   #endif
   #if NUM_DIR_LIGHTS > 0
   reflectedLight.indirectDiffuse+=k_*RECIPROCAL_PI*directionalLights[0].color*low_*vec3(.065,.060,.055);
@@ -41,7 +41,7 @@ function draped(m: THREE.Material, feet: Feet, size: number) { const was = m.onB
 function dress(p: Palette, { face, relief, shine, curls: curl }: Record<string, THREE.Texture>, sway: Sway, point: { value: number }): Record<string, THREE.Material> {
   const leather = `float n_=flatNoise(vMm*.55)*.5+flatNoise(vMm*1.9)*.5, fine_=1.-smoothstep(.3,1.2,fwidth(vMm.x)+fwidth(vMm.y)), e_=min(vMm.y,42.-vMm.y), thr_=smoothstep(.5,.15,abs(e_-3.6))*smoothstep(.5,.3,abs(fract(vMm.x/3.4)-.5))*fine_; diffuseColor.rgb*=(.75+.5*flatNoise(vMm*vec2(.03,.12)))*(1.+.5*smoothstep(3.,0.,e_))*(1.-.25*n_*fine_); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.10,.05),thr_*.8); float bump_=n_;`;
   const cloths = shirt(p, 'shirt'), white = { sleeves: shirt(p, 'sleeves'), collar: shirt(p, 'collar') };
-  return { skin: p.skin({ face, relief, shine, deep: '.34,.22,.17', more: { envMapIntensity: 1.1 }, edit: lively }), eyes: calm(p.eyes({ iris: ['.024,.014,.009', '.052,.030,.017'], white: '.74,.64,.54' })), shirt: cloths, ...white, jeans: denim(p),
+  return { skin: p.skin({ face, relief, shine, deep: '.34,.22,.17', more: { envMapIntensity: 1 }, edit: lively }), eyes: calm(p.eyes({ iris: ['.024,.014,.009', '.052,.030,.017'], white: '.74,.64,.54' })), shirt: cloths, ...white, jeans: denim(p),
     // teeth, gums and tongue, and the dark behind them. `vTag.y` says which
     mouth: p.make('mouth', p.P({ color: 0xffffff, roughness: 0.3, specularIntensity: 0.5, envMapIntensity: 0.22, side: THREE.DoubleSide }), 'vec3(.9,.72,.68)', f => f.replace('#include <map_fragment>', 'float k_=vTag.y; diffuseColor.rgb=k_<.25?vec3(.56,.475,.35):k_<.75?vec3(.20,.066,.050):vec3(.06,.016,.013);').replace('float a=vTag.x;', 'float a=(k_<.25?.16:.03)+.75*vTag.x;')),
     hair: p.make('hair', p.P({ color: 0xffffff, roughness: 0.9, specularIntensity: 0.15, envMapIntensity: 0.25 }), 'vec3(1.)', f => f.replace('#include <map_fragment>', 'diffuseColor.rgb=vec3(.0105,.0078,.0060);')), ...curls(p, curl, sway, point), ...p.soft('whiskers', 'vec3(.018,.0125,.0095)', 'vec3(.085,.060,.045)', 1, 0.8),
