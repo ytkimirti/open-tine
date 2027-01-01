@@ -7,6 +7,7 @@ def stroke(m, V, N):
     return e * (-deep * np.exp(-(a / wide) ** 2) + bulge * hill * 1.35)
 # nose: long, a slight hook, the tip broad and hanging, straight broad bridge
 brush((0, 1.9, 12.3), (1.1, 1.5, 1.6), (0, 0, .10)); brush((0, -.35, 12.9), (1.3, 1.0, 1.5), (0, -.03, .05)); brush((.75, -.1, 12.3), (.7, .8, 1.0), (.05, -.02, .03))
+brush((0, 2.35, 12.1), (.75, .85, 1.5), (0, .02, .13)); brush((0, -.45, 12.9), (1.0, .8, 1.5), (0, -.14, .02))  # a small hump high on the bridge, and the tip turns down
 # hollow temples, hollow cheeks under high bones
 brush((6.2, 5.6, 5.6), (1.8, 2.4, 2.6), (-.18, 0, -.06)); brush((4.7, -1.9, 8.4), (2.2, 2.4, 2.8), (-.24, 0, -.16)); brush((5.0, 1.2, 8.6), (1.9, 1.2, 2.6), (.10, .02, .12))
 # eyes and mouth are drawn to where the plate has them
@@ -20,13 +21,32 @@ for view, want, r in lines.PULL:
 # deep-set at the inner corner, the outer corner of the eye hangs, the bridge of the nose is broad
 brush((1.75, 3.75, 9.0), (1.0, 1.1, 1.6), (-.02, 0, -.26)); brush((.75, 2.6, 11.0), (.7, 1.6, 1.2), (.07, 0, .02))
 # lips: the lower one full, the upper one with a clear bow, drawn down at the corners
-brush((0, -4.15, 11.6), (2.6, .75, 1.5), (0, 0, .10)); brush((.65, -2.95, 11.8), (1.3, .5, 1.1), (0, 0, .06))
+brush((0, -4.15, 11.6), (2.7, .8, 1.5), (0, -.02, .24)); brush((.65, -2.95, 11.8), (1.3, .5, 1.1), (0, 0, .06))
 brush((4.5, 3.3, 7.9), (1.2, 1.0, 1.7), (0, 0, -.24))
 brush((0, -3.6, 11.5), (3.0, 1.9, 2.6), (0, 0, -.30)); brush((0, -.95, 12.2), (1.3, .8, 1.5), (0, .10, 0))
 # a tall crown
 V = V + np.array([0, .32, 0]) * soft(7., 13., m0[:, 1])[:, None]
-# the lid of the eye is full and lies over the lashes
-brush((3.2, 4.15, 9.2), (1.7, .55, 1.4), (0, -.10, .12))
+# the line between the lips lies as level as in the plate
+pv = lift._X[lift._f.NI + lift._f.N.index('deck') * lift._f.NV:][:lift._f.NV]; SX_, SY_ = np.array(lines.SEAM, float).T; op_ = OPEN[:, 0] / np.percentile(OPEN[np.abs(m0[:, 0]) < 2], 99)
+seam_ = lambda ks, lo: np.array([(c := np.where((op_ > .45) == lo)[0])[np.argmin(((m0[c] - MEAN[ix[k]]) ** 2).sum(1))] for k in ks])
+for ks, lo, off in ((lines.ABOVE, False, -.3), (lines.BELOW, True, .5)):  # what goes along with the jaw is the lower lip: each lip by itself
+    who = seam_(ks, lo); side_ = soft(.30, .55, op_) if lo else soft(.60, .35, op_)
+    for step in range(4):
+        P_ = V[who]; U_, _ = lift._f.cam(pv, P_); d_ = np.c_[np.zeros(len(who)), np.interp(U_[:, 0], SX_, SY_) - U_[:, 1] + off]
+        if step in (0, 3): print('below' if lo else 'above', 'the line of the mouth is off by, px', d_[:, 1].round(1).tolist())
+        J_ = np.stack([(lift._f.cam(pv, P_ + 1e-3 * np.eye(3)[k])[0] - U_) / 1e-3 for k in range(3)], 2); mv = np.stack([np.linalg.pinv(j) @ q for j, q in zip(J_, d_)]); C_ = m0[who]; G = np.exp(-((m0[:, None] - C_[None]) ** 2).sum(2) / (2 * .36 ** 2)) * (m0[:, 2:3] > 7.5) * side_[:, None]; V = V + G @ np.linalg.solve(G[who] + .25 * np.eye(len(who)), mv)
+# and at its ends it fades into the cheek
+for s_ in (1, -1):
+    c_ = MEAN[ix[61 if s_ * MEAN[ix[61]][0] > 0 else 291]]; e_ = np.exp(-(((m0 - c_ - [s_ * .10, 0, 0]) / [.34, .34, .8]) ** 2).sum(1)) * (m0[:, 2] > 7)
+    for _ in range(60): V = V + .8 * e_[:, None] * (W @ V - V)
+# the lower lid is one with the bag below it, and its edge lies on the eye
+for s_ in (1, -1):
+    e_ = np.maximum(ball((3.15 * s_, 2.75, 8.8), (2.3, .62, 2.2), 1), ball((4.85 * s_, 3.05, 7.5), (.95, .85, 1.6), 1)) * soft(.55, .25, np.linalg.norm(LID, axis=1) / 1.0)
+    for _ in range(70): V = V + .8 * np.clip(e_ * 1.5, 0, 1)[:, None] * (W @ V - V)
+# the skin under the brow falls over the lid down to the lashes, most over its outer half: no crease, no lid to be seen
+LM = np.linalg.norm(LID, axis=1); LM = LM / np.percentile(LM[LM > 1e-3], 99.5); hood_ = ball((3.35, 4.35, 8.6), (2.5, 1.15, 2.4), 1) + ball((-3.35, 4.35, 8.6), (2.5, 1.15, 2.4), 1); hood_ = np.clip(hood_ * 2.2, 0, 1) * soft(.97, .86, LM) * (m0[:, 1] > 3.55)
+for _ in range(260): V = V + .9 * hood_[:, None] * (W @ V - V)
+brush((3.55, 4.25, 9.0), (1.75, .75, 1.7), (.02, -.05, .17)); brush((4.2, 3.95, 8.4), (1.0, .7, 1.5), (.03, -.06, .09))
 N_ = normals(V, T); go = sum(stroke(m, V, N_) for m in BROAD)
 for _ in range(3): go = go + .5 * (W @ go - go)
 V = V + N_ * go[:, None]

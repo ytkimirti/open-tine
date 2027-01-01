@@ -8,12 +8,17 @@ p, c, s = [{k: a[k] * (K if k in scaled or k.endswith('_v') else 1) for k in a.f
 parts = {}
 def part(k, V, T, W, uv, tag=None, N=None, code='mm', extra=None): parts[k] = dict(v=np.asarray(V, float), t=np.asarray(T), w=np.asarray(W, float), uv=np.asarray(uv, float), tag=np.zeros((len(V), 2)) if tag is None else np.asarray(tag, float), n=normals(np.asarray(V, float), np.asarray(T)) if N is None else np.asarray(N, float), code=code, extra=extra or {})
 # skin: a point for every pair of place and paint; what is deep in the collar of the shirt is left out
-NB, NU, _ = bd.neck_frame(); NB = NB * K; hid = ((p['head'] - NB) @ NU)[p['headt']].max(1) < 6; p['headt'], p['headtu'] = p['headt'][~hid], p['headtu'][~hid]
+NB, NU, _ = bd.neck_frame(); NB = NB * K; hid = ((p['head'] - NB) @ NU)[p['headt']].max(1) < -5; p['headt'], p['headtu'] = p['headt'][~hid], p['headtu'][~hid]
 key = p['headt'].astype('i8').ravel() * len(p['headuv']) + p['headtu'].ravel(); u, inv = np.unique(key, return_inverse=True); vi, ti = u // len(p['headuv']), u % len(p['headuv']); UV = np.load(WORK + 'skin.npz')['uv']; HN = normals(p['head'].astype(float), p['headt']); part('skin', p['head'][vi], inv.reshape(-1, 3), p['headw'][vi], UV[ti], None, HN[vi], 'unit', dict(lid=p['lid'][vi] * 1.0))
-# eyeballs: as large as the lids let them be
-E = p['eyec']; lidv = p['head']; ev, et, en, eu = [], [], [], []; rim = lidv[(np.linalg.norm(p['lid'], axis=1) > 2.5)]
+# eyeballs: as large as they have to be to fill his lids, and the lids slide over them on their whole way
+E = p['eyec']; R0 = 15.3; S_ = parts['skin']; push = np.zeros(len(S_['v'])); way = np.zeros_like(S_['v']); ld = S_['extra']['lid']
+for e in E:
+    ctr = e + fwd * 1.0; near_ = np.where(np.linalg.norm(S_['v'] - ctr, axis=1) < 26)[0]; o_ = S_['v'][near_] - ctr; near_ = near_[np.minimum(np.linalg.norm(o_, axis=1), np.linalg.norm(o_ + ld[near_], axis=1)) > R0 - .9]; o_ = S_['v'][near_] - ctr
+    for l in np.linspace(0, 1, 9): q = o_ + ld[near_] * l; r = np.linalg.norm(q, axis=1); front_ = q @ fwd > 0; need = np.where(front_ , np.maximum(R0 + .35 - r, 0), 0); better = need > push[near_]; way[near_[better]] = (q / r[:, None])[better]; push[near_] = np.maximum(push[near_], need)
+print('lids moved out by, mm', push.max().round(2)); S_['v'] = S_['v'] + way * push[:, None]
+lidv = p['head']; ev, et, en, eu = [], [], [], []; rim = lidv[(np.linalg.norm(p['lid'], axis=1) > 2.5)]
 for k, e in enumerate(E):
-    r0 = 15.6; ctr = e + fwd * 1.0; near = lidv[np.linalg.norm(lidv - ctr, axis=1) < 22]; dd = np.linalg.norm(near - ctr, axis=1); aim = unit(near - ctr) @ fwd; r = min(r0, np.percentile(dd[aim > .55], 1.) - .15); print('eye', k, 'radius', round(r, 2)); d = p['eyed']; look = unit(np.array([0, -.90, -.44])); x = unit(np.cross([0, 0, 1.], look)) if False else np.array([1., 0, 0]); y = np.cross(look, x); D = d @ np.stack([x, y, look]); bul = p['eyer'] / p['eyer'][-1]; V = ctr + D * (r * bul)[:, None]; T = p['eyet']; cr = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); T = T if (cr * (V[T[:, 0]] - ctr)).sum() > 0 else T[:, ::-1]; ev.append(V); et.append(T + k * len(V)); en.append(D); eu.append(np.c_[np.arccos(np.clip(d[:, 2], -1, 1)) * 100, np.full(len(d), k)])
+    r0 = R0; ctr = e + fwd * 1.0; near = lidv[np.linalg.norm(lidv - ctr, axis=1) < 22]; dd = np.linalg.norm(near - ctr, axis=1); aim = unit(near - ctr) @ fwd; r = min(r0, np.percentile(dd[aim > .55], 1.) - .15); print('eye', k, 'radius', round(r, 2)); d = p['eyed']; look = unit(np.array([0, -.90, -.44])); x = unit(np.cross([0, 0, 1.], look)) if False else np.array([1., 0, 0]); y = np.cross(look, x); D = d @ np.stack([x, y, look]); bul = p['eyer'] / p['eyer'][-1]; V = ctr + D * (r * bul)[:, None]; T = p['eyet']; cr = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); T = T if (cr * (V[T[:, 0]] - ctr)).sum() > 0 else T[:, ::-1]; ev.append(V); et.append(T + k * len(V)); en.append(D); eu.append(np.c_[np.arccos(np.clip(d[:, 2], -1, 1)) * 100, np.full(len(d), k)])
 part('eyes', np.concatenate(ev), np.concatenate(et), one(len(ev[0]) * 2), np.concatenate(eu), None, np.concatenate(en))
 cn = unit(p['cap'] - p['skull']); part('hair', p['cap'], p['capt'], one(len(p['cap'])), np.zeros((len(p['cap']), 2)), None, normals(p['cap'].astype(float), p['capt'])); parts['hair']['tangent'] = p['comb']; parts['hair']['tag'] = np.stack([p['long'] / 20, p['grey']], 1); parts['hair']['uv'] = np.stack([p['edge'] * 10, p['edge'] * 0], 1)
 for k in ('jacket', 'trousers', 'shirt', 'tie', 'horn'): part(k, c[k + '_v'], c[k + '_t'], c[k + '_w'], c[k + '_uv'], c[k + '_tag'], c[k + '_n'])
@@ -35,6 +40,7 @@ near = [(parts[k]['v'], parts[k]['t']) for k in ('skin', 'hair', 'shirt', 'tie')
 jt = parts['jacket']['t']; jk = jt[(parts['jacket']['v'][jt][:, :, 2].min(1) < 900) & (parts['jacket']['v'][jt][:, :, 1].max(1) > 120)]; near[-1] = (parts['jacket']['v'], jk)
 near[1] = near[0]
 for k in ('skin', 'hair', 'eyes'): parts[k]['ao'] = sky(parts[k]['v'], parts[k]['n'], near, 1.6, 2.2, ND, .8)
+parts['eyes']['ao'] = parts['eyes']['ao'] ** .7
 L = p['locks']; KIND = p['kind']; sel = np.argsort(KIND, kind='stable'); L, KIND = L[sel], KIND[sel]; o = unit(L - p['skull']); la = sky(L.reshape(-1, 3), o.reshape(-1, 3), [near[0], (parts['hair']['v'], parts['hair']['t']), near[-1]], 2., 7., max(60, ND // 3), 1.).reshape(L.shape[:2]); hd = np.linalg.norm(L - p['skull'], axis=2); ct = cKDTree(unit(p['cap'] - p['skull'])); base = np.linalg.norm(p['cap'] - p['skull'], axis=1)[ct.query(o.reshape(-1, 3))[1]].reshape(L.shape[:2]); deep = np.clip((hd - base + 1.5) / 5.5, 0, 1); lit = np.where(KIND[:, None] < 1, la * (.35 + .65 * deep), np.where(KIND[:, None] == 1, .8, .9))
 # ---- mouth
 ict = p['ict']; ix = json.load(open(os.path.dirname(os.path.abspath(__file__)) + '/fit/corr.json'))['idx']; mean = p['mean']; mv = np.load(WORK + 'head.npz')['mean']; import pickle; MV = pickle.load(open(WORK + 'ict.pkl', 'rb'))['v']; near_ = cKDTree(mv); lipv = lambda *q: p['head'][near_.query(MV[[ix[a] for a in q]])[1]].mean(0); groove = lipv(81, 178, 80, 88); side = np.array([1., 0, 0]); mouth = groove + fwd * 5.5 + side * 0; print('mouth', mouth.round(1), 'face', fwd.round(3), 'eyes', E.mean(0).round())
@@ -52,7 +58,7 @@ for k, a in parts.items():
     js.append(j); print(k, m, T.size // 3)
 locks = dict(count=[int((KIND == k).sum()) for k in range(4)], points=L.shape[1], pos=put(np.round(L / STEP).astype('<i2')), lit=put(np.round(np.clip(lit, 0, 1) * 255).astype(np.uint8)))
 r3 = lambda a: [round(float(x), 3) for x in np.asarray(a).ravel()]; W1 = b['wrist'] * K
-man = dict(step=STEP, seat=round(SEAT, 2), bench=1076, bones=[dict(name=str(nm), parent=int(bd.par[i]), at=r3(J[i])) for i, nm in enumerate(name)], wrist=dict(L=r3(W1[0]), R=r3(W1[1])), knee=dict(L=[-.35, 1, -.6], R=[.18, 1, -.6]), mouth=r3(mouth), face=r3(fwd), skull=r3(p['skull']), eyes=[r3(e) for e in E], locks=locks, parts=js)
+man = dict(step=STEP, seat=round(SEAT, 2), bench=1076, bones=[dict(name=str(nm), parent=int(bd.par[i]), at=r3(J[i])) for i, nm in enumerate(name)], wrist=dict(L=r3(W1[0]), R=r3(W1[1])), knee=dict(L=[-.62, 1, -.6], R=[.68, 1, -.6]), mouth=r3(mouth), face=r3(fwd), skull=r3(p['skull']), eyes=[r3(e) for e in E], locks=locks, parts=js)
 os.makedirs(OUT, exist_ok=True); open(OUT + 'man.json', 'w').write(json.dumps(man, separators=(',', ':'))); open(OUT + 'man.bin', 'wb').write(blob); print('man.bin', len(blob))
 q = [cv2.IMWRITE_WEBP_QUALITY]; fa = cv2.imread(WORK + 'face.png'); cv2.imwrite(OUT + 'face.webp', fa, q + [82]); cv2.imwrite(OUT + 'relief.webp', cv2.imread(WORK + 'face_n.png'), q + [86]); cv2.imwrite(OUT + 'shine.webp', cv2.imread(WORK + 'face_r.png'), q + [80])
 for f in ('suit.webp', 'shoes.webp'):

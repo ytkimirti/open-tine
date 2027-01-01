@@ -18,13 +18,13 @@ def marks(group):
     for n, pts, deep, wide, bulge, at, side in group: q = lift.smooth(pts); I, B = lift.on_face(n, q); o.append((to[I], B, deep, wide, bulge, at, side))
     return o
 BROAD, FINE = marks(lines.BROAD), marks(lines.FINE); V0 = V.copy(); curve = lambda X, m: (X[m[0]] * m[1][..., None]).sum(1)
-T = to[T]; used, inv = np.unique(T, return_inverse=True); T = inv.reshape(-1, 3); V = V[used]; LID = ex(eyeBlink=1.)[used]; DOWN = ex(eyeLookDown=1.)[used]; ROUND = ex(mouthPucker=1.)[used]; MEAN0 = MEAN[used]; UV = M['vt'].astype('f8')
+T = to[T]; used, inv = np.unique(T, return_inverse=True); T = inv.reshape(-1, 3); V = V[used]; LID = ex(eyeBlink=1.)[used]; DOWN = ex(eyeLookDown=1.)[used]; ROUND = ex(mouthPucker=1.)[used]; OPEN = np.linalg.norm(ex(jawOpen=1.), axis=1)[used][:, None]; MEAN0 = MEAN[used]; UV = M['vt'].astype('f8')
 good = (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2]); T, TU, FACE = T[good], TU[good], FACE[good]
 c = MEAN0[T].mean(1); keep = FACE & (c[:, 1] > -8.6) & ((c[:, 2] > 4.5) | (np.abs(c[:, 0]) > 7) | ((np.abs(c[:, 0]) > 3) & (c[:, 1] < -1) & (c[:, 2] > .5))) & (c[:, 1] < 9.5)
-V, T, TU, UV, FACE, (LID, DOWN, ROUND, MEAN0) = split(V, T, TU, UV, FACE, keep, [LID, DOWN, ROUND, MEAN0])
+V, T, TU, UV, FACE, (LID, DOWN, ROUND, MEAN0, OPEN) = split(V, T, TU, UV, FACE, keep, [LID, DOWN, ROUND, MEAN0, OPEN])
 # finer once more where the folds are. The page gets the coarser one; what it lacks goes into the relief of the skin (skin.py)
 n1, T1, TU1, UV1, FACE1 = len(V), T, TU, UV, FACE
-c = MEAN0[T].mean(1); keep = FACE & (c[:, 2] > 5) & (c[:, 1] > -6.2) & (c[:, 1] < 6.6) & (np.abs(c[:, 0]) < 6.2); V, T, TU, UV, FACE, (LID, DOWN, ROUND, MEAN0) = split(V, T, TU, UV, FACE, keep, [LID, DOWN, ROUND, MEAN0])
+c = MEAN0[T].mean(1); keep = FACE & (c[:, 2] > 5) & (c[:, 1] > -6.2) & (c[:, 1] < 6.6) & (np.abs(c[:, 0]) < 6.2); V, T, TU, UV, FACE, (LID, DOWN, ROUND, MEAN0, OPEN) = split(V, T, TU, UV, FACE, keep, [LID, DOWN, ROUND, MEAN0, OPEN])
 W = around(T, len(V)); m0 = MEAN0
 def ball(at, r, p=2): return np.clip(1 - (((m0 - np.array(at, float)) / np.array(r, float)) ** 2).sum(1), 0, 1) ** p
 def brush(at, r, move, p=2, one=False):

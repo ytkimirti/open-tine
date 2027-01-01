@@ -160,12 +160,12 @@ def turned(WIDE):
 LAPEL = np.interp(S1, [0, 12, 40, 90, DEEP, GORGE - 40, GORGE, GORGE + 30, U / 2], [3, 20, 50, 70, 80, 97, 106, 108, 108]); COLLAR = np.interp(S1, [0, GORGE - 60, GORGE, GORGE + 30, GORGE + 70, U / 2 - 60, U / 2], [70, 70, 68, 61, 54, 49, 48])
 def along(a, WIDE, s0, s1, m):
     """the columns from s0 to s1 along the neck, which near the notch run as the seam does"""
-    d = np.r_[np.full(6, 0.), Q]; wide_ = WIDE[np.argmin(np.abs(S1 - GORGE))] * d; lean = 30 * np.clip(1 - wide_ / 44, 0, 1) ** 1.2 + 24 * soft(56, 106, wide_); s_ = np.linspace(s0, s1, m) if s1 < U / 2 else np.r_[np.arange(s0, s0 + 30, 1.5), np.arange(s0 + 30, s1, 6.), s1]; k_ = soft(110, 0, np.abs(s_ - GORGE)); at_ = s_[None] + lean[:, None] * k_[None]
+    d = np.r_[np.full(6, 0.), Q]; wide_ = WIDE[np.argmin(np.abs(S1 - GORGE))] * d; lean = 30 * np.clip(1 - wide_ / 44, 0, 1) ** 1.2 + 46 * np.clip((wide_ - 50) / 58, 0, 1) ** 1.1 - 12 * soft(99, 109, wide_); s_ = np.linspace(s0, s1, m) if s1 < U / 2 else np.r_[np.arange(s0, s0 + 30, 1.5), np.arange(s0 + 30, s1, 6.), s1]; k_ = soft(110, 0, np.abs(s_ - GORGE)); at_ = s_[None] + lean[:, None] * k_[None]
     half_ = A <= U / 2 + 1e-6; pick = lambda q, side: np.stack([np.stack([np.interp(at_[i], A[half_], (q[i] if side else q[i, ::-1])[half_, c]) for c in range(q.shape[2])], 1) for i in range(len(q))]); return at_, wide_, pick, d
 def clear(V, d, on_, over=None, free=3.6):
     """a fold of the front lifts what lies on it and does not come through"""
     q_, m_ = (j.v, j.sn) if over is None else over; t_ = cKDTree(q_)
-    for k in range(3): _, i_ = t_.query(V.reshape(-1, 3), k=3); n_ = unit(m_[i_].mean(1)); h_ = ((V.reshape(-1, 3) - q_[i_].mean(1)) * n_).sum(1); p_ = (np.clip(free - h_, 0, 12) * (h_ > -25)).reshape(V.shape[:2]) * soft(.25, .5, d)[:, None] * on_; V = V + n_.reshape(V.shape) * gaussian_filter(maximum_filter(p_, 3), (1, 1.5), mode='nearest')[..., None]
+    for k in range(3): _, i_ = t_.query(V.reshape(-1, 3), k=3); n_ = unit(m_[i_].mean(1)); h_ = ((V.reshape(-1, 3) - q_[i_].mean(1)) * n_).sum(1); p_ = (np.clip(free - h_, 0, 12) * (h_ > -25)).reshape(V.shape[:2]) * soft(.25, .5, d)[:, None] * on_; V = V + n_.reshape(V.shape) * gaussian_filter(maximum_filter(p_, 5), (1.6, 4), mode='nearest')[..., None]
     return V
 rims = []
 def front(right):
@@ -206,12 +206,11 @@ for L in LP: V, T, W, N, dk = roll(j, L); T = T[~hid_[np.r_[L, L[:1]]][T // 7].a
 def button_at(p, lift, r=9.): p = np.array([[p[0], p[1], 0.]]); p[0, 2] = depth(p)[0]; tr, ba = j.tri(j.rest, p, front_ok); V, W = j.lay(tr, ba, np.array([lift])); n = unit((j.sn[tr] * ba[..., None]).sum(1)); button(V[0], n[0], np.array([0, 1, 0.]), W[0], r)
 for x_ in (48, -48):
     for y_ in (1176., 1066.): button_at((x_, y_), 4.8 if x_ > 0 else 4.4 * soft(-22, 0, x_) + 1., 10.4)
-# ---- pockets: a slim flap on each hip out of a narrow welt, and a welt on his left breast. They are laid on the cloth and go with its folds
+# ---- a welt on his left breast. It is laid on the cloth and goes with its folds. The pockets on his hips are lost in the folds of his lap
 around_ = np.arctan2(j.rest[:, 0], -(j.rest[:, 2] + 30))
 def patch(mid, w_, h_, lift, slant=0., corner=8., k=(30, 12), at_=0., sides=(1, 2, 3), thick=1.8):
     """a piece `w_` wide and `h_` deep, its middle at an angle round the trunk (0 in front) and a height"""
     X = np.linspace(-1, 1, k[0]); Y = np.linspace(0, 1, k[1]); deep = h_ - corner * (1 - np.sqrt(np.clip(1 - np.clip((np.abs(X) * w_ / 2 - (w_ / 2 - corner)) / corner, 0, 1) ** 2, 0, 1))); yy = mid[1] - at_ - Y[:, None] * deep[None] + slant * X[None] * w_ / 2; ring = trunk & (np.abs(j.rest[:, 1] - mid[1]) < 45); rad = np.hypot(j.rest[ring, 0], j.rest[ring, 2] + 30)[np.argsort(np.abs(around_[ring] - mid[0]))[:40]].mean(); a = mid[0] + X[None] * w_ / 2 / rad; tree = cKDTree(np.c_[around_[trunk] * rad, j.rest[trunk, 1]]); _, i = tree.query(np.stack([a * rad + 0 * yy, yy], -1).reshape(-1, 2), k=4); P = j.rest[trunk][i].mean(1).reshape(k[1], k[0], 3); P = np.stack([gaussian_filter(P[..., q], (1.5, 2.5), mode='nearest') for q in range(3)], -1); P[..., 1] = yy; V, W, n = sheet(P, np.repeat((lift[0] + (lift[1] - lift[0]) * soft(0, .5, Y))[:, None], k[0], 1), where=body_ok); one_ = np.stack([X[None] * w_ / 2 + 900 + 0 * yy, -Y[:, None] * deep[None]], -1); piece('jacket', *skirt(V, W, n, one_, sides, thick)); rims.extend([V[-1], V[:, 0], V[:, -1]]); return V, W, n
-for m in (1, -1): patch((m * 1.02, 992), 146, 5, (1.9, 1.9), slant=-m * .05, corner=.5, k=(30, 4), at_=-4.4, sides=(0, 1, 2, 3), thick=1.6)
 patch((-.84, 1282), 92, 21, (1.8, 1.8), slant=-.10, corner=.8, k=(20, 6), sides=(0, 2, 3), thick=1.6)
 # what lies on the jacket throws a narrow shade on it: without that a lapel of black cloth cannot be told from the front below it
 rim_ = np.concatenate([np.stack([np.interp(np.linspace(0, len(q) - 1, len(q) * 4), np.arange(len(q)), q[:, k]) for k in range(3)], 1) for q in rims])
@@ -225,7 +224,7 @@ np.savez_compressed(WORK + 'jacket_marks.npz', opening=j.v[L])
 # ======== trousers: the crease is pressed in once they hang
 t = Cloth('trousers'); r = t.rest
 for s_, m_ in (('R', 1), ('L', -1)):  # a hand's breadth longer below the knee: they end on his boots and show nothing of the leg
-    on_ = np.sign(r[:, 0]) * np.sign(at('foot.' + s_)[0] - at('foot.' + ('L' if s_ == 'R' else 'R'))[0]) > 0; dn_ = unit(at('foot.' + s_) - at('lowerleg01.' + s_)); k_ = np.clip((470 - r[:, 1]) / (470 - r[:, 1].min()), 0, 1) * on_; mid_ = at('lowerleg01.' + s_) + dn_ * ((t.v - at('lowerleg01.' + s_)) @ dn_)[:, None]; t.v = t.v + dn_ * (k_ * (44 + 12 * np.clip((t.v - mid_)[:, 2] / 50, -1, 1)))[:, None]; low_ = soft(75, 0, r[:, 1] - r[:, 1].min()) * np.clip(-(t.v - mid_)[:, 2] / 50, 0, 1) * on_; t.v = t.v + dn_ * (17 * low_)[:, None] + np.array([0, 0, -13.]) * (low_ ** 1.6)[:, None]  # in front they break on the laces
+    on_ = np.sign(r[:, 0]) * np.sign(at('foot.' + s_)[0] - at('foot.' + ('L' if s_ == 'R' else 'R'))[0]) > 0; dn_ = unit(at('foot.' + s_) - at('lowerleg01.' + s_)); k_ = np.clip((470 - r[:, 1]) / (470 - r[:, 1].min()), 0, 1) * on_; mid_ = at('lowerleg01.' + s_) + dn_ * ((t.v - at('lowerleg01.' + s_)) @ dn_)[:, None]; t.v = t.v + dn_ * (k_ * 64)[:, None]; low_ = soft(75, 0, r[:, 1] - r[:, 1].min()) * np.clip(-(t.v - mid_)[:, 2] / 50, 0, 1) * on_; t.v = t.v + dn_ * (66 * low_)[:, None] + np.array([0, 0, -7.]) * (low_ ** 1.6)[:, None]  # in front they break on the laces
 t.n = normals(t.v, t.f); a_ = np.abs(np.arctan2(r[:, 0] - np.sign(r[:, 0]) * 95, r[:, 2] + 15)) * 95; low = [l for l in loops(t.f) if r[l][:, 1].max() < 700]; press(t, np.max([np.exp(-(cKDTree(r[l]).query(r)[0] / 40) ** 2) for l in low], 0), 20)
 crease = np.exp(-(np.abs(a_ - 298.5) / 7)) + .55 * np.exp(-(a_ / 7)); t.v = t.v + t.n * (crease * 4.2 * soft(690, 520, r[:, 1]))[:, None]; t.n = normals(t.v, t.f)
 legm = (r[:, 1] < 880); uvt = np.where((r[:, 1] < 840)[:, None], np.stack([np.arctan2(r[:, 0] - np.sign(r[:, 0]) * 95, r[:, 2] + 15) * 95 + np.sign(r[:, 0]) * 900, r[:, 1]], 1), np.stack([np.arctan2(r[:, 0], r[:, 2] + 20) * 170, r[:, 1]], 1)); T = t.f; hi = r[T][:, :, 1].mean(1) > 840; o = 0
@@ -235,6 +234,11 @@ for sel in (hi, ~hi & (r[T][:, :, 0].mean(1) > 0), ~hi & (r[T][:, :, 0].mean(1) 
     add('trousers', t.v[u], F_, t.w[u], uv, None, t.n[u])
 for L in loops(T):
     if r[L][:, 1].max() < 700: V, F_, W, N, dk = roll(t, L, 2.2, 9); add('trousers', V, F_, W, np.stack([np.repeat(np.arange(len(L) + 1) * 8., 7), np.tile([0, 1, 2, 3, 4, 6, 9.], len(L) + 1)], 1), np.stack([np.zeros(len(V)), dk], 1), N)
+# what of the trousers is deep under the jacket is left out: nobody sees it, and in a tight fold it would come through
+edge_ = cKDTree(j.v[np.concatenate(loops(j.f))]); in_ = edge_.query(j.v)[0] > 11; jt_ = cKDTree(j.v[in_]); gone = 0
+for i_, (V, F_, *rest_) in enumerate(parts['trousers']):
+    d_, k_ = jt_.query(V, k=3); q_, n_ = j.v[in_][k_].mean(1), unit(j.sn[in_][k_].mean(1)); r_ = V - q_; up_ = (r_ * n_).sum(1); under_ = (up_ < 7) & (up_ > -40) & (np.linalg.norm(r_ - up_[:, None] * n_, axis=1) < 9); keep_ = ~under_[F_].all(1); gone += int((~keep_).sum()); parts['trousers'][i_] = (V, F_[keep_], *rest_)
+print('trousers: triangles left out under the jacket', gone)
 out = {}
 for k, L in parts.items():
     o = np.cumsum([0] + [len(a[0]) for a in L]); out |= {k + '_v': np.concatenate([a[0] for a in L]).astype('f4'), k + '_t': np.concatenate([a[1] + q for a, q in zip(L, o)]).astype('i4'), k + '_w': np.concatenate([a[2] for a in L]).astype('f4'), k + '_uv': np.concatenate([a[3] for a in L]).astype('f4'), k + '_tag': np.concatenate([a[4] for a in L]).astype('f4'), k + '_n': np.concatenate([a[5] for a in L]).astype('f4')}; print(k, len(out[k + '_v']), len(out[k + '_t']))
