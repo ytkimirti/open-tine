@@ -25,7 +25,7 @@ function look({ t, side, apart, end }: Moment, p: Pose) {
 /** Behind his lips it is dark: a small curved sheet, so that no daylight comes through where they do not quite meet. */
 function dusk(file: File) { const g = new THREE.PlaneGeometry(50, 12, 20, 2), p = g.attributes.position, [x, y, z] = file.mouth; for (let i = 0; i < p.count; i++) p.setXYZ(i, x - p.getX(i), y + p.getY(i), z + 7 + 0.021 * p.getX(i) ** 2); g.computeVertexNormals(); return g; }
 export const man = (): Man => ({
-  pictures: { face: 'colour', relief: 'data', shine: 'data' }, sleeves: 'jacket', shoes: { own: true, size: 0.9 }, elbows: { near: 150, low: 2.9 },
+  pictures: { face: 'colour', relief: 'data', shine: 'data' }, sleeves: 'jacket', shoes: { own: true, size: 0.9 }, elbows: { near: 212, low: 2.9 },
   dress(p, { face, relief, shine }) {
     const wool = (id: string) => p.cloth(id, { color: COAT, seams: SEAMS, dark: true, nap: NAP });
     /** Brown at the root and golden where the sun has been longest. */ const gold = (m: Record<string, THREE.Material>) => { for (const o of Object.values(m)) { const was = o.onBeforeCompile; o.onBeforeCompile = (s, r) => { was.call(o, s, r); s.fragmentShader = s.fragmentShader.replace('from there it would be a black slot */', 'from there it would be a black slot, nor does one that turns away */ normal=normalize(normal+vec3(0.,0.,max(0.,.3-normal.z)));').replace('#include <normal_fragment_begin>', 'diffuseColor.rgb*=mix(vec3(.94,.95,1.),vec3(1.62,1.38,1.02),smoothstep(.30,1.,vTag.z));\n#include <normal_fragment_begin>'); }; } return m; };
