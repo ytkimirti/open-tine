@@ -11,3 +11,4 @@ export function open(b: Uint8Array) {
   for (let i = 0; i < runs; i++) { const n = h.getUint32(8 + i * 8, true), w = h.getUint32(12 + i * 8, true); back(b, at, n, w & 7, w >> 3, out, o); at += n; o += n; } return out;
 }
 export const opened = async (r: Response) => { if (!r.ok) throw new Error(r.url); return open(new Uint8Array(await r.arrayBuffer())).buffer as ArrayBuffer; };
+/** A file as it came, for a thread that will open it. */ export const packed = async (r: Response) => { if (!r.ok) throw new Error(r.url); return r.arrayBuffer(); };

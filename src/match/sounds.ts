@@ -115,3 +115,4 @@ export const SOUNDS: Pick[] = [
 ];
 const files = new Map<string, Promise<AnySound>>();
 export const fetchSound = (id: string) => { let f = files.get(id); if (!f) files.set(id, f = fetch(fileAt(`sounds/${id}.json`)).then(r => { if (!r.ok) throw new Error('That sound could not be loaded.'); return r.json() as Promise<AnySound>; })); f.catch(() => files.delete(id)); return f; };
+/** Lets go of a sound that has not been asked for in a while. */ export const forgetSound = (id: string) => { files.delete(id); };
