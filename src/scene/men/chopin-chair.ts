@@ -8,7 +8,7 @@ function bar(points: number[][], size: (t: number) => [number, number], side: TH
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
 }
 /** Half as wide as the seat is at a depth, 0 in front and 1 behind. */
-const half = (v: number) => 199 - 24 * v;
+const half = (v: number) => 186 - 15 * v;
 export function chair(s: Seat) {
   const { height: top, z, floor, dust, add } = s, L = 372, front = z - L / 2, back = z + L / 2, y = top - 6;
   const wood = dust(new THREE.MeshPhysicalMaterial({ color: 0x4a1f10, roughness: 0.36, clearcoat: 0.55, clearcoatRoughness: 0.22, envMapIntensity: 0.9 }), 'mahogany');
@@ -20,16 +20,17 @@ export function chair(s: Seat) {
   // The seat: cloth drawn over horsehair, higher in the middle, with a dent where he sits, and round its edge down to the rail.
   { const nx = 40, nz = 36, pos: number[] = [], ix: number[] = []; const at = (u: number, v: number, drop: number) => { const a = Math.sign(u) * Math.abs(u), w = half(v) - 5, corner = 1 - 0.035 * Math.abs(u) ** 10 * Math.abs(v * 2 - 1) ** 10, x = a * w * corner, d = (v * 2 - 1) * (L / 2 - 4) * corner - 10 * (1 - v) ** 6 * (1 - u * u); const r = (1 - Math.abs(u) ** 5) * (1 - Math.abs(v * 2 - 1) ** 5), sit = Math.exp(-((Math.abs(x) - 62) ** 2 + (d - 20) ** 2) / 9000); pos.push(x, drop ? -drop : 15 * r - 9 * sit - 15, d); };
     for (let k = -3; k <= nz + 3; k++) for (let i = -3; i <= nx + 3; i++) { const over = Math.max(-k, k - nz, -i, i - nx, 0); at(Math.min(1, Math.max(0, i / nx)) * 2 - 1, Math.min(1, Math.max(0, k / nz)), over === 0 ? 0 : over === 1 ? 17 : over === 2 ? 26 : 42); if (over) { const n = pos.length, x = pos[n - 3], d = pos[n - 1], out = over === 1 ? 2.5 : over === 2 ? 4 : 3, l = Math.hypot(i < 0 || i > nx ? 1 : 0, k < 0 || k > nz ? 1 : 0) || 1; if (i < 0 || i > nx) pos[n - 3] = x + Math.sign(x) * out / l; if (k < 0 || k > nz) pos[n - 1] = d + Math.sign(d) * out / l; } }
-    const W = nx + 7; for (let k = 0; k < nz + 6; k++) for (let i = 0; i < nx + 6; i++) { const a = k * W + i; ix.push(a, a + W, a + 1, a + 1, a + W, a + W + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); add(g, cloth, 0, y + 6, z); }
+    const W = nx + 7; for (let k = 0; k < nz + 6; k++) for (let i = 0; i < nx + 6; i++) { const a = k * W + i; ix.push(a, a + W, a + 1, a + 1, a + W, a + W + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); add(g, cloth, 0, y + 10, z); }
   const piece = (g: THREE.BufferGeometry) => add(g, wood, 0, 0, 0), across = new V(1, 0, 0), up = new V(0, 1, 0), deep = new V(0, 0, 1), low = y - 50;
   // The frame under the cloth.
   piece(bar([[-half(0) - 2, low, front + 8], [-70, low, front - 4], [70, low, front - 4], [half(0) + 2, low, front + 8]], () => [21, 11], up, 20)); piece(bar([[-half(1), low, back - 9], [half(1), low, back - 9]], () => [21, 10], up, 4)); for (const m of [-1, 1]) piece(bar([[m * (half(0) - 3), low, front + 8], [m * (half(1) - 1), low, back - 9]], () => [21, 10], up, 6));
   const h = low - 14 - floor;
   for (const m of [-1, 1]) {
-    // In front a leg turned out a little towards the floor; behind, post and leg are one long curve.
-    piece(bar([[m * (half(0) - 9), low + 18, front + 16], [m * (half(0) - 10), low - 30, front + 13], [m * (half(0) - 12), floor + h * 0.45, front + 12], [m * (half(0) - 9), floor + h * 0.12, front + 1], [m * (half(0) - 7), floor, front - 9]], t => [19 - 9 * soft(0.05, 0.9, t) + 2 * soft(0.93, 1, t), 19 - 8 * soft(0.05, 0.9, t)], across, 26));
-    const x = half(1) + 3, r = top; piece(bar([[m * x, floor, back + 96], [m * (x - 1), floor + h * 0.25, back + 46], [m * (x - 2), floor + h * 0.6, back + 12], [m * (x - 3), low, back + 2], [m * (x - 6), r + 90, back + 14], [m * (x - 4), r + 210, back + 48], [m * (x + 4), r + 318, back + 92], [m * (x - 22), r + 392, back + 116], [m * (x - 78), r + 424, back + 126], [0, r + 432, back + 134]], t => [12 + 5 * soft(0.2, 0.45, t) - 5 * soft(0.5, 0.65, t) + 1.5 * soft(0.9, 1, t), 12.5 - 2.5 * soft(0.45, 0.7, t)], deep, 84));
+    // In front a leg that stands a little in under the seat, clear of the tails of his coat, and turns out towards the floor; behind, post and leg are one long curve.
+    piece(bar([[m * (half(0) - 14), low + 18, front + 16], [m * (half(0) - 17), low - 30, front + 13], [m * (half(0) - 21), floor + h * 0.45, front + 12], [m * (half(0) - 15), floor + h * 0.12, front + 1], [m * (half(0) - 11), floor, front - 9]], t => [19 - 9 * soft(0.05, 0.9, t) + 2 * soft(0.93, 1, t), 19 - 8 * soft(0.05, 0.9, t)], across, 26));
   }
+  // From one foot behind up over the back and down to the other it is one piece of wood.
+  { const x = half(1) + 3, r = top, one: [number, number, number][] = [[x, floor, back + 96], [x - 1, floor + h * 0.25, back + 46], [x - 2, floor + h * 0.6, back + 12], [x - 3, low, back + 2], [x - 6, r + 90, back + 14], [x - 4, r + 210, back + 48], [x + 4, r + 318, back + 92], [x - 22, r + 392, back + 116], [x - 78, r + 424, back + 126]]; piece(bar([...one, [0, r + 432, back + 134], ...one.slice().reverse().map(([a, b, c]) => [-a, b, c])], k => { const t = 1 - Math.abs(2 * k - 1); return [12 + 5 * soft(0.2, 0.45, t) - 5 * soft(0.5, 0.65, t) + 1.5 * soft(0.9, 1, t), 12.5 - 2.5 * soft(0.45, 0.7, t)]; }, deep, 168)); }
   // The rail across the back, bowed away from him, with a shallow carved swell in the middle.
   const x = half(1) - 4; piece(bar([[-x, top + 196, back + 44], [-x * 0.5, top + 190, back + 64], [0, top + 188, back + 70], [x * 0.5, top + 190, back + 64], [x, top + 196, back + 44]], t => [13 + 9 * Math.exp(-(((t - 0.5) / 0.1) ** 2)) + 4 * Math.exp(-(((t - 0.5) / 0.28) ** 2)), 7], up, 44));
 }

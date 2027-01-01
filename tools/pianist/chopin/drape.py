@@ -78,7 +78,7 @@ for k in range(1, total + 1):
         if k % 2 == 0: BP = carry(R, P, PV, PW); BN = carryn(R, PN, PW); trees = [cKDTree(BP[q]) for _, q in groups]
     else: go = 0
     old = x.copy(); x = x + go; x[free] += v[free] * dt * .985 + down; x[~free] = now[~free]; start = x - v * dt - down if False else old + go
-    pull(x, im, Bd, B0, BEND, BEND); round_(x, im, far_, fl, .45 if what == 'jacket' else .4)
+    pull(x, im, Bd, B0, BEND, BEND); round_(x, im, far_, fl, float(os.environ.get('ROUND', .52)) if what == 'jacket' else .4)
     for _ in range(7): pull(x, im, Ed, L0, STIFF, PRESS); pull(x, im, Er, Lr, STIFF, PRESS)
     if what == 'jacket':
         if k % 5 == 1: pairs = cKDTree(x).query_pairs(r * 1.25, output_type='ndarray'); pairs = pairs[np.linalg.norm(X0[pairs[:, 0]] - X0[pairs[:, 1]], axis=1) > r * 1.6].astype(np.int64)

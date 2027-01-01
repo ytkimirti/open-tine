@@ -29,6 +29,13 @@ W[W.sum(1) == 0, 0] = 1; W /= W.sum(1, keepdims=True)
 # sloping shoulders: the outer end of the collarbone hangs lower
 for s, m in (('L', -1), ('R', 1)):
     x = np.clip((V[:, 0] * m - 35) / (abs(A0[name.index('upperarm01.' + s)][0]) - 35), 0, 1.6) * (V[:, 1] > 1100) * (V[:, 0] * m > 0); arm_ = W[:, [name.index('upperarm01.' + s), name.index('lowerarm01.' + s)]].sum(1); drop = 15 * np.minimum(x, 1) * soft(1150, 1330, V[:, 1]); drop = np.maximum(drop, 15 * arm_); V[:, 1] -= drop
+# he weighed under 100 pounds: a narrow chest, hardly a belly, the waist drawn in by the coat of these years
+trunk_ = np.clip(1 - 1.3 * W[:, [name.index(b + s) for b in ('upperarm01.', 'lowerarm01.', 'upperleg01.', 'lowerleg01.') for s in 'LR']].sum(1), 0, 1); mid_z = A0[name.index('spine03')][2] - 30; lev = [800, 900, 1020, 1110, 1230, 1330, 1400]
+V[:, 0] *= 1 - trunk_ * (1 - np.interp(V[:, 1], lev, [1, .95, .84, .875, .93, .98, 1])); V[:, 2] = mid_z + (V[:, 2] - mid_z) * (1 - trunk_ * (1 - np.interp(V[:, 1], lev, [1, .95, .86, .88, .92, .97, 1])))
+# thin arms: the sleeves of these years are narrow, and lie close from the shoulder to the wrist
+A_ = {b: head(b) for b in name}
+for s in 'LR':
+    for n_, a, e, k in (('upperarm01.', A_['upperarm01.' + s], A_['lowerarm01.' + s], .84), ('lowerarm01.', A_['lowerarm01.' + s], head('wrist.' + s), .90)): i = name.index(n_ + s); u_ = unit(e - a); q = V - a; q = q - (q @ u_)[:, None] * u_; V -= q * (W[:, i] * (1 - k))[:, None]
 A0 = np.array([head(b) for b in name]); W0 = {s: head('wrist.' + s) for s in 'LR'}
 # How he sits. Degrees each piece of the spine leans forward, against standing.
 LEAN = dict(root=-7, spine05=-2, spine04=3, spine03=6, spine02=8, spine01=9, neck01=5, neck02=2, head=3); HIP = np.array([0, -104., 926.]); WRIST = {'L': np.array([-172., 90, 642]), 'R': np.array([172., 90, 642])}
