@@ -1,0 +1,5 @@
+# the modelling itself, run by head.py: every line pushes the skin round one point (centimetres)
+# first what the fit left uneven round the mouth, under the moustache where the photographs say little, is spread wide
+W = around(T, n0); d_ = iron(V - MEAN, 160, (0, -3.6, 10.5), (4.4, 3.0, 5), W); V = MEAN + d_; V = (V + V[MIR] * [-1, 1, 1]) / 2
+# the jawbone, from under the ear to the chin: where it runs, which way is out and which way is down (skin.py darkens below it)
+JAW = np.array([(6.45, -1.9, 1.7), (6.3, -4.3, 2.5), (6.1, -5.15, 4.1), (5.6, -6.0, 5.9), (4.75, -6.85, 7.6), (3.5, -7.45, 9.1), (2.2, -7.6, 10.0)]); JAW = V[cKDTree(MEAN).query(JAW)[1]]; JT = np.linspace(0, len(JAW) - 1, 400); JP = np.stack([np.interp(JT, np.arange(len(JAW)), JAW[:, k]) for k in range(3)], 1); JP = np.stack([np.convolve(np.pad(JP[:, k], 30, mode='edge'), np.ones(61) / 61, 'valid') for k in range(3)], 1); JD = unit(np.gradient(JP, axis=0)); JO = np.tile([1., 0, 0], (400, 1)); JO = unit(JO - (JO * JD).sum(1, keepdims=True) * JD); JN = np.cross(JD, JO); JN *= -np.sign(JN[:, 1:2])
