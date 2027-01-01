@@ -1,5 +1,5 @@
 // Sergei Rachmaninoff about 1921, 48 years old, as large photographic plates of those years show him: very tall, his long back bowed from the shoulders, cropped hair gone grey at the sides, a dark double-breasted suit, and almost no movement but in his forearms and hands (tools/pianist/rachmaninoff).
-import * as THREE from 'three'; import { add, soft, type Man } from './man.ts'; import { still, type Still } from './rachmaninoff-moves.ts'; import { LEG, TRUNK } from '../paint.ts'; import { chair } from './rachmaninoff-chair.ts'; import { crop } from './rachmaninoff-hair.ts'; import { cuffs } from './rachmaninoff-cuffs.ts';
+import * as THREE from 'three'; import { add, soft, type Man } from './man.ts'; import { still, type Still } from './rachmaninoff-moves.ts'; import { LEG, TRUNK } from '../paint.ts'; import { chair, spot } from './rachmaninoff-chair.ts'; import { crop } from './rachmaninoff-hair.ts'; import { cuffs } from './rachmaninoff-cuffs.ts';
 /** Charcoal worsted with fine pale flecks in it. */
 const COAT = [0.0535, 0.0540, 0.0615] as const, LINEN_ = [0.90, 0.885, 0.845] as const;
 const PEPPER = 'cloth_=twill(q,1.05,-vViewPosition,uMm); { float px_=length(fwidth(vRest)), a_=solidNoise(vRest*2.5+11.), b_=solidNoise(vRest*1.15+3.); cloth_.w*=1.+(1.-smoothstep(.5,1.9,px_))*1.1*(smoothstep(.5,.85,a_)-.2)+(1.-smoothstep(.9,3.2,px_))*.55*(b_-.45); }',
@@ -35,10 +35,11 @@ export const man = (): Man => { let calm: Still | null = null; return {
   camera: kind => ({ eye: [8980, 60, -300], look: kind === 'grand' || kind === 'upright' ? [0, 90, 560] : [0, 20, 660], tall: [8980, 60, 300], fov: 13.4 }),
   listen(song) { calm = still(song); },
   /** "Brooding over the keys", with a minimum of exertion (rachmaninoff-moves.ts). What is the same for all men, a breath like a clock and shoulders that rise with the music, is taken out again. */
-  move({ t, nod, loud, air, over }, p) {
+  move({ t, nod, loud, air, over, floor }, p) {
     const q = calm?.at(t) ?? { sink: -2, turn: 0, tilt: 0, lean: 0, breath: 0.3, blow: 0 }, dip = nod * soft(0.3, 1, nod), b = q.breath, s = q.sink; p.shift = [9 * q.lean + 4 * over, 0, 0]; p.gaze.set(p.gaze.x * 0.8, -0.95, -0.30).normalize(); /* his lids follow his eyes down to the keys */ p.lid = 0.44 + 0.56 * Math.max(0, Math.min(1, (p.lid - 0.06) / 0.6));
     add(p, 'spine05', s * 0.07 - 0.12 * dip, 0, -1.2 * q.lean - 0.3 * over); add(p, 'spine04', s * 0.07 - 0.12 * dip + 0.25 * b, q.turn * 0.03, -1.1 * q.lean - 0.3 * over); add(p, 'spine03', s * 0.06 + 0.6 * b, q.turn * 0.04, -0.8 * q.lean - 0.3 * over); add(p, 'spine02', s * 0.05 + 0.8 * b, q.turn * 0.05, -0.3 * q.lean - 0.2 * over); add(p, 'spine01', s * 0.06 - 0.3 * b);
     add(p, 'neck01', s * 0.3 - 0.5 * dip - 0.5 * b, q.turn * 0.3, q.tilt * 0.3 + 1.3 * q.lean); add(p, 'neck02', s * 0.25 - 0.5 * dip - 0.3 * b, q.turn * 0.3, q.tilt * 0.3 + 1.1 * q.lean); add(p, 'head', s * 0.25 - 0.6 * dip, q.turn * 0.4, q.tilt * 0.4 + 0.8 * q.lean);
+    const at = spot(floor); p.shift[2] = at.back; p.knee = at.knee;
     for (const [S, m] of [['L', -1], ['R', 1]] as const) p.shoulder[S] = [0, m * 0.5 * q.blow, m * (-1.15 * air.chest - 1.3 * loud + 0.9 * b + 1.35 * q.blow)];
   },
 }; };
