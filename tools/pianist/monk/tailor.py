@@ -90,6 +90,16 @@ j.v = j.v + mv; j.n = normals(j.v, j.f)
 for a_, o_ in ((el, er), (er, el)): n_ = np.stack([np.interp(j.rest[a_, 1], j.rest[o_, 1], j.n[o_][:, c]) for c in range(3)], 1); mv[a_] = n_
 for a_ in (el, er): j.n[a_] = unit(j.n[a_] + mv[a_])
 NV_ = {i: j.n[i].copy() for i in e_}
+# sitting down folds the closed fronts in between belly and lap, so deep that only two black slits are seen beside the button: wool as heavy as this breaks there in one wide hollow
+m_ = soft(-10, -45, j.rest[:, 2]) * soft(1025, 1062, j.rest[:, 1]) * soft(1185, 1150, j.rest[:, 1]) * soft(215, 165, np.abs(j.rest[:, 0])) * (arm < .3); rim = np.zeros(len(j.v), bool); rim[j.edge] = 1; LE = loops(j.f)
+for k in range(110):
+    q_ = j.L @ j.v
+    for l_ in LE: q_[l_] = (np.roll(j.v[l_], 1, 0) + np.roll(j.v[l_], -1, 0)) / 2
+    j.v = j.v + (m_ * .8)[:, None] * (q_ - j.v)
+j.n = normals(j.v, j.f)
+q_ = j.v.copy()
+for k in range(14): q_ += .6 * (~rim)[:, None] * (j.L @ q_ - q_)
+q_ += j.n * np.maximum(0, ((j.v - q_) * j.n).sum(1))[:, None] * .6; k_ = np.clip(m_ * 4, 0, 1)[:, None]; j.smooth = j.smooth * (1 - k_) + q_ * k_; j.sn = normals(j.smooth, j.f)
 # ---- the skirts lie on the trousers and go where they go: a little above them everywhere, and hung on the same bones where the two are close
 under = Cloth('trousers'); him = seat(b['V0'].astype(float), BW)
 def inside_out(c, T, ok, ND=70, cell=2.5):
@@ -137,6 +147,23 @@ _, JP_ = bd.pose(1.)
 for s_ in 'LR':
     a_, e_ = JP_[name.index('upperarm01.' + s_)], JP_[name.index('lowerarm01.' + s_)]; u_ = e_ - a_; lg_ = np.linalg.norm(u_); u_ = u_ / lg_; q_ = j.v - a_; t_ = q_ @ u_ / lg_; rad_ = q_ - (q_ @ u_)[:, None] * u_; m_ = arm * (j.rest[:, 0] * (1 if s_ == 'R' else -1) > 0); k_ = .06 * soft(.30, .75, m_) * soft(1.15, .70, t_) * soft(.35, .02, j.w[:, name.index('lowerarm01.' + s_)]); j.v = j.v - rad_ * k_[:, None] 
 j.n = normals(j.v, j.f)
+# folds the cloth was too even for, each laid by hand where wool breaks on a seated man whose arms reach forward: fanned out of the bend of the elbow, drawn from the armhole round the upper arm, pulled flat from one shoulder blade towards the other, and pushed together above the seat. One side of a fold is steep and has the deeper hollow, and no two are alike
+wrinkle = np.zeros(len(j.v))
+def fold(q, on, pts, high, wide, turn=None):
+    """a ridge along a line of places on the cloth (mm), running out at both ends. `turn`: where the first of the two starts again"""
+    pts = np.array(pts, float); c_ = CubicSpline(np.r_[0, np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))], pts); s_ = np.linspace(0, c_.x[-1], 60); l_ = c_(s_); t_ = unit(np.gradient(l_, axis=0)); k_ = np.where(on)[0]; d = q[k_][:, None] - l_[None]
+    if turn: d[..., 0] = (d[..., 0] + turn / 2) % turn - turn / 2
+    i_ = (d ** 2).sum(2).argmin(1); d = d[np.arange(len(k_)), i_]; a_ = d[:, 0] * t_[i_, 1] - d[:, 1] * t_[i_, 0]; b_ = (d * t_[i_]).sum(1); u_ = i_ / 59.; w = wide * (.75 + .45 * u_); g = lambda m, r: np.exp(-((a_ / w - m) / r) ** 2); wrinkle[k_] += on[k_] * high * soft(0, .22, u_) ** .7 * soft(1, .5, u_) * np.exp(-(b_ / wide) ** 2) * (g(0, 1) - .68 * g(1.5, .9) - .28 * g(-1.8, 1.2))
+ELBOW = [([(-2.95, -12), (-2.3, -26), (-1.5, -50), (-.7, -84)], 4.6, 11), ([(-2.95, 8), (-2.2, 5), (-1.4, -2), (-.5, -16)], 5.0, 11), ([(-3.2, 26), (-2.4, 31), (-1.6, 44), (-.9, 64)], 4.2, 11), ([(-3.4, -36), (-2.7, -62), (-2.0, -100), (-1.5, -138)], 3.8, 13), ([(-3.0, 50), (-2.3, 72), (-1.6, 98)], 2.8, 12), ([(3.0, -12), (2.2, -26), (1.4, -46)], 4, 11), ([(3.0, 14), (2.1, 18), (1.2, 16)], 4, 11),
+    ([(-2.7, -222), (-2.0, -180), (-1.4, -134), (-.9, -94)], 3.6, 15), ([(-1.9, -236), (-1.3, -196), (-.7, -158), (-.1, -124)], 3.8, 15), ([(-.9, -240), (-.4, -210), (.2, -180)], 3.2, 13), ([(-.3, -95), (-.9, -66), (-1.5, -30)], 2.6, 13), ([(-2.7, 112), (-1.8, 120), (-.9, 136)], 1.9, 13), ([(-.4, 92), (-1.2, 84), (-2.0, 78)], 2.2, 12)]
+for s_ in 'LR':
+    sg = 1 if s_ == 'R' else -1; m_ = soft(.55, .9, arm) * (j.rest[:, 0] * sg > 0) * soft(185, 150, sleeve_uv(j.rest, s_)[:, 1] - np.linalg.norm(ax[s_][1] - ax[s_][0])); q_ = sleeve_uv(j.rest, s_) * [sg, 1] - [0, np.linalg.norm(ax[s_][1] - ax[s_][0])]; r_ = np.random.default_rng(5 if s_ == 'R' else 8)
+    for p_, h_, w_ in ELBOW: fold(q_, m_, [(a_ * 62 + r_.normal(0, 5), b_ + r_.normal(0, 5)) for a_, b_ in p_], h_ * r_.uniform(.75, 1.), w_ + 1, 62 * 2 * np.pi)
+q_ = cloth_uv(j, 0); m_ = soft(.55, .25, arm) * (j.rest[:, 2] > -30)
+for p_, h_, w_ in (([(-224, 1372), (-150, 1352), (-60, 1348), (10, 1358)], 1.8, 16), ([(228, 1338), (150, 1312), (60, 1304), (-20, 1310)], 2.2, 17), ([(-230, 1306), (-160, 1268), (-80, 1246), (-20, 1242)], 2.3, 16), ([(226, 1282), (165, 1244), (100, 1222)], 2.0, 15), ([(-226, 1262), (-180, 1216), (-140, 1180)], 1.9, 15), ([(-264, 1098), (-160, 1068), (-60, 1066), (30, 1076)], 2.9, 16), ([(252, 1050), (140, 1040), (40, 1022), (-50, 1024)], 3.1, 16), ([(-190, 1030), (-110, 1002), (-20, 996)], 2.3, 15), ([(222, 1000), (140, 986), (70, 984)], 2.0, 14), ([(262, 1126), (190, 1100), (110, 1096)], 2.3, 15), ([(-112, 1235), (-100, 1180), (-112, 1120)], 2.0, 20), ([(92, 1225), (112, 1170), (104, 1118)], 1.8, 20)): fold(q_, m_, p_, h_ * (1.8 if p_[0][1] > 1250 else 1.45), w_)
+q_ = j.rest[:, :2]; m_ = soft(.55, .25, arm) * (j.rest[:, 2] < -20)
+for p_, h_, w_ in (([(-14, TOP - 8), (-62, TOP + 10), (-118, TOP + 40), (-160, TOP + 78)], 2.6, 13), ([(16, TOP - 8), (66, TOP + 4), (122, TOP + 26), (162, TOP + 58)], 2.8, 13), ([(14, TOP - 22), (72, TOP - 34), (132, TOP - 30)], 2.6, 13), ([(-14, TOP - 24), (-76, TOP - 38), (-142, TOP - 32)], 2.4, 13)): fold(q_, m_, p_, h_, w_)
+wrinkle[j.edge] = 0; wrinkle = .7 * wrinkle + .3 * (j.L @ wrinkle); j.v = j.v + j.n * wrinkle[:, None]; j.n = normals(j.v, j.f)
 # a light pad on each shoulder: it runs out straight to where the sleeve is set in, and ends there in a corner
 xr_ = np.abs(j.rest[:, 0]); pad_ = 8 * soft(125, 178, xr_) * soft(226, 186, xr_) * soft(1400, 1450, j.rest[:, 1]) * soft(-.1, .6, j.n[:, 1]); pad_[j.edge] = 0
 for _ in range(3): pad_ = .5 * pad_ + .5 * (j.L @ pad_)
@@ -162,17 +189,23 @@ for q in Q:
 V, W, n = np.stack(rows), np.stack(wr), np.stack(nr)
 even_ = (soft(16, 30, np.abs(S1 - GORGE - 8)) * soft(30, 60, S1))[None, :, None] * np.linspace(0, 1, len(rows) - 6)[:, None, None]
 for k in range(40): V[6:] = V[6:] + .5 * even_ * (np.concatenate([V[6:, :1], (V[6:, :-2] + V[6:, 2:]) / 2, V[6:, -1:]], 1) - V[6:])  # the outer edge runs in one line
+for k in range(2):  # and lies on the shoulders, not in them
+    lo_ = V[12:].reshape(-1, 3); tr, ba = j.tri(j.v, lo_, body_ok); g_ = lambda q: (q[tr] * ba[..., None]).sum(1); up_ = np.clip(3.4 - ((lo_ - g_(j.v)) * unit(g_(j.n))).sum(1), 0, 14).reshape(len(V) - 12, nn) * soft(40, 90, S1); up_ = gaussian_filter(maximum_filter(up_, (3, 5)), (1.5, 3)); V[12:] += unit(g_(j.n)).reshape(len(V) - 12, nn, 3) * (up_ * np.linspace(.2, 1, len(V) - 12)[:, None])[..., None]; print('collar lifted', up_.max().round(1))
+for k in range(4):  # nor does its edge stand off them like a flap
+    lo_ = V[10:].reshape(-1, 3); tr, ba = j.tri(j.v, lo_, body_ok); g_ = lambda q: (q[tr] * ba[..., None]).sum(1); n_ = unit(g_(j.n)); off_ = np.clip(((lo_ - g_(j.v)) * n_).sum(1) - 3.6, 0, 16).reshape(len(V) - 10, nn) * soft(230, 300, S1) * np.linspace(0, 1, len(V) - 10)[:, None] ** .7; print('collar off the shoulders', off_[-1].max().round(1)); V[10:] -= n_.reshape(len(V) - 10, nn, 3) * gaussian_filter(off_, (1, 3))[..., None]
+for k in range(3):  # the leaf stays outside the part that stands inside it
+    a0, e_ = V[0], V[5] - V[0]; l_ = np.linalg.norm(e_, axis=1)[:, None]; e_ = e_ / l_; m_ = radial + n3; m_ = unit(m_ - e_ * (m_ * e_).sum(1)[:, None]); q_ = V[7:] - a0; t_ = (q_ * e_).sum(2) / l_[:, 0]; off_ = np.clip(4. - (q_ * m_).sum(2), 0, 12) * soft(-.15, .1, t_) * soft(1.08, .97, t_) * B[:, 0]; print('collar outside its stand', off_.max().round(1)); V[7:] += m_ * gaussian_filter(maximum_filter(off_, (3, 5)), (1, 2))[..., None]
 rims = [V[-1, S1 > 14]]; uv = np.stack([np.repeat((S1 + 4200)[None], len(rows), 0), np.r_[np.linspace(-34, -2, 6)[:, None] * np.ones(nn), Q[:, None] * WIDE[None]]], -1); piece('jacket', *skirt(V, W, n, uv, (1,), 2.6))
 # ---- the shirt front stays under the jacket, and ends where nobody can see it
-v_, t_x, w_, *more = parts['shirt'][1]; tr, ba = j.tri(j.v, v_, front_ok); g_ = lambda q: (q[tr] * ba[..., None]).sum(1); p_, n_ = g_(j.v), unit(g_(j.n)); deep = cKDTree(j.rest[L]).query(g_(j.rest))[0]; near_ = np.linalg.norm(v_ - p_, axis=1) < 45; push = np.where(near_ & (deep > 1.5), np.clip(((v_ - p_) * n_).sum(1) + 4.5, 0, 40), 0); v_ = v_ - n_ * push[:, None]; print('shirt outside the jacket', int((push > 4.5).sum())); q_ = v_ - base; h_ = q_ @ ax_; a_ = np.arctan2(q_ @ rt, q_ @ fw); r_ = np.hypot(q_ @ rt, q_ @ fw); fr_ = np.abs(a_); leaf = (h_ > hi_(fr_) - long_(fr_) - 9) & (fr_ < 1.6); v_ = v_ - np.where(leaf, np.maximum(0, r_ - outside(a_, h_) + 3.), 0)[:, None] * out_(a_); keep_ = ~((deep > 125) & near_ | leaf & (h_ > hi_(fr_) - 24) | (np.abs(P[..., 0]).ravel() > 48 + .27 * np.maximum(P[..., 1].ravel() - 1120, 0)))[t_x].all(1); m_ = parts['shirt'][0][3][:, 1] > 44; lv, ln = parts['shirt'][0][0][m_], parts['shirt'][0][5][m_]; ln = ln * np.sign((ln * out_(np.arctan2((lv - base) @ rt, (lv - base) @ fw))).sum(1))[:, None]
+v_, t_x, w_, *more = parts['shirt'][1]; tr, ba = j.tri(j.v, v_, front_ok); g_ = lambda q: (q[tr] * ba[..., None]).sum(1); p_, n_ = g_(j.v), unit(g_(j.n)); deep = cKDTree(j.rest[L]).query(g_(j.rest))[0]; near_ = np.linalg.norm(v_ - p_, axis=1) < 45; push = np.where(near_ & (deep > 1.5), np.clip(((v_ - p_) * n_).sum(1) + 4.5 + 2 * soft(75, 45, np.abs(P[..., 0]).ravel()), 0, 40), 0); v_ = v_ - n_ * push[:, None]; print('shirt outside the jacket', int((push > 4.5).sum())); q_ = v_ - base; h_ = q_ @ ax_; a_ = np.arctan2(q_ @ rt, q_ @ fw); r_ = np.hypot(q_ @ rt, q_ @ fw); fr_ = np.abs(a_); leaf = (h_ > hi_(fr_) - long_(fr_) - 9) & (fr_ < 1.6); v_ = v_ - np.where(leaf, np.maximum(0, r_ - outside(a_, h_) + 3.), 0)[:, None] * out_(a_); keep_ = ~((deep > 125) & near_ | leaf & (h_ > hi_(fr_) - 24) | (P[..., 1].ravel() < TOP - 30) | (np.abs(P[..., 0]).ravel() > 48 + .27 * np.maximum(P[..., 1].ravel() - 1120, 0)))[t_x].all(1); m_ = parts['shirt'][0][3][:, 1] > 44; lv, ln = parts['shirt'][0][0][m_], parts['shirt'][0][5][m_]; ln = ln * np.sign((ln * out_(np.arctan2((lv - base) @ rt, (lv - base) @ fw))).sum(1))[:, None]
 dir_ = unit(np.stack([gaussian_filter(nn_[..., k], 4) for k in range(3)], -1)).reshape(-1, 3)
 for k in range(3): d_, i_ = cKDTree(lv).query(v_, k=6); p_ = (((v_[:, None] - lv[i_]) * dir_[:, None]).sum(2).max(1) + 3.5) * (d_[:, 0] < 16); p_ = gaussian_filter(maximum_filter(np.clip(p_, 0, 22).reshape(nn_.shape[:2]), 5), 2.2).ravel(); v_ = v_ - dir_ * p_[:, None]
 # the two sides of the collar lie on the front of the shirt, and under the jacket
 k_v, k_t, k_w, *k_m = parts['shirt'][0]; kL = around(k_t, len(k_v)); q_ = k_v - base; h_ = q_ @ ax_; fr_ = np.abs(np.arctan2(q_ @ rt, q_ @ fw)); fall = soft(44, 56, k_m[0][:, 1]) * soft(1.5, 1.2, fr_) * soft(10, 22, hi_(fr_) - h_); fn_ = normals(v_, t_x)
 fn_ = fn_ * np.sign((fn_ * dir_).sum(1))[:, None]; ft_ = cKDTree(v_)
-def eased(p):
-    for _ in range(10): p = np.maximum(p, .9 * (kL @ p))
-    for _ in range(3): p = .5 * p + .5 * (kL @ p)
+def eased(p, N=kL):
+    for _ in range(10): p = np.maximum(p, .9 * (N @ p))
+    for _ in range(12): p = .5 * p + .5 * (N @ p)
     return p
 for k in range(3):
     d_, i_ = ft_.query(k_v, k=4); n_ = unit(dir_[i_].mean(1)); up = np.where(d_[:, 0] < 40, np.clip(2.6 - ((k_v - v_[i_].mean(1)) * n_).sum(1), 0, 30), 0) * fall; k_v = k_v + n_ * eased(up)[:, None]
@@ -180,6 +213,11 @@ for k in range(3):
 d_, i_ = ft_.query(k_v, k=12); g_ = 1 / (d_ + 4); g_ /= g_.sum(1, keepdims=True); share = (soft(4, 46, hi_(fr_) - h_) * soft(40, 52, k_m[0][:, 1]) * soft(1.7, 1.0, fr_))[:, None]; k_w = k_w * (1 - share) + (w_[i_] * g_[..., None]).sum(1) * share  # its points go with his chest, not with his neck
 k_n = normals(k_v, k_t); k_n = k_n * np.sign((k_n * k_m[2]).sum(1))[:, None]; parts['shirt'][0] = (k_v, k_t, k_w, *k_m[:2], np.where(fall[:, None] > .05, k_n, k_m[2])); lv = k_v[k_m[0][:, 1] > 44]
 more[1][:, 1] = .7 * soft(11, 3, cKDTree(lv).query(v_)[0])  # the shade under the collar
+# the blade of the tie goes under the fronts where they close, between them and the shirt, and ends there
+b_v, b_t, *b_m = parts['tie'][1]; bL = around(b_t, len(b_v))
+for k in range(3): tr, ba = j.tri(j.v, b_v, front_ok); g_ = lambda q: (q[tr] * ba[..., None]).sum(1); p_, n_ = g_(j.v), unit(g_(j.n)); deep = cKDTree(j.rest[L]).query(g_(j.rest))[0]; push = np.where((np.linalg.norm(b_v - p_, axis=1) < 45) & (deep > 1), np.clip(((b_v - p_) * n_).sum(1) + 2.8, 0, 40), 0); b_v = b_v - n_ * eased(push, bL)[:, None]; print('tie outside the jacket', int((push > 2.8).sum()))
+d_, i_ = cKDTree(b_v).query(v_, k=4); p_ = np.clip(((v_ - b_v[i_].mean(1)) * dir_).sum(1) + 4.2, 0, 30) * soft(20, 9, d_[:, 0]); v_ = v_ - dir_ * gaussian_filter(maximum_filter(p_.reshape(nn_.shape[:2]), 3), 1.3).ravel()[:, None]
+parts['tie'][1] = (b_v, b_t[(g_(j.rest)[:, 1] > TOP - 28)[b_t].all(1)], *b_m[:-1], normals(b_v, b_t))
 parts['shirt'][1] = (v_, t_x[keep_], w_, *more[:2], normals(v_, t_x))
 # ---- the jacket itself, its places in millimetres and its turned edges
 sewn = sewn if 'sewn' in globals() else np.zeros(len(j.v)); j.sewn = sewn; j.n = normals(j.v, j.f)
@@ -194,10 +232,12 @@ for k in np.unique(pan):
         T = T.copy(); full = 62 * 2 * np.pi if k >= 2 else 190 * 2 * np.pi; mid_ = 2000 + 1000 * (k - 2) if k >= 2 else 0; Tw = T[wrap]; lowp = np.unique(Tw[uv[Tw][:, :, 0] < mid_]); mp = np.full(len(u), -1); mp[lowp] = len(u) + np.arange(len(lowp)); T[wrap] = np.where((uv[Tw][:, :, 0] < mid_), mp[Tw], Tw); u = np.r_[u, u[lowp]]; uv = np.r_[uv, uv[lowp] + [full, 0]]
     add('jacket', j.v[u], T, j.w[u], uv, np.stack([.5 + seamd[u] / 80, np.zeros(len(u))], 1), NJ[u]); bodies = globals().get('bodies', []) + [parts['jacket'][-1]]
 hid_ = np.isin(np.arange(len(j.v)), L[(S1_ := np.minimum(u_ := np.r_[0, np.cumsum(np.linalg.norm(np.diff(j.rest[L], axis=0), axis=1))], u_[-1] - u_)) > 25])  # under the collar and the lapels no edge is needed
-for L in LP: V, T, W, N, dk = roll(j, L); T = T[~hid_[np.r_[L, L[:1]]][T // 7].all(1)]; uv = np.stack([np.repeat(np.r_[0, np.cumsum(np.linalg.norm(np.diff(j.rest[np.r_[L, L[:1]]], axis=0), axis=1))], 7), np.tile([0, 1, 2, 3, 4, 6, 9.], len(L) + 1)], 1); add('jacket', V, T, W, uv, np.stack([np.ones(len(V)), dk], 1), N)
+# where hem and front meet in a point there is no room for a seam allowance: it came out as two dark tabs
+for L in LP: V, T, W, N, dk = roll(j, L); T = T[~hid_[np.r_[L, L[:1]]][T // 7].all(1)]; LL = np.r_[L, L[:1]]; T = T[~((T.min(1) % 7 >= 4) & ((j.rest[LL, 2] < -20) & (np.abs(j.rest[LL, 0]) < 90) & (j.rest[LL, 1] < LOW + 9))[T // 7].any(1))]; uv = np.stack([np.repeat(np.r_[0, np.cumsum(np.linalg.norm(np.diff(j.rest[np.r_[L, L[:1]]], axis=0), axis=1))], 7), np.tile([0, 1, 2, 3, 4, 6, 9.], len(L) + 1)], 1); add('jacket', V, T, W, uv, np.stack([np.ones(len(V)), dk], 1), N)
 # ---- the left front lies over the right one where it is buttoned; one button closed, the other left open
 fr = np.where(front_ok)[0]; cz = cKDTree(j.rest[ft[fr]].mean(1)[:, :2]); depth = lambda p: j.rest[ft[fr]].mean(1)[cz.query(p[..., :2])[1], 2]
-ny = 34; y = LOW - 6 + (TOP + 10 - LOW) * np.linspace(0, 1, ny) ** 1.6; x = np.linspace(0, 1, 12); e_ = -26 + 43 * soft(LOW - 9, LOW + 13, y) * soft(TOP + 12, TOP - 2, y) ** .5; P = np.stack([-28 + (e_[:, None] + 28) * x[None], np.repeat(y[:, None], 12, 1), np.zeros((ny, 12))], -1); P[..., 2] = depth(P); V, W, n = sheet(P, np.repeat((.3 + 2.8 * x)[None], ny, 0), where=front_ok); piece('jacket', *skirt(V, W, n, np.stack([P[..., 0] + 600, P[..., 1]], -1), (3,)))
+ny = 60; y = np.linspace(LOW - 74, TOP + 4, ny); x = np.linspace(0, 1, 12); s_ = soft(LOW - 64, LOW - 4, y); e_ = (-26 + 43 * soft(TOP + 12, TOP - 2, y) ** .5) * s_ - (3.5 + 40 * ((LOW - y) / (LOW - HEM)).clip(0, 1) ** 2) * (1 - s_); P = np.stack([-28 + (e_[:, None] + 28) * x[None], np.repeat(y[:, None], 12, 1), np.zeros((ny, 12))], -1); P[..., 2] = depth(P); V, W, n = sheet(P, .3 + (.5 + 2.3 * s_)[:, None] * x[None], where=front_ok)  # it runs out into the edge of the left front below, so that one line leads from the lapel to the hem
+V[:, 6:] = np.stack([gaussian_filter1d(V[:, 6:, q], 1.5, axis=0, mode='nearest') for q in range(3)], -1); piece('jacket', *skirt(V, W, n, np.stack([P[..., 0] + 600, P[..., 1]], -1), (3,)))
 def button_at(p, lift, r=9.): p = np.array([[p[0], p[1], 0.]]); p[0, 2] = depth(p)[0]; tr, ba = j.tri(j.rest, p, front_ok); V, W = j.lay(tr, ba, np.array([lift])); n = unit((j.sn[tr] * ba[..., None]).sum(1)); button(V[0], n[0], np.array([0, 1, 0.]), W[0], r)
 button_at((2, TOP - 13), 3.6); button_at((22, TOP - 113), .8)
 # ---- pockets: a slim flap on each hip out of a narrow welt, and a welt on his left breast. They are laid on the cloth and go with its folds
@@ -205,7 +245,7 @@ around_ = np.arctan2(j.rest[:, 0], -(j.rest[:, 2] + 30))
 def patch(mid, w_, h_, lift, slant=0., corner=8., k=(30, 12), at_=0., sides=(1, 2, 3), thick=1.8):
     """a piece `w_` wide and `h_` deep, its middle at an angle round the trunk (0 in front) and a height"""
     X = np.linspace(-1, 1, k[0]); Y = np.linspace(0, 1, k[1]); deep = h_ - corner * (1 - np.sqrt(np.clip(1 - np.clip((np.abs(X) * w_ / 2 - (w_ / 2 - corner)) / corner, 0, 1) ** 2, 0, 1))); yy = mid[1] - at_ - Y[:, None] * deep[None] + slant * X[None] * w_ / 2; ring = trunk & (np.abs(j.rest[:, 1] - mid[1]) < 45); rad = np.hypot(j.rest[ring, 0], j.rest[ring, 2] + 30)[np.argsort(np.abs(around_[ring] - mid[0]))[:40]].mean(); a = mid[0] + X[None] * w_ / 2 / rad; tree = cKDTree(np.c_[around_[trunk] * rad, j.rest[trunk, 1]]); _, i = tree.query(np.stack([a * rad + 0 * yy, yy], -1).reshape(-1, 2), k=4); P = j.rest[trunk][i].mean(1).reshape(k[1], k[0], 3); P = np.stack([gaussian_filter(P[..., q], (1.5, 2.5), mode='nearest') for q in range(3)], -1); P[..., 1] = yy; V, W, n = sheet(P, np.repeat((lift[0] + (lift[1] - lift[0]) * soft(0, .5, Y))[:, None], k[0], 1), where=body_ok); one_ = np.stack([X[None] * w_ / 2 + 900 + 0 * yy, -Y[:, None] * deep[None]], -1); piece('jacket', *skirt(V, W, n, one_, sides, thick)); rims.extend([V[-1], V[:, 0], V[:, -1]]); return V, W, n
-for m in (1, -1): patch((m * 1.02, 992), 142, 46, (1.2, 2.6), slant=-m * .05); patch((m * 1.02, 992), 146, 5, (1.9, 1.9), slant=-m * .05, corner=.5, k=(30, 4), at_=-4.4, sides=(0, 1, 2, 3), thick=1.6)
+for m in (1, -1): patch((m * 1.06, 1000), 124, 36, (.8, 1.9), slant=-m * .05, thick=1.4)
 patch((-.72, 1330), 92, 21, (1.8, 1.8), slant=-.10, corner=.8, k=(20, 6), sides=(0, 2, 3), thick=1.6)
 # what lies on the jacket throws a narrow shade on it: without that a lapel of black cloth cannot be told from the front below it
 rim_ = np.concatenate([np.stack([np.interp(np.linspace(0, len(q) - 1, len(q) * 4), np.arange(len(q)), q[:, k]) for k in range(3)], 1) for q in rims])
@@ -217,6 +257,18 @@ for s in 'RL':
 np.savez_compressed(WORK + 'jacket_marks.npz', opening=j.v[L])
 # ======== trousers: the crease is pressed in once they hang
 t = Cloth('trousers'); r = t.rest; a_ = np.abs(np.arctan2(r[:, 0] - np.sign(r[:, 0]) * 95, r[:, 2] + 15)) * 95; low = [l for l in loops(t.f) if r[l][:, 1].max() < 700]; press(t, np.max([np.exp(-(cKDTree(r[l]).query(r)[0] / 40) ** 2) for l in low], 0), 20)
+# his socks (src/scene/shoe.ts, points round the ankle) stay inside the legs
+so = json.load(open(os.path.dirname(os.path.abspath(__file__)) + '/socks.json')); room = np.zeros((len(t.v), 3))
+for s_ in 'LR':
+    S_ = np.array(so[s_]) / bd.GROW + at('foot.' + s_); top_y = S_[:, 1].max(); k_ = np.where((t.rest[:, 0] * (1 if s_ == 'R' else -1) > 0) & (t.v[:, 1] < top_y + 90))[0]
+    for i in k_:
+        y_ = np.clip(t.v[i, 1], S_[:, 1].min() + 2, top_y - 2); ring = S_[np.abs(S_[:, 1] - y_) < 12]; c_ = ring.mean(0); d = (t.v[i] - c_)[[0, 2]]; l_ = np.hypot(*d) + 1e-9; e = d / l_; far_ = ((ring - c_)[:, [0, 2]] @ e).max() + 7.5; room[i, [0, 2]] = e * max(0, far_ - l_) * soft(top_y + 90, top_y + 15, t.v[i, 1])
+print('trousers off the socks', np.linalg.norm(room, axis=1).max().round(1))
+for _ in range(6): q_ = t.L @ room; room = np.where((np.linalg.norm(q_, axis=1) > np.linalg.norm(room, axis=1))[:, None], q_, room)
+t.v = t.v + room; t.n = normals(t.v, t.f)
+# their waistband stays under the jacket
+for k in range(3): d_, i_ = cKDTree(j.v).query(t.v, k=4); n_ = unit(j.n[i_].mean(1)); push = np.where((d_[:, 0] < 30) & (r[:, 1] > 925), np.clip(((t.v - j.v[i_].mean(1)) * n_).sum(1) + 3.5, 0, 20), 0); print('waistband outside the jacket', int((push > 3.5).sum())); push = np.maximum(push, .5 * (t.L @ push) + .5 * push); t.v = t.v - n_ * push[:, None]
+t.n = normals(t.v, t.f)
 crease = np.exp(-(np.abs(a_ - 298.5) / 7)) + .55 * np.exp(-(a_ / 7)); t.v = t.v + t.n * (crease * 4.2 * soft(690, 520, r[:, 1]))[:, None]; t.n = normals(t.v, t.f)
 legm = (r[:, 1] < 880); uvt = np.where((r[:, 1] < 840)[:, None], np.stack([np.arctan2(r[:, 0] - np.sign(r[:, 0]) * 95, r[:, 2] + 15) * 95 + np.sign(r[:, 0]) * 900, r[:, 1]], 1), np.stack([np.arctan2(r[:, 0], r[:, 2] + 20) * 170, r[:, 1]], 1)); T = t.f; hi = r[T][:, :, 1].mean(1) > 840; o = 0
 for sel in (hi, ~hi & (r[T][:, :, 0].mean(1) > 0), ~hi & (r[T][:, :, 0].mean(1) <= 0)):
@@ -228,4 +280,9 @@ for L in loops(T):
 out = {}
 for k, L in parts.items():
     o = np.cumsum([0] + [len(a[0]) for a in L]); out |= {k + '_v': np.concatenate([a[0] for a in L]).astype('f4'), k + '_t': np.concatenate([a[1] + q for a, q in zip(L, o)]).astype('i4'), k + '_w': np.concatenate([a[2] for a in L]).astype('f4'), k + '_uv': np.concatenate([a[3] for a in L]).astype('f4'), k + '_tag': np.concatenate([a[4] for a in L]).astype('f4'), k + '_n': np.concatenate([a[5] for a in L]).astype('f4')}; print(k, len(out[k + '_v']), len(out[k + '_t']))
+# he sits on the bench (src/scene/seats.ts) and not above it: what is within a finger of its leather is pressed down to it, and a little into it: he rocks
+for k in ('jacket', 'trousers'):
+    p = out[k + '_v'] * bd.GROW; x_, z_ = p[:, 0] / 280, (p[:, 2] - 976) / 175; h_ = p[:, 1] - float(np.load(WORK + 'trousers.npz')['seat']) * bd.GROW - 3 - 9 * (1 - x_ ** 2) * (1 - z_ ** 2) + 7 * np.exp(-((x_ * 280) ** 2 + (z_ * 175) ** 2) / 26000); m_ = soft(0, .08, np.minimum(1 - np.abs(x_), 1 - np.abs(z_))); print(k, 'over the bench', np.percentile(h_[(m_ > .5) & (h_ < 15)], [5, 50]).round(1)); out[k + '_v'][:, 1] -= (h_ + 2.6) * m_ * soft(24, 8, h_) * (h_ > -2.6) / bd.GROW
+    if k == 'jacket':  # its back is clear of the leather, for he rocks backwards
+        h_ = h_ - (h_ + 2.6) * m_ * soft(24, 8, h_) * (h_ > -2.6); up_ = np.clip(2. - h_, 0, 14) * m_ * soft(.2, .6, z_) * (h_ > -40); print('back of the jacket lifted off the bench', up_.max().round(1)); out[k + '_v'][:, 1] += up_ / bd.GROW
 np.savez_compressed(WORK + 'clothes.npz', **out)

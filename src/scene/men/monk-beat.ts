@@ -13,3 +13,11 @@ export function beats(tr: Track): Beat {
 }
 /** Which beat it is at a moment, and how far on to the next one: 3.25 is a quarter past the fourth. */
 export function count(b: Beat, t: number) { const { at } = b; if (at.length < 2) return 0; let lo = 0, hi = at.length - 1; if (t <= at[0]) return (t - at[0]) / (at[1] - at[0]); if (t >= at[hi]) return hi + (t - at[hi]) / (at[hi] - at[hi - 1]); while (hi - lo > 1) { const m = lo + hi >> 1; if (at[m] <= t) lo = m; else hi = m; } return lo + (t - at[lo]) / (at[hi] - at[lo]); }
+
+/** In which stretches of sixteen beats the music carries him along, 0 to 1 for each: the liveliest third of them, and none where it is quiet all the time. */
+export function stretches(tr: Track, b: Beat): number[] {
+  const n = Math.ceil(b.at.length / 16); if (b.at.length < 2) return []; const times = tr.touches.map(k => k.b).sort((x, y) => x - y), life = Array.from({ length: n }, (_, k) => { const from = b.at[k * 16], to = b.at[Math.min(b.at.length - 1, k * 16 + 16)]; let c = 0, last = -1; for (const t of times) if (t >= from && t < to && t - last > 0.045) { c++; last = t; } const f = b.firm.slice(k * 16, k * 16 + 16); return to > from ? c / (to - from) * (0.5 + 0.5 * f.reduce((a, x) => a + x, 0) / f.length) : 0; });
+  const level = [...life].sort((x, y) => y - x)[Math.floor(n / 3)] ?? 0; return life.map(x => Math.min(1, Math.max(0, (x - level * 0.97) / (level * 0.06 + 1e-6))) * Math.min(1, Math.max(0, (x - 1.6) / 1.8)));
+}
+/** How far he goes with the beat just now, coming and going over four beats. */
+export function carried(s: readonly number[], beat: number) { const x = Math.max(0, beat) / 16, k = Math.floor(x), f = Math.min(1, Math.max(0, (x - k - 0.75) * 4)), g = f * f * (3 - 2 * f); return (s[k] ?? 0) * (1 - g) + (s[k + 1] ?? 0) * g; }
