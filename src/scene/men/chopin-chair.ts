@@ -8,7 +8,7 @@ function bar(points: number[][], size: (t: number) => [number, number], side: TH
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
 }
 /** Half as wide as the seat is at a depth, 0 in front and 1 behind. */
-const half = (v: number) => 199 - 24 * v;
+const half = (v: number) => 190 - 16 * v;
 export function chair(s: Seat) {
   const { height: top, z, floor, dust, add } = s, L = 372, front = z - L / 2, back = z + L / 2, y = top - 6;
   const wood = dust(new THREE.MeshPhysicalMaterial({ color: 0x4a1f10, roughness: 0.36, clearcoat: 0.55, clearcoatRoughness: 0.22, envMapIntensity: 0.9 }), 'mahogany');
@@ -26,8 +26,8 @@ export function chair(s: Seat) {
   piece(bar([[-half(0) - 2, low, front + 8], [-70, low, front - 4], [70, low, front - 4], [half(0) + 2, low, front + 8]], () => [21, 11], up, 20)); piece(bar([[-half(1), low, back - 9], [half(1), low, back - 9]], () => [21, 10], up, 4)); for (const m of [-1, 1]) piece(bar([[m * (half(0) - 3), low, front + 8], [m * (half(1) - 1), low, back - 9]], () => [21, 10], up, 6));
   const h = low - 14 - floor;
   for (const m of [-1, 1]) {
-    // In front a leg turned out a little towards the floor; behind, post and leg are one long curve.
-    piece(bar([[m * (half(0) - 9), low + 18, front + 16], [m * (half(0) - 10), low - 30, front + 13], [m * (half(0) - 12), floor + h * 0.45, front + 12], [m * (half(0) - 9), floor + h * 0.12, front + 1], [m * (half(0) - 7), floor, front - 9]], t => [19 - 9 * soft(0.05, 0.9, t) + 2 * soft(0.93, 1, t), 19 - 8 * soft(0.05, 0.9, t)], across, 26));
+    // In front a leg that stands a little in under the seat, clear of the tails of his coat, and turns out towards the floor; behind, post and leg are one long curve.
+    piece(bar([[m * (half(0) - 14), low + 18, front + 16], [m * (half(0) - 17), low - 30, front + 13], [m * (half(0) - 21), floor + h * 0.45, front + 12], [m * (half(0) - 15), floor + h * 0.12, front + 1], [m * (half(0) - 11), floor, front - 9]], t => [19 - 9 * soft(0.05, 0.9, t) + 2 * soft(0.93, 1, t), 19 - 8 * soft(0.05, 0.9, t)], across, 26));
   }
   // From one foot behind up over the back and down to the other it is one piece of wood.
   { const x = half(1) + 3, r = top, one: [number, number, number][] = [[x, floor, back + 96], [x - 1, floor + h * 0.25, back + 46], [x - 2, floor + h * 0.6, back + 12], [x - 3, low, back + 2], [x - 6, r + 90, back + 14], [x - 4, r + 210, back + 48], [x + 4, r + 318, back + 92], [x - 22, r + 392, back + 116], [x - 78, r + 424, back + 126]]; piece(bar([...one, [0, r + 432, back + 134], ...one.slice().reverse().map(([a, b, c]) => [-a, b, c])], k => { const t = 1 - Math.abs(2 * k - 1); return [12 + 5 * soft(0.2, 0.45, t) - 5 * soft(0.5, 0.65, t) + 1.5 * soft(0.9, 1, t), 12.5 - 2.5 * soft(0.45, 0.7, t)]; }, deep, 168)); }
