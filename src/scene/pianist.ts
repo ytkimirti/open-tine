@@ -1,5 +1,5 @@
 // The place at the piano, and whoever sits there. One man at a time is there in full (figure.ts, src/scene/men/); while the next one is put together the first plays on, and then one picture dissolves into the other.
-import * as THREE from 'three'; import { Figure } from './figure.ts'; import { summon } from './men/index.ts'; import { fileAt } from '../files.ts'; import { FIRST, MEN, type Id } from './men/who.ts'; import type { Man, V3 } from './men/man.ts'; import type { Treadle } from './shoe.ts'; import type { Hands, Skeleton, Track } from './hands.ts';
+import * as THREE from 'three'; import { Figure } from './figure.ts'; import type { Picture } from './picture.ts'; import { summon } from './men/index.ts'; import { fileAt } from '../files.ts'; import { FIRST, MEN, type Id } from './men/who.ts'; import type { Man, V3 } from './men/man.ts'; import type { Treadle } from './shoe.ts'; import type { Hands, Skeleton, Track } from './hands.ts';
 const V = THREE.Vector3;
 export class Pianist {
   readonly group = new THREE.Group(); want = true; /** How much of him is there, 0 to 1. */ here = 0; /** 1 with all of him, 0 with only his arms. */ part = 1; /** Only his arms are wanted, for a close view of the hands. */ bare = false; /** He does not smoke just now. */ dry = false; /** The camera was put where he belongs in the picture: he does not make way. */ posed = false;
@@ -11,7 +11,7 @@ export class Pianist {
   spot(x: number, y: number, z: number): V3 { return new V(x, y, z).applyMatrix4(this.group.matrixWorld).toArray() as V3; }
 
   /** Sit where the one at another piano sat, without coming in again. */ take(o: { here: number; part: number }) { this.here = this.now ? o.here : 0; this.part = o.part; this.last = ''; }
-  /** Asked to make a thing ready to be drawn before it is shown. */ prepare: ((o: THREE.Object3D) => Promise<void>) | null = null;
+  /** Asked to make a thing ready to be drawn before it is shown. */ prepare: ((o: THREE.Object3D, pictures: Picture[]) => Promise<void>) | null = null; /** What comes before him: until then other threads may work on him, but not the page. */ after: Promise<void> = Promise.resolve();
   /** Called when somebody else is about to sit here in the middle of a picture (`seen`), and once he does. */ change: ((when: 'before' | 'after', seen: boolean) => void) | null = null;
   finer() { return this.now?.finer() ?? Promise.resolve(); }
   /** Somebody else is to sit here. Nothing happens until he is wanted, see `update`; whoever sits here stays until he has come. */
@@ -26,8 +26,8 @@ export class Pianist {
   /** Gets somebody ready, hidden, for when it is his turn. */
   private fetch(who: Id): Promise<void> {
     if (this.coming?.who === who) return this.coming.done; this.coming?.f?.leave(); const me = this.coming = { who, f: null as Figure | null, done: Promise.resolve() }; me.done = (async () => {
-      try { const m = await this.send(who); if (this.coming !== me) return; const f = me.f = this.figure(who, m); this.group.add(f.group); await f.load(this.prepare); if (this.coming === me && f.done) { if (this.who === who) { f.hear(this.hands.track); if (!this.now) this.enter(); } } }
-      catch (e) { me.f?.leave(); if (this.coming === me) { this.coming = null; this.failed.add(who); } if (!this.now && this.who === who && who !== FIRST) { this.who = FIRST; return this.ready(); } throw e; }
+      try { const m = await this.send(who); if (this.coming !== me) return; const f = me.f = this.figure(who, m); this.group.add(f.group); await f.load(this.prepare, this.after); if (this.coming === me && f.done) { if (this.who === who) { f.hear(this.hands.track); if (!this.now) this.enter(); } } }
+      catch (e) { me.f?.leave(); if (this.coming === me) { this.coming = null; this.failed.add(who); setTimeout(() => this.failed.delete(who), 20e3); /* then he is asked once more */ } if (!this.now && this.who === who && who !== FIRST) { this.who = FIRST; return this.ready(); } throw e; }
     })(); me.done.catch(() => {}); return me.done;
   }
   /** Somebody will be next here: he is got ready while the other plays on, and takes his place the moment he is to. Nobody: whoever was expected is not needed after all. */

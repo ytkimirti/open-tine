@@ -37,7 +37,7 @@ His proportions are his own: a longer upper arm or a lower seat in the file is e
 
 ## How he plays
 
-`listen(song)` is called once for a song: plan there when he gets up or which hand conducts. `move(m, p)` is asked for any moment in any order, also ahead of time by the film's camera, and may only change `p`. `m` is what the music does at that moment (a nod on each strong note, how loud it is, where the hands are, what each hand is doing until its next note). The same moment must always look the same, so no clock and no `Math.random`; `chance(n)` is there for what should look like chance.
+`listen(song)` is called once for a song: plan there when he gets up or which hand conducts. `move(m, p)` is asked for any moment in any order, also ahead of time by the film's camera, and may only change `p`. `m` is what the music does at that moment (a nod on each strong note, how loud it is, where the hands are, how high the floor is, what each hand is doing until its next note). The same moment must always look the same, so no clock and no `Math.random`; `chance(n)` is there for what should look like chance.
 
 - **Hips**: `p.shift` in millimetres and `p.hips` in degrees. Standing up is a shift up and forward with the spine bent over. The feet and hands stay where they are and the legs follow, as far as they are long.
 - **Spine and head**: `p.turn.spine03 = [nod, turn, tilt]` in degrees, each against the bone below. `add(p, 'head', -4)` adds to it. Nod is negative forwards.
@@ -54,3 +54,5 @@ His proportions are his own: a longer upper arm or a lower seat in the file is e
 ## Tests
 
 `tests/men-<id>.test.ts`. `tests/sit.ts` sits him at any piano without a browser: `const s = sit('gould', man(), file, await song('prelude'), 'grand'); s.at(12, 0.3)`, then `s.bone('head')` is where his head is. `tests/pianist.test.ts` has the checks each of them should pass: arms that reach every note, no broken points, wrists that bend no further than real ones.
+
+`tests/through.test.ts` finds by itself whoever goes through the piano, his seat, the floor or himself, and cloth that comes out through what lies over it. It puts every man together whole (`tests/whole.ts`) and looks where three songs bend him most. For one man: `bun test tests/through.test.ts -t Monk`, and once more with `INSTRUMENT=reed` for the Wurlitzer. Each fault says how deep it is, and in which song and second to open the page to see it. Something that only its material puts in its place, such as a hem laid over a shoe, says so with `mesh.userData.laid`.

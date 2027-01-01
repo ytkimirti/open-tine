@@ -1,14 +1,14 @@
 // Puts a whole man together without a browser: the very code of the page, with his clothes, shoes, hat and seat, and the four pianos he sits at. Nothing is drawn. For tests that ask where his surface is and not only his bones (sit.ts).
-import * as THREE from 'three'; import { gzipSync } from 'node:zlib'; import { Figure } from '../src/scene/figure.ts'; import { pose, Skeleton, type Track } from '../src/scene/hands.ts'; import { MEN, type Id } from '../src/scene/men/who.ts'; import type { Man } from '../src/scene/men/man.ts'; import { hand, PIANOS, type Open } from './sit.ts';
+import * as THREE from 'three'; import { Figure } from '../src/scene/figure.ts'; import { pose, Skeleton, type Track } from '../src/scene/hands.ts'; import { MEN, type Id } from '../src/scene/men/who.ts'; import type { Man } from '../src/scene/men/man.ts'; import { hand, PIANOS, type Open } from './sit.ts';
 const top = `${import.meta.dir}/..`, V = THREE.Vector3; export type Kind = keyof typeof PIANOS;
 /** What a page has and a test has not: pictures, which are left empty, and a way to fetch files. */
 const blank: any = new Proxy(function () {}, { get: (_, k) => k === Symbol.toPrimitive ? () => 1 : k === 'data' ? new Uint8ClampedArray(4 * 2048 * 2048) : blank, apply: () => blank, set: () => true });
 /** man.pack as the build would make it, but not any smaller: one stretch of bytes as they are. */
-const packed = (b: Uint8Array) => { const o = new Uint8Array(16 + b.length); new Uint32Array(o.buffer, 0, 4).set([b.length, 1, b.length, 8]); o.set(b, 16); return gzipSync(o, { level: 1 }); };
+const packed = (b: Uint8Array) => { const o = new Uint8Array(16 + b.length); new Uint32Array(o.buffer, 0, 4).set([b.length, 1, b.length, 8]); o.set(b, 16); return o; };
 async function without<T>(f: () => Promise<T>): Promise<T> {
-  const g = globalThis as any, was = { fetch: g.fetch, document: g.document }, pic = THREE.TextureLoader.prototype.loadAsync; g.document = { createElement: () => ({ getContext: () => blank, width: 1, height: 1, style: {} }) }; THREE.TextureLoader.prototype.loadAsync = async () => new THREE.Texture();
+  const g = globalThis as any, was = { fetch: g.fetch, document: g.document, Worker: g.Worker, HTMLImageElement: g.HTMLImageElement }, pic = THREE.ImageLoader.prototype.loadAsync; delete g.Worker; g.HTMLImageElement ??= class {}; g.document = { createElement: () => ({ getContext: () => blank, width: 1, height: 1, style: {} }) }; THREE.ImageLoader.prototype.loadAsync = async () => ({}) as HTMLImageElement;
   g.fetch = async (u: string) => { const p = `${top}/static/${String(u).replace(/\?.*/, '')}`; return p.endsWith('.pack') ? new Response(packed(await Bun.file(p.replace('.pack', '.bin')).bytes())) : new Response(Bun.file(p)); };
-  try { return await f(); } finally { g.fetch = was.fetch; if (was.document) g.document = was.document; else delete g.document; THREE.TextureLoader.prototype.loadAsync = pic; }
+  try { return await f(); } finally { for (const [k, v] of Object.entries(was)) if (v) g[k] = v; else delete g[k]; THREE.ImageLoader.prototype.loadAsync = pic; }
 }
 /** What a point of him belongs to. */
 export const LIMBS = ['trunk', 'head', 'left upper arm', 'right upper arm', 'left forearm', 'right forearm', 'left leg', 'right leg', 'left hand', 'right hand'] as const;

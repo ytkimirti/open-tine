@@ -32,7 +32,6 @@ for k in ('shirt', 'collar', 'studs', 'jeans', 'belt', 'buckle'): parts[k]['ao']
 parts['jeans']['up'] = sky(c['jeans_v_stand'], c['jeans_n_stand'], [(c['jeans_v_stand'], c['jeans_t']), box(-318, 318, SEAT - 110, SEAT - 3, 800, 1170)], 4., 4.5, ND, 1.5)  # and on the jeans when he stands
 jt = parts['shirt']['t']; near = g('skin', 'hair', 'collar') + [(parts['shirt']['v'], jt[(parts['shirt']['v'][jt][:, :, 1].max(1) > 120)])]
 for k in ('skin', 'hair', 'eyes', 'mouth'): parts[k]['ao'] = sky(parts[k]['v'], parts[k]['n'], near, 1.6, 2.2, ND, .8)
-parts['skin']['ao'] = parts['skin']['ao'] ** .62  # light skin lights itself: under his jaw and hair it is never as dark as the sky above it says
 tip = p['leaf'] + p['up'] * p['size'][:, 1:] * .6; leaflit = sky(tip, unit(tip - p['skull']), near, 2.5, 6., max(60, ND // 2), 1.)
 mid = p['hairs'][:, 0, 2]; hn = HN[cKDTree(H).query(mid)[1]]; hairlit = sky(mid, hn, near, 2., 5., max(60, ND // 3), 1.)
 # ---- write
@@ -54,7 +53,7 @@ hs = p['hairs']; hairs = dict(count=[int((p['kind'] == k).sum()) for k in range(
 r3 = lambda a: [round(float(x), 3) for x in np.asarray(a).ravel()]; W1 = b['wrist']; lips = (p['ict'][:, 2] > 10.5) & (np.abs(p['mean'][:, 0]) < 1) & (np.abs(p['mean'][:, 1] + 3.3) < .5)
 man = dict(step=STEP, seat=round(SEAT, 2), bench=985, bones=[dict(name=str(nm), parent=int(bd.par[i]), at=r3(J[i])) for i, nm in enumerate(name)], wrist=dict(L=r3(W1[0]), R=r3(W1[1])), knee=dict(L=r3(bd.POSES['sit']['k'][0]), R=r3(bd.POSES['sit']['k'][1])), mouth=r3(H[lips].mean(0)), face=r3(fwd), skull=r3(p['skull']), eyes=[r3(e) for e in p['eyec']], parts=js, leaves=dict(count=m, size=leaf.itemsize, pos=put(leaf)), whiskers=hairs)
 os.makedirs(OUT, exist_ok=True); open(OUT + 'man.json', 'w').write(json.dumps(man, separators=(',', ':'))); open(OUT + 'man.bin', 'wb').write(blob); print('man.bin', len(blob))
-q = [cv2.IMWRITE_WEBP_QUALITY]; cv2.imwrite(OUT + 'face.webp', cv2.imread(WORK + 'face.png'), q + [84]); cv2.imwrite(OUT + 'relief.webp', cv2.imread(WORK + 'face_n.png'), q + [86]); cv2.imwrite(OUT + 'shine.webp', cv2.imread(WORK + 'face_r.png'), q + [80]); cv2.imwrite(OUT + 'curls.webp', cv2.imread(WORK + 'curls.png'), q + [88]); print({f: os.path.getsize(OUT + f) for f in sorted(os.listdir(OUT))})
+q = [cv2.IMWRITE_WEBP_QUALITY]; cv2.imwrite(OUT + 'face.webp', cv2.imread(WORK + 'face.png'), q + [84]); cv2.imwrite(OUT + 'relief.webp', cv2.imread(WORK + 'face_n.png'), q + [78]); cv2.imwrite(OUT + 'shine.webp', cv2.imread(WORK + 'face_r.png'), q + [80]); cv2.imwrite(OUT + 'curls.webp', cv2.imread(WORK + 'curls.png'), q + [74]); print({f: os.path.getsize(OUT + f) for f in sorted(os.listdir(OUT))})
 # ---- how far each pose is from the seated one, as the page turns his bones, and how his limbs are bent in each: for src/scene/men/jarrett.ts
 LEAN = bd.LEANS; rel = {}
 an = lambda a, b_: float(np.degrees(np.arccos(np.clip(unit(a) @ unit(b_), -1, 1)))); I = name.index; f2 = lambda a: [round(float(x), 2) for x in a]
