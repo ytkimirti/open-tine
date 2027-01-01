@@ -167,7 +167,19 @@ rims = [V[-1, S1 > 14]]; uv = np.stack([np.repeat((S1 + 4200)[None], len(rows), 
 v_, t_x, w_, *more = parts['shirt'][1]; tr, ba = j.tri(j.v, v_, front_ok); g_ = lambda q: (q[tr] * ba[..., None]).sum(1); p_, n_ = g_(j.v), unit(g_(j.n)); deep = cKDTree(j.rest[L]).query(g_(j.rest))[0]; near_ = np.linalg.norm(v_ - p_, axis=1) < 45; push = np.where(near_ & (deep > 1.5), np.clip(((v_ - p_) * n_).sum(1) + 4.5, 0, 40), 0); v_ = v_ - n_ * push[:, None]; print('shirt outside the jacket', int((push > 4.5).sum())); q_ = v_ - base; h_ = q_ @ ax_; a_ = np.arctan2(q_ @ rt, q_ @ fw); r_ = np.hypot(q_ @ rt, q_ @ fw); fr_ = np.abs(a_); leaf = (h_ > hi_(fr_) - long_(fr_) - 9) & (fr_ < 1.6); v_ = v_ - np.where(leaf, np.maximum(0, r_ - outside(a_, h_) + 3.), 0)[:, None] * out_(a_); keep_ = ~((deep > 125) & near_ | leaf & (h_ > hi_(fr_) - 24) | (np.abs(P[..., 0]).ravel() > 48 + .27 * np.maximum(P[..., 1].ravel() - 1120, 0)))[t_x].all(1); m_ = parts['shirt'][0][3][:, 1] > 44; lv, ln = parts['shirt'][0][0][m_], parts['shirt'][0][5][m_]; ln = ln * np.sign((ln * out_(np.arctan2((lv - base) @ rt, (lv - base) @ fw))).sum(1))[:, None]
 dir_ = unit(np.stack([gaussian_filter(nn_[..., k], 4) for k in range(3)], -1)).reshape(-1, 3)
 for k in range(3): d_, i_ = cKDTree(lv).query(v_, k=6); p_ = (((v_[:, None] - lv[i_]) * dir_[:, None]).sum(2).max(1) + 3.5) * (d_[:, 0] < 16); p_ = gaussian_filter(maximum_filter(np.clip(p_, 0, 22).reshape(nn_.shape[:2]), 5), 2.2).ravel(); v_ = v_ - dir_ * p_[:, None]
-more[1][:, 1] = soft(13, 3, cKDTree(lv).query(v_)[0])  # the shade under the collar
+# the two sides of the collar lie on the front of the shirt, and under the jacket
+k_v, k_t, k_w, *k_m = parts['shirt'][0]; kL = around(k_t, len(k_v)); q_ = k_v - base; h_ = q_ @ ax_; fr_ = np.abs(np.arctan2(q_ @ rt, q_ @ fw)); fall = soft(44, 56, k_m[0][:, 1]) * soft(1.5, 1.2, fr_) * soft(10, 22, hi_(fr_) - h_); fn_ = normals(v_, t_x)
+fn_ = fn_ * np.sign((fn_ * dir_).sum(1))[:, None]; ft_ = cKDTree(v_)
+def eased(p):
+    for _ in range(10): p = np.maximum(p, .9 * (kL @ p))
+    for _ in range(3): p = .5 * p + .5 * (kL @ p)
+    return p
+for k in range(3):
+    d_, i_ = ft_.query(k_v, k=4); n_ = unit(dir_[i_].mean(1)); up = np.where(d_[:, 0] < 40, np.clip(2.6 - ((k_v - v_[i_].mean(1)) * n_).sum(1), 0, 30), 0) * fall; k_v = k_v + n_ * eased(up)[:, None]
+    tr, ba = j.tri(j.v, k_v, front_ok); g_ = lambda q: (q[tr] * ba[..., None]).sum(1); p_, n_ = g_(j.v), unit(g_(j.n)); deep = cKDTree(j.rest[L]).query(g_(j.rest))[0]; push = np.where((np.linalg.norm(k_v - p_, axis=1) < 40) & (deep > .5), np.clip(((k_v - p_) * n_).sum(1) + 1.6, 0, 30), 0) * fall; k_v = k_v - n_ * eased(push)[:, None]; print('collar under the shirt', int((up > 2.6).sum()), 'outside the jacket', int((push > 1.6).sum()))
+d_, i_ = ft_.query(k_v, k=12); g_ = 1 / (d_ + 4); g_ /= g_.sum(1, keepdims=True); share = (soft(4, 46, hi_(fr_) - h_) * soft(40, 52, k_m[0][:, 1]) * soft(1.7, 1.0, fr_))[:, None]; k_w = k_w * (1 - share) + (w_[i_] * g_[..., None]).sum(1) * share  # its points go with his chest, not with his neck
+k_n = normals(k_v, k_t); k_n = k_n * np.sign((k_n * k_m[2]).sum(1))[:, None]; parts['shirt'][0] = (k_v, k_t, k_w, *k_m[:2], np.where(fall[:, None] > .05, k_n, k_m[2])); lv = k_v[k_m[0][:, 1] > 44]
+more[1][:, 1] = .7 * soft(11, 3, cKDTree(lv).query(v_)[0])  # the shade under the collar
 parts['shirt'][1] = (v_, t_x[keep_], w_, *more[:2], normals(v_, t_x))
 # ---- the jacket itself, its places in millimetres and its turned edges
 sewn = sewn if 'sewn' in globals() else np.zeros(len(j.v)); j.sewn = sewn; j.n = normals(j.v, j.f)

@@ -1,6 +1,6 @@
 # the shirt in the opening, its collar and the tie; run by tailor.py
 hd = np.load(WORK + 'person.npz'); HV, HT = hd['head'].astype(float), hd['headt']
-base, ax_, fw = bd.neck_frame(); rt = np.array([1., 0, 0]); NW = one('neck01', 1)[0] * .5 + one('spine01', 1)[0] * .5
+base, ax_, fw = bd.neck_frame(); rt = np.array([1., 0, 0]); NW = one('neck01', 1)[0] * .38 + one('spine01', 1)[0] * .62
 # how thick he is all round, at heights along the neck: his own skin, and the shoulders and chest below it
 BS = seat(b['V0'].astype(float), BW); sel_ = BW[:, armk].sum(1) < .4; PQ = np.r_[HV, BS[sel_]]; PN_ = np.r_[normals(HV, HT), normals(BS, BT)[sel_]]; q = PQ - base; hh, th, rr = q @ ax_, np.arctan2(q @ rt, q @ fw), np.hypot(q @ rt, q @ fw); ok_ = (np.abs(hh) < 95) & (rr < 170) & (((PN_ @ rt) * np.sin(th) + (PN_ @ fw) * np.cos(th)) > .1); hh, th, rr = hh[ok_], th[ok_], rr[ok_]
 GA, GH = np.linspace(-np.pi, np.pi, 73), np.linspace(-70, 45, 47); GR = np.zeros((73, 47))

@@ -80,7 +80,7 @@ def neck(p):
     if m.any(): q = sits(p[m]) - _NB; th = np.abs(np.arctan2(q[:, 0], q @ _NF)); g[m] = np.where(th > .3, np.maximum(bd.fold_line(th) - bd.STAND * soft(.6, 1.3, th) - 6 - q @ _NU, np.hypot(q[:, 0], q @ _NF) - 97 - 24 * soft(1.4, 2.2, th)), 1.)
     return g
 def vee(p): # the opening down to the first button
-    w = 70 * np.clip((p[:, 1] - TOP) / (C7[1] - 75 - TOP), 0, 1.4) ** .92; return np.where((p[:, 2] < neckc[2] - 10) & (p[:, 1] > TOP - 1), np.abs(p[:, 0]) - w, 1.)
+    w = np.interp((p[:, 1] - TOP) / (C7[1] - 75 - TOP), [0, .15, .35, .6, .85, 1., 1.4], [0, 19, 29, 34, 39, 54, 78]); return np.where((p[:, 2] < neckc[2] - 10) & (p[:, 1] > TOP - 1), np.abs(p[:, 0]) - w, 1.)
 def cuffs(p):
     o_ = np.full(len(p), 1e3)
     for s in 'LR': a, e, w = along[s]; u = unit(w - e); t = (p - w) @ u; m = p[:, 0] * (1 if s == 'R' else -1) > 250; o_ = np.where(m, -27.5 - t, o_)
