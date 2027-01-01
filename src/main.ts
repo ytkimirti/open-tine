@@ -39,7 +39,7 @@ let spreads = 0; const spread = async () => { const me = ++spreads; await new Pr
 const after = () => { if (p.playing && p.length - p.position < 25 && man.want && hands.want && pieces[index + 1]) man.ask(sitter(pieces[index + 1])); };
 /** Under the three choices: who it is. `you hear` is there where somebody else made the record. */
 function showMen() {
-  const who = sitter(), s = pieces[index]; for (const b of $('men').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.man === picked)); document.querySelector('[data-who=man]')!.textContent = men.length > 1 ? 'Pianist' : MEN[men[0]].name;
+  const who = sitter(), s = pieces[index]; for (const b of $('men').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.man === picked)); document.querySelector('button[data-who=man]')!.textContent = men.length > 1 ? 'Pianist' : MEN[men[0]].name;
   const other = men.length > 1 && !!s?.own && MEN[who].name !== s.by; $('hear').hidden = !other; if (other) $('hear').textContent = `${MEN[who].name} at the piano. You hear ${s.by}.`;
 }
 for (const e of document.querySelectorAll<HTMLElement>('[data-of]')) e.hidden = !men.includes(e.dataset.of as Id);
