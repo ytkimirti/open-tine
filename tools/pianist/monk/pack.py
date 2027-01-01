@@ -29,6 +29,13 @@ def box(x0, x1, y0, y1, z0, z1): v = np.array([[x, y, z] for x in (x0, x1) for y
 big = [(parts[k]['v'], parts[k]['t']) for k in ('skin', 'hair', 'hat', 'jacket', 'trousers', 'shirt')] + [box(-318 / G, 318 / G, SEAT - 110, SEAT - 3, 792 / G, 1160 / G)]
 ND = int(os.environ.get('RAYS', 220))
 for k in ('jacket', 'trousers', 'shirt', 'tie', 'horn'): parts[k]['ao'] = sky(parts[k]['v'], parts[k]['n'], big, 4., 4.5, ND, 1.5)
+# a fold of black wool is seen by the shade beside it more than by its light: hollows too shallow for the rays above are darkened a little by how hollow they are
+for k in ('jacket', 'trousers'):
+    q_ = parts[k]; _, i_, back_ = np.unique(np.round(q_['v'], 2), axis=0, return_index=True, return_inverse=True); T_ = back_.ravel()[q_['t']]; T_ = T_[(T_[:, 0] != T_[:, 1]) & (T_[:, 1] != T_[:, 2]) & (T_[:, 0] != T_[:, 2])]; L_ = around(T_, len(i_)); v_, n_ = q_['v'][i_], q_['n'][i_]; far_ = v_
+    for _ in range(6): far_ = L_ @ far_
+    hol = np.clip(((far_ - v_) * n_).sum(1), -4, 4)
+    for _ in range(2): hol = .5 * hol + .5 * (L_ @ hol)
+    q_['ao'] = np.clip(q_['ao'] * (1 - .24 * hol)[back_.ravel()], 0, 1)
 # the cloth in his armpits opens when he reaches out: the dark of its folds must not come along into the light
 q_ = parts['jacket']; sd_ = (q_['tag'][:, 0] - .5) * 80; q_['ao'] = np.maximum(q_['ao'], .46 * np.exp(-(sd_ / 30) ** 2) * (q_['tag'][:, 0] > .01) * (q_['v'][:, 1] < 420)); q_['ao'] = np.maximum(q_['ao'], .44 * soft(95, 130, np.abs(q_['v'][:, 0])) * soft(60, 130, q_['v'][:, 1]) * soft(790, 830, q_['v'][:, 2]))
 near = [(parts[k]['v'], parts[k]['t']) for k in ('skin', 'hair', 'hat', 'shirt', 'tie')] + [(parts['jacket']['v'], parts['jacket']['t'])]; top = parts['jacket']['v'][:, 1].max()
