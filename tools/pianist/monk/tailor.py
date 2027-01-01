@@ -262,6 +262,9 @@ for s_ in 'LR':
 print('trousers off the socks', np.linalg.norm(room, axis=1).max().round(1))
 for _ in range(6): q_ = t.L @ room; room = np.where((np.linalg.norm(q_, axis=1) > np.linalg.norm(room, axis=1))[:, None], q_, room)
 t.v = t.v + room; t.n = normals(t.v, t.f)
+# their waistband stays under the jacket
+for k in range(3): d_, i_ = cKDTree(j.v).query(t.v, k=4); n_ = unit(j.n[i_].mean(1)); push = np.where((d_[:, 0] < 30) & (r[:, 1] > 925), np.clip(((t.v - j.v[i_].mean(1)) * n_).sum(1) + 3.5, 0, 20), 0); print('waistband outside the jacket', int((push > 3.5).sum())); push = np.maximum(push, .5 * (t.L @ push) + .5 * push); t.v = t.v - n_ * push[:, None]
+t.n = normals(t.v, t.f)
 crease = np.exp(-(np.abs(a_ - 298.5) / 7)) + .55 * np.exp(-(a_ / 7)); t.v = t.v + t.n * (crease * 4.2 * soft(690, 520, r[:, 1]))[:, None]; t.n = normals(t.v, t.f)
 legm = (r[:, 1] < 880); uvt = np.where((r[:, 1] < 840)[:, None], np.stack([np.arctan2(r[:, 0] - np.sign(r[:, 0]) * 95, r[:, 2] + 15) * 95 + np.sign(r[:, 0]) * 900, r[:, 1]], 1), np.stack([np.arctan2(r[:, 0], r[:, 2] + 20) * 170, r[:, 1]], 1)); T = t.f; hi = r[T][:, :, 1].mean(1) > 840; o = 0
 for sel in (hi, ~hi & (r[T][:, :, 0].mean(1) > 0), ~hi & (r[T][:, :, 0].mean(1) <= 0)):
