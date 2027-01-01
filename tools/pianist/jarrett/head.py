@@ -14,10 +14,16 @@ def iron(X, n, at, r, W, k=.8):
     m = ball(at, r, 1)[:, None] * k
     for _ in range(n): X = X + m * (W @ X - X)
     return X
-exec(open(os.path.dirname(os.path.abspath(__file__)) + '/sculpt.py').read()); np.save(WORK + 'sculpted.npy', V)
+def onball(X, out=None):
+    """his lids lie on the balls of his eyes: whatever of them, seen from outside, would be inside of a ball is laid on it, and what is their inner side goes into it, so that the edge is one clean line"""
+    N = normals(X if out is None else out, T); X0 = X if out is None else out; X = X.copy()
+    for s in (1, -1):
+        c = np.array([s * 3.05, 3.42, 8.06]); q = X - c; r = np.linalg.norm(q, axis=1); d = q / r[:, None]; outer = (N * unit(X0 - c)).sum(1) > 0; near = (np.linalg.norm(MEAN - [s * 3.03, 3.45, 9.0], axis=1) < 2.2) * np.clip((d[:, 2] - .15) / .25, 0, 1); X = X + d * (near * np.where(outer, np.clip(1.29 - r, 0, .6), np.where(r < 1.45, np.minimum(0, 1.0 - r), 0)))[:, None]
+    return X
+exec(open(os.path.dirname(os.path.abspath(__file__)) + '/sculpt.py').read()); V = onball(V); np.save(WORK + 'sculpted.npy', V)
 # What his face does. Each is a way every point goes: eyes shut; brows pulled together; singing with the mouth open; teeth bared, half in pain
-DO = dict(lid=dict(eyeBlink=1.), frown=dict(browDown=.95, browInnerUp=.25, noseSneer=.35, eyeSquint=.35), sing=dict(jawOpen=.62, mouthFunnel=.22, mouthUpperUp=.35, noseSneer=.30, cheekSquint=.35, mouthLowerDown=.15), wince=dict(mouthUpperUp=.75, mouthLowerDown=.45, mouthStretch=.55, mouthSmile=.45, cheekSquint=.9, noseSneer=.55, jawOpen=.16, eyeSquint=.5))
-DID = {k: ex(**w) for k, w in DO.items()}
+DO = dict(lid=dict(eyeBlink=.94), frown=dict(browDown=.95, browInnerUp=.25, noseSneer=.35, eyeSquint=.35), sing=dict(jawOpen=.50, mouthFunnel=.12, mouthStretch=.22, mouthUpperUp=.34, noseSneer=.30, cheekSquint=.35, mouthLowerDown=.15), wince=dict(mouthUpperUp=.75, mouthLowerDown=.45, mouthStretch=.55, mouthSmile=.45, cheekSquint=.9, noseSneer=.55, jawOpen=.16, eyeSquint=.5))
+DID = {k: ex(**w) for k, w in DO.items()}; DID['lid'] = onball(V + DID['lid'], V) - V
 # the inside of his mouth goes with it, moved to where his own mouth is: the plain head's lips tell how far
 lips_ = cKDTree(MEAN); IN = [(a, m) for a, m in zip(M['f'], M['m']) if m in ('M_Teeth', 'M_GumsTongue')]; bag = [(a, 'bag') for a, m in zip(M['f'], M['m']) if m == 'M_BackHead' and min(a) >= n0 and ALL[a][:, 1].mean() < .5 and np.abs(ALL[a][:, 0]).mean() < 4.5]
 near = (MEAN[:, 2] > 9.5) & (MEAN[:, 1] < -2.4) & (MEAN[:, 1] > -5) & (np.abs(MEAN[:, 0]) < 2.4); SHIFT = (V - MEAN)[near].mean(0) * [0, 1, 1]; print('mouth moved', SHIFT.round(2), 'bag', len(bag))
@@ -32,4 +38,4 @@ T = to[to[T]]; used, inv = np.unique(T, return_inverse=True); T = inv.reshape(-1
 good = (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2]); T, TU, FACE = T[good], TU[good], FACE[good]
 c = more[-1][T].mean(1); keep = FACE & (c[:, 1] > -8.6) & ((c[:, 2] > 4.5) | (np.abs(c[:, 0]) > 7) | ((np.abs(c[:, 0]) > 3) & (c[:, 1] < -1) & (c[:, 2] > .5))) & (c[:, 1] < 7.5)
 V, T, TU, UV, FACE, more = split(V, T, TU, M['vt'].astype('f8'), FACE, keep, more); print('head points', len(V), 'triangles', len(T))
-np.savez_compressed(WORK + 'head.npz', v=V, t=T, tu=TU, uv=UV, face=FACE, jaw=np.stack([JP, JO, JN]), down=more[-2], mean=more[-1], eye=EYE, eyer=EYER, **dict(zip(DO, more)), **mouth)
+np.savez_compressed(WORK + 'head.npz', v=V, t=T, tu=TU, uv=UV, face=FACE, jaw=np.stack([JP, JO, JN]), down=more[-2], mean=more[-1], eye=EYE * [0, 0, 0] + np.array([[3.05, 3.42, 8.06], [-3.05, 3.42, 8.06]]), eyer=EYER, **dict(zip(DO, more)), **mouth)
