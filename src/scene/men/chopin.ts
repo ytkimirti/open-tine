@@ -25,6 +25,6 @@ export const man = (): Man => { let song: Plan = { at: [0], strong: [0], air: []
   build({ file, put }) { put(boots(file, 0.9), 'shoes', 'body'); put(dusk(file), 'dusk', 'head'); },
   sit: chair,
   wear: { tone: { back: [1.06, 1.11, 1.15], palm: [1.04, 1.07, 1.1], nail: [1.02, 1.05, 1.08] }, on: h => h.cloths({ shirt: SHIRT, coat: COAT, nap: NAP, buttons: false }) },
-  camera: kind => ({ eye: [6900, 560, -2300], look: kind === 'grand' || kind === 'upright' ? [0, 190, 470] : [0, 90, 600], tall: [6900, 480, -900], fov: 15 }),
+  camera: kind => ({ eye: [6900, 560, -900], look: kind === 'grand' || kind === 'upright' ? [0, 110, 640] : [0, 60, 680], tall: [6900, 480, -500], fov: 12.8 }),
   listen(track) { song = plan(track); }, move(m, p) { still(song, m, p); }, hand: supple,
 }; };

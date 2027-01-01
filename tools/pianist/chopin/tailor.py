@@ -106,6 +106,11 @@ for k in range(10):
 h_, n_, d_, i_, g_ = above(j.v); g_ = g_ / g_.sum(1, keepdims=True); mix_ = skirts * soft(60, 25, d_); W_ = (under.w[i_] * g_[..., None]).sum(1); print('left', int(((h_ < 0) & (d_ < 45) & (skirts > .5)).sum()))
 for k in range(25): mix_ = j.L @ mix_; W_ = j.L @ W_
 j.w = j.w * (1 - mix_[:, None]) + W_ * mix_[:, None]; j.n = normals(j.v, j.f)
+# below the seat the tails hang beside the chair, whatever his thighs do: at the electric pianos his right leg stands further in and would pull them through the legs of the chair
+hang_ = (arm < .3) * soft(-120, -215, j.v[:, 1]) * soft(120, 165, np.abs(j.v[:, 0]))
+for k in range(12): hang_ = j.L @ hang_
+j.w = j.w * (1 - .92 * hang_[:, None]) + one('root', len(j.v)) * .92 * hang_[:, None]
+j.v[:, 0] += np.sign(j.v[:, 0]) * 8 * hang_; j.n = normals(j.v, j.f)  # and a finger's breadth of air between them and the wood
 # where a fold has gone through itself the inside of the cloth shows from outside: there it is smoothed until it does not
 look_ = (arm < .3) & (j.rest[:, 1] < 1250) & (j.rest[:, 1] > WAISTC - 70) & (np.abs(j.rest[:, 0]) > 60)
 for k in range(9):

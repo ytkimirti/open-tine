@@ -12,12 +12,17 @@ const ease = (x: number) => x * x * (3 - 2 * x), sat = (x: number) => Math.min(1
 /** How far down a finger has its key at a moment of one touch. It was placed on a key moving exactly like this; the key itself takes longer to come up. */
 export const depth = (n: Omit<Touch, 'r'>, t: number) => sat((t - n.s) / (n.b - n.s)) ** 1.7 * (1 - ease(sat((t - n.e) / (n.u - n.e))));
 
-/** Unpack a track: a line of JSON, then every joint's path as differences of differences, deflated. */
+type Head = { fps: number; frames: number; dims: number; pos: number; ang: number; true?: number; touches: number[][]; /** How many touches there are, in a file that was laid out anew. */ laid?: number };
+/** Unpack a track: a line of JSON, then every joint's path as differences of differences, deflated. The site has them laid out anew by tools/pack.ts: differences once more, and the touches in columns. */
 export async function unpack(buf: ArrayBuffer): Promise<Track> {
-  const b = new Uint8Array(buf), n = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n))) as { fps: number; frames: number; dims: number; pos: number; ang: number; true?: number; touches: number[][] };
-  const raw = new Uint8Array(await new Response(new Blob([b.subarray(4 + n)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), { frames: F, dims: D } = h, all = F * D, q = [0, 1].map(k => {
-    const o = new Float32Array(all), at = k * all * 2; for (let d = 0; d < D; d++) { let v = 0, s = 0; const step = d < 3 ? h.pos : h.ang; for (let f = 0; f < F; f++) { const p = d * F + f; s += (raw[at + p] | raw[at + all + p] << 8) << 16 >> 16; v += s; o[f * D + d] = v * step; } } return o;
-  }) as [Float32Array, Float32Array];
+  const b = new Uint8Array(buf), n = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n))) as Head, { frames: F, dims: D } = h, all = F * D, step = (d: number) => d < 3 ? h.pos : h.ang; let q: [Float32Array, Float32Array];
+  if (h.laid !== undefined) {
+    const N = h.laid, at = 4 + n, W = 7, body = at + N * W * 4; h.touches = Array.from({ length: N }, () => new Array<number>(W)); for (let k = 0, i = 0; k < W; k++) for (let t = 0, was = 0; t < N; t++, i++) { const z = b[at + i] | b[at + N * W + i] << 8 | b[at + 2 * N * W + i] << 16 | b[at + 3 * N * W + i] << 24, x = z >>> 1 ^ -(z & 1), T = h.touches[t]; T[k] = k < 3 ? x : k === 3 ? was += x : x + T[3]; }
+    q = [0, 1].map(k => { const o = new Float32Array(all); for (let d = 0; d < D; d++) { let v = 0, s = 0, c = 0; const u = step(d); for (let f = 0, p = body + k * all + d * F; f < F; f++, p++) { const z = b[p] | b[p + 2 * all] << 8; c = c + (z >>> 1 ^ -(z & 1)) << 16 >> 16; s += c; v += s; o[f * D + d] = v * u; } } return o; }) as [Float32Array, Float32Array];
+  } else {
+    const raw = new Uint8Array(await new Response(new Blob([b.subarray(4 + n)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+    q = [0, 1].map(k => { const o = new Float32Array(all), at = k * all * 2; for (let d = 0; d < D; d++) { let v = 0, s = 0; const u = step(d); for (let f = 0; f < F; f++) { const p = d * F + f; s += (raw[at + p] | raw[at + all + p] << 8) << 16 >> 16; v += s; o[f * D + d] = v * u; } } return o; }) as [Float32Array, Float32Array];
+  }
   return { fps: h.fps, frames: F, dims: D, q, true: !!h.true, touches: risen(h.touches.map(([i, hand, finger, s, b, e, u]) => ({ i, hand, finger, s: s / 1e4, b: b / 1e4, e: e / 1e4, u: u / 1e4 })), n => n.u) };
 }
 
