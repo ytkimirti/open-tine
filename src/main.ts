@@ -35,11 +35,14 @@ let picked = [q.get('pianist'), localStorage.getItem('sitter')].find(isMan) ?? '
 const seat = (n: Piano) => { const who = sitter(); n.man.sit(who); if (n !== now && n.man.now && n.man.now.who !== who) n.man.clear(); };
 /** Later, when nothing else goes on, he is made ready at the other pianos too, so that he is there at once when one of them is asked for. */
 let spreads = 0; const spread = async () => { const me = ++spreads; await new Promise(r => setTimeout(r, 5000)); for (const n of here.values()) { while (picking || waiting) await new Promise(r => setTimeout(r, 200)); await rest(); if (me !== spreads) return; if (n !== now && warmed.has(n) && man.want && hands.want) await n.man.ready().catch(() => {}); } };
+/** Towards the end of a song whoever plays the next one is sent for. */
+const after = () => { if (p.playing && p.length - p.position < 25 && man.want && hands.want && pieces[index + 1]) man.ask(sitter(pieces[index + 1])); };
 /** Under the three choices: who it is. `you hear` is there where somebody else made the record. */
 function showMen() {
   const who = sitter(), s = pieces[index]; for (const b of $('men').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.man === picked)); document.querySelector('[data-who=man]')!.textContent = men.length > 1 ? 'Pianist' : MEN[men[0]].name;
   const other = men.length > 1 && !!s?.own && MEN[who].name !== s.by; $('hear').hidden = !other; if (other) $('hear').textContent = `${MEN[who].name} at the piano. You hear ${s.by}.`;
 }
+for (const e of document.querySelectorAll<HTMLElement>('[data-of]')) e.hidden = !men.includes(e.dataset.of as Id);
 for (const id of men.length > 1 ? ['', ...men] as const : []) { const b = document.createElement('button'); b.textContent = id ? MEN[id].name : 'By song'; b.dataset.man = id; b.onclick = () => { picked = id; if (id) localStorage.setItem('sitter', id); else localStorage.removeItem('sitter'); for (const n of here.values()) seat(n); showMen(); address(now.tuned); void spread(); stage.wake(1); }; $('men').append(b); }
 const showHands = () => { showMen(); $('men').hidden = men.length < 2; $('players').hidden = !hands.track; $('look').dataset.who = !hands.track || !hands.want ? 'none' : man.want ? 'man' : 'hands'; const who = !hands.want ? 'none' : man.want ? 'man' : 'hands'; document.querySelectorAll<HTMLElement>('[data-who]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.who === who))); stage.wake(1); };
 document.querySelectorAll<HTMLElement>('[data-who]').forEach(b => { b.onclick = () => { const who = b.dataset.who; hands.want = who !== 'none'; if (hands.want) man.want = who === 'man'; localStorage.setItem('hands', hands.want ? 'on' : 'off'); localStorage.setItem('pianist', man.want ? 'on' : 'off'); showHands(); }; });
@@ -181,7 +184,7 @@ const hint = (b: HTMLElement, f: () => void) => { let t = 0; b.onpointerenter = 
 const inSight = new Set<string>(), had = new Set<string>(); let fetching = 0;
 function stock() { for (const id of inSight) { if (fetching > 1) return; inSight.delete(id); if (had.has(id) || come.has(id)) continue; had.add(id); fetching++; void Promise.all([`sounds/${id}.json`, `takes/${id}.json`, `takes/${id}.heard`].map(f => fetch(fileAt(f), { priority: 'low' }).then(r => r.arrayBuffer()))).catch(() => had.delete(id)).finally(() => { fetching--; stock(); }); } }
 const seenRows = roomy && 'IntersectionObserver' in window ? new IntersectionObserver(all => { for (const e of all) { const id = (e.target as HTMLElement).dataset.own!; if (e.isIntersecting) inSight.add(id); else inSight.delete(id); } setTimeout(stock, 150); }) : null;
-function list() { seenRows?.disconnect();  const o = $('pieces').querySelector('.list')!, had = o.scrollTop, words = sought('pieces'); let was = ''; refill('pieces', pieces.flatMap((s, i) => { if (!fits(words, s.title, s.by, s.group)) return []; const b = line(s.title, s.group.startsWith(s.by) ? '' : s.by, clock(s.length), i === index, () => { panel(null); void choose(i, true); }); b.id = `song-${s.id}-${i}`; hint(b, () => ahead(s)); if (roomy && s.own) { b.dataset.own = s.own; seenRows?.observe(b); } if (s.group === was) return [b]; was = s.group; return [heading(s.group), b]; })); o.scrollTop = had; }
+function list() { seenRows?.disconnect();  const o = $('pieces').querySelector('.list')!, had = o.scrollTop, words = sought('pieces'); let was = ''; refill('pieces', pieces.flatMap((s, i) => { if (!fits(words, s.title, s.by, s.group)) return []; const b = line(s.title, s.group.startsWith(s.by) ? '' : s.by, clock(s.length), i === index, () => { panel(null); void choose(i, true); }); b.id = `song-${s.id}-${i}`; hint(b, () => { ahead(s); if (roomy && man.want && hands.want) man.ask(sitter(s)); }); if (roomy && s.own) { b.dataset.own = s.own; seenRows?.observe(b); } if (s.group === was) return [b]; was = s.group; return [heading(s.group), b]; })); o.scrollTop = had; }
 const nothing = () => { const d = document.createElement('p'); d.textContent = 'Nothing found'; return d; };
 let hertz = 0; /** How many samples a second this computer plays, known before anything has sounded. */ const speed = () => { if (p.ctx) return p.ctx.sampleRate; if (!hertz) { const c = new AudioContext(); hertz = c.sampleRate; void c.close(); } return hertz; };
 /** The piano a sound is put on: the one that stands there if it can have it. */
@@ -322,7 +325,7 @@ let last = performance.now(); /** Before the piano can be drawn there is a pictu
 const pose = () => ({ press: p.press, hammer: p.hammer, damp: p.damp, glow: p.glow, pedal: p.pedal, motion: p.motion, sung: stage.fall.keys(p.press) });
 function frame(time: number, extra = false) {
   if (!still && !extra) requestAnimationFrame(t => frame(t)); const a = performance.now(), gap = time - last, dt = Math.max(0, Math.min(still ? 0.5 : 0.1, (time - last) / 1000)); last = time; p.update(dt); const b = performance.now(), drew = drawing && draw(dt), c = performance.now();
-  tell(); if (!still) idle(time); if (!seeking) { const t = waiting ? 0 : p.position; slide('seek', p.length ? t / p.length * 1000 : 0); $('now').textContent = clock(t); }
+  tell(); if (!still) { idle(time); after(); } if (!seeking) { const t = waiting ? 0 : p.position; slide('seek', p.length ? t / p.length * 1000 : 0); $('now').textContent = clock(t); }
   if (!still && !extra) meter.picture(gap, b - a, figured, c - b - figured, performance.now() - c, drew);
 }
 /** ms the hands and whoever plays took for the last picture. */ let figured = 0;

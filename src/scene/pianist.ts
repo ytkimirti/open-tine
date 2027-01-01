@@ -1,10 +1,10 @@
 // The place at the piano, and whoever sits there. One man at a time is there in full (figure.ts, src/scene/men/); while the next one is put together the first plays on, and then one picture dissolves into the other.
-import * as THREE from 'three'; import { Figure } from './figure.ts'; import { summon } from './men/index.ts'; import { FIRST, MEN, type Id } from './men/who.ts'; import type { Man, V3 } from './men/man.ts'; import type { Treadle } from './shoe.ts'; import type { Hands, Skeleton, Track } from './hands.ts';
+import * as THREE from 'three'; import { Figure } from './figure.ts'; import { summon } from './men/index.ts'; import { fileAt } from '../files.ts'; import { FIRST, MEN, type Id } from './men/who.ts'; import type { Man, V3 } from './men/man.ts'; import type { Treadle } from './shoe.ts'; import type { Hands, Skeleton, Track } from './hands.ts';
 const V = THREE.Vector3;
 export class Pianist {
   readonly group = new THREE.Group(); want = true; /** How much of him is there, 0 to 1. */ here = 0; /** 1 with all of him, 0 with only his arms. */ part = 1; /** Only his arms are wanted, for a close view of the hands. */ bare = false; /** He does not smoke just now. */ dry = false; /** The camera was put where he belongs in the picture: he does not make way. */ posed = false;
   /** Who is to sit here. */ who: Id = FIRST; /** Who sits here now, or nobody yet. */ now: Figure | null = null; private coming: { who: Id; f: Figure | null; done: Promise<void> } | null = null; private spot_: { floor: number; treadle: Treadle; into: number } | null = null; private last = '';
-  constructor(private hands: Hands) { this.group.visible = false; hands.player = this; }
+  constructor(private hands: Hands, private send: (who: Id) => Promise<Man> = summon) { this.group.visible = false; hands.player = this; }
 
   /** Sit down: at the front edge of the white keys, feet on this floor (world height), the ball of the right one `into` millimetres behind the end of the pedal. */
   place(floor: number, treadle: Treadle, into: number) { const u = this.hands.group.scale.x, a = this.hands.spot(0, 50, 554); this.group.scale.setScalar(u); this.group.position.set(a[0], a[1] - 50 * u, a[2] - 554 * u); this.group.updateMatrixWorld(true); this.spot_ = { floor, treadle, into }; }
@@ -17,11 +17,13 @@ export class Pianist {
   /** Somebody else is to sit here. Nothing happens until he is wanted, see `update`; whoever sits here stays until he has come. */
   sit(who: Id) { if (who === this.who) return; this.who = who; this.last = ''; if (this.coming && this.coming.who !== who) { this.coming.f?.leave(); this.coming = null; } if (this.failed.has(who)) this.failed.delete(who); }
   private failed = new Set<Id>();
+  /** Somebody will sit here soon: his files are fetched into the browser's own store, and nothing is made of them yet. */
+  ask(who: Id) { if (who === this.now?.who || this.asked.has(who)) return; this.asked.add(who); const folder = MEN[who].folder, get = (f: string) => fetch(fileAt(`${folder}/${f}`), { priority: 'low' }).then(r => r.arrayBuffer()); void this.send(who).then(m => Promise.all(['man.json', 'man.pack', ...Object.keys(m.pictures).map(k => k + '.webp')].map(get))).catch(() => this.asked.delete(who)); } private asked = new Set<Id>();
   /** Sends for whoever is to sit here. Done once he could be shown. If he cannot be had, whoever is here stays. */
   ready(): Promise<void> {
     const who = this.who; if (this.now?.who === who || this.failed.has(who)) return this.now ? Promise.resolve() : who === FIRST ? Promise.reject(new Error('nobody came')) : (this.who = FIRST, this.ready()); if (this.coming?.who === who) return this.coming.done;
     const me = this.coming = { who, f: null as Figure | null, done: Promise.resolve() }; me.done = (async () => {
-      try { const m = await summon(who); if (this.coming !== me) return; const f = me.f = this.figure(who, m); this.group.add(f.group); await f.load(this.prepare); if (this.coming === me && f.done) { f.hear(this.hands.track); if (!this.now) this.enter(); } }
+      try { const m = await this.send(who); if (this.coming !== me) return; const f = me.f = this.figure(who, m); this.group.add(f.group); await f.load(this.prepare); if (this.coming === me && f.done) { f.hear(this.hands.track); if (!this.now) this.enter(); } }
       catch (e) { me.f?.leave(); if (this.coming === me) { this.coming = null; this.failed.add(who); } if (!this.now && who !== FIRST) { this.who = FIRST; return this.ready(); } throw e; }
     })(); me.done.catch(() => {}); return me.done;
   }
@@ -39,6 +41,9 @@ export class Pianist {
   point(what: 'face' | 'ember' | 'foot', out: THREE.Vector3) { return !!this.now && this.here > 0 && this.now.point(what, out); }
   /** Where the middle of his skull will be at a moment of the song. */
   head(t: number, out: THREE.Vector3) { return !!this.now && this.now.head(t, out); }
+  /** The same for anybody but the first, for whom the film was made and needs nothing. */
+  guest(t: number, out: THREE.Vector3) { return !!this.now && this.now.who !== FIRST && this.now.head(t, out); }
+  get settled() { return this.here === 1 && (this.now?.who === this.who || this.failed.has(this.who)); }
   /** Before the hands are drawn: true if he has changed. */
   update(dt: number, t: number, pedal: number, day: number, eye: THREE.Vector3, look: THREE.Vector3) {
     const h = this.hands, near = h.shown > 0.02 && this.want; if (near && this.now?.who !== this.who && !this.coming && !this.failed.has(this.who)) void this.ready().then(() => { this.last = ''; }, () => {}); if (this.coming?.f?.done) this.enter();

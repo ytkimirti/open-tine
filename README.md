@@ -19,6 +19,10 @@ Inspired by [Open Grand](https://github.com/o-zhu/open_grand), which does this f
 
 Any song plays on any instrument. Pick the song and the piano next to each other at the bottom left; both lists can be searched and used with the arrow keys and Enter (/ opens the songs, P the pianos). A song from a record brings the piano that was tuned to it, and you can change it after that: a grand, an upright, a Rhodes or a Wurlitzer, as it was measured or tuned to a record. The piano changes in place: the song plays on and the camera stays where it is. The grand comes tuned to Bill Evans’s solo records and to Keith Jarrett, the reed piano to the electric piano in “For My Ladies”, and the tine piano to the Rhodes in Alfa Mist’s “Keep On” and Chick Corea’s “Crystal Silence”. A matched sound is a small file of numbers in `static/sounds` (tuning, the level and fade of every overtone, hammer, room, tape) that the same physical model plays with. It holds no audio.
 
+Whoever a song belongs to sits at the piano: Bill Evans for his records and for every song that brings nobody else, Keith Jarrett for his, Sergei Rachmaninoff for his own music (the recordings are Nikolai Lugansky’s), and Glenn Gould, Frédéric Chopin and Thelonious Monk for theirs. Each has his own seat, clothes and way of playing. The view menu seats any of them for any song, and so does `?pianist=` in the address with `evans`, `gould`, `rachmaninoff`, `jarrett`, `monk` or `chopin`. Whoever made the record stays named under the title. A man whose figure is not in `static/pianist` yet is left out of the site, and Bill Evans sits there instead. How to add one: [src/scene/men/README.md](src/scene/men/README.md).
+
+The figures are unofficial tributes, made by hand after photographs, films and portraits. Neither the musicians nor their estates are connected with this project or have approved it.
+
 ## Views
 
 All of them are one 3D scene, and going from one to the next is one camera move. These are the tine piano's. The reed piano has the same three, with reeds, felt hammers and slots. In place of the pickup, the grand shows one string and the level and fade of every overtone.
@@ -134,14 +138,14 @@ The hammers' speed and weight, the grommets' stiffness, the rails' mass and the 
 | `bun tools/render.ts out` | Every piece as a WAV |
 | `tools/hands` | `static/hands/*.hands`, how two hands play each piece on each of the three kinds of keyboard (the upright has the grand's), and the same for the takes; see its README |
 | `tools/upright/export.py` | `static/upright/piano.bin`, the body of the upright, from a copy of [OpenPiano](https://github.com/qiao/openpiano) and Blender: the command is at its top |
-| `tools/pianist` | `static/pianist/`, the man on the bench; see its README |
+| `tools/pianist` | `static/pianist/`, the men at the piano: Bill Evans in the folder itself, each of the others in one of his own; see its README |
 | `tools/club` | `static/club/`, the jazz club: `people.py` seats and dresses its guests, `pictures.py` takes the photographs on its walls, `room.ts` builds the room after `plan.ts`, and `bake.py` works out where the light goes and whether anybody touches anything. The commands are at the top of each |
 | `bun tools/first.ts` | `static/first/`, the pictures of each piano the page opens with until it can be drawn. Needs a graphics card. Take them again after changing how a piano, its first camera or its lamp looks |
 | `bun tools/collide.ts` | A list of moving parts that pass through each other, if any do |
 
 ## Credits
 
-- The pianist: his head began as [ICT-FaceKit](https://github.com/ICT-VGL/ICT-FaceKit) (MIT, © USC Institute for Creative Technologies) and was shaped after photographs of Bill Evans; the body under his clothes and his shoes are [MakeHuman](https://static.makehumancommunity.org) (CC0). Clothes, hair, glasses and skin are made by the scripts in `tools/pianist`.
+- The pianists: Bill Evans’s head began as [ICT-FaceKit](https://github.com/ICT-VGL/ICT-FaceKit) (MIT, © USC Institute for Creative Technologies) and was shaped after photographs of Bill Evans; the body under his clothes and his shoes are [MakeHuman](https://static.makehumancommunity.org) (CC0). Clothes, hair, glasses and skin are made by the scripts in `tools/pianist`. What the others are made from is in `tools/pianist/<id>`.
 - The people in the jazz club and what they wear: [MakeHuman](https://static.makehumancommunity.org) (CC0), posed and coloured by `tools/club/people.py`. The room and everything else in it is made by `tools/club/room.ts`.
 - Mechanism drawings, tine lengths and hammer tip zones: Rhodes service manual (1979), via [fenderrhodes.com](https://www.fenderrhodes.com).
 - The upright piano: [OpenPiano](https://github.com/qiao/openpiano) (MIT), all of its case, plate, keys and action. The keys were made as wide as the grand's here; the pedals and the strings below the keys were added.
