@@ -9,11 +9,11 @@ keep &= (PV[:, 1] > 850) & (PV[:, 1] < 1560) if KNIT else PV[:, 1] < 1120; PV, P
 # what holds it: belt, cuffs, collar
 y0 = X0[:, 1]; im = np.ones(n); side = np.sign(X0[:, 0]); BELT = float(c['BELT'])
 if KNIT:
-    im[(y0 < BELT - 6) & (np.abs(X0[:, 0]) < 215)] = 0; wristy = np.zeros(n, bool)
+    im[(y0 < BELT - 2) & (np.abs(X0[:, 0]) < 215)] = 0; wristy = np.zeros(n, bool)
     for s, W_0 in zip('LR', b['wrist0']): wristy |= ((X0 - OFF - W_0) @ unit(W_0 - A0[name.index('lowerarm01.' + s)]) > -34) & (X0[:, 0] * (1 if s == 'R' else -1) > 250)
     im[wristy] = 0; im[((X0 - OFF - c['NB']) @ c['NU'] > -26) & (np.abs(X0[:, 0]) < 110)] = 0; g = soft(BELT + 70, BELT - 4, y0) * (np.abs(X0[:, 0]) < 215)
     STIFF, PRESS, BEND, THICK, WIDE = .96, .5, .12, 5., .15
-else: im[y0 > BELT - 14] = 0; g = soft(BELT - 75, BELT - 14, y0); STIFF, PRESS, BEND, THICK, WIDE = .98, .7, .38, 5., .5
+else: im[y0 > BELT - 46] = 0; g = soft(BELT - 105, BELT - 46, y0); STIFF, PRESS, BEND, THICK, WIDE = .98, .7, .38, 5., .5
 w = w * (1 - g[:, None]) + np.eye(len(name))[ROOT] * g[:, None]; free = im > 0
 # springs: every edge, and across every edge for its stiffness. The knit is cut a little too long, so that it gathers over the belt and in the bend of the arm
 E = np.sort(np.r_[f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]], 1); opp = np.r_[f[:, 2], f[:, 0], f[:, 1]]; key = E[:, 0] * n + E[:, 1]; o_ = np.argsort(key, kind='stable'); key, E, opp = key[o_], E[o_], opp[o_]; same = np.where(key[1:] == key[:-1])[0]; Ed = E[np.r_[True, key[1:] != key[:-1]]]; Bd = np.stack([opp[same], opp[same + 1]], 1)
@@ -51,6 +51,14 @@ def bench(x, up):
 arms = PW[:, [i for i, b_ in enumerate(name) if 'arm' in b_]].sum(1); cl_arm = w[:, [i for i, b_ in enumerate(name) if 'arm' in b_]].sum(1)
 # which part of him a point of cloth may touch: a sleeve only its arm, the trunk not the arms, a leg only itself
 groups = [((cl_arm > .5) & (side > 0), (arms > .3) & (PV[:, 0] > 0)), ((cl_arm > .5) & (side < 0), (arms > .3) & (PV[:, 0] < 0)), (cl_arm <= .5, arms < .7)] if KNIT else [((side >= 0), PV[:, 0] > -30), ((side < 0), PV[:, 0] < 30)]; groups = [(np.where(a)[0], np.where(q)[0]) for a, q in groups]; SL, TK = np.where(cl_arm > .55)[0], np.where(cl_arm < .45)[0]
+from scipy.spatial import ConvexHull
+q_ = X0[np.abs(y0 - (BELT - 4 if KNIT else BELT - 44)) < 9][:, [0, 2]]; q_ = q_[np.abs(q_[:, 0]) < 215]; q_ = q_[ConvexHull(q_).vertices]; mid_ = q_.mean(0); aq = np.arctan2(*(q_ - mid_).T); o_ = np.argsort(aq); aq, rq = np.r_[aq[o_] - 2 * np.pi, aq[o_], aq[o_] + 2 * np.pi], np.tile(np.hypot(*(q_ - mid_).T)[o_], 3)
+def strap(x, RT):
+    """the belt: the shirt lies on its upper edge and does not hang over it, the jeans begin at its lower one"""
+    R, t = RT[0][ROOT], RT[1][ROOT]; l = (x - t) @ R + OFF; d = l[:, [0, 2]] - mid_; out = np.hypot(d[:, 0], d[:, 1]) - np.interp(np.arctan2(d[:, 0], d[:, 1]), aq, rq)
+    if KNIT: h = BELT + 2 - l[:, 1]; m = free & (h > 0) & (h < 60) & (out < 26) & (cl_arm < .5)
+    else: h = BELT - 46 - l[:, 1]; m = free & (h < 0) & (h > -70) & (out < 13)
+    x[m] += np.outer(h[m] * .7, R[:, 1])
 def beside(x):
     """the sleeves lie on the outside of the trunk and do not go through it"""
     n_ = normals(x, f); dd, i = cKDTree(x[TK]).query(x[SL], k=3, distance_upper_bound=40); m = np.isfinite(dd).all(1); a, q = SL[m], TK[i[m]]
@@ -72,7 +80,8 @@ def go(x, a, b_, move, rest, first=False, log=''):
         apart(x, im, pairs, pl, .5)
         if k % 2 == 0:
             for (a_, q), tree in zip(groups, trees):
-                dd, i = tree.query(x[a_], k=3); nn = unit(BN[q][i].mean(1)); h = ((x[a_] - BP[q][i].mean(1)) * nn).sum(1); hit = (h < THICK) & (h > -45) & free[a_]; j = a_[hit]; x[j] += nn[hit] * (THICK - h[hit])[:, None]; s = x[j] - old[j]; s -= nn[hit] * (s * nn[hit]).sum(1, keepdims=True); x[j] -= s * (.30 if KNIT else .35)
+                dd, i = tree.query(x[a_], k=3); nn = unit(BN[q][i].mean(1)); h = ((x[a_] - BP[q][i].mean(1)) * nn).sum(1); hit = (h < THICK) & (h > -45) & free[a_]; hit &= ~(seat & (BP[q][i[:, 0], 1] < SEAT + 6)); j = a_[hit]; x[j] += nn[hit] * (THICK - h[hit])[:, None]; s = x[j] - old[j]; s -= nn[hit] * (s * nn[hit]).sum(1, keepdims=True); x[j] -= s * (.30 if KNIT else .35)
+            strap(x, RT)
             if KNIT: beside(x)
         if seat:
             on = bench(x, 700 * (1 - soft(.62, .95, t)) if first else 0.)

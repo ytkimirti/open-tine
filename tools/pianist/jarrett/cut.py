@@ -8,7 +8,7 @@ arm = np.zeros(X.shape); wr = np.zeros(X.shape); el = np.zeros(X.shape); along =
 for s, m in (('L', -1), ('R', 1)):
     a = sh[s]; e = at('lowerarm01.' + s); w = d['wrist0'][0 if s == 'L' else 1]; q = ((X - a[0]) * (e - a)[0] + (Y - a[1]) * (e - a)[1] + (Z - a[2]) * (e - a)[2]) / ((e - a) @ (e - a)); k_ = np.clip(q, 0, 2.2); far = np.sqrt(sum((C_ - a[k] - k_ * (e - a)[k]) ** 2 for k, C_ in enumerate((X, Y, Z)))); arm = np.maximum(arm, soft(.05, .5, q) * (X * m > 0) * soft(125, 90, far)); along[s] = (a, e, w); u = unit(w - e); t = (X - e[0]) * u[0] + (Y - e[1]) * u[1] + (Z - e[2]) * u[2]; wr = np.maximum(wr, soft(60, 230, t) * (X * m > 0) * (arm > .5)); el = np.maximum(el, np.exp(-(t / 75) ** 2) * (X * m > 0) * (arm > .5))
 g = G & (Y > HIP[1] - 30) & (Y < C7[1] + 60); trunk = g & (arm < .1) & (np.abs(X) < 230) & (Y < C7[1] - 35); g |= bridged(trunk, 45) & (Y < C7[1] - 40); S = nd.gaussian_filter(sdf(g), 1.6)
-low = soft(HIP[1] + 330, HIP[1] + 150, Y); off = (7.5 + 6.5 * low * soft(BELT - 10, BELT + 45, Y)) * (1 - arm) + arm * (8 + 3 * el - 1.5 * wr); off = off - 2 * soft(BELT + 30, BELT, Y); sv, sf = shell(S - off, EDGE, o)
+low = soft(HIP[1] + 330, HIP[1] + 150, Y); off = (7.5 + 6.5 * low * soft(BELT - 10, BELT + 45, Y)) * (1 - arm) + arm * (7.5 + 3 * el - 4.5 * wr); off = off - 2 * soft(BELT + 30, BELT, Y); sv, sf = shell(S - off, EDGE, o)
 NB, NU = C7 + [0, -8, -18], unit(np.array([0, 1, -.40]))  # the collar is sewn on round here: high behind, low in front
 def body_hem(p): return np.where(np.abs(p[:, 0]) < 215, p[:, 1] - (BELT - 34), 1.)
 def neck(p): q = p - NB; h = q @ NU; r = np.hypot(q[:, 0], q @ np.cross(NU, [1, 0, 0])); return np.where(r < 130, -h, 1.)
@@ -24,9 +24,9 @@ sv, sf = tidy(sv, sf, EDGE)
 g = G & (Y < BELT + 70) & (np.abs(X) < 300)
 for m in (1, -1): g |= bridged(g & (X * m > 0) & (Y < crotch - 10), 60) & (X * m > 0)
 g |= bridged(g & (Y > crotch - 20), 55) & (Y > crotch + 10); S = nd.gaussian_filter(sdf(g), 2.2); kn, an = at('lowerleg01.R'), at('foot.R'); hj = at('upperleg01.R')
-yy = np.array([-50, an[1] - 72, an[1] + 90, kn[1] - 150, kn[1] - 20, kn[1] + 120, crotch - 60]); rr = np.array([101., 97, 91, 82, 77.5, 78, 60]); axx = np.array([an[0], an[0], an[0], (an[0] + kn[0]) / 2, kn[0], (kn[0] * 2 + hj[0]) / 3, hj[0] * .9]); axz = np.array([an[2] - 14, an[2] - 14, an[2] - 2, (an[2] + kn[2]) / 2, kn[2], (kn[2] + HIP[2]) / 2, HIP[2] - 10])
+yy = np.array([-50, an[1] - 72, an[1] + 90, kn[1] - 150, kn[1] - 20, kn[1] + 120, crotch - 60]); rr = np.array([93., 90, 86, 80, 77.5, 78, 60]); axx = np.array([an[0], an[0], an[0], (an[0] + kn[0]) / 2, kn[0], (kn[0] * 2 + hj[0]) / 3, hj[0] * .9]); axz = np.array([an[2] - 14, an[2] - 14, an[2] - 2, (an[2] + kn[2]) / 2, kn[2], (kn[2] + HIP[2]) / 2, HIP[2] - 10])
 q = Y[0, :, 0]; r_, ax_, az_ = (np.interp(q, yy, a)[None, :, None] for a in (rr, axx, axz)); tube = np.minimum(np.hypot(X - ax_, (Z - az_) * .93), np.hypot(X + ax_, (Z - az_) * .93)) - r_; tube = np.where(Y < crotch - 30, tube, tube + (Y - crotch + 30) * .6)
-off = 6.5 + 5 * soft(crotch + 60, crotch - 140, Y); phi = np.minimum(S - off, tube); phi = nd.gaussian_filter(phi, 1.4); phi = np.where(Y < crotch - 8, np.maximum(phi, 2.6 - np.abs(X)), phi); jv, jf = shell(phi, EDGE, o); HEM = an[1] - 46
+off = 6.5 + 5 * soft(crotch + 60, crotch - 140, Y); phi = np.minimum(S - off, tube); phi = nd.gaussian_filter(phi, 1.4); phi = np.where(Y < crotch - 8, np.maximum(phi, 2.6 - np.abs(X)), phi); jv, jf = shell(phi, EDGE, o); HEM = an[1] - 62
 jv, jf = snip(jv, jf, lambda p: BELT + 24 - p[:, 1]); jv, jf = snip(jv, jf, lambda p: p[:, 1] - HEM - .16 * (an[2] - p[:, 2])); jv, jf = tidy(jv, jf, EDGE)
 # ---- how each point goes along with the body before the cloth hangs by itself
 tree = cKDTree(V0); out = {}
