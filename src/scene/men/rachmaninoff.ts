@@ -22,7 +22,7 @@ export const man = (): Man => { let calm: Still | null = null; return {
     return {
       skin: p.skin({ face, relief, shine, soak: '.125,.075,.055', more: { side: THREE.DoubleSide } }), eyes: small(p.eyes({ iris: ['.105,.112,.113', '.30,.317,.312'], white: '.60,.565,.535' })), hair: unseen,
       ...once(level(p.strands('crop', shade('vec3(.011,.0098,.009)', 'vec3(.15,.144,.136)'), shade('vec3(.0265,.0240,.0225)', 'vec3(.43,.418,.40)'), 3, 1))), ...level(p.soft('brows', 'vec3(.040,.032,.026)', 'vec3(.17,.145,.125)')),
-      jacket: wool('wool', SEAMS), sleeves: wool('sleeves', SEAMS), trousers: wool('slacks', LEG), shirt: p.cloth('shirt', { color: LINEN_, weave: FINE, seams: 's=q.x<330.||q.y<300.?abs(q.y-103.):abs(abs(q.x-500.)-15.);', nap: 0x15151a, shirt: true }), tie: p.silk('tie', { color: 0x6b6462, sheen: 0x6a6664 }), horn: p.horn({ color: 0x0f0e0e }), shoes: p.shoes(),
+      jacket: wool('wool', SEAMS), sleeves: wool('sleeves', SEAMS), trousers: wool('slacks', LEG), shirt: p.cloth('shirt', { color: LINEN_, weave: FINE, seams: 's=q.x<330.||q.y<300.?abs(q.y-103.):abs(abs(q.x-500.)-15.);', nap: 0x15151a, shirt: true, edit: f => f.replace('+.08*(flatNoise(q*.21)-.5)+.05*(flatNoise(q*.045+5.)-.5)', '') /* clean linen has no stains */ }), tie: p.silk('tie', { color: 0x6b6462, sheen: 0x6a6664 }), horn: p.horn({ color: 0x0f0e0e }), shoes: p.shoes(),
     };
   },
   hair(grow, count, part) {
@@ -31,7 +31,7 @@ export const man = (): Man => { let calm: Still | null = null; return {
   },
   sit: chair,
   wear: { on: h => { const gold = h.fades(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0.78, 0.56, 0.27), metalness: 1, roughness: 0.27, envMapIntensity: 1.2 }), 'gold'), { at, wide, high } = h.finger('ring0', 0.5), ring = new THREE.TorusGeometry(1, 0.12, 12, 64); ring.rotateX(Math.PI / 2); ring.scale(wide + 0.45, 19, high + 0.45); return [...cuffs(h, h.cloths({ shirt: LINEN_, coat: COAT, buttons: false })), { g: ring.applyMatrix4(at), m: gold, bone: 'ring0', hand: 1 }]; } },
-  shoes: { size: 1.09, sole: 1, boot: true }, elbows: { near: 110, low: 2.2 },
+  shoes: { size: 1.09, sole: 1, boot: true }, elbows: { near: 132, low: 2.2 },
   /** From his right, as the one photograph of him playing in these years shows him, and a little from above, so that the side of the piano does not hide his hands. The camera cannot go further away than 12.9 m at the big pianos and 7.5 m at the electric ones: from there an upright phone still has to hold him and his chair, and that says how wide it sees. */
   camera: kind => { const big = kind === 'grand' || kind === 'upright', k = big ? 1 : 0.584, z = kind === 'grand' ? 0.02 : -0.041, from = (d: number): V3 => [d * k, 0.081 * d * k, 620 + z * d * k]; return { eye: from(6040), look: [0, 0, 620], tall: from(3725), fov: big ? 17.2 : 29 }; },
   listen(song) { calm = still(song); },
