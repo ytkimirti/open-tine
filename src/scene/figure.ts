@@ -78,7 +78,7 @@ export class Figure {
     }
     if (!man.shoes?.own) { await turn(); await this.shoes(bent); }
     if (smokes) show(new THREE.Mesh(cigarette(mouth, along), paint.cigarette), 'cigarette', stub);
-    man.build?.({ file: j, paint, put: (g, name, on) => on === 'body' ? bent(g, name) : show(new THREE.Mesh(g, paint[name]), name, on === 'seat' ? chair : crown) });
+    man.build?.({ file: j, bin: b, paint, mesh: name => this.solid.find(o => o.name === name), put: (g, name, on) => on === 'body' ? bent(g, name) : show(new THREE.Mesh(g, paint[name]), name, on === 'seat' ? chair : crown) });
     for (const o of this.solid) { await turn(); const g = o.geometry; if (!g.index) continue; g.setIndex(new THREE.BufferAttribute(tidy(g.index.array, g.attributes.position.count), 1)); o.userData.rough = rough(g, 6); o.userData.front = 1; } if (this.gone) return;
     await turn(); const s: Seat = { height: j.seat, z: j.bench, floor: this.floor, dust: dusty(this.who, this.u.uRest), add: (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; chair.add(o); this.solid.push(o); return o; } }; man.sit(s); this.body.push(chair);
     await turn(); if (j.locks && man.hair) man.hair(locks(b, j, paint, this.point_, o => { crown.add(o); this.body.push(o); o.layers.enable(PANEL); }), j.locks.count);
@@ -169,7 +169,7 @@ export class Figure {
       R[kn].setFromUnitVectors(at[an].clone().sub(at[kn]).normalize(), foot.clone().sub(P[kn]).normalize());
     }
     const T = new M4(); this.bones.forEach((b, n) => { if (!this.arms.has(n)) b.matrixWorld.compose(P[n], R[n], ONE).multiply(T.makeTranslation(-at[n].x, -at[n].y, -at[n].z)); });
-    const H = i('head'), G = this.bones[H].matrixWorld; this.crown.matrix.copy(G); this.crown.matrixWorldNeedsUpdate = true; this.face.uLid.value = p.lid; this.face.uJaw.value = p.mouth; if (!man.along || !man.tip) return;
+    this.man.posed?.(n => this.bones[i(n)].matrixWorld, now, p); const H = i('head'), G = this.bones[H].matrixWorld; this.crown.matrix.copy(G); this.crown.matrixWorldNeedsUpdate = true; this.face.uLid.value = p.lid; this.face.uJaw.value = p.mouth; if (!man.along || !man.tip) return;
     // His lips push the cigarette up while he draws and let it hang when they open.
     const m = new V(...man.mouth), along = new V(...man.along), up = new V(0, -man.face[2], man.face[1]), tilt = (9 * air.pull - 4 * air.part + 0.35 * chest) * D; this.stub.matrix.copy(G).multiply(T.makeTranslation(m.x, m.y, m.z)).multiply(new M4().makeRotationAxis(new V().crossVectors(along, up).normalize(), tilt)).multiply(new M4().makeTranslation(-m.x, -m.y, -m.z)); this.stub.matrixWorldNeedsUpdate = true;
     this.u.uGlow.value = 0.2 + 0.06 * Math.sin(t * 3.1) * Math.sin(t * 1.7) + 1.9 * air.glow; { const c = v.copy(along).multiplyScalar(BURN + 1).add(m).applyMatrix4(this.stub.matrix).applyMatrix4(this.world), k = 50 * this.mm.value; this.u.uCoal.value.set(c.x, c.y, c.z, this.dry ? 0 : k * k * here * (0.008 + 0.11 * air.glow * air.glow)); } this.face.uDraw.value = air.pull; this.face.uBlow.value = air.part;
