@@ -87,7 +87,7 @@ if 'shirt' in ONLY:
         o_ = np.full(len(p), 1e3)
         for s in 'LR': a, e, w = along[s]; u = unit(w - e); t = (p - w) @ u; m = p[:, 0] * (1 if s == 'R' else -1) > 250; o_ = np.where(m, -46. - t, o_)
         return o_
-    for g_ in (tail, cuffs, neck(0.), vee(BUTTON, 22, C7[1] - 58)): sv, sf = snip(sv, sf, g_)
+    for g_ in (tail, cuffs, neck(0.), vee(BUTTON, 36, C7[1] - 62)): sv, sf = snip(sv, sf, g_)
     sv, sf = tidy(sv, sf, EDGE)
     made['shirt'] = sv, sf
 if 'vest' in ONLY:
@@ -96,7 +96,7 @@ if 'vest' in ONLY:
     def holes(p):
         """the armholes: round the shoulder, a finger's breadth inside of where the sleeve is sewn in"""
         o_ = np.full(len(p), 1e3)
-        for s in 'LR': a = sh[s]; m = 1 if s == 'R' else -1; x, y, z = p[:, 0] * m, p[:, 1] - a[1], p[:, 2] - a[2]; edge = 158 + 4 * soft(-20, 40, y) + 20 * soft(-40, -175, y) ** 1.4 - 9 * soft(0, -60, z) * soft(-150, -60, y); k = 26.; u_ = edge - x; v_ = np.minimum(-(y + 132), 235 - x); h_ = np.clip(k - np.abs(u_ - v_), 0, None) / k; o_ = np.minimum(o_, np.where(p[:, 0] * m > 0, np.maximum(u_, v_) + h_ * h_ * k / 4, 1e3))
+        for s in 'LR': a = sh[s]; m = 1 if s == 'R' else -1; x, y, z = p[:, 0] * m, p[:, 1] - a[1], p[:, 2] - a[2]; edge = 158 + 4 * soft(-20, 40, y) + 20 * soft(-40, -175, y) ** 1.4 - 9 * soft(0, -60, z) * soft(-150, -60, y); u_ = edge - x; v_ = np.minimum(-(y + 135), 235 - x); k = 26 + 34 * soft(-60, -110, y); h_ = np.clip(k - np.abs(u_ - v_), 0, None) / k; o_ = np.minimum(o_, np.where(p[:, 0] * m > 0, np.maximum(u_, v_) + h_ * h_ * k / 4, 1e3))
         return o_
     for g_ in (lambda p: p[:, 1] - VHEM, holes, neck(13.), vee(VTOP, 78, C7[1] - 78, .9)): vv, vf = snip(vv, vf, g_)
     vv, vf = tidy(vv, vf, EDGE)

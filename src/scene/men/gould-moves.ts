@@ -56,7 +56,7 @@ export class Moves {
     // An arm that is folded goes with a shoulder that is drawn up.
     const hunch = 12 * soft(660, 615, z) * (1 - soft(0, 0.45, far)), up = hypot(7 * tight, hunch); p.shoulder.L = [0, 0, -up]; p.shoulder.R = [0, 0, up];
     // Most of the time his eyes are shut. In between they are half open and see nothing, and now and then he looks at what his hands do.
-    const turn = 5.3, n = floor(t / turn), at = (i: number) => { const c = chance(i + 11); return c > 0.8 ? 0.12 : c > 0.45 ? 0.38 : SHUT; }, e = soft(0, 0.7, t - n * turn); p.lid = max(p.lid, (at(n - 1) * (1 - e) + at(n) * e) * k + SHUT * far);
+    const turn = 5.3, n = floor(t / turn), at = (i: number) => { const c = chance(i + 11); return c > 0.8 ? 0.12 : c > 0.45 ? 0.45 : SHUT; }, e = soft(0, 0.7, t - n * turn); p.lid = max(p.lid, (at(n - 1) * (1 - e) + at(n) * e) * k + SHUT * far);
     // And he sings, never quite what he plays: the mouth opens on the stronger notes and is never still.
     p.mouth = min(1, max(0, 0.14 + 0.36 * hit + 0.16 * sin(t * 4.3 + 2 * sin(t * 0.9)) * (0.4 + loud) + 0.12 * sin(t * 2.1 + 1) + 0.15 * far));
   }
@@ -67,4 +67,4 @@ export class Moves {
     for (const [f, v] of [[1, -10], [2, 12], [3, 34], [4, 36], [5, -4], [6, 14 + 10 * beat], [7, 22], [8, 12], [9, -4], [10, 46], [11, 58], [12, 30], [13, -6], [14, 58], [15, 66], [16, 34], [17, -8], [18, 62], [19, 64], [20, 34]] as const) to(6 + f, v * DEG);
   }
 }
-/** How far the hand points up, degrees as the hand has them, and how far down his lids are when his eyes are shut. */ const GIVE = [1.8, 12, 23], KNEES = 0.04, UP = 0.55, DEG = Math.PI / 180, SHUT = 0.66;
+/** How far the hand points up, degrees as the hand has them, and how far down his lids are when his eyes are shut. */ const GIVE = [1.8, 12, 23], KNEES = 0.04, UP = 0.55, DEG = Math.PI / 180, SHUT = 0.9;

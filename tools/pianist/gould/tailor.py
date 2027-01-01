@@ -65,13 +65,15 @@ def sleeve_uv(p, s):
     """round the arm (0 at the back of the elbow) and along it from the shoulder"""
     a, e, w = ax[s]; d1, d2 = unit(e - a), unit(w - e); l1 = np.linalg.norm(e - a); t = (p - a) @ d1; far = t > l1; q = np.where(far[:, None], p - e, p - a); d = np.where(far[:, None], d2, d1); al = (q * d).sum(1); rad = q - d * al[:, None]; bk = np.array([0, 0, 1.]); bk = unit(bk - d * (d @ bk)[:, None]); sd = np.cross(d, bk); return np.stack([np.arctan2((rad * sd).sum(1), (rad * bk).sum(1)) * 72, al + np.where(far, l1, 0)], 1)
 # the corner of his shoulder is rounded off, all he wears there together: what lies over what stays so
+SHOULDERS = []
 for s in 'RL':
-    m = 1 if s == 'R' else -1; u_ = unit(np.array([m * .72, .70, 0])); q = s_.v[(arm > .15) & (arm < .9) & (s_.v[:, 0] * m > 100)]; S_ = q[np.argsort(q @ u_)[-12:]].mean(0); print('corner of the shoulder', S_.round(), end=' ')
+    m = 1 if s == 'R' else -1; u_ = unit(np.array([m * .72, .70, 0])); q = s_.v[(arm > .15) & (arm < .9) & (s_.v[:, 0] * m > 100)]; S_ = q[np.argsort(q @ u_)[-12:]].mean(0); print('corner of the shoulder', S_.round(), end=' '); SHOULDERS.append(S_ - 22 * u_)
     for c in (v, s_): d = np.linalg.norm((c.v - S_) * [1, 1, .62], axis=1); c.v -= u_ * (26 * np.exp(-(d / 84) ** 2))[:, None]; c.n = normals(c.v, c.f)
 print()
 # ======== the vest first: everything else makes way for it
-h, n_, d_, _ = over(v.v, t); v.v += n_ * (np.clip(6.5 - h, 0, 12) * (d_ < 45) * (h > -40))[:, None]; v.v += .5 * (v.L @ v.v - v.v) * (1 - np.isin(np.arange(len(v.v)), v.edge))[:, None]; v.n = normals(v.v, v.f)
+h, n_, d_, _ = over(v.v, t); v.v += n_ * (np.clip(8 - h, 0, 14) * (d_ < 45) * (h > -40))[:, None]; v.v += .5 * (v.L @ v.v - v.v) * (1 - np.isin(np.arange(len(v.v)), v.edge))[:, None]; v.n = normals(v.v, v.f)
 VE = v.rest[v.edge]; press(v, .8 * soft(40, 8, cKDTree(VE).query(v.rest)[0]), 8)
+q_ = np.concatenate([v.rest[l] for l in loops(v.f) if np.abs(v.rest[l][:, 0].mean()) > 100]); press(v, .9 * soft(70, 20, cKDTree(q_).query(v.rest)[0]) * soft(q_[:, 1].min() + 110, q_[:, 1].min() + 60, v.rest[:, 1]), 40, .5, -.42); v.n = normals(v.v, v.f)  # the armhole is round under his arm
 # knitting holds to him below the chest: it does not hang down from there like a curtain, where his forearms have to pass
 BS = seat(b['V0'].astype(float), BW); trunk = BW[:, armk].sum(1) < .3; SN = normals(BS, BT)[trunk]; ST = BS[trunk]; tb = cKDTree(ST)
 def loose(V): d, i = tb.query(V, k=12); w = np.exp(-(d / 22) ** 2) + 1e-9; w /= w.sum(1, keepdims=True); n = unit((SN[i] * w[..., None]).sum(1)); return ((V - (ST[i] * w[..., None]).sum(1)) * n).sum(1), n
@@ -80,7 +82,7 @@ for k in range(4):
     h, n = loose(v.v); D_ = -n * (np.clip(h - 13, 0, 90) * fr_)[:, None]
     for _ in range(50): D_ = .5 * D_ + .5 * (v.L @ D_)
     print('loose', np.percentile(h[fr_ > .9], [5, 50, 90, 100]).round(), end=' '); v.v += D_; s_.v += (D_[is_] * ws_[..., None]).sum(1) * near_[:, None]
-press(v, .9 * soft(0, .5, v.L @ (v.L @ fr_)), 60); press(s_, .9 * soft(0, .5, (fr_[is_] * ws_).sum(1) * near_), 60); h, n_, d_, _ = over(v.v, t); v.v += n_ * (np.clip(6.5 - h, 0, 12) * (d_ < 45) * (h > -40))[:, None]; v.n = normals(v.v, v.f); s_.n = normals(s_.v, s_.f); print()
+press(v, .9 * soft(0, .5, v.L @ (v.L @ fr_)), 60); press(s_, .9 * soft(0, .5, (fr_[is_] * ws_).sum(1) * near_), 60); h, n_, d_, _ = over(v.v, t); v.v += n_ * (np.clip(8 - h, 0, 14) * (d_ < 45) * (h > -40))[:, None]; v.n = normals(v.v, v.f); s_.n = normals(s_.v, s_.f); print()
 # ======== sleeves: gathered into the cuff in small folds. The cuff is a band round the wrist in the frame of the hand
 ALONG = unit(np.array([-.164, -.082, 1.])); CUFF = 64.
 def hand(s):
@@ -147,7 +149,10 @@ def order():
     below, de = under(); h, n_, d_, _ = over(s_.v, v); s_.v -= n_ * (np.clip(h + 2.6, 0, 30) * below * (d_ < 60))[:, None]
     m = ~below & (d_ < 26) & (h < 4) & (h > -26) & (de < 60) & (arm > .3) & (de > 16); s_.v += n_ * (np.clip(4 - h, 0, 8) * m)[:, None]
     h, n_, d_, _ = over(s_.v, t); m = (d_ < 45) & (h > -40) & (arm < .3) & (s_.rest[:, 1] < WAIST + 15) & ((n_ * s_.n).sum(1) > 0); s_.v += n_ * (np.clip(3.4 - h, 0, 10) * m)[:, None]
+TOP_ = np.zeros(len(s_.v))
+for q_ in SHOULDERS: TOP_ = np.maximum(TOP_, np.exp(-(np.linalg.norm(s_.v - q_, axis=1) / 62) ** 2) * soft(.12, .4, arm))
 for k in range(5): order(); s_.v += .35 * (s_.L @ s_.v - s_.v) * ((1 - np.isin(np.arange(len(s_.v)), s_.edge)) * (1 - soft(.3, .6, arm)) * soft(VHEM - 40, VHEM + 30, s_.rest[:, 1]))[:, None]; s_.n = normals(s_.v, s_.f)
+for k in range(40): s_.v += .5 * (s_.L @ s_.v - s_.v) * TOP_[:, None]  # one soft slope where the sleeve comes out of the vest
 order(); s_.n = normals(s_.v, s_.f); press(s_, .9 * soft(75, 35, hole) * soft(.75, .5, arm) * soft(C7[1] - 90, C7[1] - 150, s_.rest[:, 1]), 16); order(); s_.n = normals(s_.v, s_.f); below, _ = under()
 def tuck(c, o, far, gap):
     """what of `c` lies under `o` stays there"""
@@ -178,7 +183,11 @@ def outside(a, h): fr = np.abs(wrap_(a)); return np.maximum(neck_ring(a) + 5.0 +
 q = s_.v - base; h_ = q @ ax_; a_ = np.arctan2(q @ rt, q @ fw); r_ = np.hypot(q @ rt, q @ fw); E_ = s_.edge[(s_.rest[s_.edge, 1] > BUTTON + 30) & (np.abs(s_.rest[s_.edge, 0]) < 130)]; side = soft(GAP - .12, GAP + .2, np.abs(a_[E_])); hb = hi_(np.abs(a_[E_])) - 19; goal = ring_(a_[E_], stand_(a_[E_], hb) + 1.5, hb); dv = (goal - s_.v[E_]) * side[:, None]; print('neckline off by', np.percentile(np.linalg.norm(dv, axis=1), [10, 50, 90, 100]).round()); dd, i_ = cKDTree(s_.rest[E_]).query(s_.rest, k=5); ww = 1 / (dd + 2.) ** 2; ww /= ww.sum(1, keepdims=True); s_.v += (dv[i_] * ww[..., None]).sum(1) * (soft(90, 0, dd[:, 0]) * soft(.4, .1, arm))[:, None]; order(); s_.n = normals(s_.v, s_.f)
 E2 = v.edge[(v.rest[v.edge, 1] > C7[1] - 130) & (np.abs(v.rest[v.edge, 0]) < 125)]; q = v.v[E2] - base; a_ = np.arctan2(q @ rt, q @ fw); side = soft(.62, 1.15, np.abs(a_)); hb = hi_(np.abs(a_)) - 29; goal = ring_(a_, stand_(a_, hb) + 5., hb); dv = (goal - v.v[E2]) * side[:, None]; print('vest off by', np.percentile(np.linalg.norm(dv, axis=1), [10, 50, 90, 100]).round())
 for c, tr_ in ((v, np.ones(len(v.v))), (s_, soft(.4, .1, arm) * soft(0, 30, cKDTree(s_.rest[E_]).query(s_.rest)[0]))): dd, i_ = cKDTree(v.rest[E2]).query(c.rest, k=5); ww = 1 / (dd + 2.) ** 2; ww /= ww.sum(1, keepdims=True); c.v += (dv[i_] * ww[..., None]).sum(1) * (soft(125, 0, dd[:, 0]) * tr_)[:, None]; c.n = normals(c.v, c.f)
-order(); s_.n = normals(s_.v, s_.f); tr_ = arm < .35; him_r = profile(np.r_[HV, s_.v[tr_], v.v], np.r_[HN_, s_.n[tr_], v.n], .35)
+order(); s_.n = normals(s_.v, s_.f); below, _ = under(); TOP_ = np.zeros(len(s_.v))  # one soft slope from the edge of the vest over the shoulder into the sleeve
+for q_ in SHOULDERS: TOP_ = np.maximum(TOP_, soft(1.35, .75, np.linalg.norm(s_.v - q_, axis=1) / 80))
+TOP_ *= soft(5, 14, hole) * (arm > .12) * ~below
+for k in range(120): s_.v += .5 * (s_.L @ s_.v - s_.v) * TOP_[:, None]
+s_.n = normals(s_.v, s_.f); tr_ = arm < .35; him_r = profile(np.r_[HV, s_.v[tr_], v.v], np.r_[HN_, s_.n[tr_], v.n], .35)
 a = np.r_[np.linspace(GAP, 1.1, 30)[:-1], np.linspace(1.1, 2 * np.pi - 1.1, 54), np.linspace(2 * np.pi - 1.1, 2 * np.pi - GAP, 30)[1:]]; na = len(a); Rn = neck_ring(a); fr = np.minimum(a, 2 * np.pi - a); hi = hi_(fr); rows, nr = [], []
 for u_ in np.linspace(0, 1, 7): h = hi - 30 * (1 - u_); rows.append(ring_(a, stand_(a, h) * (1 - u_ ** 4) + Rn * u_ ** 4, h)); nr.append(out_(a))
 for g in (.2, .4, .6, .8): rows.append(ring_(a, Rn + 2.5 * (1 - np.cos(g * np.pi)), hi + 3.0 * np.sin(g * np.pi))); nr.append(unit(out_(a) * -np.cos(g * np.pi) + ax_ * np.sin(g * np.pi)))
@@ -186,10 +195,11 @@ sg_ = np.where(a < np.pi, 1, -1); ss = np.linspace(0, 1, 20); HS = np.arange(0, 
 def leaf(a, hi, long):
     h = hi - HS; r = np.maximum(outside(np.full(len(HS), a), h), neck_ring(a) + 5.); r = gaussian_filter1d(np.maximum.accumulate(r), 2.5, mode='nearest'); u = np.r_[0, np.cumsum(np.hypot(np.diff(r), np.diff(h)))]; return np.interp(ss * long, u, r), np.interp(ss * long, u, h)
 sw = sg_ * .22 * np.exp(-((fr - GAP) / .40) ** 2); RH_ = np.array([[leaf(a[i] + sw[i] * s, hi[i], long_(fr[i])) for s in (0., 1.)] for i in range(na)])
+k_ = soft(1.4, .9, fr)[:, None, None, None]; RH_ = RH_ * (1 - k_) + k_ * gaussian_filter1d(RH_, 3.5, axis=0, mode='nearest')  # its points are one piece each
 for k, s in enumerate(ss): rk, hk = (RH_[:, 0, :, k] * (1 - s) + RH_[:, 1, :, k] * s).T; aa = a + sw * s ** 1.2; rows.append(ring_(aa, rk + (1.2 * np.sin(np.pi * s) + 1. * s * np.sin(5 * fr + 1)) * soft(.2, .9, fr) + 2. * np.exp(-((fr - GAP) / .25) ** 2) * s * s, hk)); nr.append(out_(aa))
 V, n = np.stack(rows), np.stack(nr); m_ = np.zeros(V.shape[:2]); m_[12:, 1:-1] = 1
 for k in range(8): Q_ = V.copy(); Q_[1:-1, 1:-1] = (V[:-2, 1:-1] + V[2:, 1:-1] + V[1:-1, :-2] + V[1:-1, 2:]) / 4; Q_[-1, 1:-1] = (V[-1, :-2] + V[-1, 2:]) / 2 * .5 + V[-1, 1:-1] * .5; Q_[14:, [1, 2, 3, 4, 5, -6, -5, -4, -3, -2]] = V[14:, [1, 2, 3, 4, 5, -6, -5, -4, -3, -2]]; V = V + .5 * m_[..., None] * (Q_ - V)
-VW = v.w[cKDTree(v.v).query(V.reshape(-1, 3))[1]].reshape(V.shape[:2] + (-1,)); lie = (np.r_[np.zeros(11), np.linspace(0, 1, 20)])[:, None] * np.ones(na)[None] * .96; W = NW * (1 - lie[..., None]) + VW * lie[..., None]; uv = np.stack([np.repeat((a * 66 + 4200)[None], len(rows), 0), np.r_[np.linspace(-24, -1, 11)[:, None] * np.ones(na), np.linspace(0, 1, 20)[:, None] * long_(fr)[None]]], -1); COLLAR = V, W, n, uv; LEAF = V[11:].reshape(-1, 3)
+d, i = cKDTree(v.v).query(V.reshape(-1, 3), k=12); VW = gaussian_filter((v.w[i] * (1 / (d + 6.) / (1 / (d + 6.)).sum(1, keepdims=True))[..., None]).sum(1).reshape(V.shape[:2] + (-1,)), (2.5, 4, 0), mode='nearest'); lie = (np.r_[np.zeros(11), np.linspace(0, 1, 20)])[:, None] * np.ones(na)[None] * .96; W = NW * (1 - lie[..., None]) + VW * lie[..., None]; W = np.clip(W - np.sort(W, -1)[..., -5:-4], 0, None); W /= W.sum(-1, keepdims=True); uv = np.stack([np.repeat((a * 66 + 4200)[None], len(rows), 0), np.r_[np.linspace(-24, -1, 11)[:, None] * np.ones(na), np.linspace(0, 1, 20)[:, None] * long_(fr)[None]]], -1); COLLAR = V, W, n, uv; LEAF = V[11:].reshape(-1, 3)
 EV = s_.edge[(s_.rest[s_.edge, 1] > BUTTON - 6) & (np.abs(s_.rest[s_.edge, 0]) < 130)]; DV = cKDTree(s_.rest[EV]).query(s_.rest)[0]; press(s_, .9 * soft(34, 6, DV) * (s_.rest[:, 1] > BUTTON - 40) * (s_.rest[:, 2] < 0), 16)
 m = soft(75, 40, np.hypot(s_.rest[:, 0], s_.rest[:, 1] - BUTTON)) * (s_.rest[:, 2] < 0); h, n = loose(s_.v); D_ = -n * (np.clip(h - 9, -6, 60) * m)[:, None]
 for _ in range(12): D_ = .5 * D_ + .5 * (s_.L @ D_)
@@ -198,8 +208,8 @@ for L in loops(s_.f):
     r = s_.rest[L]; on = (r[:, 1] > BUTTON - 8) & (np.abs(r[:, 0]) < 130) & (r[:, 2] < 20)
     if on.sum() < 12: continue
     q = s_.v[L]; o_ = q.copy(); sm = soft(0, 14, cKDTree(r[~on]).query(r)[0]) if (~on).any() else np.ones(len(L)); ya = soft(C7[1] + 20, C7[1] - 40, r[:, 1]); w_ = (sm * ya * on)[:, None]
-    for _ in range(160): q = q + .5 * w_ * ((np.roll(q, 1, 0) + np.roll(q, -1, 0)) / 2 - q)
-    d, i = cKDTree(r[on]).query(s_.rest, k=4); ww = 1 / (d + 1.) ** 2; ww /= ww.sum(1, keepdims=True); mv = ((q - o_)[on][i] * ww[..., None]).sum(1) * (soft(60, 0, d[:, 0]) * (arm < .3))[:, None]; s_.v += mv; print('opening straightened', np.linalg.norm(q - o_, axis=1).max().round(1))
+    for _ in range(50): q = q + .5 * w_ * ((np.roll(q, 1, 0) + np.roll(q, -1, 0)) / 2 - q)
+    d, i = cKDTree(r[on]).query(s_.rest, k=4); ww = 1 / (d + 1.) ** 2; ww /= ww.sum(1, keepdims=True); mv = ((q - o_)[on][i] * ww[..., None]).sum(1) * (soft(60, 0, d[:, 0]) * (arm < .3))[:, None]; s_.v += mv; kd = soft(48, 26, d[:, 0]) * (arm < .3) * (1 - np.isin(np.arange(len(s_.v)), s_.edge)); s_.v = [x_ := s_.v] and [x_ := x_ + .5 * (s_.L @ x_ - x_) * kd[:, None] for _ in range(40)][-1]; print('opening straightened', np.linalg.norm(q - o_, axis=1).max().round(1))
 press(s_, .9 * m * (1 - soft(6, 0, DV)), 20); s_.n = normals(s_.v, s_.f)
 # ======== bands: a strip along an edge of a cloth, laid on it, its ribs across
 def strip(c, L, rows, lift, step=4., smooth=5., closed=True):
@@ -217,7 +227,10 @@ uvv = np.stack([np.arctan2(v.rest[:, 0], v.rest[:, 2] + 40) * 190, v.rest[:, 1]]
 # the leaf of the collar lies on the knitting and its bands, and lifts where they are thicker
 V, W, n, uv = COLLAR; bp = np.concatenate([a_[0] for a_ in parts['vest']]); bn = np.concatenate([a_[5] for a_ in parts['vest']]); k_ = (bn * v.n[cKDTree(v.v).query(bp)[1]]).sum(1) > .5; bn, bp = np.r_[bn[k_], v.n], np.r_[bp[k_], v.v]; k_ = (arm < .2) & (s_.rest[:, 2] < 0) & (s_.rest[:, 1] > BUTTON - 160) & (cKDTree(v.v).query(s_.v)[0] > 9); bn, bp = np.r_[bn, s_.n[k_]], np.r_[bp, s_.v[k_]]; bt = cKDTree(bp)
 for k in range(9):
-    d, i = bt.query(V[11:].reshape(-1, 3), k=5); u_ = unit(bn[i].sum(1)); h = ((V[11:].reshape(-1, 3)[:, None] - bp[i]) * u_[:, None]).sum(2).min(1); up = (np.clip(2.6 - h, 0, 14) * (d[:, 0] < 16)).reshape(V[11:].shape[:2]); up = gaussian_filter(maximum_filter(np.minimum(up, 5), 7, mode='nearest'), (2.5, 3.), mode='nearest'); V[11:] += u_.reshape(V[11:].shape) * (up * soft(0, 3, np.arange(len(V) - 11))[:, None])[..., None]; print('lifted', up.max().round(1), end=' ')
+    d, i = bt.query(V[11:].reshape(-1, 3), k=5); u_ = unit(bn[i].sum(1)); h = ((V[11:].reshape(-1, 3)[:, None] - bp[i]) * u_[:, None]).sum(2).min(1); up = (np.clip(2.6 + 5.5 * np.tile(soft(.9, 1.3, fr) * soft(3., 2.6, fr), len(V) - 11) - h, 0, 14) * (d[:, 0] < 16)).reshape(V[11:].shape[:2]); up = gaussian_filter(maximum_filter(np.minimum(up, 5), 7, mode='nearest'), (2.5, 3.), mode='nearest'); V[11:] += u_.reshape(V[11:].shape) * (up * soft(0, 3, np.arange(len(V) - 11))[:, None])[..., None]; print('lifted', up.max().round(1), end=' ')
+fr_ = soft(1.3, .8, fr); st_ = cKDTree(s_.v)  # its tips lie clear of the shirt below them, each lifted as one
+for k in range(4):
+    d, i = st_.query(V[11:].reshape(-1, 3), k=6); u_ = unit(s_.n[i].sum(1)); h = ((V[11:].reshape(-1, 3)[:, None] - s_.v[i]) * u_[:, None]).sum(2).min(1); up = (np.clip(4.5 - h, 0, 14) * (d[:, 0] < 20)).reshape(V[11:].shape[:2]) * fr_; up = gaussian_filter(maximum_filter(up, (9, 11), mode='nearest'), (3., 3.5), mode='nearest') * soft(3, 9, np.arange(len(V) - 11))[:, None]; V[11:] += u_.reshape(V[11:].shape) * up[..., None]; print('tips', up[:, :na // 2].max().round(1), up[:, na // 2:].max().round(1), end=' ')
 print(); piece('shirt', *skirt(V, W, n, uv, (1, 2, 3), 1.8), tag=(.5, 0)); LEAF = V[11:].reshape(-1, 3)
 def closed(uv, T, full, mid):
     """points where the round closes are there twice"""
@@ -229,9 +242,13 @@ rim_ = LEAF[::1]; u, uv, T = closed(uvv, v.f, 380 * np.pi, 0); sh_ = soft(13, 3,
 ft = s_.f; am_ = arm.copy()
 for _ in range(14): am_ = .4 * am_ + .6 * (s_.L @ am_)
 e_ = np.unique(np.sort(np.r_[ft[:, :2], ft[:, 1:], ft[:, [0, 2]]], 1), axis=0); x_ = (am_[e_[:, 0]] - .5) * (am_[e_[:, 1]] - .5) < 0; e_ = e_[x_]; k_ = ((.5 - am_[e_[:, 0]]) / (am_[e_[:, 1]] - am_[e_[:, 0]]))[:, None]; line = s_.rest[e_[:, 0]] * (1 - k_) + s_.rest[e_[:, 1]] * k_; dd = cKDTree(line).query(s_.rest)[0]; seamd = np.clip(dd * np.sign(am_ - .5), -39, 39)
-below, de = under(); gone = (below & (de > 24)).astype(float)
+# what of the shirt lies on his trousers, or in them, goes with the same bones
+ub_ = 1. - under()[0]
+for _ in range(6): ub_ = s_.L @ ub_
+d, i = cKDTree(t.v).query(s_.v, k=8); k_ = (np.maximum(soft(90, 45, d[:, 0]) * soft(WAIST + 110, WAIST + 40, s_.rest[:, 1]), soft(30, 10, d[:, 0]) * ub_) * (arm < .25))[:, None]; w_ = 1 / (d + 5.); w_ /= w_.sum(1, keepdims=True); s_.w = s_.w * (1 - k_) + k_ * (t.w[i] * w_[..., None]).sum(1); print('with the trousers', int((k_ > .5).sum()))
+below, de = under(); gone = (below & (de > 24) & (hole > 95)).astype(float)
 for k in range(10): gone = s_.L @ gone
-q_ = s_.v - base; nk = (np.abs(np.arctan2(q_ @ rt, q_ @ fw)) > 1.0) & (arm < .12) & (s_.rest[:, 1] > C7[1] - 150) & (cKDTree(v.rest[v.edge][np.abs(v.rest[v.edge, 0]) > 140]).query(s_.rest)[0] > 30); front_ = (s_.rest[:, 1] < VTOP - 50) & (np.arctan2(np.abs(s_.rest[:, 0]), s_.rest[:, 2] + 8) > 1.72) & (arm < .25); gone = (((gone > .6) & below & (de > 22)) | nk | front_)[ft].all(1); pairs = np.r_[ft[:, :2], ft[:, 1:], ft[:, [0, 2]]]
+q_ = s_.v - base; nk = (np.abs(np.arctan2(q_ @ rt, q_ @ fw)) > 1.0) & (arm < .12) & (s_.rest[:, 1] > C7[1] - 150) & (cKDTree(v.rest[v.edge][np.abs(v.rest[v.edge, 0]) > 140]).query(s_.rest)[0] > 30); front_ = (s_.rest[:, 1] < VTOP - 50) & (np.arctan2(np.abs(s_.rest[:, 0]), s_.rest[:, 2] + 8) > 1.72) & (arm < .25) & (hole > 85); gone = (((gone > .6) & below & (de > 22) & (hole > 85)) | nk | front_)[ft].all(1); pairs = np.r_[ft[:, :2], ft[:, 1:], ft[:, [0, 2]]]
 for want in (True, False):  # islands smaller than a hand are not holes, and not patches either
     who = np.zeros(len(s_.v), bool); who[ft[gone == want].ravel()] = True; sel = np.tile(gone == want, 3); gr = sp.coo_matrix((np.ones(sel.sum()), pairs[sel].T), (len(s_.v),) * 2); _, lab = sp.csgraph.connected_components(gr, False); cnt = np.bincount(lab[ft[gone == want][:, 0]], minlength=lab.max() + 1); small = (gone == want) & (cnt[lab[ft[:, 0]]] < 400); print('islands', int(small.sum()), end=' '); gone = gone ^ small
 q = s_.v - base; a_ = np.abs(np.arctan2(q @ rt, q @ fw)); shade = soft(12, 3, cKDTree(rim_).query(s_.v)[0]); tagS = np.stack([.5 + seamd / 80, shade * .8], 1); am = arm[ft].mean(1) > .5; sideR = s_.rest[ft][:, :, 0].mean(1) > 0
@@ -243,7 +260,7 @@ for k, m in enumerate((~am, am & ~sideR, am & sideR)):
 for L in loops(ft):
     r = s_.rest[L]
     if np.abs(r[:, 0]).min() > 250 or r[:, 1].mean() > BUTTON + 40 and r[:, 1].min() > BUTTON + 30: continue
-    V, T, W, N, dk = roll(s_, L, 1.4, 8); T = T[~np.r_[front_[L], front_[L[:1]]][T // 7].any(1)]; uu = np.repeat(np.r_[0, np.cumsum(np.linalg.norm(np.diff(s_.rest[np.r_[L, L[:1]]], axis=0), axis=1))], 7) % 900; add('shirt', V, T, W, np.stack([uu + 4650, np.tile([0, 1, 2, 3, 4, 6, 9.], len(L) + 1) + 20], 1), np.stack([np.zeros(len(V)) + .5, dk * .6], 1), N)
+    V, T, W, N, dk = roll(s_, L, 1.4, 3.); T = T[~np.r_[front_[L], front_[L[:1]]][T // 7].any(1)]; uu = np.repeat(np.r_[0, np.cumsum(np.linalg.norm(np.diff(s_.rest[np.r_[L, L[:1]]], axis=0), axis=1))], 7) % 900; add('shirt', V, T, W, np.stack([uu + 4650, np.tile([0, 1, 2, 3, 4, 6, 9.], len(L) + 1) + 20], 1), np.stack([np.zeros(len(V)) + .5, dk * .6], 1), N)
 # the placket down the front, and its buttons
 fr_ok = (s_.rest[ft][:, :, 2].mean(1) < 10) & (arm[ft].max(1) < .3); fz = cKDTree(s_.rest[ft[fr_ok]].mean(1)[:, :2]); deep = lambda p: s_.rest[ft[fr_ok]].mean(1)[fz.query(p)[1], 2]
 def on_front(P, lift): P = np.c_[P, gaussian_filter1d(deep(P), 1) if len(P) > 1 else deep(P)]; tr, ba = s_.tri(s_.rest, P, fr_ok); V, W = s_.lay(tr, ba, lift); return V, W, unit((s_.sn[tr] * ba[..., None]).sum(1))

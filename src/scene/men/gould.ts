@@ -4,11 +4,11 @@ import { Moves } from './gould-moves.ts'; import { fine } from './gould-face.ts'
 export const man = (): Man => { const moves = new Moves(); return {
   pictures: { face: 'colour', relief: 'data', shine: 'data' }, sleeves: 'shirt', elbows: { near: 155, low: 2.2 },
   dress: (p, { face, relief, shine }) => ({
-    skin: p.skin({ face, relief, shine }), eyes: p.eyes({ iris: ['.060,.078,.095', '.27,.33,.375'], white: '.46,.415,.38' }), hair: p.hair('.034,.0218,.0140'), ...fine(p.strands('strands', 'vec3(.042,.0270,.0172)', 'vec3(.084,.0570,.0380)', 3)), ...fine(p.soft('fine', 'vec3(.046,.0296,.0188)', 'vec3(.094,.060,.037)')), ...p.soft('brows', 'vec3(.024,.016,.011)', 'vec3(.075,.050,.033)'),
+    skin: p.skin({ face, relief, shine }), eyes: Object.assign(p.eyes({ iris: ['.060,.078,.095', '.27,.33,.375'], white: '.44,.40,.365' }), { envMapIntensity: .5, specularIntensity: .6 }), hair: p.hair('.034,.0218,.0140'), ...fine(p.strands('strands', 'vec3(.037,.0240,.0155)', 'vec3(.076,.0515,.0345)', 3)), ...fine(p.soft('fine', 'vec3(.046,.0296,.0188)', 'vec3(.094,.060,.037)')), ...p.soft('brows', 'vec3(.024,.016,.011)', 'vec3(.075,.050,.033)'),
     vest: vest(p), shirt: cotton(p, 'shirt'), sleeves: cotton(p, 'sleeves'), trousers: wool(p), horn: p.horn({ color: 0xe6e0d2, thread: '.9' }), shoes: p.shoes({ sock: '.020,.019,.021' }),
   }),
   /** Locks, single hairs that stray between them, brows, lashes. */
-  hair(grow, count) { const fine = count[0], brow = fine + count[1], lash = brow + count[2]; grow(0, fine, 'strands', () => 2, () => 0.9, () => 0.39); grow(fine, brow, 'fine', () => 1, () => 0, () => 0.13, 2); grow(brow, lash + count[3], 'brows', () => 1, () => 0, i => i < lash ? 0.10 : 0.075, 3); },
+  hair(grow, count) { const fine = count[0], brow = fine + count[1], lash = brow + count[2]; grow(0, fine, 'strands', () => 2, () => 0.9, () => 0.39); grow(fine, brow, 'fine', () => 1, () => 0, () => 0.13, 2); grow(brow, lash + count[3], 'brows', () => 1, () => 0, i => i < lash ? 0.10 : 0.075, 4); },
   sit: chair, /** And for when nothing but his hands is wanted: a stretch of the same sleeve, gathered under the cuff. */ wear: { on: h => [...cuffs(h), ...h.cloths({ shirt: COTTON, coat: COTTON, nap: 0x26262a, cuff: false, buttons: false, dark: false })] },
   /** From his right, as the photographer of Columbia Records stood. */
   camera: kind => kind === 'grand' ? { eye: [8980, 200, 420], look: [0, -20, 650], tall: [8980, 160, 560], fov: 10.8 } : { eye: [8860, 240, -760], look: [0, -30, 620], tall: [8980, 160, 420], fov: 10.8 },
