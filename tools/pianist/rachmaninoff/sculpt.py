@@ -39,6 +39,11 @@ for ks, lo, off in ((lines.ABOVE, False, -.3), (lines.BELOW, True, .5)):  # what
 for s_ in (1, -1):
     c_ = MEAN[ix[61 if s_ * MEAN[ix[61]][0] > 0 else 291]]; e_ = np.exp(-(((m0 - c_ - [s_ * .10, 0, 0]) / [.34, .34, .8]) ** 2).sum(1)) * (m0[:, 2] > 7)
     for _ in range(60): V = V + .8 * e_[:, None] * (W @ V - V)
+# the lower lip runs out evenly to both corners
+low_lip = soft(.25, .5, op_)[:, None]
+for s_ in (1, -1):
+    e_ = ball((2.15 * s_, -4.15, 10.6), (1.0, .62, 1.6), 1)[:, None] * low_lip
+    for _ in range(50): V = V + .8 * e_ * (W @ V - V)
 # the lower lid is one with the bag below it, and its edge lies on the eye
 for s_ in (1, -1):
     e_ = np.maximum(ball((3.15 * s_, 2.75, 8.8), (2.3, .62, 2.2), 1), ball((4.85 * s_, 3.05, 7.5), (.95, .85, 1.6), 1)) * soft(.55, .25, np.linalg.norm(LID, axis=1) / 1.0)
