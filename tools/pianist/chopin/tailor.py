@@ -125,6 +125,11 @@ e_ = np.unique(np.sort(np.r_[ft[:, :2], ft[:, 1:], ft[:, [0, 2]]], 1), axis=0); 
 for _ in range(3): seamd = .5 * seamd + .5 * (j.L @ seamd)
 top_ = soft(1300, 1355, j.rest[:, 1]); j.v = j.v + j.n * (top_ * (3.4 * np.exp(-((seamd - 13) / 10) ** 2) - 1.2 * np.exp(-((seamd + 3) / 7) ** 2)))[:, None]
 exec(open(__file__.replace('tailor.py', 'shirt.py')).read())
+# ---- a frock coat is cut close to the waist: its open fronts are brought back until they lie along the waistcoat, out of the way of his forearms
+from scipy.interpolate import LinearNDInterpolator as Lin_
+vs_ = np.concatenate([parts['velvet'][k][0] for k in (0, 2)]); vs_ = vs_[(vs_[:, 2] < 850)]; near_ = Lin_(vs_[:, :2], vs_[:, 2]); q_ = j.v; zv_ = near_(q_[:, 0], q_[:, 1]); zv_ = np.where(np.isnan(zv_), 800., np.minimum(zv_, 806)); fr_ = (arm < .3) * soft(835, 790, q_[:, 2]) * soft(-45, 40, q_[:, 1]) * soft(330, 250, q_[:, 1]); D_ = np.clip(zv_ - 9 - q_[:, 2], 0, 38) * fr_; hard_ = D_.copy()
+for k in range(60): D_ = np.maximum(j.L @ D_, hard_ * (.94 if k < 45 else 0))
+print('fronts brought back by', np.percentile(D_[fr_ > .5], [50, 90, 100]).round(1)); j.v = j.v + np.c_[np.zeros((len(D_), 2)), D_]; j.smooth = j.smooth + np.c_[np.zeros((len(D_), 2)), D_]; j.n = normals(j.v, j.f); j.sn = normals(j.smooth, j.f)
 # ---- collar and lapels, one line from button to button round his neck: up the edge of the opening, then where the collar folds over, close to the collar of the shirt
 LP = loops(ft); L = max((l for l in LP if j.rest[l][:, 1].max() > 1380), key=len); r = j.rest[L]; ok = (r[:, 1] > TOP + 1) & (r[:, 2] < 200); k0 = np.where(ok & ~np.roll(ok, 1))[0]; k0 = max(k0, key=lambda k: np.argmin(np.roll(ok, -k)) if not np.roll(ok, -k).all() else len(ok)); L = np.roll(L, -k0); L = L[:np.argmin(ok[(np.arange(len(L)) + k0) % len(L)])]
 if j.rest[L[0], 0] < 0: L = L[::-1]  # from his right to his left
