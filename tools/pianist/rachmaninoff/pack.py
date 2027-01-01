@@ -8,7 +8,7 @@ p, c, s = [{k: a[k] * (K if k in scaled or k.endswith('_v') else 1) for k in a.f
 parts = {}
 def part(k, V, T, W, uv, tag=None, N=None, code='mm', extra=None): parts[k] = dict(v=np.asarray(V, float), t=np.asarray(T), w=np.asarray(W, float), uv=np.asarray(uv, float), tag=np.zeros((len(V), 2)) if tag is None else np.asarray(tag, float), n=normals(np.asarray(V, float), np.asarray(T)) if N is None else np.asarray(N, float), code=code, extra=extra or {})
 # skin: a point for every pair of place and paint; what is deep in the collar of the shirt is left out
-NB, NU, _ = bd.neck_frame(); NB = NB * K; hid = ((p['head'] - NB) @ NU)[p['headt']].max(1) < -16; p['headt'], p['headtu'] = p['headt'][~hid], p['headtu'][~hid]
+NB, NU, _ = bd.neck_frame(); NB = NB * K; hid = ((p['head'] - NB) @ NU)[p['headt']].max(1) < -40; p['headt'], p['headtu'] = p['headt'][~hid], p['headtu'][~hid]
 key = p['headt'].astype('i8').ravel() * len(p['headuv']) + p['headtu'].ravel(); u, inv = np.unique(key, return_inverse=True); vi, ti = u // len(p['headuv']), u % len(p['headuv']); UV = np.load(WORK + 'skin.npz')['uv']; HN = normals(p['head'].astype(float), p['headt']); part('skin', p['head'][vi], inv.reshape(-1, 3), p['headw'][vi], UV[ti], None, HN[vi], 'unit', dict(lid=p['lid'][vi] * 1.0))
 # eyeballs, and the lids laid on them (lids.py). The two colours of their edges are painted beside his face (skin.py)
 import lids; E = p['eyec']; S_ = parts['skin']; look = unit(np.array([0, -.90, -.44])); HV, HL, more, balls = lids.fit(p['head'].astype(float), p['headt'], p['lid'].astype(float), E, fwd, upw, (p['eyed'], p['eyer'] / p['eyer'][-1]), p['eyet'], look, np.array([.9, .62]), np.array([.9, .42])); S_['v'] = HV[vi]; S_['n'] = normals(HV, p['headt'])[vi]; S_['extra']['lid'] = HL[vi]

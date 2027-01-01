@@ -43,8 +43,8 @@ def fit(V, T, L, eyes, fwd, upw, eyed, eyet, look, dark, wet):
         # close to the edge the skin lies on the ball in order, and does not turn in behind it
         g = np.zeros((len(rim), 2)); ring = np.r_[up, lo[-2:0:-1]]; z = t0[ring, :2]; z = np.roll(z, -3, 0) - np.roll(z, 3, 0); z = unit(np.stack([-z[:, 1], z[:, 0]], 1)); z *= np.sign((z * (t0[ring, :2] - t0[:, :2].mean(0))).sum(1).mean()); g[ring] = z; g = g[k]
         h_ = (soft(4.5, 1.2, dist) * ok)[:, None]; sd = ((p[:, :2] - t0[k, :2]) * g).sum(1); flat_ = p[:, :2] + g * np.maximum(.8 * np.where(ok, dist, 0) - sd, 0)[:, None] * h_; lie = on(np.clip(flat_[:, 0], -22, 23), flat_[:, 1], thick[k] + .12 * np.where(ok, dist, 0)); p = np.where(ok[:, None], np.c_[flat_, lie[:, 2] * h_[:, 0] + p[:, 2] * (1 - h_[:, 0])], p); p[rim] = t0
-        still_ = np.where(ok, np.where(above, soft(.3, 1.6, dist) * soft(13., 8., dist), soft(.3, 1.4, dist) * soft(8., 4.5, dist)), 0)[:, None]
-        for _ in range(70): p = p + .8 * still_ * (W @ p - p)
+        still_ = np.where(ok, np.where(above, soft(.3, 1.6, dist) * soft(13., 8., dist), soft(.3, 1.4, dist) * soft(8., 4.5, dist)), 0)[:, None]; ends = np.minimum(*[np.linalg.norm(p - on(*c, 0), axis=1) for c in ((IN - 1, B_IN), (OUT + 1, B_OUT))]); still_ = np.maximum(still_, (soft(7., 3., ends) * ok)[:, None])
+        for _ in range(70): p = p + .8 * still_ * (W @ p - p); p[rim] = t0
         for _ in range(3):  # nothing of the skin lies in the ball, wherever the lids are
             for t in (0, .25, .5, .6):
                 x = p[near] + t * d1[near]; r = np.hypot(x[:, 1] - axis(x[:, 0]), x[:, 2] - DEEP); need = np.maximum(rho(np.clip(x[:, 0], -22, 23)) + .5 + .6 * np.clip(dist[near] / 2, 0, 1) - r, 0) * (x[:, 0] > -17) * (x[:, 0] < 22); need[num[near] >= 0] = 0; p[near, 1] += need * (x[:, 1] - axis(x[:, 0])) / r; p[near, 2] += need * (x[:, 2] - DEEP) / r
