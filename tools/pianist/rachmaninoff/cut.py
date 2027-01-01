@@ -1,7 +1,7 @@
 """Cuts jacket and trousers round the standing body: the surface that lies so and so far off it, without its hollows, opened where a tailor opens it, in even triangles. -> cut.npz"""
 import sys; from common import *; import numba as nb, pymeshlab; from scipy import ndimage as nd; from scipy.spatial import cKDTree, ConvexHull; from skimage.measure import marching_cubes; from matplotlib.path import Path
 d = np.load(WORK + 'body.npz'); V = d['frames'][0].astype(float); F = d['F']; T = np.r_[F[:, [0, 1, 2]], F[:, [0, 2, 3]]]; T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])]; name = list(d['name']); W = d['W']
-A0 = d['A0']; at = lambda b: A0[name.index(b)]; EDGE = float(sys.argv[1]) if len(sys.argv) > 1 else 9.; H = 6.
+A0 = d['A0']; at = lambda b: A0[name.index(b)]; EDGE = float(sys.argv[1]) if len(sys.argv) > 1 else 7.; H = 6.
 c0 = np.array([0, 0, 972.]); V0 = V - c0 * [0, 0, 1]  # standing on the spot he sits at; cut where the body was modelled
 @nb.njit(cache=True)
 def fill(V, T, o, h, n):
@@ -65,8 +65,8 @@ for s in 'LR': g |= bridged(g & (arm > .3) & (X * (1 if s == 'R' else -1) > 0), 
 S = nd.gaussian_filter(sdf(g), 3.4)
 off = 15 - 7 * soft(1435, 1490, Y) * soft(155, 105, np.abs(X)) + 10 * np.exp(-((Y - 1105) / 95) ** 2) + 2 * soft(900, 780, Y) + 9 * np.exp(-((np.abs(X) - 176) / 30) ** 2) * soft(C7[1] - 100, C7[1] - 55, Y); wr = np.zeros(X.shape)
 for s in 'LR': a, e, w = along[s]; u = unit(w - e); wr = np.maximum(wr, soft(20, 240, (X - e[0]) * u[0] + (Y - e[1]) * u[1] + (Z - e[2]) * u[2]) * (X * (1 if s == 'R' else -1) > 0))
-off = off * (1 - arm) + arm * (14.5 - 6.5 * wr); jv, jf = shell(S - off, EDGE)
-HEM = 826.; TOP = 1288.; LOW = 985.; neckc = C7 + [0, 8, -52]
+off = off * (1 - arm) + arm * (16.5 - 8.5 * wr); jv, jf = shell(S - off, EDGE)
+HEM = 826.; TOP = 1350.; LOW = 985.; neckc = C7 + [0, 8, -52]
 def body_cut(p):
     """the hem; below the lower buttons the two fronts hang straight down beside each other"""
     a = p[:, 1] - HEM - np.maximum(40 * soft(-50, 60, p[:, 2]), 26 * soft(105, 165, np.abs(p[:, 0]))); far = np.clip((LOW - p[:, 1]) / (LOW - HEM), 0, 1.2); b = np.where((p[:, 2] < -20) & (p[:, 1] < LOW), np.abs(p[:, 0]) - 2.5 - 12 * far, 1e3); k = 12.; h = np.clip(k - np.abs(a - b), 0, None) / k; return np.minimum(a, b) - h * h * k / 4
@@ -80,7 +80,7 @@ def neck(p):
     if m.any(): q = sits(p[m]) - _NB; th = np.abs(np.arctan2(q[:, 0], q @ _NF)); g[m] = np.where(th > .3, np.maximum(bd.fold_line(th) - bd.STAND * soft(.6, 1.3, th) - 6 - q @ _NU, np.hypot(q[:, 0], q @ _NF) - 97 - 24 * soft(1.4, 2.2, th)), 1.)
     return g
 def vee(p): # the opening down to the first button
-    w = 70 * np.clip((p[:, 1] - TOP) / (C7[1] - 75 - TOP), 0, 1.4) ** .92; return np.where((p[:, 2] < neckc[2] - 10) & (p[:, 1] > TOP - 1), np.abs(p[:, 0]) - w, 1.)
+    w = 52 * np.clip((p[:, 1] - TOP) / 125, 0, 1.6) ** .92; return np.where((p[:, 2] < neckc[2] - 10) & (p[:, 1] > TOP - 1), np.abs(p[:, 0]) - w, 1.)
 def cuffs(p):
     o_ = np.full(len(p), 1e3)
     for s in 'LR': a, e, w = along[s]; u = unit(w - e); t = (p - w) @ u; m = p[:, 0] * (1 if s == 'R' else -1) > 250; o_ = np.where(m, -27.5 - t, o_)

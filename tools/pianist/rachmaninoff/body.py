@@ -54,8 +54,8 @@ def neck_frame():
     at = lambda n: pose(1.)[1][name.index(n)]; up = unit(unit(at('head') - at('neck01')) + np.array([0, .30, 0])); fw = unit(np.array([0, -1., 0]) - up * (up @ np.array([0, -1., 0]))); return at('spine01') * .28 + at('neck01') * .72 + np.array([0, 4., 0]) + fw * 27 + up * 21, up, fw
 def collar_top(front):
     """how high the collar of the shirt stands, by how far round from the front, radians"""
-    return 24 + 14 * soft(.3, 2.3, front) + 6 * np.exp(-((front - 1.5) / .6) ** 2)
-SHOW, STAND = 15., 30.
+    return 27 + 17 * soft(.25, 1.6, front) + 1 * soft(1.6, 2.6, front)
+SHOW, STAND = 19., 30.
 def fold_line(front):
     """where the collar of the jacket folds over: a narrow band of white shows above it"""
     return collar_top(front) - SHOW - 26 * soft(1.0, .5, front)

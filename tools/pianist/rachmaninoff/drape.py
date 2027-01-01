@@ -1,6 +1,7 @@
 """Puts the clothes on him and lets him sit down. A cloth of points held at their distances: at every step it is taken along by the body, falls, is pulled back into its own lengths, and is kept outside of him, of the bench and of itself. python drape.py <trousers|jacket> -> <name>.npz"""
 import sys, time; from common import *; import numba as nb; from scipy.spatial import cKDTree; import body as bd
-what = sys.argv[1]; b = np.load(WORK + 'body.npz'); c = np.load(WORK + 'cut.npz'); name = list(b['name']); A0 = b['A0']; SINK, REST, SUB = 80, 70, 8
+what = sys.argv[1]; tune = lambda *o: [float(x) for x in os.environ['TUNE'].split(',')][:len(o)] if 'TUNE' in os.environ else list(o)  # how much cloth gives when pressed together, how it bends, how wide its curves are
+b = np.load(WORK + 'body.npz'); c = np.load(WORK + 'cut.npz'); name = list(b['name']); A0 = b['A0']; SINK, REST, SUB, ITER = 80, 90, 8, int(os.environ.get('ITER', 18 if what == 'trousers' else 8))
 f = c[what + '_t'].astype(np.int64); X0 = c[what].astype(float); w = c[what + '_w'].astype(float); F = b['F']; BT = np.r_[F[:, [0, 1, 2]], F[:, [0, 2, 3]]]; BW = b['W'].astype(float); BV = b['V0']; n = len(X0); OFF = np.array([0, 0, 972.])
 # more points on the body than it has corners
 ed = np.unique(np.sort(np.r_[BT[:, :2], BT[:, 1:], BT[:, [0, 2]]], 1), axis=0); ed = ed[ed[:, 0] != ed[:, 1]]; PV = np.r_[BV, (BV[ed[:, 0]] + BV[ed[:, 1]]) / 2, BV[BT].mean(1)]; PW = np.r_[BW, (BW[ed[:, 0]] + BW[ed[:, 1]]) / 2, BW[BT].mean(1)]; Bn = normals(BV, BT[(BT[:, 1] != BT[:, 2])]); PN = unit(np.r_[Bn, Bn[ed[:, 0]] + Bn[ed[:, 1]], Bn[BT].sum(1)])
@@ -46,12 +47,18 @@ def bench(x, up):
     return m
 XN = normals(X0, f); far_ = cKDTree(X0).query_pairs(34 if what == 'jacket' else 30, output_type='ndarray'); fl = np.linalg.norm(X0[far_[:, 0]] - X0[far_[:, 1]], axis=1); ok_ = (fl > (27 if what == 'jacket' else 24)) & ((XN[far_[:, 0]] * XN[far_[:, 1]]).sum(1) > .75); far_, fl = far_[ok_].astype(np.int64), fl[ok_]; q_ = rng.permutation(len(far_))[:n * 5]; far_, fl = far_[q_], fl[q_] * .86
 y0 = X0[:, 1]; im = np.ones(n); hold = np.zeros(n); side = np.sign(X0[:, 0])
-if what == 'trousers': im[y0 > c['WAIST'] - 26] = 0; STIFF, PRESS, BEND, THICK = .98, .6, .3, 5.
+if what == 'trousers': im[y0 > c['WAIST'] - 26] = 0; STIFF, PRESS, BEND, THICK, WIDE = .98, *tune(.9, .4), 5., tune(0, 0, .4)[2]
 else:
     for s, W0 in zip('LR', b['wrist0']): u = unit(W0 - A0[name.index('lowerarm01.' + s)]); im[((X0 - OFF - W0) @ u > -47) & (X0[:, 0] * (1 if s == 'R' else -1) > 250)] = 0
     C7 = A0[name.index('neck01')]; im[(y0 > C7[1] - 82 + 24 * soft(-60, -10, X0[:, 2] - 972)) & (np.abs(X0[:, 0]) < 112)] = 0;  # canvas and collar hold it in shape round the neck
-    STIFF, PRESS, BEND, THICK = .98, .7, .4, 5.
+    STIFF, PRESS, BEND, THICK, WIDE = .98, *tune(.8, .9), 5., tune(0, 0, 1.)[2]
     tr = np.load(WORK + 'trousers.npz'); TF = tr['frames']; TT = tr['f']; tn = np.array([normals(v, TT) for v in TF])
+# padded shoulders: a corner where the sleeve is set in. And sleeves a little longer than the arm, so that they have something to fold with
+PAD = np.zeros(len(PV))
+if what == 'jacket':
+    for s, m in (('L', -1), ('R', 1)):
+        S_ = A0[name.index('upperarm01.' + s)]; PAD = np.maximum(PAD, 15 * np.exp(-(((PV - S_ - [m * 20, 46, 0]) / [30, 30, 46]) ** 2).sum(1))); d_ = unit(A0[name.index('lowerarm01.' + s)] - S_); ca = w[:, [i for i, b_ in enumerate(name) if 'arm' in b_ and b_.endswith(s)]].sum(1)
+        for e_, l_ in ((Ed, L0), (Bd, B0)): q_ = X0[e_[:, 1]] - X0[e_[:, 0]]; l_ *= 1 + .07 * np.minimum(ca[e_[:, 0]], ca[e_[:, 1]]) ** 2 * (unit(q_) @ d_) ** 2
 free = im > 0; Er, Lr = Ed[::-1].copy(), L0[::-1].copy(); x = X0.copy(); v = np.zeros_like(x); R, P = turns(0.); base = X0 - OFF; last = carry(R, P, base, w); print('off at the start', np.abs(last - X0).max().round(2)); x = last.copy(); G = 7000.; dt = 1 / 30 / SUB; T0 = time.time(); keepf = []; r = np.median(L0) * .8; pairs = np.zeros((0, 2), np.int64); down = np.array([0, -G * dt * dt, 0])
 arms = PW[:, [i for i, b_ in enumerate(name) if 'arm' in b_]].sum(1); cl_arm = w[:, [i for i, b_ in enumerate(name) if 'arm' in b_]].sum(1)
 # which part of him a point of cloth may touch: a sleeve only its arm, the trunk of the jacket not the arms
@@ -72,15 +79,15 @@ for k in range(1, total + 1):
         if k % 2 == 0: BP = carry(R, P, PV, PW); BN = carryn(R, PN, PW); trees = [cKDTree(BP[q]) for _, q in groups]
     else: go = 0
     old = x.copy(); x = x + go; x[free] += v[free] * dt * .985 + down; x[~free] = now[~free]; start = x - v * dt - down if False else old + go
-    pull(x, im, Bd, B0, BEND, BEND); round_(x, im, far_, fl, .45 if what == 'jacket' else .4)
-    for _ in range(7): pull(x, im, Ed, L0, STIFF, PRESS); pull(x, im, Er, Lr, STIFF, PRESS)
+    pull(x, im, Bd, B0, BEND, BEND); round_(x, im, far_, fl, WIDE)
+    for _ in range(ITER): pull(x, im, Ed, L0, STIFF, PRESS); pull(x, im, Er, Lr, STIFF, PRESS)
     if what == 'jacket':
         if k % 5 == 1: pairs = cKDTree(x).query_pairs(r * 1.25, output_type='ndarray'); pairs = pairs[np.linalg.norm(X0[pairs[:, 0]] - X0[pairs[:, 1]], axis=1) > r * 1.6].astype(np.int64)
         apart(x, im, pairs, r)
     if k % 2 == 0:
         for (a, q), tree in zip(groups, trees):
             if not len(a): continue
-            dd, i = tree.query(x[a], k=3, workers=3); nn = unit(BN[q][i].mean(1)); h = ((x[a] - BP[q][i].mean(1)) * nn).sum(1); hit = (h < THICK) & free[a]; j = a[hit]; x[j] += nn[hit] * (THICK - h[hit])[:, None]; s = x[j] - start[j]; s -= nn[hit] * (s * nn[hit]).sum(1, keepdims=True); x[j] -= s * .35
+            dd, i = tree.query(x[a], k=3, workers=3); nn = unit(BN[q][i].mean(1)); h = ((x[a] - BP[q][i].mean(1)) * nn).sum(1); th_ = THICK + PAD[q][i].mean(1); hit = (h < th_) & free[a]; j = a[hit]; x[j] += nn[hit] * (th_[hit] - h[hit])[:, None]; s = x[j] - start[j]; s -= nn[hit] * (s * nn[hit]).sum(1, keepdims=True); x[j] -= s * .35
         if what == 'jacket' and k > SINK * SUB * .25: beside(x)
         if what == 'jacket':
             fi = min(len(TF) - 1.001, t * (tr['ts'].searchsorted(1.) if False else 1) * 0 + np.interp(k, tr['ks'], np.arange(len(TF)))); i0 = int(fi); tv = TF[i0] * (1 - fi + i0) + TF[min(i0 + 1, len(TF) - 1)] * (fi - i0); tN = tn[i0]; low = np.where((x[:, 1] < tv[:, 1].max() + 25) & (cl_arm < .5) & free)[0]
@@ -88,7 +95,7 @@ for k in range(1, total + 1):
     on = bench(x, 700 * (1 - soft(.62, .95, t)))
     if len(on): x[on, 0] -= .5 * (x[on, 0] - start[on, 0]); x[on, 2] -= .5 * (x[on, 2] - start[on, 2])
     v = (x - start) / dt; sp = np.linalg.norm(v, axis=1); v *= np.minimum(1, 900 / np.maximum(sp, 1e-9))[:, None]
-    if not moving: v *= .994
+    if not moving: v *= .994 if k < total - 40 * SUB else .93
     if k % 60 == 0 or k == total: keepf.append((k, x.copy()))
     if k % 320 == 0: print(k, round(time.time() - T0), 's', 'stretch', np.percentile(np.linalg.norm(x[Ed[:, 0]] - x[Ed[:, 1]], axis=1) / L0, [2, 50, 98]).round(2), 'speed', np.percentile(sp, 95).round(), flush=True)
 np.savez_compressed(WORK + what + '.npz', v=x, f=f, frames=np.array([a for _, a in keepf]), ks=np.array([a for a, _ in keepf]), rest=X0, w=w, seat=SEAT)

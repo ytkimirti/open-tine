@@ -133,13 +133,16 @@ exec(open(__file__.replace('tailor.py', 'shirt.py')).read())
 # ---- collar and lapels, one line from button to button round his neck: up the edge of the opening, then where the collar folds over, close to the collar of the shirt
 LP = loops(ft); L = max((l for l in LP if j.rest[l][:, 1].max() > 1500), key=len); r = j.rest[L]; ok = (r[:, 1] > max(TOP + 1, r[:, 1].min() + .5)) & (r[:, 2] < 200); k0 = np.where(ok & ~np.roll(ok, 1))[0]; k0 = max(k0, key=lambda k: np.argmin(np.roll(ok, -k)) if not np.roll(ok, -k).all() else len(ok)); L = np.roll(L, -k0); L = L[:np.argmin(ok[(np.arange(len(L)) + k0) % len(L)])]
 if j.rest[L[0], 0] < 0: L = L[::-1]  # from his right to his left
-r = j.rest[L]; u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(r, axis=0), axis=1))]; U = u[-1]; GORGE = 232.; half = np.unique(np.r_[np.arange(0, GORGE - 40, 6.), np.arange(GORGE - 40, GORGE + 24, 1.2), np.arange(GORGE + 24, U / 2, 6.)]); half = half[half < U / 2 - 2]; A = np.r_[half, U / 2, (U - half)[::-1]]; S1 = np.minimum(A, U - A); nn = len(A); fine = np.linspace(0, U, int(U)); ip = lambda q, sig: np.stack([np.interp(A, fine, gaussian_filter1d(np.interp(fine, u, q[:, k]), sig, mode='nearest')) for k in range(q.shape[1])], 1); print('from button to button', U.round())
+# They go on under that: a double-breasted front crosses high, and its lapels roll open down to the upper buttons. So the line starts there, on the front of the other side
+EDGE_, ROLL = 80., 1192.; fr = np.where((j.w[ft][:, :, armk].sum(2).max(1) < .6) & (j.rest[ft][:, :, 2].mean(1) < 30))[0]; cz = cKDTree(j.rest[ft[fr]].mean(1)[:, :2]); depth = lambda p: j.rest[ft[fr]].mean(1)[cz.query(p[..., :2])[1], 2]
+over_ = lambda y: np.minimum(EDGE_, np.maximum(TOP + 4 - y, 0) / 1.75); ye = np.arange(ROLL, TOP - 3, 5.); EX = np.stack([-gaussian_filter1d(over_(ye), 2, mode='nearest'), ye, 0 * ye], 1); EX[:, 2] = gaussian_filter1d(depth(EX), 2)
+r = np.r_[EX, j.rest[L], EX[::-1] * [-1, 1, 1]]; u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(r, axis=0), axis=1))]; U = u[-1]; DEEP = float(u[len(EX)]); GORGE = DEEP + 104.; half = np.unique(np.r_[np.arange(0, GORGE - 40, 6.), np.arange(GORGE - 40, GORGE + 24, 1.2), np.arange(GORGE + 24, U / 2, 6.)]); half = half[half < U / 2 - 2]; A = np.r_[half, U / 2, (U - half)[::-1]]; S1 = np.minimum(A, U - A); nn = len(A); fine = np.linspace(0, U, int(U)); ip = lambda q, sig: np.stack([np.interp(A, fine, gaussian_filter1d(np.interp(fine, u, q[:, k]), sig, mode='nearest')) for k in range(q.shape[1])], 1); print('from button to button', U.round())
 def about(p): q = p - base; return np.arctan2(q @ rt, q @ fw), q @ ax_
 STAND = bd.STAND; fold_at = lambda th: bd.fold_line(np.abs(th))
 th_, _ = about(j.v[L]); wide_b = soft(.6, 1.4, np.abs(th_)); hF = fold_at(th_); hh_ = np.minimum((j.v[L] - base) @ ax_, hF - 14); hh_ = hh_ * .5 + .5 * np.clip(hh_, hF - STAND - 8, None); tgt = ring_(th_, outside(th_, hh_) + 3.5, hh_); dv = (tgt - j.v[L]) * wide_b[:, None]; dv = np.stack([gaussian_filter1d(dv[:, k], 3) for k in range(3)], 1); far_ = np.linalg.norm(dv, axis=1); print('neckline off by', np.percentile(far_, [10, 50, 90, 100]).round(1)); dv *= np.minimum(1, 10 / np.maximum(far_, 1e-6))[:, None]
 dd, i_ = cKDTree(j.rest[L]).query(j.rest, k=6); ww = 1 / (dd + 2.); ww /= ww.sum(1, keepdims=True); mv = (dv[i_] * ww[..., None]).sum(1) * soft(75, 0, dd[:, 0])[:, None] * soft(.45, .1, arm)[:, None]; j.v = j.v + mv; j.smooth = j.smooth + mv; j.n = normals(j.v, j.f)
 body_ok = (j.w[ft][:, :, armk].sum(2).max(1) < .6); front_ok = body_ok & (j.rest[ft][:, :, 2].mean(1) < 30)
-rp, vp, wp = ip(r, 9), ip(j.v[L], 7), ip(j.w[L], 9); th, _ = about(vp); B = gaussian_filter1d(soft(.50, 1.0, np.abs(th)), 2)[:, None]; hf = fold_at(th); F0 = ring_(th, outside(th, hf) + 4.4, hf); tr, ba = j.tri(j.rest, rp, body_ok); rn = normals(j.rest, ft); rno = unit((rn[tr] * ba[..., None]).sum(1)); vn = unit((j.sn[tr] * ba[..., None]).sum(1)); tang = unit(np.gradient(rp, A, axis=0)); outr = np.cross(tang, rno); outr *= np.sign((outr * (rp - [0, rp[:, 1].mean(), C7[2] - 52])).sum(1).mean()); outr = unit(np.stack([gaussian_filter1d(outr[:, k], 4) for k in range(3)], 1))
+tr, ba = j.tri(j.rest, EX, front_ok); (VR, WR), (VL, WL) = j.lay(tr, ba, np.zeros(len(EX))), j.lay(*j.tri(j.rest, EX * [-1, 1, 1], front_ok), 5.5 * soft(0, 30, TOP - EX[:, 1])); rp, vp, wp = ip(r, 9), ip(np.r_[VR, j.v[L], VL[::-1]], 7), ip(np.r_[WR, j.w[L], WL[::-1]], 9); th, _ = about(vp); B = gaussian_filter1d(soft(.50, 1.0, np.abs(th)), 2)[:, None]; hf = fold_at(th); F0 = ring_(th, outside(th, hf) + 4.4, hf); tr, ba = j.tri(j.rest, rp, body_ok); rn = normals(j.rest, ft); rno = unit((rn[tr] * ba[..., None]).sum(1)); vn = unit((j.sn[tr] * ba[..., None]).sum(1)); tang = unit(np.gradient(rp, A, axis=0)); outr = np.cross(tang, rno); outr *= np.sign((outr * (rp - [0, rp[:, 1].mean(), C7[2] - 52])).sum(1).mean()); outr = unit(np.stack([gaussian_filter1d(outr[:, k], 4) for k in range(3)], 1))
 F = F0 * B + (vp + vn * 3.2) * (1 - B); F = np.stack([np.interp(A, fine, gaussian_filter1d(np.interp(fine, A, F[:, k]), 9, mode='nearest')) for k in range(3)], 1); NF_ = wp * (1 - .45 * B) + NW[None] * .45 * B; radial = unit(F - base - ax_ * ((F - base) @ ax_)[:, None])
 stand = STAND * B[:, 0]; ns = 18; Q = np.linspace(0, 1, ns) ** 1.15
 def laid(d, lift): P = rp + outr * d[:, None]; tr, ba = j.tri(j.rest, P, body_ok); V, W = j.lay(tr, ba, lift); return V, W, unit((j.sn[tr] * ba[..., None]).sum(1))
@@ -154,20 +157,28 @@ def turned(WIDE):
     on_ = (soft(.25, .5, np.r_[np.zeros(6), Q])[:, None] * soft(20, 60, S1)[None])[..., None]; V = V * (1 - on_) + np.stack([gaussian_filter(V[..., c], (1.5, 3.5), mode='nearest') for c in range(3)], -1) * on_  # stiffer than the cloth under it
     return V, W, n
 # The lapel ends in a point that stands out beyond the collar. Both are cut wider than they end up, and along the same line: from the fold down towards the notch, then straight out
-LAPEL = np.interp(S1, [0, 12, 50, 110, 170, GORGE, GORGE + 30, U / 2], [10, 15, 34, 58, 78, 97, 100, 100]); COLLAR = np.interp(S1, [0, GORGE - 60, GORGE, GORGE + 30, GORGE + 70, U / 2 - 60, U / 2], [70, 70, 68, 61, 54, 49, 48])
+LAPEL = np.interp(S1, [0, 12, 40, 90, DEEP, GORGE - 40, GORGE, GORGE + 30, U / 2], [3, 20, 50, 70, 80, 97, 106, 108, 108]); COLLAR = np.interp(S1, [0, GORGE - 60, GORGE, GORGE + 30, GORGE + 70, U / 2 - 60, U / 2], [70, 70, 68, 61, 54, 49, 48])
 def along(a, WIDE, s0, s1, m):
     """the columns from s0 to s1 along the neck, which near the notch run as the seam does"""
-    d = np.r_[np.full(6, 0.), Q]; wide_ = WIDE[np.argmin(np.abs(S1 - GORGE))] * d; lean = 30 * np.clip(1 - wide_ / 44, 0, 1) ** 1.2 + 7 * soft(60, 97, wide_); s_ = np.linspace(s0, s1, m) if s1 < U / 2 else np.r_[np.arange(s0, s0 + 30, 1.5), np.arange(s0 + 30, s1, 6.), s1]; k_ = soft(110, 0, np.abs(s_ - GORGE)); at_ = s_[None] + lean[:, None] * k_[None]
+    d = np.r_[np.full(6, 0.), Q]; wide_ = WIDE[np.argmin(np.abs(S1 - GORGE))] * d; lean = 30 * np.clip(1 - wide_ / 44, 0, 1) ** 1.2 + 24 * soft(56, 106, wide_); s_ = np.linspace(s0, s1, m) if s1 < U / 2 else np.r_[np.arange(s0, s0 + 30, 1.5), np.arange(s0 + 30, s1, 6.), s1]; k_ = soft(110, 0, np.abs(s_ - GORGE)); at_ = s_[None] + lean[:, None] * k_[None]
     half_ = A <= U / 2 + 1e-6; pick = lambda q, side: np.stack([np.stack([np.interp(at_[i], A[half_], (q[i] if side else q[i, ::-1])[half_, c]) for c in range(q.shape[2])], 1) for i in range(len(q))]); return at_, wide_, pick, d
-def clear(V, d, on_):
+def clear(V, d, on_, over=None, free=3.6):
     """a fold of the front lifts what lies on it and does not come through"""
-    for k in range(3): _, i_ = jt_.query(V.reshape(-1, 3), k=3); n_ = unit(j.sn[i_].mean(1)); h_ = ((V.reshape(-1, 3) - j.v[i_].mean(1)) * n_).sum(1); p_ = (np.clip(3.6 - h_, 0, 12) * (h_ > -25)).reshape(V.shape[:2]) * soft(.25, .5, d)[:, None] * on_; V = V + n_.reshape(V.shape) * gaussian_filter(maximum_filter(p_, 3), (1, 1.5), mode='nearest')[..., None]
+    q_, m_ = (j.v, j.sn) if over is None else over; t_ = cKDTree(q_)
+    for k in range(3): _, i_ = t_.query(V.reshape(-1, 3), k=3); n_ = unit(m_[i_].mean(1)); h_ = ((V.reshape(-1, 3) - q_[i_].mean(1)) * n_).sum(1); p_ = (np.clip(free - h_, 0, 12) * (h_ > -25)).reshape(V.shape[:2]) * soft(.25, .5, d)[:, None] * on_; V = V + n_.reshape(V.shape) * gaussian_filter(maximum_filter(p_, 3), (1, 1.5), mode='nearest')[..., None]
     return V
-jt_ = cKDTree(j.v); rims = []
-for WIDE_, s0, s1, m_, sides, lift in ((LAPEL, 0., GORGE, 64, (1, 3), 0.), (COLLAR, GORGE, U / 2, 0, (1, 2), .5)):
+rims = []
+def front(right):
+    """double-breasted: the left front lies far over the right one, its edge runs on from the fold of the lapel and then straight down"""
+    ny = 110; y = np.linspace(LOW - 4, TOP + 1, ny); x = np.linspace(0, 1, 26); e_ = gaussian_filter1d(over_(y), 1.5, mode='nearest'); k_ = soft(LOW - 4, LOW + 40, y); e_ = e_ * k_ - 16 * (1 - k_); P = np.stack([-22 + (e_[:, None] + 22) * x[None], np.repeat(y[:, None], 26, 1), np.zeros((ny, 26))], -1); P[..., 2] = gaussian_filter(depth(P), (1.5, 1.5)); V, W, n = sheet(P, np.repeat((.3 + 3.9 * soft(0, .35, x))[None], ny, 0), where=front_ok); V[:, 3:] = gaussian_filter(V, (1.4, 1.4, 0))[:, 3:]
+    V = clear(V.transpose(1, 0, 2), x, np.ones((26, ny)), right, 1.8).transpose(1, 0, 2); rims.append(V[:, -1]); piece('jacket', *skirt(V, W, n, np.stack([P[..., 0] + 600, P[..., 1]], -1), (3,), 2.6)); return V.reshape(-1, 3), n.reshape(-1, 3), len(parts['jacket']) - 1
+for WIDE_, s0, s1, m_, sides, lift in ((LAPEL, 0., GORGE, 96, (1, 3), 0.), (COLLAR, GORGE, U / 2, 0, (1, 2), .5)):
     V, W, n = turned(WIDE_); mirror = []
     for side in (1, 0):
-        at_, wide_, pick, d = along(None, WIDE_, s0, s1, m_); Vp, Wp, np_ = pick(V, side), pick(W, side), unit(pick(n, side)); Vp = Vp + np_ * lift * d[:, None, None]; Vp = clear(Vp, d, soft(GORGE + 60, GORGE + 10, at_)); uv = np.stack([at_ + 4200, np.r_[np.linspace(-34, -2, 6)[:, None] * np.ones(at_.shape[1]), Q[:, None] * np.stack([np.interp(at_[6 + i], S1[:nn // 2 + 1], WIDE_[:nn // 2 + 1]) for i in range(len(Q))]).mean(0)[None]]], -1); mirror.append((Vp, Wp, np_, uv)); rims.append(Vp[-1, at_[-1] > 14])
+        at_, wide_, pick, d = along(None, WIDE_, s0, s1, m_); Vp, Wp, np_ = pick(V, side), pick(W, side), unit(pick(n, side)); Vp = Vp + np_ * lift * d[:, None, None]; low_ = soft(DEEP + 10, DEEP - 25, at_)[..., None] * (s1 < U / 2)
+        if side: Vp = Vp - np_ * low_ * 2.2  # the right one lies flat between the two fronts
+        elif s1 < U / 2: VP_, NP_, panel_ = front((mirror[0][0][6:].reshape(-1, 3), mirror[0][2][6:].reshape(-1, 3)))
+        Vp = clear(Vp, d, soft(GORGE + 60, GORGE + 10, at_), None if side or s1 == U / 2 else (np.r_[j.v, VP_], np.r_[j.sn, NP_]), 1.4 if side and s1 < U / 2 else 3.6); uv = np.stack([at_ + 4200, np.r_[np.linspace(-34, -2, 6)[:, None] * np.ones(at_.shape[1]), Q[:, None] * np.stack([np.interp(at_[6 + i], S1[:nn // 2 + 1], WIDE_[:nn // 2 + 1]) for i in range(len(Q))]).mean(0)[None]]], -1); mirror.append((Vp, Wp, np_, uv)); rims.append(Vp[-1, at_[-1] > 14])
     if s1 == U / 2: R_, L_ = mirror; piece('jacket', *skirt(*[np.concatenate([R_[i], L_[i][:, -2::-1]], 1) for i in range(4)], (1, 2, 3), 2.4))
     else:
         for side, (Vp, Wp, np_, uv) in zip((1, 0), mirror): o_ = slice(None) if side else slice(None, None, -1); piece('jacket', *skirt(Vp[:, o_], Wp[:, o_], np_[:, o_], uv[:, o_], (1, 3 if side else 2), 2.4))
@@ -189,24 +200,23 @@ for k in np.unique(pan):
     if wrap.any():  # points where the round closes are there twice
         T = T.copy(); full = 62 * 2 * np.pi if k >= 2 else 190 * 2 * np.pi; mid_ = 2000 + 1000 * (k - 2) if k >= 2 else 0; Tw = T[wrap]; lowp = np.unique(Tw[uv[Tw][:, :, 0] < mid_]); mp = np.full(len(u), -1); mp[lowp] = len(u) + np.arange(len(lowp)); T[wrap] = np.where((uv[Tw][:, :, 0] < mid_), mp[Tw], Tw); u = np.r_[u, u[lowp]]; uv = np.r_[uv, uv[lowp] + [full, 0]]
     add('jacket', j.v[u], T, j.w[u], uv, np.stack([.5 + seamd[u] / 80, np.zeros(len(u))], 1), NJ[u]); bodies = globals().get('bodies', []) + [parts['jacket'][-1]]
-hid_ = np.isin(np.arange(len(j.v)), L[(S1_ := np.minimum(u_ := np.r_[0, np.cumsum(np.linalg.norm(np.diff(j.rest[L], axis=0), axis=1))], u_[-1] - u_)) > 25])  # under the collar and the lapels no edge is needed
+hid_ = np.isin(np.arange(len(j.v)), L[(S1_ := np.minimum(u_ := np.r_[0, np.cumsum(np.linalg.norm(np.diff(j.rest[L], axis=0), axis=1))], u_[-1] - u_)) > 2])  # under the collar and the lapels no edge is needed
 for L in LP: V, T, W, N, dk = roll(j, L); T = T[~hid_[np.r_[L, L[:1]]][T // 7].all(1)]; uv = np.stack([np.repeat(np.r_[0, np.cumsum(np.linalg.norm(np.diff(j.rest[np.r_[L, L[:1]]], axis=0), axis=1))], 7), np.tile([0, 1, 2, 3, 4, 6, 9.], len(L) + 1)], 1); add('jacket', V, T, W, uv, np.stack([np.ones(len(V)), dk], 1), N)
-# ---- double-breasted: the left front lies far over the right one, its edge runs on from the fold of the lapel and then straight down; two rows of buttons
-fr = np.where(front_ok)[0]; cz = cKDTree(j.rest[ft[fr]].mean(1)[:, :2]); depth = lambda p: j.rest[ft[fr]].mean(1)[cz.query(p[..., :2])[1], 2]
-EDGE_ = 80.; ny = 90; y = np.linspace(LOW - 4, TOP + 1, ny); x = np.linspace(0, 1, 26); e_ = np.minimum(EDGE_, (TOP + 4 - y) / 1.75); e_ = gaussian_filter1d(e_, 1.5, mode='nearest'); k_ = soft(LOW - 4, LOW + 40, y); e_ = e_ * k_ - 16 * (1 - k_); P = np.stack([-22 + (e_[:, None] + 22) * x[None], np.repeat(y[:, None], 26, 1), np.zeros((ny, 26))], -1); P[..., 2] = gaussian_filter(depth(P), (1.5, 1.5)); V, W, n = sheet(P, np.repeat((.3 + 3.4 * soft(0, .35, x))[None], ny, 0), where=front_ok); V[:, 3:] = gaussian_filter(V, (1.4, 1.4, 0))[:, 3:]; rims.append(V[:, -1]); piece('jacket', *skirt(V, W, n, np.stack([P[..., 0] + 600, P[..., 1]], -1), (3,), 2.6))
+# ---- two rows of buttons
 def button_at(p, lift, r=9.): p = np.array([[p[0], p[1], 0.]]); p[0, 2] = depth(p)[0]; tr, ba = j.tri(j.rest, p, front_ok); V, W = j.lay(tr, ba, np.array([lift])); n = unit((j.sn[tr] * ba[..., None]).sum(1)); button(V[0], n[0], np.array([0, 1, 0.]), W[0], r)
-for x_ in (52, -52):
-    for y_ in (TOP - 36 - 30 * (x_ > 0), 1128.): button_at((x_, y_), 4.2 if x_ > 0 else 1., 10.4)
+for x_ in (48, -48):
+    for y_ in (1176., 1066.): button_at((x_, y_), 4.8 if x_ > 0 else 4.4 * soft(-22, 0, x_) + 1., 10.4)
 # ---- pockets: a slim flap on each hip out of a narrow welt, and a welt on his left breast. They are laid on the cloth and go with its folds
 around_ = np.arctan2(j.rest[:, 0], -(j.rest[:, 2] + 30))
 def patch(mid, w_, h_, lift, slant=0., corner=8., k=(30, 12), at_=0., sides=(1, 2, 3), thick=1.8):
     """a piece `w_` wide and `h_` deep, its middle at an angle round the trunk (0 in front) and a height"""
     X = np.linspace(-1, 1, k[0]); Y = np.linspace(0, 1, k[1]); deep = h_ - corner * (1 - np.sqrt(np.clip(1 - np.clip((np.abs(X) * w_ / 2 - (w_ / 2 - corner)) / corner, 0, 1) ** 2, 0, 1))); yy = mid[1] - at_ - Y[:, None] * deep[None] + slant * X[None] * w_ / 2; ring = trunk & (np.abs(j.rest[:, 1] - mid[1]) < 45); rad = np.hypot(j.rest[ring, 0], j.rest[ring, 2] + 30)[np.argsort(np.abs(around_[ring] - mid[0]))[:40]].mean(); a = mid[0] + X[None] * w_ / 2 / rad; tree = cKDTree(np.c_[around_[trunk] * rad, j.rest[trunk, 1]]); _, i = tree.query(np.stack([a * rad + 0 * yy, yy], -1).reshape(-1, 2), k=4); P = j.rest[trunk][i].mean(1).reshape(k[1], k[0], 3); P = np.stack([gaussian_filter(P[..., q], (1.5, 2.5), mode='nearest') for q in range(3)], -1); P[..., 1] = yy; V, W, n = sheet(P, np.repeat((lift[0] + (lift[1] - lift[0]) * soft(0, .5, Y))[:, None], k[0], 1), where=body_ok); one_ = np.stack([X[None] * w_ / 2 + 900 + 0 * yy, -Y[:, None] * deep[None]], -1); piece('jacket', *skirt(V, W, n, one_, sides, thick)); rims.extend([V[-1], V[:, 0], V[:, -1]]); return V, W, n
 for m in (1, -1): patch((m * 1.02, 992), 146, 5, (1.9, 1.9), slant=-m * .05, corner=.5, k=(30, 4), at_=-4.4, sides=(0, 1, 2, 3), thick=1.6)
-patch((-.72, 1330), 92, 21, (1.8, 1.8), slant=-.10, corner=.8, k=(20, 6), sides=(0, 2, 3), thick=1.6)
+patch((-.84, 1282), 92, 21, (1.8, 1.8), slant=-.10, corner=.8, k=(20, 6), sides=(0, 2, 3), thick=1.6)
 # what lies on the jacket throws a narrow shade on it: without that a lapel of black cloth cannot be told from the front below it
 rim_ = np.concatenate([np.stack([np.interp(np.linspace(0, len(q) - 1, len(q) * 4), np.arange(len(q)), q[:, k]) for k in range(3)], 1) for q in rims])
 for q in bodies: q[4][:, 1] = soft(12, 2, cKDTree(rim_).query(q[0])[0])
+q = parts['jacket'][panel_]; lap_ = np.concatenate([x for x in rims if x is not rims[1]]); q[4][:, 1] = soft(12, 2, cKDTree(lap_).query(q[0])[0]) * (q[3][:, 0] < 600 + 40)
 # ---- small buttons along the opening of each sleeve
 for s in 'RL':
     to, back_ = hand(s); wl = one('lowerarm01.' + s, 1)[0]
