@@ -332,7 +332,7 @@ function frame(time: number, extra = false) {
 }
 /** ms the hands and whoever plays took for the last picture. */ let figured = 0;
 function draw(dt: number) {
-  stage.zones = p.zones; action.update(dt); stage.man = man.want && hands.want && man.here > 0.5 || stage.man && man.want && hands.want; stage.running = p.playing; stage.lead(dt, p.clock); const a = performance.now(); man.bare = stage.arms; man.posed = stage.filming; const soon = stage.unseen_ ? 1 : dt; /* nobody watches him come */ if (man.update(soon, p.clock, p.pedal, stage.lights, stage.camera.position, stage.controls.target)) stage.reshadow();
+  stage.zones = p.zones; action.update(dt); stage.man = man.want && hands.want && man.here > 0.5 || stage.man && man.want && hands.want; stage.running = p.playing; const cut = stage.lead(dt, p.clock), a = performance.now(); man.bare = stage.arms; man.posed = stage.filming; const soon = stage.unseen_ ? 1 : dt; /* nobody watches him come */ if (man.update(cut ? 1 : soon, /* a film cuts to a view without him, he does not fade out of it */ p.clock, p.pedal, stage.lights, stage.camera.position, stage.controls.target)) stage.reshadow();
   if (hands.update(soon, p.clock, stage.room)) stage.reshadow(); stage.fall.hands = hands.shown; figured = performance.now() - a;
   meter.card.begin(stage.renderer.getContext() as WebGL2RenderingContext); const drew = stage.frame(dt, pose(), action.pose); meter.card.end(drew); film(dt); pickup.draw(dt, action.pose.motion, !action.slow); if (view !== 'piano') { action.drawLabels(); action.drawGraph(); if (action.playing) facts(); }
   body.classList.add('ready'); return drew;
