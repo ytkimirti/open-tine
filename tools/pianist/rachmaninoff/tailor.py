@@ -205,7 +205,7 @@ def crisp(V, n, d, wide_, on_, notch):
     cut_ = q[:1, -1:] * (1 - w) + q[-1:, -1:] * w; new_ = (1 - w) * q[:1] + w * end(q[-1]) + (1 - u) * q[:, :1] + u * cut_ - ((1 - u) * ((1 - w) * q[0, 0] + w * q[-1, 0]) + u * ((1 - w) * q[0, -1] + w * q[-1, -1])); V = V.copy(); V[r0:, c0:] = new_; return V
 def yields(V, n, d, P):
     """how far the cloth under a collar or a lapel gives way to it, which is stiffer: the lapel stays flat and its edge is seen all along"""
-    top = V[d > .3].reshape(-1, 3); nt = n[d > .3].reshape(-1, 3); d_, i_ = cKDTree(top).query(P, k=4, distance_upper_bound=40); ok_ = np.isfinite(d_).all(1); i_ = np.where(ok_[:, None], i_, 0); n_ = unit(nt[i_].mean(1)); q_ = P - top[i_].mean(1); h_ = (q_ * n_).sum(1); side_ = np.linalg.norm(q_ - h_[:, None] * n_, axis=1); return n_ * (-np.clip(h_ + 2.6, 0, 24) * ok_ * (h_ < 24) * soft(20, 4, side_))[:, None]
+    top = V[d > .12].reshape(-1, 3); nt = n[d > .12].reshape(-1, 3); d_, i_ = cKDTree(top).query(P, k=4, distance_upper_bound=40); ok_ = np.isfinite(d_).all(1); i_ = np.where(ok_[:, None], i_, 0); n_ = unit(nt[i_].mean(1)); q_ = P - top[i_].mean(1); h_ = (q_ * n_).sum(1); side_ = np.linalg.norm(q_ - h_[:, None] * n_, axis=1); return n_ * (-np.clip(h_ + 2.6, 0, 24) * ok_ * (h_ < 24) * soft(20, 4, side_))[:, None]
 rims = []
 def front(right):
     """double-breasted: the left front lies far over the right one, its edge runs on from the fold of the lapel and then straight down"""
@@ -214,7 +214,7 @@ def front(right):
 for WIDE_, s0, s1, m_, sides, lift in ((LAPEL, 0., GORGE, 96, (1, 3), 0.), (COLLAR, GORGE, U / 2, 0, (1, 2), .5)):
     V, W, n = turned(WIDE_); mirror = []
     for side in (1, 0):
-        at_, wide_, pick, d = along(None, WIDE_, s0, s1, m_); Vp, Wp, np_ = pick(V, side), pick(W, side), unit(pick(n, side)); Wp = gaussian_filter(Wp, (4, 12, 0), mode='nearest') if s1 < U / 2 else Wp; Vp = Vp + np_ * lift * d[:, None, None]; low_ = soft(DEEP + 10, DEEP - 25, at_)[..., None] * (s1 < U / 2)
+        at_, wide_, pick, d = along(None, WIDE_, s0, s1, m_); Vp, Wp, np_ = pick(V, side), pick(W, side), unit(pick(n, side)); ease_ = soft(0, .2, d)[:, None, None]; Wp = Wp * (1 - ease_) + gaussian_filter(Wp, (4, 12, 0), mode='nearest') * ease_ if s1 < U / 2 else Wp; Vp = Vp + np_ * lift * d[:, None, None]; low_ = soft(DEEP + 10, DEEP - 25, at_)[..., None] * (s1 < U / 2)
         if side: Vp = Vp - np_ * low_ * 2.2  # the right one lies flat between the two fronts
         elif s1 < U / 2: VP_, NP_, panel_ = front((mirror[0][0][6:].reshape(-1, 3), mirror[0][2][6:].reshape(-1, 3)))
         Vp = clear(Vp, d, soft(GORGE + 60, GORGE + 10, at_), None if side or s1 == U / 2 else (np.r_[j.v, VP_], np.r_[j.sn, NP_]), 1.4 if side and s1 < U / 2 else 3.6); Vp = crisp(Vp, np_, d, wide_, soft(45, 80, at_[-1]) if s1 < U / 2 else soft(GORGE + 190, GORGE + 120, at_[-1]), -1 if s1 < U / 2 else 0); 
