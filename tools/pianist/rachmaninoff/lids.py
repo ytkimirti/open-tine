@@ -43,8 +43,8 @@ def fit(V, T, L, eyes, fwd, upw, eyed, eyet, look, dark, wet):
         # close to the edge the skin lies on the ball in order, and does not turn in behind it
         g = np.zeros((len(rim), 2)); ring = np.r_[up, lo[-2:0:-1]]; z = t0[ring, :2]; z = np.roll(z, -3, 0) - np.roll(z, 3, 0); z = unit(np.stack([-z[:, 1], z[:, 0]], 1)); z *= np.sign((z * (t0[ring, :2] - t0[:, :2].mean(0))).sum(1).mean()); g[ring] = z; g = g[k]
         h_ = (soft(4.5, 1.2, dist) * ok)[:, None]; sd = ((p[:, :2] - t0[k, :2]) * g).sum(1); flat_ = p[:, :2] + g * np.maximum(.8 * np.where(ok, dist, 0) - sd, 0)[:, None] * h_; lie = on(np.clip(flat_[:, 0], -22, 23), flat_[:, 1], thick[k] + .12 * np.where(ok, dist, 0)); p = np.where(ok[:, None], np.c_[flat_, lie[:, 2] * h_[:, 0] + p[:, 2] * (1 - h_[:, 0])], p); p[rim] = t0
-        still_ = np.where(ok, np.where(above, soft(.3, 1.6, dist) * soft(13., 8., dist), soft(.3, 1.4, dist) * soft(8., 4.5, dist)), 0)[:, None]
-        for _ in range(70): p = p + .8 * still_ * (W @ p - p)
+        still_ = np.where(ok, np.where(above, soft(.3, 1.6, dist) * soft(13., 8., dist), soft(.3, 1.4, dist) * soft(8., 4.5, dist)), 0)[:, None]; ends = np.minimum(*[np.linalg.norm(p - on(*c, 0), axis=1) for c in ((IN - 1, B_IN), (OUT + 1, B_OUT))]); still_ = np.maximum(still_, (soft(7., 3., ends) * ok)[:, None])
+        for _ in range(70): p = p + .8 * still_ * (W @ p - p); p[rim] = t0
         for _ in range(3):  # nothing of the skin lies in the ball, wherever the lids are
             for t in (0, .25, .5, .6):
                 x = p[near] + t * d1[near]; r = np.hypot(x[:, 1] - axis(x[:, 0]), x[:, 2] - DEEP); need = np.maximum(rho(np.clip(x[:, 0], -22, 23)) + .5 + .6 * np.clip(dist[near] / 2, 0, 1) - r, 0) * (x[:, 0] > -17) * (x[:, 0] < 22); need[num[near] >= 0] = 0; p[near, 1] += need * (x[:, 1] - axis(x[:, 0])) / r; p[near, 2] += need * (x[:, 2] - DEEP) / r
@@ -53,7 +53,7 @@ def fit(V, T, L, eyes, fwd, upw, eyed, eyet, look, dark, wet):
         for who, uv, tuck in ((up, dark, -.15), (lo, wet, .10)):
             o = t0[who]; n = len(who); c = np.stack([o[:, 0], axis(o[:, 0]), np.full(n, DEEP)], 1); r = unit((o - c) * [0, 1, 1]); inner = o - r * (thick[who] + .5)[:, None] + [0, tuck, 0]; P = np.r_[o, inner]; N = np.tile(unit([0, -1. if uv is dark else 1., .7]), (2 * n, 1)); m = np.arange(n - 1); F = np.r_[np.c_[m, m + 1, m + n], np.c_[m + 1, m + n + 1, m + n]]; x = P[F]; turn = (np.cross(x[:, 1] - x[:, 0], x[:, 2] - x[:, 0]) @ N[0]).sum() < 0; F = F[:, ::-1] if turn != flip else F; add.append((back(P), F, N @ A, np.tile(uv, (2 * n, 1)), np.r_[D1[who], D1[who]] @ A))
         # lashes: short and thin below, longer towards the temple above
-        for who, m, long, wide in ((up, 96, 6.6, .17), (lo, 26, 2.2, .06)):
+        for who, m, long, wide in ((up, 84, 5.4, .14), (lo, 24, 2.0, .05)):
             u = np.clip(np.linspace(.10 if long > 4 else .25, .985, m) + rng.normal(0, .004, m), 0, .99) * (len(who) - 1); i = u.astype(int); w = (u - i)[:, None]; at = lambda X: X[who[i]] * (1 - w) + X[who[i + 1]] * w; o = at(t0); mv = at(D1); top = long > 4; fan = (u / len(who) - .42) * 1.5; go = unit(np.c_[fan, np.full(m, -.42 if top else -.75), np.full(m, .9)] + rng.normal(0, .09, (m, 3))); ln = long * rng.uniform(.65, 1.05, m) * (.62 + .5 * np.sin(np.clip(u / len(who) * 1.15, 0, 1) * np.pi * .75)); side = unit(np.cross(go, [0, .5, .9])); P = []
             for g, f_ in ((0, 1.), (.4, .8), (.75, .5), (1., .12)):
                 c = o + go * (g * ln)[:, None] + np.array([0, .36 if top else .12, 0]) * (g * g * ln)[:, None] - [0, 0, .12]; P += [c - side * wide * f_, c + side * wide * f_]
