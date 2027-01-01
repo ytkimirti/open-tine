@@ -80,6 +80,7 @@ export class Film {
   }
   /** Now and then: finds what light goes through, or what is not where its points say, which tells nothing about the shape of things (`loose`), and what has something rougher to stand in for it. */
   private sort() { if (this.kids === this.scene.children.length && this.count++ < 40) return; this.kids = this.scene.children.length; this.count = 0; this.glass = []; this.rough = []; this.haze = []; this.scene.traverse(o => { if (o.userData.haze) this.haze.push(o); const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined; if (!m) return; if (o.userData.loose || !o.castShadow && [m].flat().some(x => x.transparent || !x.depthWrite)) this.glass.push(o); if (o.userData.rough) this.rough.push(o as THREE.Mesh); }); }
+  /** Things have come and gone: looks for them again before the next picture. */ again() { this.kids = -1; }
   /** Asks for the programs of every step that takes part in a picture, and of the depths of `all`. */
   ahead(r: THREE.WebGLRenderer, all: readonly THREE.Object3D[], steps: boolean) {
     this.count = 99; this.sort(); const glass = new Set(this.glass); return [ahead(r, this.shape, this.scene, this.camera, all, o => glass.has(o) ? undefined : this.grey), ...(steps ? ([[this.look, this.raw], [this.even, this.mask], [this.develop, this.lit], [this.spill, this.bright], [this.shed, this.halo], [this.print, null]] as const).map(([q, to]) => quadAhead(r, to, q)) : [])];

@@ -1,8 +1,8 @@
 // Runs at the top of the page, before anything else is here: sends for all that the first song needs at once, instead of one thing after the other finds out what it wants.
 // tools/build.ts puts it into index.html. If a line here is wrong nothing breaks, the page then fetches that file itself.
-import type { Kind } from './match/sounds.ts'; import { family, first, WORDS } from './first.ts'; import { fileAt } from './files.ts';
+import type { Kind } from './match/sounds.ts'; import { family, first, WORDS } from './first.ts'; import { fileAt } from './files.ts'; import { MEN, seated, type Id } from './scene/men/who.ts';
 /** The code each piano needs, and the few sounds that are not for a grand. */
-declare const CHUNKS: Record<Kind, string[]>, OTHERS: Record<string, Kind>;
+declare const CHUNKS: Record<Kind, string[]>, OTHERS: Record<string, Kind>, /** The code of each man at each piano, */ PLAYERS: Record<Kind, Record<string, string>>, /** and the songs that belong to another than the first of them. */ WHOSE: Record<string, Id>;
 if (!('__JUCE__' in window)) {
   const q = new URLSearchParams(location.search), { sound, kind, piece } = first(q, false, id => OTHERS[id] ?? (id ? 'string' : undefined)), id = /^take-(.+)/.exec(piece)?.[1], k = family(kind);
   const link = (rel: string, href: string) => { const l = document.createElement('link'); l.rel = rel; if (rel === 'preload') { l.as = 'fetch'; l.crossOrigin = 'anonymous'; } l.href = href; const done = new Promise<void>(r => { l.onload = l.onerror = () => r(); }); document.head.append(l); return done; }, get = (path: string) => link('preload', fileAt(path));
@@ -17,5 +17,5 @@ if (!('__JUCE__' in window)) {
   // In the order it is needed: the piano, its sound and its song while the piano is being built, and then whoever plays it, who is by far the biggest.
   void Promise.all([...CHUNKS[kind].map(c => link('modulepreload', c)), get('takes/index.json'), ...(kind === 'upright' ? [get('upright/piano.bin')] : [])])
     .then(() => Promise.all([...(sound ? [get(`sounds/${sound}.json`)] : []), ...(id ? [get(`takes/${id}.json`), get(`takes/${id}.heard`)] : []), fetch(fileAt(`${k === 'string' ? 'string/' : k === 'reed' ? 'reed/' : ''}worklet.js`)).then(r => r.arrayBuffer()).catch(() => {})]))
-    .then(() => { if (who) { void get('hands/hand.json'); void get('hands/hand.pack'); if (id) void get(`takes/${id}${(OTHERS[id] ?? 'string') === k ? '' : `.${k}`}.hands`); } if (who === 'man') { void get('pianist/man.json'); void get('pianist/man.pack'); } });
+    .then(() => { if (who) { void get('hands/hand.json'); void get('hands/hand.pack'); if (id) void get(`takes/${id}${(OTHERS[id] ?? 'string') === k ? '' : `.${k}`}.hands`); } if (who === 'man') { let picked = q.get('pianist'); try { picked ??= localStorage.getItem('sitter'); } catch { /* as above */ } const he = seated({}, picked ?? WHOSE[id ?? '']), { folder } = MEN[he], code = PLAYERS[kind][he]; if (code) void link('modulepreload', code); void get(`${folder}/man.json`); void get(`${folder}/man.pack`); } });
 }

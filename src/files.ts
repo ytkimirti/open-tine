@@ -4,3 +4,5 @@ const read = (): Record<string, string> => { try { return JSON.parse(document.ge
 /** The song a file belongs to. All of a song's files share one code. */
 export const songOf = (path: string) => /^(?:takes|sounds)\/([^./]+)\./.exec(path)?.[1];
 export const fileAt = (path: string) => { list ??= read(); const v = list[path] ?? list[songOf(path) ?? '']; return v ? `${path}?v=${v}` : path; };
+/** Whether the site has this file. Without a list (in a test) nothing is known to be there. */
+export const has = (path: string) => { list ??= read(); return path in list; };
