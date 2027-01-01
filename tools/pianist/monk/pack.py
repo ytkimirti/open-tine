@@ -29,6 +29,8 @@ def box(x0, x1, y0, y1, z0, z1): v = np.array([[x, y, z] for x in (x0, x1) for y
 big = [(parts[k]['v'], parts[k]['t']) for k in ('skin', 'hair', 'hat', 'jacket', 'trousers', 'shirt')] + [box(-318 / G, 318 / G, SEAT - 110, SEAT - 3, 792 / G, 1160 / G)]
 ND = int(os.environ.get('RAYS', 220))
 for k in ('jacket', 'trousers', 'shirt', 'tie', 'horn'): parts[k]['ao'] = sky(parts[k]['v'], parts[k]['n'], big, 4., 4.5, ND, 1.5)
+# the cloth in his armpits opens when he reaches out: the dark of its folds must not come along into the light
+q_ = parts['jacket']; sd_ = (q_['tag'][:, 0] - .5) * 80; q_['ao'] = np.maximum(q_['ao'], .46 * np.exp(-(sd_ / 30) ** 2) * (q_['tag'][:, 0] > .01) * (q_['v'][:, 1] < 420)); q_['ao'] = np.maximum(q_['ao'], .44 * soft(95, 130, np.abs(q_['v'][:, 0])) * soft(60, 130, q_['v'][:, 1]) * soft(790, 830, q_['v'][:, 2]))
 near = [(parts[k]['v'], parts[k]['t']) for k in ('skin', 'hair', 'hat', 'shirt', 'tie')] + [(parts['jacket']['v'], parts['jacket']['t'])]; top = parts['jacket']['v'][:, 1].max()
 jt = parts['jacket']['t']; jk = jt[(parts['jacket']['v'][jt][:, :, 2].min(1) < 900) & (parts['jacket']['v'][jt][:, :, 1].max(1) > 120)]; near[-1] = (parts['jacket']['v'], jk)
 for k in ('skin', 'hair', 'eyes', 'hat'): parts[k]['ao'] = sky(parts[k]['v'], parts[k]['n'], near, 1.6, 2.2, ND, .8)
