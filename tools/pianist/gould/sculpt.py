@@ -1,0 +1,19 @@
+# the modelling itself, run by head.py: every line pushes the skin round one point (centimetres)
+from scipy.interpolate import RBFInterpolator
+ident = MEAN + np.tensordot(D['x'][:100], M['ids'][:, :n0].astype('f8'), 1); ident = (ident + ident[MIR] * [-1, 1, 1]) / 2; W = around(T, n0); V = (V + V[MIR] * [-1, 1, 1]) / 2
+# what the fit added to the plain skull and forehead is replaced by the smoothest shape that says the same: it had left lumps there
+d_ = V - ident; ax_ = np.abs(MEAN[:, 0]); earz = (np.hypot((MEAN[:, 1] - .9) / 3.9, (MEAN[:, 2] - .4) / 3.3) < 1.15) & (ax_ > 4.5)
+up_ = (MEAN[:, 1] > 5.6) | ((MEAN[:, 2] < 3.5) & (MEAN[:, 1] > -3) & ~earz) | ((ax_ > 5.2) & (MEAN[:, 1] > 1.5) & (MEAN[:, 2] < 8) & ~earz); src_ = np.where(up_)[0]; src_ = src_[::max(1, len(src_) // 420)]
+smooth_ = RBFInterpolator(MEAN[src_], d_[src_], smoothing=60., neighbors=None); k_ = np.maximum(soft(5.4, 6.8, MEAN[:, 1]), soft(4.6, 5.6, ax_) * soft(1.2, 2.6, MEAN[:, 1]) * soft(8.5, 7., MEAN[:, 2])); k_ = np.maximum(k_, soft(3.5, 1.5, MEAN[:, 2]) * soft(-4, -2, MEAN[:, 1])); k_ = np.where(earz, k_ * soft(1., 1.15, np.hypot((MEAN[:, 1] - .9) / 3.9, (MEAN[:, 2] - .4) / 3.3)), k_)
+d_ = d_ * (1 - k_[:, None]) + smooth_(MEAN) * k_[:, None]; d_ = iron(d_, 160, (0, -3.8, 10.5), (4.2, 3.0, 5), W); V = ident + d_; V = (V + V[MIR] * [-1, 1, 1]) / 2
+V = V + ex(browDown=.16, eyeSquint=.22)
+# brow: a low straight ridge close over deep eyes
+brush((2.4, 4.9, 10.0), (2.8, .8, 1.6), (0, -.05, .10)); brush((0, 4.5, 11.), (1.2, 1., 1.4), (0, 0, .05))
+# nose: long, straight, its tip a little heavy and rounded; wings small and close
+brush((1.6, -.35, 11.0), (1.0, .9, 1.2), (-.12, -.06, .02)); brush((0, -.3, 13.1), (1.0, .8, .9), (0, -.05, .07)); brush((.62, -.15, 12.5), (.9, .85, 1.0), (.17, -.03, .06)); brush((0, 1.9, 11.9), (1.0, 1.8, 1.4), (0, 0, -.05)); brush((1.0, -.55, 11.9), (.7, .5, .9), (0, -.22, .02))
+# lips: the upper one thin with a clear bow, the lower one full and pushed forward, a dent under it
+brush((0, -2.75, 12.2), (2.2, .55, 1.4), (0, -.02, .05)); brush((.55, -2.55, 12.1), (.55, .35, .9), (0, .06, .05)); brush((0, -4.15, 11.9), (1.9, .75, 1.5), (0, -.10, .16)); brush((0, -5.15, 11.2), (1.9, .55, 1.4), (0, 0, -.16)); brush((2.75, -3.45, 10.2), (.8, .6, 1.2), (-.05, -.03, -.04))
+# cheeks flat under high bones, the jaw long and firm, the chin square
+brush((4.4, -1.6, 8.6), (2.2, 2.6, 2.8), (-.18, 0, -.12)); brush((5.2, 1.0, 8.2), (1.9, 1.2, 2.5), (.08, .02, .08)); brush((1.7, -6.9, 9.8), (1.5, 1.4, 2.2), (.20, -.04, .12)); brush((5.6, -5.0, 4.6), (2.0, 2.0, 2.8), (.12, -.06, 0))
+# the scalp above and behind the ears, where the ear was turned out of it
+for s_ in (1, -1): V = iron(V, 40, (s_ * 7.1, 5.2, .9), (1.3, 1.0, 2.6), W, .6); V = iron(V, 40, (s_ * 6.5, -.9, -2.9), (1.6, 3.2, 1.5), W, .6)
