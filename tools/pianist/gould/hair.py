@@ -4,10 +4,10 @@ from common import *; from scipy.spatial import cKDTree, ConvexHull; import shap
 h = np.load(WORK + 'head.npz'); V, T = h['v'], h['t']; N = normals(V, T); C = np.array([0, 3.5, .5])
 # the skull without ears, as a radius in every direction
 r_ = np.linalg.norm(V - C, axis=1); d_ = (V - C) / r_[:, None]; out = np.einsum('ij,ij->i', d_, N); mean = h['mean']; ear = (np.hypot((mean[:, 1] - .9) / 3.6, (mean[:, 2] - .2) / 2.9) < 1.02) & (np.abs(mean[:, 0]) > 5.5)
-ok = (out > .25) & ~ear & (V[:, 1] > -8.5); tree = cKDTree(d_[ok]); rok = r_[ok]; EARS = V[ear]; print('ears', EARS.min(0).round(1), EARS.max(0).round(1))
-def R(d, k=14): q, i = tree.query(d, k=k); s = np.maximum(q[..., -1:], .02) * .6; w = np.exp(-(q / s) ** 2) + 1e-9; return (rok[i] * w).sum(-1) / w.sum(-1)
+ok = (out > .25) & ~ear & (V[:, 1] > -8.5); tree = cKDTree(d_[ok]); rok = r_[ok]; q_, i_ = tree.query(d_, k=14); pin0 = ear & (r_ > (rok[i_] * np.exp(-(q_ / (np.maximum(q_[:, -1:], .02) * .6)) ** 2)).sum(1) / np.exp(-(q_ / (np.maximum(q_[:, -1:], .02) * .6)) ** 2).sum(1) + .55); ok = (out > .25) & ~pin0 & (V[:, 1] > -8.5); tree = cKDTree(d_[ok]); rok = r_[ok]; EARS = V[ear]; print('ears', EARS.min(0).round(1), EARS.max(0).round(1))
+def R(d, k=14): q, i = tree.query(d, k=k); s = np.maximum(q[..., -1:], .02) * .6; w = np.exp(-(q / s) ** 2) + 1e-9; return np.maximum((rok[i] * w).sum(-1) / w.sum(-1), rok[i[..., :3]].mean(-1) - .02)
 # hairline, his left half; the right one mirrors it
-HALF = np.array([(0, 9.95, 8.9), (1.3, 9.95, 8.75), (2.4, 9.75, 8.4), (3.5, 9.35, 7.8), (4.4, 8.8, 7.1), (5.05, 8.1, 6.7), (5.4, 7.3, 6.7), (5.5, 6.5, 6.75), (5.65, 5.7, 6.6), (5.95, 4.9, 6.0), (6.3, 4.0, 5.2), (6.5, 2.9, 4.7), (6.6, 2.0, 4.5), (6.65, 1.7, 3.8), (6.7, 2.4, 3.3), (6.8, 3.3, 2.9), (6.9, 4.1, 1.8), (7.0, 4.35, .4), (7.0, 4.0, -1.0), (6.9, 2.9, -1.9), (6.8, 1.7, -2.5), (6.5, -.2, -2.6), (6.1, -2.1, -2.9), (5.4, -3.7, -3.6), (3.6, -5.0, -4.7), (0, -5.5, -5.4)])
+HALF = np.array([(0, 9.95, 8.9), (1.3, 9.95, 8.75), (2.4, 9.75, 8.4), (3.5, 9.35, 7.8), (4.4, 8.8, 7.1), (5.05, 8.1, 6.7), (5.4, 7.3, 6.7), (5.5, 6.5, 6.75), (5.65, 5.7, 6.6), (5.95, 4.9, 6.0), (6.3, 4.0, 5.2), (6.5, 2.9, 4.7), (6.6, 2.0, 4.5), (6.65, 1.7, 3.8), (6.7, 2.4, 3.3), (6.8, 3.3, 2.9), (6.9, 4.1, 1.8), (7.0, 4.35, .4), (7.0, 3.9, -.6), (6.9, 2.6, -1.1), (6.8, 1.2, -1.5), (6.6, -.6, -1.9), (6.2, -2.3, -2.7), (5.4, -3.7, -3.6), (3.6, -5.0, -4.7), (0, -5.5, -5.4)])
 LINE = np.r_[HALF, HALF[::-1][1:-1] * [-1, 1, 1]]; TOP = unit(np.array([0, .75, -.66])); E1 = np.array([1., 0, 0]); E2 = np.cross(TOP, E1)
 def flat(d): a = np.arccos(np.clip(d @ TOP, -1, 1)); s = np.stack([d @ E1, d @ E2], -1); return s / np.maximum(np.linalg.norm(s, axis=-1, keepdims=True), 1e-9) * a[..., None] * 9.8
 PL = sg.Polygon(flat(unit(LINE - C))).buffer(0); ring = PL.exterior; shapely.prepare(PL)
@@ -24,7 +24,7 @@ def comb(d, top):
 is_top = lambda d: (part(d) > 0) & (d[:, 1] > .60) & (d[:, 2] > -.62)
 def high(d):
     """how high the hair stands over the skull, cm"""
-    y, z, x = d[:, 1], d[:, 2], np.abs(d[:, 0]); e = inside(d); t = .74 + 2.75 * soft(.45, .85, y) * soft(-.75, -.1, z) + 3.3 * soft(-.10, -.75, z) * soft(-.45, .25, y); t = t * (1 - .62 * soft(-.05, -.6, y)); p = np.abs(part(d)); t = t * (1 - soft(-.9, -.3, z) * (.45 * soft(1.1, 0, p))); return t * (.14 + .86 * soft(-.1, np.where(y > .5, 1.6, 2.6), e))
+    y, z, x = d[:, 1], d[:, 2], np.abs(d[:, 0]); e = inside(d); t = .74 + 2.75 * soft(.45, .85, y) * soft(-.75, -.1, z) + 4.1 * soft(-.10, -.75, z) * soft(-.45, .25, y); t = t * (1 - .62 * soft(-.05, -.6, y)); p = np.abs(part(d)); t = t * (1 - soft(-.9, -.3, z) * (.45 * soft(1.1, 0, p))); return t * (.14 + .86 * soft(-.1, np.where(y > .5, 1.6, 2.6), e))
 DOWN = unit(np.array([0, -1., .82]))  # where down is for a head bent like his
 def grow(root, length, lay, top, wave, curl, phase, turn, stiff=1.):
     """paths of K_ points. wave, curl: how far it swings to the sides along its way and at the end, cm"""
@@ -35,14 +35,15 @@ def grow(root, length, lay, top, wave, curl, phase, turn, stiff=1.):
             turn_ = np.cross(d, v); a = phase + 2 * np.pi * s / turn; side = np.cos(a) * (wave * soft(0, .35, f) + curl * soft(.55, 1., f)) * 2 * np.pi / turn; up = np.sin(a) * (.5 * wave * soft(0, .35, f) + curl * soft(.55, 1., f)) * 2 * np.pi / turn
             w = unit(v * 1. + g * (.13 * on * stiff)[:, None] + DOWN * (.040 * np.minimum(1, s / 3.) * np.where(top, 1, .5))[:, None]); v = w; go = unit(v + turn_ * side[:, None] + d * up[:, None]); p = p + go * st[:, None]
             # it lies on the head, and not higher than hair stands there
-            q = p - C; rr = np.linalg.norm(q, axis=1); d = q / rr[:, None]; base = R(d, 8); hi = high(d); lo = base + .05 + lay * hi * np.minimum(1, s / 1.6) * .62; mx = base + .12 + hi * (1.15 * lay + .25) + 2.2 * soft(.3, -2.5, inside(d)) * np.where(top, 1, .15); nr = np.clip(rr, lo * np.where(inside(d) > -.3, 1, 0) + (base + .10) * np.where(inside(d) > -.3, 0, 1), np.maximum(mx, lo + .02)); nr = rr + (nr - rr) * .5; p = C + d * nr[:, None]; out_ = (v * d).sum(1); v = unit(v - d * (out_ * np.where((nr < rr - 1e-3) & (out_ > 0) | (nr > rr + 1e-3) & (out_ < 0), .35, 0))[:, None])
+            q = p - C; rr = np.linalg.norm(q, axis=1); d = q / rr[:, None]; base = R(d, 8); hi = high(d); pf = 1 - np.where(top, .30, .62) * soft(.38, 1., f); lo = base + .05 + lay * hi * np.minimum(1, s / 1.6) * .62 * pf; mx = base + .12 + hi * (1.15 * lay + .25) * pf + 2.2 * soft(.3, -2.5, inside(d)) * np.where(top, 1, .15); nr = np.clip(rr, lo * np.where(inside(d) > -.3, 1, 0) + (base + .10) * np.where(inside(d) > -.3, 0, 1), np.maximum(mx, lo + .02)); nr = rr + (nr - rr) * .5; p = C + d * nr[:, None]; out_ = (v * d).sum(1); v = unit(v - d * (out_ * np.where((nr < rr - 1e-3) & (out_ > 0) | (nr > rr + 1e-3) & (out_ < 0), .35, 0))[:, None])
         P[:, k] = p
     return P
 def fib(n): i = np.arange(n) + .5; f = np.arccos(1 - 2 * i / n); g = np.pi * (1 + 5 ** .5) * i; return np.stack([np.sin(f) * np.cos(g), np.cos(f), np.sin(f) * np.sin(g)], 1)
+front_ = unit(np.array([-1.5, 10., 8.8]) - C); arc = lambda d: np.arccos(np.clip(d @ front_, -1, 1)) * 10.5;
 G, KD = [], []
 def clumps(centres, many, wide, length, wave, curl, turn, top, lay=(.25, 1.), close=.72, kind=0, single=None):
     """`many` locks round each centre run along one path and come together towards its end"""
-    n = len(centres); L = rng.uniform(*length, n) if isinstance(length, tuple) else length * rng.uniform(.85, 1.15, n); la = rng.uniform(*lay, n); pick_ = lambda v: rng.uniform(.6, 1.35, n) * v; fx = flat(centres); ph = 2.2 * np.sin(fx[:, 0] * .75 + 1.) + 2. * np.sin(fx[:, 1] * .62 + .4) + rng.normal(0, .35, n); tr = rng.uniform(.85, 1.2, n) * turn
+    n = len(centres); L = rng.uniform(*length, n) if isinstance(length, tuple) else length * rng.uniform(.85, 1.15, n); la = rng.uniform(*lay, n); pick_ = lambda v: rng.uniform(.8, 1.2, n) * v; fx = flat(centres); tp = top(centres) if callable(top) else np.full(n, top); ph = -2 * np.pi * np.where(tp, arc(centres), centres[:, 1] * 9.6) / turn + .9 * np.sin(fx[:, 0] * .42 + 1.) + .9 * np.sin(fx[:, 1] * .35 + .4) + rng.normal(0, .18, n); tr = rng.uniform(.95, 1.06, n) * turn
     P = grow(centres, L, la, top(centres) if callable(top) else np.full(n, top), pick_(wave), pick_(curl), ph, tr)
     f = np.linspace(0, 1, K_)[None, :, None]; side = unit(np.cross(unit(centres), unit(P[:, 3] - P[:, 0]))); dn = unit(centres)
     for m in range(many):
@@ -58,18 +59,18 @@ def spaced(d, r):
         if not t[i]: keep.append(i); t[tr_.query_ball_point(d[i] * 9.8, r)] = True
     return d[keep]
 raw = fib(30000); e = inside(raw); raw, e = raw[e > .03], e[e > .03]; o_ = rng.permutation(len(raw)); raw, e = raw[o_], e[o_]; topr = is_top(raw); y, z = raw[:, 1], raw[:, 2]; low = (y < .30) & ~topr; nape = (z < 0) & (y < .02)
-front_ = unit(np.array([-1.5, 10., 8.8]) - C); arc = lambda d: np.arccos(np.clip(d @ front_, -1, 1)) * 10.5; burn_ = lambda d: (np.abs(d[:, 0]) > .5) & (d[:, 1] < .14) & (d[:, 2] > .2); pr_ = part(raw)
-c = spaced(raw[topr & (e > .25)], .84); print('top clumps', len(c)); clumps(c, 9, .55, np.clip(arc(c) + rng.uniform(1.6, 4.8, len(c)), 7.5, 13.), .42, .60, 8.0, True, (.3, 1.), .74)
-c = spaced(raw[topr & (e < 1.7) & (z > .2)], .66); print('front', len(c)); clumps(c, 5, .30, (6., 9.), .35, .85, 5.2, True, (.5, 1.))
+burn_ = lambda d: (np.abs(d[:, 0]) > .5) & (d[:, 1] < .14) & (d[:, 2] > .2); pr_ = part(raw)
+c = spaced(raw[topr & (e > .25)], .84); print('top clumps', len(c)); clumps(c, 12, .55, np.clip(arc(c) + rng.uniform(1.6, 4.8, len(c)), 7.5, 13.), .55, .60, 7.0, True, (.5, 1.), .74)
+c = spaced(raw[topr & (e < 1.7) & (z > .2)], .66); print('front', len(c)); clumps(c, 5, .30, (6., 9.), .40, .85, 6.0, True, (.6, 1.))
 # the locks that fell out of it: a curl over the brow on his left, one in the middle, some on his right
 c = unit(np.array([(3.4, 10.4, 6.6), (2.9, 10.9, 6.2), (3.9, 9.9, 6.9), (1.1, 11.2, 6.9), (-.6, 11.1, 7.1), (-2.4, 10.7, 6.9), (-3.9, 9.9, 6.6)]) - C); clumps(np.repeat(c, 2, 0) + rng.normal(0, .02, (14, 3)), 4, .18, (9., 12.), .30, 1.15, 4.2, True, (.75, 1.), .85)
 # uncombed: locks across the others, and some that cover the parting and the whorl
 c = take(raw[topr & (e > 1.)], 26); c = unit(c + rng.normal(0, .06, c.shape)); clumps(c, 4, .30, (4.5, 8.), .65, .85, 4.2, True, (.9, 1.1), .8)
-near_ = raw[(np.abs(pr_) < .8) & (y > .5) & (z > -.75)]; c = spaced(near_, .42); print('parting', len(c)); clumps(c, 4, .36, (6.0, 9.), .30, .35, 6.5, lambda d: part(d) > 0, (.35, .95), .6)
-crown = raw[(y > .45) & (z < -.35) & (z > -.95)]; c = spaced(crown, .62); print('crown', len(c)); clumps(c, 5, .42, (6.0, 9.), .30, .35, 6.5, lambda d: d[:, 2] > -.55, (.3, 1.), .55)
-mid_ = ~topr & ~low & ~((y > .45) & (z < -.35)); c = spaced(raw[mid_ & (e > .2)], .66); print('sides and back', len(c)); clumps(c, 7, .46, 5.0 + 2.4 * soft(.1, .8, c[:, 1]), .26, .30, 6.0, False, (.25, 1.), .7)
-c = spaced(raw[low & ~nape & (e > .3) & ~burn_(raw)], .52); clumps(c, 5, .36, 2.2 + 2.4 * soft(.4, 2.6, inside(c)) * soft(-.15, .2, c[:, 1]), .12, .10, 4.5, False, (.2, .95), .5); print('low', len(c))
-c = spaced(raw[nape & (e > 1.3)], .52); clumps(c, 5, .38, 1.5 + 2.9 * soft(1., 4.5, inside(c)), .10, .10, 4., False, (.15, .95), .5); print('nape', len(c))
+near_ = raw[(np.abs(pr_) < .8) & (y > .5) & (z > -.75)]; c = spaced(near_, .42); print('parting', len(c)); clumps(c, 4, .36, (6.0, 9.), .42, .35, 7.0, lambda d: part(d) > 0, (.5, 1.), .66)
+crown = raw[(y > .45) & (z < -.35) & (z > -.95)]; c = spaced(crown, .62); print('crown', len(c)); clumps(c, 7, .42, (6.0, 9.), .42, .35, 7.0, lambda d: d[:, 2] > -.55, (.5, 1.), .66)
+mid_ = ~topr & ~low & ~((y > .45) & (z < -.35)); c = spaced(raw[mid_ & (e > .2)], .66); print('sides and back', len(c)); clumps(c, 9, .46, 5.6 + 2.4 * soft(.1, .8, c[:, 1]), .38, .30, 6.0, False, (.5, 1.), .72)
+c = spaced(raw[low & ~nape & (e > .3) & ~burn_(raw)], .52); clumps(c, 7, .36, 2.8 + 2.6 * soft(.4, 2.6, inside(c)) * soft(-.15, .2, c[:, 1]), .20, .12, 6.0, False, (.35, 1.), .6); print('low', len(c))
+c = spaced(raw[nape & (e > 1.3)], .52); clumps(c, 7, .38, 2.0 + 3.0 * soft(1., 4.5, inside(c)), .16, .12, 6., False, (.3, 1.), .6); print('nape', len(c))
 nh = sum(len(g) for g in G)
 # fine short hairs where it begins: thin at the hairline, down the nape and before the ears
 fr_ = fib(260000); ef = inside(fr_); m_ = (ef > -.30) & (ef < np.where((fr_[:, 1] < .12) & (fr_[:, 2] < 0), 2.6, 1.5)); fz = fr_[m_]; ef = ef[m_]; low_ = (fz[:, 1] < .25); fz = fz[rng.random(len(fz)) < np.clip((ef + .30) / .55, 0, 1) ** 1.6 * np.where(low_, 1., .28)]; fz = take(fz, 9000); ln = np.where(fz[:, 1] < .25, rng.uniform(.5, 1.15, len(fz)), rng.uniform(.9, 2.6, len(fz))); n_ = len(fz)
@@ -94,7 +95,7 @@ for s in (1, -1):
     c = Vl[np.array([ix[k] for k in rim_[s]])]; m = 110; u = np.linspace(.08, 1, m) + rng.normal(0, .004, m); p = mid(c, np.clip(u, 0, 1)); fan_ = (u - .45) * 1.1; d = unit(np.c_[s * (fan_ * .8 + .1), np.full(m, -.55), np.full(m, .9)] + rng.normal(0, .07, (m, 3))); L = rng.uniform(.6, .95, m) * (.7 + .4 * u); f = np.linspace(0, 1, K_)[None, :, None]; G.append(p[:, None] + d[:, None] * f * L[:, None, None] + np.array([0, .30, .05]) * f ** 2 * L[:, None, None]); KD.append(np.full(m, 3))
 G, KD = np.concatenate(G), np.concatenate(KD)
 # a lock ends before it would lie on an ear or hang in front of one
-pin = np.where(ear)[0]; pin = pin[r_[pin] > R(d_[pin]) + .30]; EARS = V[pin]; te = cKDTree(EARS); en = N[pin]; hd_ = np.where(KD == 0)[0]; q = G[hd_]; dd, i = te.query(q.reshape(-1, 3)); near = ((q.reshape(-1, 3) - EARS[i]) * en[i]).sum(1); ax = np.abs(q[..., 0]); bad = ((dd < .22) & (near < .15)).reshape(q.shape[:2]) | ((ax > 6.2) & (q[..., 1] < 3.2) & (q[..., 2] > -2.2)) | ((ax > 5.9) & (q[..., 1] < 3.9) & (q[..., 2] > 3)); first = np.where(bad.any(1), bad.argmax(1), K_); print('cut at the ears', (first < K_).sum()); f = np.arange(K_)[None] * (np.minimum(first, K_ - 1) / (K_ - 1))[:, None]; i0 = np.minimum(f.astype(int), K_ - 2); fr = (f - i0)[..., None]
+pin = np.where(ear)[0]; pin = pin[r_[pin] > R(d_[pin]) + .30]; EARS = V[pin]; te = cKDTree(EARS); en = N[pin]; hd_ = np.where(KD == 0)[0]; q = G[hd_]; dd, i = te.query(q.reshape(-1, 3)); near = ((q.reshape(-1, 3) - EARS[i]) * en[i]).sum(1); ax = np.abs(q[..., 0]); bad = ((dd < .22) & (near < .15)).reshape(q.shape[:2]) | ((ax > 6.2) & (q[..., 1] < 3.1) & (q[..., 2] > -1.1)) | ((ax > 5.9) & (q[..., 1] < 3.9) & (q[..., 2] > 3)); first = np.where(bad.any(1), bad.argmax(1), K_); print('cut at the ears', (first < K_).sum()); f = np.arange(K_)[None] * (np.minimum(first, K_ - 1) / (K_ - 1))[:, None]; i0 = np.minimum(f.astype(int), K_ - 2); fr = (f - i0)[..., None]
 G[hd_] = np.take_along_axis(q, i0[..., None], 1) * (1 - fr) + np.take_along_axis(q, i0[..., None] + 1, 1) * fr; keep = np.ones(len(G), bool); keep[hd_[first < 4]] = False; G, KD = G[keep], KD[keep]
 # a dark cap under the locks
 u = fib(9000); u = u[inside(u) > np.where((u[:, 2] > .1) | (u[:, 1] < .1), .9, .15)]; hull = ConvexHull(np.r_[u, [unit(-TOP)]]); F = hull.simplices; F = F[(F < len(u)).all(1)]; F = F[np.linalg.norm(u[F] - u[np.roll(F, 1, 1)], axis=2).max(1) < .13]; ctr = unit(u[F].mean(1)); F = F[inside(ctr) > np.where((ctr[:, 2] > .1) | (ctr[:, 1] < .1), .8, .08)]; c = np.cross(u[F[:, 1]] - u[F[:, 0]], u[F[:, 2]] - u[F[:, 0]]); F = np.where(((c * u[F[:, 0]]).sum(1) > 0)[:, None], F, F[:, ::-1])

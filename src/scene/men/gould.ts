@@ -5,13 +5,13 @@ const TAU = Math.PI * 2, { sin, cos } = Math;
 let away: [number, number][] = [];
 const back = (t: number) => away.reduce((m, [a, b]) => Math.max(m, soft(a, a + 2.4, t) * (1 - soft(b - 2.6, b, t))), 0);
 export const man = (): Man => ({
-  pictures: { face: 'colour', relief: 'data', shine: 'data' }, sleeves: 'shirt', elbows: { near: 250, low: 1.6 },
+  pictures: { face: 'colour', relief: 'data', shine: 'data' }, sleeves: 'shirt', elbows: { near: 262, low: 1.5 },
   dress: (p, { face, relief, shine }) => ({
-    skin: p.skin({ face, relief, shine }), eyes: p.eyes({ iris: ['.050,.064,.078', '.20,.245,.28'] }), hair: p.hair('.030,.0195,.0128'), ...p.strands('strands', 'vec3(.0255,.016,.010)', 'vec3(.088,.055,.033)'), ...p.soft('fine', 'vec3(.0255,.016,.010)', 'vec3(.094,.060,.036)'), ...p.soft('brows', 'vec3(.024,.016,.011)', 'vec3(.075,.050,.033)'),
+    skin: p.skin({ face, relief, shine }), eyes: p.eyes({ iris: ['.050,.064,.078', '.20,.245,.28'] }), hair: p.hair('.030,.0195,.0128'), ...p.strands('strands', 'vec3(.0225,.0142,.009)', 'vec3(.078,.0485,.029)'), ...p.soft('fine', 'vec3(.0225,.0142,.009)', 'vec3(.094,.060,.036)'), ...p.soft('brows', 'vec3(.024,.016,.011)', 'vec3(.075,.050,.033)'),
     vest: vest(p), shirt: cotton(p, 'shirt'), sleeves: cotton(p, 'sleeves'), trousers: wool(p), horn: p.horn({ color: 0xe6e0d2, thread: '.9' }), shoes: p.shoes({ sock: '.020,.019,.021' }),
   }),
   /** Locks, single hairs that stray between them, brows, lashes. */
-  hair(grow, count) { const fine = count[0], brow = fine + count[1], lash = brow + count[2]; grow(0, fine, 'strands', () => 3, () => 1.9, () => 0.74); grow(fine, brow, 'fine', () => 1, () => 0, () => 0.13, 2); grow(brow, lash + count[3], 'brows', () => 1, () => 0, i => i < lash ? 0.10 : 0.075, 3); },
+  hair(grow, count) { const fine = count[0], brow = fine + count[1], lash = brow + count[2]; grow(0, fine, 'strands', () => 3, () => 1.6, () => 0.66); grow(fine, brow, 'fine', () => 1, () => 0, () => 0.13, 2); grow(brow, lash + count[3], 'brows', () => 1, () => 0, i => i < lash ? 0.10 : 0.075, 3); },
   sit: chair, wear: { on: cuffs },
   /** From his right, as the photographer of Columbia Records stood. */
   camera: kind => ({ eye: [8980, 160, 120], look: kind === 'grand' || kind === 'upright' ? [0, 40, 520] : [0, 0, 620], tall: [8980, 160, 420], fov: 12.4 }),

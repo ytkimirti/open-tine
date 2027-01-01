@@ -70,9 +70,9 @@ VE = v.rest[v.edge]; press(v, .8 * soft(40, 8, cKDTree(VE).query(v.rest)[0]), 8)
 # knitting holds to him below the chest: it does not hang down from there like a curtain, where his forearms have to pass
 BS = seat(b['V0'].astype(float), BW); trunk = BW[:, armk].sum(1) < .3; SN = normals(BS, BT)[trunk]; ST = BS[trunk]; tb = cKDTree(ST)
 def loose(V): d, i = tb.query(V, k=12); w = np.exp(-(d / 22) ** 2) + 1e-9; w /= w.sum(1, keepdims=True); n = unit((SN[i] * w[..., None]).sum(1)); return ((V - (ST[i] * w[..., None]).sum(1)) * n).sum(1), n
-ds_, is_ = cKDTree(v.rest).query(s_.rest, k=4); ws_ = 1 / (ds_ + 1.) ** 2; ws_ /= ws_.sum(1, keepdims=True); near_ = soft(40, 12, ds_[:, 0]) * (arm < .5); fr_ = soft(1345, 1235, v.rest[:, 1]) * soft(45, -10, v.rest[:, 2]) * soft(VHEM + 30, VHEM + 120, v.rest[:, 1])
+ds_, is_ = cKDTree(v.rest).query(s_.rest, k=4); ws_ = 1 / (ds_ + 1.) ** 2; ws_ /= ws_.sum(1, keepdims=True); near_ = soft(40, 12, ds_[:, 0]) * (arm < .5); fr_ = soft(1440, 1340, v.rest[:, 1]) * soft(45, -10, v.rest[:, 2]) * soft(VHEM + 30, VHEM + 120, v.rest[:, 1])
 for k in range(4):
-    h, n = loose(v.v); D_ = -n * (np.clip(h - 15, 0, 90) * fr_)[:, None]
+    h, n = loose(v.v); D_ = -n * (np.clip(h - 13, 0, 90) * fr_)[:, None]
     for _ in range(50): D_ = .5 * D_ + .5 * (v.L @ D_)
     print('loose', np.percentile(h[fr_ > .9], [5, 50, 90, 100]).round(), end=' '); v.v += D_; s_.v += (D_[is_] * ws_[..., None]).sum(1) * near_[:, None]
 press(v, .9 * soft(0, .5, v.L @ (v.L @ fr_)), 60); press(s_, .9 * soft(0, .5, (fr_[is_] * ws_).sum(1) * near_), 60); h, n_, d_, _ = over(v.v, t); v.v += n_ * (np.clip(6.5 - h, 0, 12) * (d_ < 45) * (h > -40))[:, None]; v.n = normals(v.v, v.f); s_.n = normals(s_.v, s_.f); print()
@@ -250,7 +250,7 @@ crease = np.exp(-(np.abs(a_ - 298.5) / 7)) + .5 * np.exp(-(a_ / 7)); t.v = t.v +
 for x0, much in ((88, 5.), (128, 4.)): d = np.abs(r[:, 0]) - x0 - .10 * (WAIST - r[:, 1]); t.v += t.n * (much * up * np.where(d > 0, np.exp(-d / 11), np.exp(d / 2.5)))[:, None]
 t.n = normals(t.v, t.f); tuck(t, s_, 40, 3.); tuck(t, v, 40, 3.); T = t.f
 # what of the trousers lies under the tail of the shirt nobody sees
-d, i = cKDTree(s_.v[~under()[0]]).query(t.v); o_ = np.where(~under()[0])[0][i]; h = ((t.v - s_.v[o_]) * s_.n[o_]).sum(1); dr2, ir2 = cKDTree(s_.rest).query(t.rest); safe = cKDTree(s_.v[s_.edge]).query(t.v)[0]; hid = (((d < 50) & (h < 14) & (safe > 32) | (dr2 < 30) & (d < 48) & (safe > 30)) & (arm[o_] < .2)).astype(float) * soft(-30, 10, r[:, 2])
+d, i = cKDTree(s_.v[~under()[0]]).query(t.v); o_ = np.where(~under()[0])[0][i]; h = ((t.v - s_.v[o_]) * s_.n[o_]).sum(1); dr2, ir2 = cKDTree(s_.rest).query(t.rest); safe = cKDTree(s_.v[s_.edge]).query(t.v)[0]; hid = (((d < 50) & (h < 14) & (safe > 32) | (dr2 < 30) & (d < 48) & (safe > 30)) & (arm[o_] < .2)).astype(float) * np.maximum(soft(-30, 10, r[:, 2]), soft(110, 135, np.abs(r[:, 0])))
 for k in range(8): hid = t.L @ hid
 T = T[~(hid > .5)[T].all(1)]; print('trousers hidden', len(t.f) - len(T)); hi = r[T][:, :, 1].mean(1) > 840
 for k, sel in enumerate((hi, ~hi & (r[T][:, :, 0].mean(1) <= 0), ~hi & (r[T][:, :, 0].mean(1) > 0))):
