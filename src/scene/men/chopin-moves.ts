@@ -28,7 +28,7 @@ export function still(plan: Plan, m: Moment, p: Pose) {
   const { t, loud, side, over, apart, end } = m, n = Math.max(0, last(plan.at, t + 0.3)), T = plan.at[n] ?? 0, strong = plan.strong[n] ?? 0, a = held(plan, n - 1, end), b = held(plan, n, end), lead = strong ? 0.02 : -0.3; /* before a phrase he moves ahead of it, a strong note moves him */
   const ease = n ? soft(T + lead, T + lead + 0.9 + 0.7 * chance(n + 5), t) : 1, eye = n ? soft(T + lead - 0.02, T + lead + (a.down !== b.down ? 0.15 : 0.06), t) : 1, mix = (k: keyof Held, f: number) => a[k] + (b[k] - a[k]) * f, air = chest(plan, t), dip = strong * soft(-0.10, 0.03, t - T) * soft(0.9, 0.08, t - T), far = over * Math.abs(over);
   // Right at the ends of the keyboard even he has to go along, from the hips and in one piece; without it his wrists would have to bend to the side. His head stays where it is a little longer and stays upright.
-  p.shift = [20 * over + 3 * wander(t, 1.9, 5001), 0, -2.6 * loud + 2.5 * wander(t, 2.3, 5503)]; p.hips = [0, 0, 0]; const roll = -1.05 * over;
+  p.shift = [13 * over + 3 * wander(t, 1.9, 5001), 0, -2.6 * loud + 2.5 * wander(t, 2.3, 5503)]; p.hips = [0, 0, 0]; const roll = -1.25 * over;
   for (const [s, k] of [['spine05', 1], ['spine04', 1], ['spine03', 0.8], ['spine02', 0.6], ['spine01', 0.3]] as const) p.turn[s] = [(-0.55 * loud - 0.22 * dip + 0.15 * air) * k, -0.4 * side * k, roll * k];
   add(p, 'spine02', 0.75 * air); add(p, 'spine01', 0.65 * air); p.shoulder.L = [0, 0, 0.95 * air]; p.shoulder.R = [0, 0, -0.95 * air];
   const level = -roll * 3.7, lean = mix('lean', ease), turn = mix('turn', ease) - 4 * side, down = mix('down', ease), nod = mix('nod', ease) + 1.5 * loud - 0.8 * air - 1.9 * dip - 5.6 * down + 0.7 * wander(t, 1.7, 6007);
