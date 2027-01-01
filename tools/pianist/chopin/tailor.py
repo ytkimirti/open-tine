@@ -137,7 +137,7 @@ for s in 'LR':
     f_ = np.exp(-(al_ / 62) ** 2) * soft(-22, 22, cr_) * (3.6 * np.cos(al_ / 27. * 6.283 + .55 * np.sin(lt_ / 17. + 1) + .012 * lt_) + 1.2 * np.cos(al_ / 15.5 * 6.283 + lt_ / 21.)); g_ = np.exp(-((al_ + 120) / 60) ** 2) * soft(-10, 25, cr_) * 2.8 * np.cos((al_ * .55 + lt_ * .9) / 31. * 6.283); j.v = j.v + j.n * ((f_ + g_) * on_)[:, None]
 # the sleeves of these years lie close to the upper arm: what stands off to the side is drawn in
 for s in 'LR':
-    a_, e0 = at('upperarm01.' + s), at('lowerarm01.' + s); u_ = unit(e0 - a_); sd = np.array([1. if s == 'R' else -1., 0, 0]); sd = unit(sd - u_ * (sd @ u_)); on_ = soft(.25, .7, arm) * (j.rest[:, 0] * (1 if s == 'R' else -1) > 0); q = j.v - a_; al_ = q @ u_; o_ = q @ sd; lim = np.interp(al_, [-40, 0, 60, 110, 200, 260], [30, 31, 30, 28, 27, 27]); ex_ = np.maximum(o_ - lim, 0) * .62 * on_ * soft(275, 215, al_)
+    a_, e0 = at('upperarm01.' + s), at('lowerarm01.' + s); u_ = unit(e0 - a_); sd = np.array([1. if s == 'R' else -1., 0, 0]); sd = unit(sd - u_ * (sd @ u_)); on_ = soft(.25, .7, arm) * (j.rest[:, 0] * (1 if s == 'R' else -1) > 0); q = j.v - a_; al_ = q @ u_; o_ = q @ sd; lim = np.interp(al_, [-40, 0, 60, 110, 200, 260], [26, 27, 26.5, 26, 26, 26.5]); ex_ = np.maximum(o_ - lim, 0) * .74 * on_ * soft(275, 215, al_)
     for _ in range(8): ex_ = .5 * ex_ + .5 * (j.L @ ex_)
     j.v = j.v - sd * ex_[:, None]; print('sleeve drawn in', ex_.max().round(1))
 j.n = normals(j.v, j.f)
@@ -193,7 +193,7 @@ NJ_ = normals(j.v, ft); idc = np.unique(ft[front_ok]); idt = 0
 for w_ in ((0, 1), (2, 3)):
     print('waistcoat under the coat', shove('velvet', w_, j.v, NJ_, idc, 3.2))
 VV = np.concatenate([q[0] for q in parts['velvet']]); VO = np.cumsum([0] + [len(q[0]) for q in parts['velvet']]); VF = np.concatenate([q[1] + o for q, o in zip(parts['velvet'], VO)]); main_ = np.r_[np.arange(VO[0], VO[1]), np.arange(VO[2], VO[3])]
-print('shirt under the waistcoat', shove('shirt', (SHIRTF,), VV, normals(VV, VF), main_, 2.6, 22))
+print('shirt under the waistcoat', shove('shirt', (SHIRTF,), VV, normals(VV, VF), main_, 3.6, 22))
 # the buttons of the waistcoat
 q = parts['velvet'][2]
 for i_ in WBUT: button(q[0][i_] + q[5][i_] * .4, q[5][i_], np.array([0, 1, 0.]), q[2][i_], 6.2)

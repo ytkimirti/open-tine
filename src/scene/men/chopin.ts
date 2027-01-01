@@ -1,7 +1,7 @@
 // Frédéric Chopin in Paris, 1846 to 1849: upright and still at the keys, as Götzenberger drew him in 1838 and his pupils describe him. Frock coat, velvet waistcoat, a wide black cravat (tools/pianist/chopin/README.md says what is known and what is made up).
 import type { File, Man } from './man.ts'; import { plan, still, supple, type Plan } from './chopin-moves.ts'; import { LEG, LINEN } from '../paint.ts'; import { SHIRT } from '../sleeve.ts'; import { chair } from './chopin-chair.ts'; import { boots } from './chopin-boots.ts'; import * as THREE from 'three';
 /** Black broadcloth, a little lighter than Bill's suit so that its folds are seen, and with more nap. */
-const COAT = [0.034, 0.0322, 0.0336] as const, NAP = 0x8c8790, LINEN_ = [SHIRT[0] * 1.66, SHIRT[1] * 1.76, SHIRT[2] * 1.92] as const;
+const COAT = [0.034, 0.0322, 0.0336] as const, NAP = 0x827f8b, LINEN_ = [SHIRT[0] * 1.66, SHIRT[1] * 1.76, SHIRT[2] * 1.92] as const;
 /** Where a frock coat is sewn: down the middle of the back, two curves from the arms to the buttons at the waist, pleats below these, the waist itself, the arms. */
 const SEAMS = `if(q.x>-700.&&q.x<598.&&q.y<2000.){ float a=abs(q.x), c=52.+98.*smoothstep(1035.,1290.,q.y)+14.*smoothstep(1020.,600.,q.y); s=min(abs(q.x)+step(q.y,998.)*99.,abs(a-c)+40.*step(1300.,q.y)); s=min(s,abs(q.y-1019.)+99.*step(a,52.)); s=min(s,abs(a-306.)+99.*step(1250.,q.y)+99.*step(q.y,1019.)); s=min(s,abs(vTag.y-.5)*80.); } else if(q.x>1700.&&q.x<3500.) s=min(abs(mod(q.x+500.,1000.)-500.-34.),abs(vTag.y-.5)*80.); else if(q.x>4200.&&q.x<4900.){ vec2 g_=vec2(q.x-4458.5,q.y-45.); s=g_.y<1.?abs(dot(g_,vec2(.79,.61))):99.; }`;
 /** Velvet has no threads to be seen. A small sprig of three leaves is cut lower into it, every other row set off by half. */
