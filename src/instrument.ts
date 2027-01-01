@@ -24,6 +24,6 @@ export function* make(at: Room, ctx: AudioContext | null) {
   stage.who = man; stage.meet(hands); stage.oncut = () => { man.bare = stage.arms; man.posed = stage.filming; man.update(1, p.clock, p.pedal, stage.lights, stage.camera.position, stage.controls.target); };
   // The keys from above and a little in front, to see which ones are played, and the works with the lid out of the way.
   const far = 480 + 12.8 * KEYS, tilt = 59 * Math.PI / 180; VIEWS.top = { name: 'Top view', p: hands.spot(0, 50 + far * Math.sin(tilt), 385 + far * Math.cos(tilt)), t: hands.spot(0, 50, 385) }; VIEWS.learn = { name: 'Learn', p: VIEWS.top.p, t: VIEWS.top.t }; VIEWS.inside = VIEWS[STRING ? 'bent' : REED ? 'reeds' : 'harp'];
-  if (!new URLSearchParams(location.search).has('still')) hands.prepare = man.prepare = o => stage.ready(o);
+  if (!new URLSearchParams(location.search).has('still')) hands.prepare = man.prepare = (o, pictures) => stage.ready(o, pictures);
   return { p, stage, pickup, action, hands, man, at, /** The middle of the keys' front edge, and the size of a millimetre there. */ edge: { p: [...hands.spot(0, 50, 554)], u: hands.group.scale.x }, /** The id of the record it is tuned to, or nothing. */ tuned: '', /** Its sound was changed by hand, or belongs to a project in a music program. */ mine: false, preset: '', tap: -1, finish: Object.keys(FINISHES)[0] };
 }

@@ -1,12 +1,12 @@
 // Where a film is taken, and a light to choose for every other view: a small jazz club in a New York basement about 1961. A stage across one corner with a rug on it, a velvet curtain on his left and behind the piano, tables with candles, people who listen, a red bench along a brick wall, and a lit bar behind him.
 // It is built by tools/club/, which also works out where the light in it goes: every point knows how much comes to it from the candles and lamps, from the stage, and from the lamps under the curtain, and from which side. The page only turns those three up and down. In the pianist's millimetres.
-import * as THREE from 'three'; import { LATTICE, VALUE } from './noise.ts'; import { fileAt } from '../files.ts'; import type { Spark } from './bokeh.ts';
+import * as THREE from 'three'; import { LATTICE, VALUE } from './noise.ts'; import { Picture } from './picture.ts'; import { fileAt } from '../files.ts'; import { opened } from '../pack.ts'; import type { Spark } from './bokeh.ts';
 const V = THREE.Vector3; type P3 = [number, number, number];
 /** Light on the walls and people, by where it comes from, and what each film light makes of it: the curtain's lamps, what the stage gives back, candles and bar, and the haze things vanish in. */
 export type Wash = { curtain: number; much: number; stage: number; spill: number; house: number; haze: number };
 type Plan = { left: number; right: number; back: number; front: number; high: number; step: number; tables: [number, number, number, unknown[]][] };
 type Person = { who: string; at: P3; turn: number; flip: boolean; group: number };
-/** static/club/room.bin, as tools/club/bake.py packs it: `span` says for every part which of its points and corners are whose. */
+/** static/club/room.bin, as tools/club/bake.py packs it, unzipped: `span` says for every part which of its points and corners are whose. */
 type Pack = { names: string[]; span: [number, number, number, number][]; people: Person[]; sparks: (Spark & { group: number })[]; room: Plan; read: (name: string) => Uint8Array | Int8Array | Uint16Array | Int16Array | Uint32Array; signed: (name: string) => Int8Array | Int16Array };
 export function unpack(b: ArrayBuffer): Pack {
   const long = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, long))) as Pack & { info: Record<string, { at: number; n: number; of: number; bytes: number }> }, from = 4 + long;
@@ -62,10 +62,10 @@ export class Club {
   readonly plan: Plan; private tables: { o: THREE.Mesh; at: THREE.Vector3; id: number; gone: { value: number }; to: number }[] = []; private floors: THREE.Mesh[] = []; private halos!: THREE.Mesh;
   /** Fetches it and puts it together. `floor` is where the boards of the stage are, in his millimetres, and `at` where those begin in the room. */
   static async load(floor: number, at: THREE.Object3D): Promise<Club> {
-    const get = (f: string) => fetch(fileAt(`club/${f}`)).then(r => { if (!r.ok) throw new Error(f); return r; }), pic = new THREE.TextureLoader().loadAsync(fileAt('club/pictures.webp')), z = await get('room.bin'), b = await new Response(z.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); return new Club(unpack(b), await pic, floor, at);
+    const get = (f: string) => fetch(fileAt(`club/${f}`)).then(r => { if (!r.ok) throw new Error(f); return r; }), pic = Picture.of('club/pictures.webp'), b = await opened(await get('room.pack')); return new Club(unpack(b), await pic, floor, at);
   }
-  constructor(d: Pack, pictures: THREE.Texture | null, readonly floor: number, at: THREE.Object3D) {
-    const g = this.group, k = at.scale.x, u = this.u, P = d.room; this.plan = P; this.sparks = d.sparks; g.position.copy(at.position); g.position.y += floor * k; g.scale.setScalar(k); g.visible = false; g.updateMatrixWorld(true); u.uUnit.value = k; if (pictures) { pictures.anisotropy = 4; u.uPictures.value = pictures; } u.uLow.value.set(P.left, -P.step, P.back).applyMatrix4(g.matrixWorld); u.uHigh.value.set(P.right, P.high, P.front).applyMatrix4(g.matrixWorld);
+  constructor(d: Pack, readonly picture: Picture, readonly floor: number, at: THREE.Object3D) {
+    const g = this.group, k = at.scale.x, u = this.u, P = d.room; this.plan = P; this.sparks = d.sparks; g.position.copy(at.position); g.position.y += floor * k; g.scale.setScalar(k); g.visible = false; g.updateMatrixWorld(true); u.uUnit.value = k; if (picture) { picture.anisotropy = 4; u.uPictures.value = picture; } u.uLow.value.set(P.left, -P.step, P.back).applyMatrix4(g.matrixWorld); u.uHigh.value.set(P.right, P.high, P.front).applyMatrix4(g.matrixWorld);
     // One mesh for each part of the room and one for each table, so that whatever is behind the camera is left out.
     const st = { p: d.signed('p'), n: d.signed('n'), uv: d.signed('uv'), c: d.read('c'), k: d.read('k'), l: d.read('l'), d: d.signed('d'), i: d.read('i') }, lib = new Map<string, { p: Int16Array; n: Int8Array; c: Uint8Array; k: Uint8Array; i: Uint32Array }>(); for (const w of new Set(d.people.map(p => p.who))) lib.set(w, { p: d.signed(`p:${w}`) as Int16Array, n: d.signed(`n:${w}`) as Int8Array, c: d.read(`c:${w}`) as Uint8Array, k: d.read(`k:${w}`) as Uint8Array, i: d.read(`i:${w}`) as Uint32Array });
     d.names.forEach((name, id) => {
