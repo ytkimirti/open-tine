@@ -11,7 +11,7 @@ function dusk(file: File) { const g = new THREE.PlaneGeometry(50, 12, 20, 2), p 
 export const man = (): Man => { let song: Plan = { at: [0], strong: [0], air: [] }; return {
   pictures: { face: 'colour', relief: 'data', shine: 'data' }, sleeves: 'jacket', shoes: { own: true, size: 0.9 }, elbows: { near: 150, low: 2.9 },
   dress(p, { face, relief, shine }) {
-    const wool = (id: string) => p.cloth(id, { color: COAT, seams: SEAMS, dark: true, nap: NAP });
+    const wool = (id: string) => p.cloth(id, { color: COAT, seams: SEAMS, dark: true, nap: NAP, /* close to a lamp black wool stays black: only half of its nap lights up there */ edit: f => f.replace('sheenSpecularDirect*=1.-.75*vTag.z;', 'sheenSpecularDirect*=.45*(1.-.75*vTag.z); reflectedLight.directDiffuse*=.8;') });
     /** Brown at the root and golden where the sun has been longest. */ const gold = (m: Record<string, THREE.Material>) => { for (const o of Object.values(m)) { const was = o.onBeforeCompile; o.onBeforeCompile = (s, r) => { was.call(o, s, r); s.fragmentShader = s.fragmentShader.replace('from there it would be a black slot */', 'from there it would be a black slot, nor does one that turns away */ normal=normalize(normal+vec3(0.,0.,max(0.,.3-normal.z)));').replace('#include <normal_fragment_begin>', 'diffuseColor.rgb*=mix(vec3(.94,.95,1.),vec3(1.62,1.38,1.02),smoothstep(.30,1.,vTag.z));\n#include <normal_fragment_begin>'); }; } return m; };
     return {
       skin: p.skin({ face, relief, shine, soak: '.22,.11,.075' }), eyes: p.eyes({ iris: ['.110,.078,.048', '.37,.28,.18'], white: '.60,.56,.53' }), hair: p.hair('.045,.031,.022'), ...gold(p.strands('strands', 'vec3(.036,.0250,.0178)', 'vec3(.098,.070,.048)')), ...p.soft('brows', 'vec3(.020,.014,.010)', 'vec3(.055,.039,.028)'),

@@ -194,9 +194,6 @@ for w_ in ((0, 1), (2, 3)):
     print('waistcoat under the coat', shove('velvet', w_, j.v, NJ_, idc, 3.2))
 VV = np.concatenate([q[0] for q in parts['velvet']]); VO = np.cumsum([0] + [len(q[0]) for q in parts['velvet']]); VF = np.concatenate([q[1] + o for q, o in zip(parts['velvet'], VO)]); main_ = np.r_[np.arange(VO[0], VO[1]), np.arange(VO[2], VO[3])]
 print('shirt under the waistcoat', shove('shirt', (SHIRTF,), VV, normals(VV, VF), main_, 3.6, 22))
-# the buttons of the waistcoat
-q = parts['velvet'][2]
-for i_ in WBUT: button(q[0][i_] + q[5][i_] * .4, q[5][i_], np.array([0, 1, 0.]), q[2][i_], 6.2)
 # ---- the jacket itself, its places in millimetres and its turned edges
 j.sewn = sewn; j.n = normals(j.v, j.f)
 for i, n_ in NV_.items(): j.n[i] = n_
@@ -233,7 +230,14 @@ for s in 'RL':
     for z_ in (46., 62.): a_ = np.pi * .93; p, q = back_(round_sleeve(z_, a_, 1.6)[None])[0], back_(round_sleeve(z_, a_, 5.)[None])[0]; button(p, q - p, back_(round_sleeve(z_ + 5, a_)[None])[0] - p, wl, 6.4)
 np.savez_compressed(WORK + 'jacket_marks.npz', opening=j.v[L])
 # ======== trousers: the crease is pressed in once they hang
-t = Cloth('trousers'); r = t.rest; VN = normals(VV, VF); band_ = soft(902, 926, r[:, 1]) * soft(30, 0, r[:, 2])
+t = Cloth('trousers'); r = t.rest; lap_ = soft(835, 875, r[:, 1]) * soft(15, -15, r[:, 2]) * soft(140, 100, np.abs(r[:, 0]))
+for k in range(90): t.v = t.v + (.6 * lap_)[:, None] * (t.L @ t.v - t.v)  # in front, where he bends, the cloth had folded through itself
+t.n = normals(t.v, t.f); idl = np.where((r[:, 1] > 840) & (r[:, 1] < 925) & (r[:, 2] < 20) & (np.abs(r[:, 0]) < 150))[0]
+for w_ in ((0, 1), (2, 3)): print('waistcoat over the trousers', shove('velvet', w_, t.v, t.n, idl, 3., 32, -1, 4))
+# the buttons of the waistcoat
+q = parts['velvet'][2]
+for i_ in WBUT: button(q[0][i_] + q[5][i_] * .4, q[5][i_], np.array([0, 1, 0.]), q[2][i_], 6.2)
+VV = np.concatenate([q[0] for q in parts['velvet']]); VN = normals(VV, VF); band_ = soft(902, 926, r[:, 1]) * soft(30, 0, r[:, 2])
 for k in range(4):  # their band is under the waistcoat
     p_, n_ = give(t.v, VV, VN, main_, 2.4, 45); t.v = t.v + n_ * (p_ * band_)[:, None]
 hip_ = soft(850, 890, r[:, 1]); idj = np.unique(ft[body_ok])
