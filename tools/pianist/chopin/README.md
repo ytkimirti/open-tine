@@ -35,4 +35,4 @@ On the page: `chopin.ts` has the materials and the camera, `chopin-chair.ts` and
 - **His skin**, the back of his head, and his ears, which no picture shows.
 - **The pattern of the velvet**, a sprig of three leaves, the buttons, the lining, and everything of the coat that the photographs leave dark.
 - **The chair.** No seat of his is known. Both drawings of him at a keyboard show an ordinary chair; this one is light mahogany with a curved open back.
-- **When he moves.** `plan()` goes through the notes before the song begins. Where a phrase begins and on the strongest notes he breathes in, and head and eyes find another place; in between he is still. He goes three centimetres to the side with his hands, because without it his wrists would bend further than wrists do; his notes ask not to lean at all.
+- **When he moves.** `plan()` goes through the notes before the song begins. Where a phrase begins and on the strongest notes he breathes in, and head and eyes find another place; in between he is still. He leans a little with his hands at the ends of the keyboard, because without it his wrists would bend further than wrists do; his notes ask not to lean at all.
