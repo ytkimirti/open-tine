@@ -2,7 +2,7 @@
 # first the lumps the fit left round the mouth are ironed out: what it added to the plain face is spread wide there
 ident = MEAN + np.tensordot(D['x'][:100], M['ids'][:, :n0].astype('f8'), 1); ident = (ident + ident[MIR] * [-1, 1, 1]) / 2
 V = ident + iron(V - ident, 160, (0, -3.8, 10.5), (4.6, 3.4, 5)); V = (V + V[MIR] * [-1, 1, 1]) / 2
-V = V + ex(browDown=.33, eyeSquint=.03, browInnerUp=.12, mouthPucker=.09)
+V = V + ex(browDown=.30, eyeSquint=.03, browInnerUp=.22, mouthPucker=.09)
 # the skull: the mask and the bust stand higher over the forehead than the drawing, and it is round on top
 brush((0, 13.2, 3.5), (8.5, 5, 8), (0, .02, .06))
 CC = np.array([0, 4., 1.5]); q_ = V - CC; r_ = np.linalg.norm(q_, axis=1); u_ = q_ / r_[:, None]; up_ = np.where(V[:, 1] > 5)[0]; U_ = np.exp((u_[up_] @ u_[up_].T - 1) / .055); round_ = r_.copy(); round_[up_] = (U_ * r_[up_]).sum(1) / U_.sum(1); V = V + (u_ * (round_ - r_)[:, None] + u_ * .02) * soft(8.0, 11.5, V[:, 1])[:, None]
@@ -17,13 +17,15 @@ V = V + sum(ball((m * 3.0, 3.4, 9.2), (2.3, 1.5, 2.2))[:, None] * (V - V[np.argm
 brush((3.0, 3.35, 9.3), (2.1, 1.1, 1.8), (0, 0, -.20)); brush((2.9, 4.75, 10.0), (2.8, .95, 1.8), (0, -.22, .44)); brush((1.1, 4.5, 10.7), (1.2, .9, 1.5), (0, -.18, .20)); brush((4.5, 4.7, 8.3), (1.6, 1.1, 2.2), (.06, -.04, .18)); brush((5.8, 5.2, 5.6), (1.8, 2.2, 2.6), (-.12, 0, 0))
 brush((3.0, 4.05, 9.6), (2.1, .5, 1.5), (0, -.10, .04)); EYEIN = .05
 # cheeks: the bone stands out, under it a long hollow, but with the flesh the mask has lost
-brush((4.9, 1.0, 8.6), (2.7, 1.9, 3.0), (.14, .04, .13)); V = iron(V, 90, (5.2, -2.2, 7.2), (2.6, 3.6, 3.8), .8); brush((6.2, -.6, 5.6), (1.9, 2.0, 2.6), (-.04, 0, .0)); brush((5.3, -1.6, 7.3), (2.2, 2.4, 2.8), (-.10, 0, -.05)); brush((4.3, -2.7, 8.7), (1.9, 2.1, 2.4), (-.10, 0, -.08)); brush((5.4, -3.2, 7.1), (1.9, 1.9, 2.8), (-.18, 0, -.08)); brush((3.3, -1.3, 9.7), (1.5, 1.8, 1.8), (0, 0, -.03)); brush((2.8, 2.35, 9.8), (1.5, .55, 1.3), (0, -.03, .06)); brush((2.8, 1.70, 9.8), (1.8, .5, 1.4), (0, 0, -.08))
+brush((4.9, 1.0, 8.6), (2.9, 2.2, 3.2), (.12, .03, .07)); V = iron(V, 90, (5.2, -2.2, 7.2), (2.6, 3.6, 3.8), .8); brush((6.2, -.6, 5.6), (1.9, 2.0, 2.6), (-.04, 0, .0)); brush((5.3, -1.6, 7.3), (2.2, 2.4, 2.8), (-.10, 0, -.05)); brush((4.3, -2.7, 8.7), (2.1, 2.3, 2.6), (-.04, 0, -.03)); brush((5.4, -3.2, 7.1), (2.1, 2.1, 3.0), (-.09, 0, -.03)); brush((3.3, -1.3, 9.7), (1.5, 1.8, 1.8), (0, 0, -.03)); brush((2.8, 2.35, 9.8), (1.5, .55, 1.3), (0, -.03, .06)); brush((2.8, 1.70, 9.8), (1.8, .5, 1.4), (0, 0, -.08))
 # from the wings of the nose to the corners of the mouth
 brush((2.35, -1.6, 10.2), (.60, 1.7, 1.4), (-.02, 0, -.17)); brush((3.0, -.9, 9.9), (.9, 1.5, 1.5), (0, -.06, .10)); brush((3.15, -3.5, 9.9), (.8, .9, 1.3), (0, -.03, -.13)); brush((2.5, -3.75, 10.2), (1.5, .8, 1.8), (.0, -.10, -.06))
 # lips: the lower one full, the upper drawn in two bows, the corners quiet
 brush((0, -4.2, 11.6), (2.3, .66, 1.6), (0, -.05, .17)); brush((0, -5.0, 11.2), (2.0, .55, 1.4), (0, .03, -.22)); brush((.62, -2.75, 11.6), (1.0, .55, 1.2), (0, .18, .02)); brush((0, -3.05, 11.6), (1.8, .60, 1.4), (0, .15, .02)); brush((1.9, -4.15, 10.9), (1.0, .6, 1.4), (0, .01, -.07)); brush((0, -2.75, 11.8), (.32, .4, 1.2), (0, -.05, -.01))
 # chin: small and round, set a little back
 brush((0, -6.3, 11.0), (1.5, 1.2, 1.7), (0, 0, .12)); brush((2.9, -6.4, 8.8), (1.9, 1.7, 2.4), (-.10, .08, 0))
+# his ears lie close, only the lobes are ever seen
+brush((7.9, -1.0, 1.2), (1.8, 2.4, 3.0), (-.50, .05, -.12)); brush((8.2, 1.6, .8), (1.9, 2.6, 3.0), (-.30, 0, -.05))
 # the jawbone: a soft clear edge from under the ear to the chin, hollow below it, and the throat well back
 JAW = np.array([here(*q) for q in ((6.45, -1.9, 1.9), (6.3, -4.0, 2.7), (6.0, -5.1, 4.2), (5.5, -6.0, 5.9), (4.6, -6.8, 7.6), (3.4, -7.4, 9.0), (2.1, -7.7, 9.9))]); JT = np.linspace(0, len(JAW) - 1, 400); JP = np.stack([np.interp(JT, np.arange(len(JAW)), JAW[:, k]) for k in range(3)], 1); JP = np.stack([np.convolve(np.pad(JP[:, k], 40, mode='edge'), np.ones(81) / 81, 'valid') for k in range(3)], 1); JD = unit(np.gradient(JP, axis=0)); JO = unit(np.c_[JP[:, 0], np.zeros(400), np.zeros(400)]); JO = unit(JO - (JO * JD).sum(1, keepdims=True) * JD); JN = np.cross(JD, JO); JN *= -np.sign(JN[:, 1:2]); JW = soft(0, 70, np.arange(400)) * soft(399, 330, np.arange(400))
 for s in (1, -1):
