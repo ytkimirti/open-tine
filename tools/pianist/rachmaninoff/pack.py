@@ -36,6 +36,10 @@ def box(x0, x1, y0, y1, z0, z1): v = np.array([[x, y, z] for x in (x0, x1) for y
 big = [(parts[k]['v'], parts[k]['t']) for k in ('skin', 'hair', 'jacket', 'trousers', 'shirt', 'shoes')] + [box(-225, 225, SEAT - 60, SEAT - 3, 870, 1290)]
 ND = int(os.environ.get('RAYS', 220))
 for k in ('jacket', 'trousers', 'shirt', 'tie', 'horn', 'shoes'): parts[k]['ao'] = sky(parts[k]['v'], parts[k]['n'], big, 4., 4.5, ND, 1.5)
+# the light is counted in rays and differs a little from point to point: on white linen that looks like stains. Evened out over what lies close and faces the same way
+for k, far_ in (('shirt', 11.), ('jacket', 7.), ('trousers', 7.), ('tie', 4.)):
+    q = parts[k]; near_ = cKDTree(q['v'])
+    for _ in range(3 if k == 'shirt' else 1): d_, i_ = near_.query(q['v'], k=24, distance_upper_bound=far_); w_ = np.isfinite(d_) * np.exp(-(np.minimum(d_, 99) / far_ * 1.6) ** 2); i_ = np.where(i_ < len(q['v']), i_, 0); w_ = w_ * np.clip((q['n'][i_] * q['n'][:, None]).sum(2) * 2 - .8, 0, 1) + 1e-9; q['ao'] = (q['ao'][i_] * w_).sum(1) / w_.sum(1)
 near = [(parts[k]['v'], parts[k]['t']) for k in ('skin', 'hair', 'shirt', 'tie')] + [(parts['jacket']['v'], parts['jacket']['t'])]; top = parts['jacket']['v'][:, 1].max()
 jt = parts['jacket']['t']; jk = jt[(parts['jacket']['v'][jt][:, :, 2].min(1) < 900) & (parts['jacket']['v'][jt][:, :, 1].max(1) > 120)]; near[-1] = (parts['jacket']['v'], jk)
 near[1] = near[0]
