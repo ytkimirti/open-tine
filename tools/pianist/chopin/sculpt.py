@@ -25,7 +25,7 @@ brush((0, -4.2, 11.6), (2.3, .66, 1.6), (0, -.05, .17)); brush((0, -5.0, 11.2), 
 # chin: small and round, set a little back
 brush((0, -6.3, 11.0), (1.5, 1.2, 1.7), (0, 0, .12)); brush((2.9, -6.4, 8.8), (1.9, 1.7, 2.4), (-.10, .08, 0))
 # his ears lie close, only the lobes are ever seen
-brush((7.9, -1.0, 1.2), (1.8, 2.4, 3.0), (-.50, .05, -.12)); brush((8.2, 1.6, .8), (1.9, 2.6, 3.0), (-.30, 0, -.05))
+brush((7.9, -1.0, 1.2), (1.8, 2.4, 3.0), (-.30, .05, -.08)); brush((8.2, 1.6, .8), (1.9, 2.6, 3.0), (-.15, 0, 0))
 # the jawbone: a soft clear edge from under the ear to the chin, hollow below it, and the throat well back
 JAW = np.array([here(*q) for q in ((6.45, -1.9, 1.9), (6.3, -4.0, 2.7), (6.0, -5.1, 4.2), (5.5, -6.0, 5.9), (4.6, -6.8, 7.6), (3.4, -7.4, 9.0), (2.1, -7.7, 9.9))]); JT = np.linspace(0, len(JAW) - 1, 400); JP = np.stack([np.interp(JT, np.arange(len(JAW)), JAW[:, k]) for k in range(3)], 1); JP = np.stack([np.convolve(np.pad(JP[:, k], 40, mode='edge'), np.ones(81) / 81, 'valid') for k in range(3)], 1); JD = unit(np.gradient(JP, axis=0)); JO = unit(np.c_[JP[:, 0], np.zeros(400), np.zeros(400)]); JO = unit(JO - (JO * JD).sum(1, keepdims=True) * JD); JN = np.cross(JD, JO); JN *= -np.sign(JN[:, 1:2]); JW = soft(0, 70, np.arange(400)) * soft(399, 330, np.arange(400))
 for s in (1, -1):
@@ -36,6 +36,9 @@ d_ = np.minimum(cKDTree(JP).query(V)[0], cKDTree(JP * [-1, 1, 1]).query(V)[0]); 
 for _ in range(6): V = V + m_ * (W @ V - V)
 
 V = iron(V, 40, (5.0, -2.5, 7.7), (2.5, 2.9, 3.4), .7)  # the hollow goes over into the jaw without a step
+m_ = (.9 * ball((4.4, -2.6, 8.4), (2.8, 4.2, 4.4), .5) * soft(2.2, 2.9, np.abs(MEAN[:, 0])) + .9 * ball((-4.4, -2.6, 8.4), (2.8, 4.2, 4.4), .5) * soft(2.2, 2.9, np.abs(MEAN[:, 0])))[:, None]  # and the cheek turns from front to side in one round, not in an edge
+for _ in range(5000): D_ = W @ V - V; V = V - .45 * m_ * (W @ D_ - D_)  # bends as little as it can, and leaves the places round it as they were
+brush((5.0, -1.9, 7.8), (2.5, 2.7, 3.2), (-.13, 0, -.06))
 # the line between the lips is a bow, not a slot: the upper lip hangs a little in the middle and the lower one gives way
 brush((0, -3.55, 11.6), (2.8, .85, 2.0), (0, -.25, 0)); brush((0, -3.70, 11.7), (.9, .6, 1.3), (0, -.05, .01)); brush((0, -4.45, 11.5), (2.0, .70, 1.6), (0, -.05, .12)); brush((0, -3.75, 11.6), (2.4, .38, 1.5), (0, .035, 0)); brush((0, -5.1, 11.2), (2.2, .6, 1.6), (0, .03, -.14))
 V = V * [1, 1, 1] - np.sign(V[:, :1]) * [1, 0, 0] * (.22 * soft(8.5, 11.5, V[:, 1]) * soft(1, 4, np.abs(V[:, 0])))[:, None]  # narrower above the temples
