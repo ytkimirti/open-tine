@@ -18,7 +18,7 @@ Look at him with `bun run dev` and `?pianist=<id>&camera=pianist`, with any song
 | Field | For |
 | --- | --- |
 | `pictures`, `dress` | Textures, and a material for every part of his file by name. The palette has `skin`, `eyes`, `cloth`, `silk`, `horn`, `glass`, `shoes`, `hair`, `strands`, `soft`, `cigarette`, and `make` for anything else. Every material must come from it: that is how he fades. |
-| `hair` | Grows his hair from the locks in his file. |
+| `hair` | Grows his hair from the locks in his file. Short hair can be grown here instead: `part('hair')` is the shape of his scalp, and the last argument of `grow` takes hairs of your own. |
 | `build` | Puts on more than his file has: a hat (`on: 'head'`), a coat skirt (`'body'`), a cushion (`'seat'`). |
 | `sit` | Builds his seat. `bench(s, {...})` is the bench; for a chair use `s.add` and give every material `s.dust(...)`. `s.height` and `s.z` come from his file, `s.floor` from the piano. |
 | `sleeves`, `wear` | The part whose sleeves stay in a close view of the hands. What his wrists and fingers wear, and the tone of his hands. |
