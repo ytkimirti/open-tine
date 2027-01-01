@@ -9,12 +9,13 @@ def target(name, k):
         i, x, y, z = l.split(); V[int(i)] += k * np.array([float(x), float(y), float(z)])
 for a, w in (('young', .45), ('old', .55)):
     target(f'macrodetails/african-male-{a}', w); target(f'macrodetails/universal-male-{a}-averagemuscle-averageweight', w * .18); target(f'macrodetails/universal-male-{a}-averagemuscle-maxweight', w * 1.5); target(f'macrodetails/universal-male-{a}-maxmuscle-averageweight', w * .45)
-for n_, w in (('measure/measure-shoulder-dist-incr', 1.0), ('measure/measure-neck-circ-incr', 1.0), ('measure/measure-bust-circ-incr', .55), ('measure/measure-underbust-circ-incr', .6), ('measure/measure-waist-circ-incr', 1.3), ('measure/measure-hips-circ-incr', .6), ('measure/measure-upperarm-circ-incr', .7), ('stomach/stomach-pregnant-incr', .42)): target(n_, w)
+for n_, w in (('measure/measure-shoulder-dist-decr', .8), ('measure/measure-neck-circ-incr', .7), ('measure/measure-bust-circ-incr', .55), ('measure/measure-underbust-circ-incr', .6), ('measure/measure-waist-circ-incr', 1.3), ('measure/measure-hips-circ-incr', .6), ('measure/measure-upperarm-circ-incr', .3), ('stomach/stomach-pregnant-incr', .42)): target(n_, w)
 V[:, 0] *= -1; V[:, 2] *= -1; body = np.unique(np.concatenate([np.array(f) for f in F])); V[:, 1] -= V[body, 1].min(); V *= 1800 / V[body, 1].max()
 J = lambda n: V[sk['joints'][n]].mean(0); head = lambda b: J(sk['bones'][b]['head'])
 BONES = [('root', None), ('spine05', 'root'), ('spine04', 'spine05'), ('spine03', 'spine04'), ('spine02', 'spine03'), ('spine01', 'spine02'), ('neck01', 'spine01'), ('neck02', 'neck01'), ('head', 'neck02')]
 for s in 'LR': BONES += [(f'clavicle.{s}', 'spine01'), (f'upperarm01.{s}', f'clavicle.{s}'), (f'lowerarm01.{s}', f'upperarm01.{s}'), (f'upperleg01.{s}', 'root'), (f'lowerleg01.{s}', f'upperleg01.{s}'), (f'foot.{s}', f'lowerleg01.{s}')]
-name = [b for b, _ in BONES]; par = [name.index(p) if p else -1 for _, p in BONES]; A0 = np.array([head(b) for b in name]); W0 = {s: head('wrist.' + s) for s in 'LR'}
+name = [b for b, _ in BONES]; par = [name.index(p) if p else -1 for _, p in BONES]; A0 = np.array([head(b) for b in name]); A0[name.index('head')] += [0, -27., -9.]; A0[name.index('neck02')] += [0, -12., -4.];  # a short heavy neck: the beard hangs below the line of his shoulders
+W0 = {s: head('wrist.' + s) for s in 'LR'}
 # whose weights go to whom
 def mine(b):
     s = b[-2:] if b[-2:] in ('.L', '.R') else ''; c = b[:-2] if s else b
@@ -38,9 +39,9 @@ def pose(t):
         if p is None: R[i] = lean[b]; P[i] = hip + R[i] @ (A0[i] - mid); continue
         q = par[i]; P[i] = P[q] + R[q] @ (A0[i] - A0[q]); s = b[-1]; m = -1 if s == 'L' else 1
         if b in lean: R[i] = lean[b]
-        elif b.startswith('clavicle'): R[i] = rot([0, 1, 0], m * 16 * t) @ rot([0, 0, 1], m * -3 * t) @ R[q]
+        elif b.startswith('clavicle'): R[i] = rot([0, 1, 0], m * 16 * t) @ rot([0, 0, 1], m * -6.4 * t) @ R[q]
         elif b.startswith('upperarm'):
-            l = name.index('lowerarm01.' + s); l1 = np.linalg.norm(A0[l] - A0[i]); l2 = np.linalg.norm(W0[s] - A0[l]); e = joint(P[i], WRIST[s], l1, l2, np.array([m * .38, -1, .1])); a = R[q] @ (A0[l] - A0[i]); R[i] = slerp(between(a, e - P[i]), t) @ R[q]; ends[s] = e
+            l = name.index('lowerarm01.' + s); l1 = np.linalg.norm(A0[l] - A0[i]); l2 = np.linalg.norm(W0[s] - A0[l]); e = joint(P[i], WRIST[s], l1, l2, np.array([m * .16, -1, .1])); a = R[q] @ (A0[l] - A0[i]); R[i] = slerp(between(a, e - P[i]), t) @ R[q]; ends[s] = e
         elif b.startswith('lowerarm'): a = R[q] @ (W0[s] - A0[i]); R[i] = slerp(between(a, WRIST[s] - ends[s]), t) @ R[q]
         elif b.startswith('upperleg'):
             k = name.index('lowerleg01.' + s); f = name.index('foot.' + s); l1 = np.linalg.norm(A0[k] - A0[i]); l2 = np.linalg.norm(A0[f] - A0[k]); e = joint(P[i], ANKLE[s], l1, l2, KNEE[s]); R[i] = slerp(between(A0[k] - A0[i], e - P[i]), t); knees[s] = e
@@ -56,7 +57,7 @@ def neck_frame():
 def collar_top(front):
     """how high the collar of the shirt stands, by how far round from the front, radians"""
     return 24 + 14 * soft(.3, 2.3, front) + 6 * np.exp(-((front - 1.5) / .6) ** 2)
-_RA, _RR = np.radians([-180, -135, -90, -45, 0, 45, 90, 135, 180]), np.array([66., 71, 74, 67, 60, 67, 74, 71, 66])
+_RA, _RR = np.radians([-180, -135, -90, -45, 0, 45, 90, 135, 180]), np.array([62., 66, 68, 62, 56, 62, 68, 66, 62])
 def neck_ring(a):
     """how thick his neck is inside the collar, all round from the front"""
     return np.interp((np.asarray(a) + np.pi) % (2 * np.pi) - np.pi, _RA, _RR)

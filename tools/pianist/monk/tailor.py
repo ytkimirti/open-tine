@@ -135,12 +135,12 @@ top_ = soft(1395, 1450, j.rest[:, 1]); j.v = j.v + j.n * (top_ * (3.4 * np.exp(-
 # his sleeves are cut narrow: closer round the upper arm than the cloth fell by itself
 _, JP_ = bd.pose(1.)
 for s_ in 'LR':
-    a_, e_ = JP_[name.index('upperarm01.' + s_)], JP_[name.index('lowerarm01.' + s_)]; u_ = e_ - a_; lg_ = np.linalg.norm(u_); u_ = u_ / lg_; q_ = j.v - a_; t_ = q_ @ u_ / lg_; rad_ = q_ - (q_ @ u_)[:, None] * u_; m_ = arm * (j.rest[:, 0] * (1 if s_ == 'R' else -1) > 0); k_ = .17 * soft(.30, .75, m_) * soft(1.15, .70, t_) * soft(.35, .02, j.w[:, name.index('lowerarm01.' + s_)]); j.v = j.v - rad_ * k_[:, None] - np.array([(12 if s_ == 'R' else -12), 0, 0]) * (soft(.25, .7, m_) * soft(.8, .2, t_))[:, None]
+    a_, e_ = JP_[name.index('upperarm01.' + s_)], JP_[name.index('lowerarm01.' + s_)]; u_ = e_ - a_; lg_ = np.linalg.norm(u_); u_ = u_ / lg_; q_ = j.v - a_; t_ = q_ @ u_ / lg_; rad_ = q_ - (q_ @ u_)[:, None] * u_; m_ = arm * (j.rest[:, 0] * (1 if s_ == 'R' else -1) > 0); k_ = .06 * soft(.30, .75, m_) * soft(1.15, .70, t_) * soft(.35, .02, j.w[:, name.index('lowerarm01.' + s_)]); j.v = j.v - rad_ * k_[:, None] 
 j.n = normals(j.v, j.f)
-# a light pad on each shoulder, so that it runs out straight and ends at the sleeve
-xr_ = np.abs(j.rest[:, 0]); pad_ = 15 * soft(88, 128, xr_) * soft(190, 130, xr_) - 20 * soft(165, 222, xr_) * soft(345, 245, xr_) * soft(1430, 1500, j.rest[:, 1]) * soft(-.15, .55, j.n[:, 1]); pad_[j.edge] = 0
-for _ in range(8): pad_ = .5 * pad_ + .5 * (j.L @ pad_)
-j.v = j.v + pad_[:, None] * [0, 1., 0]; j.n = normals(j.v, j.f)
+# a light pad on each shoulder: it runs out straight to where the sleeve is set in, and ends there in a corner
+xr_ = np.abs(j.rest[:, 0]); pad_ = 8 * soft(125, 178, xr_) * soft(226, 186, xr_) * soft(1400, 1450, j.rest[:, 1]) * soft(-.1, .6, j.n[:, 1]); pad_[j.edge] = 0
+for _ in range(3): pad_ = .5 * pad_ + .5 * (j.L @ pad_)
+j.v = j.v + pad_[:, None] * np.stack([np.sign(j.rest[:, 0]) * .45, np.ones(len(pad_)), np.zeros(len(pad_))], 1); j.n = normals(j.v, j.f)
 exec(open(__file__.replace('tailor.py', 'shirt.py')).read())
 # ---- collar and lapels, one line from button to button round his neck: up the edge of the opening, then where the collar folds over, close to the collar of the shirt
 LP = loops(ft); L = max((l for l in LP if j.rest[l][:, 1].max() > 1500), key=len); r = j.rest[L]; ok = (r[:, 1] > max(TOP, r[:, 1].min()) + 1) & (r[:, 2] < 200); k0 = np.where(ok & ~np.roll(ok, 1))[0]; k0 = max(k0, key=lambda k: np.argmin(np.roll(ok, -k)) if not np.roll(ok, -k).all() else len(ok)); L = np.roll(L, -k0); L = L[:np.argmin(ok[(np.arange(len(L)) + k0) % len(L)])]
