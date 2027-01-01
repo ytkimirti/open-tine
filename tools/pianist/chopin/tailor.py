@@ -134,7 +134,12 @@ for s in (1, -1):  # each tail for itself: the line its lowest points make, with
 Wa = j.w
 for s in 'LR':
     E_, u1, u2 = at('lowerarm01.' + s), unit(at('upperarm01.' + s) - at('lowerarm01.' + s)), None; w_ = np.array([WR for WR in [bd.WRIST[s]]][0]); u2 = unit(w_ - E_); b_ = unit(u1 + u2); ax2 = unit(u2 - u1); la_ = np.cross(ax2, b_); q = j.v - E_; on_ = (arm > .6) & (j.rest[:, 0] * (1 if s == 'R' else -1) > 0); al_, cr_, lt_ = q @ ax2, q @ b_, q @ la_
-    f_ = np.exp(-(al_ / 62) ** 2) * soft(-22, 22, cr_) * (2.9 * np.cos(al_ / 27. * 6.283 + .55 * np.sin(lt_ / 17. + 1) + .012 * lt_) + 1.2 * np.cos(al_ / 15.5 * 6.283 + lt_ / 21.)); g_ = np.exp(-((al_ + 120) / 60) ** 2) * soft(-10, 25, cr_) * 1.9 * np.cos((al_ * .55 + lt_ * .9) / 31. * 6.283); j.v = j.v + j.n * ((f_ + g_) * on_)[:, None]
+    f_ = np.exp(-(al_ / 62) ** 2) * soft(-22, 22, cr_) * (3.6 * np.cos(al_ / 27. * 6.283 + .55 * np.sin(lt_ / 17. + 1) + .012 * lt_) + 1.2 * np.cos(al_ / 15.5 * 6.283 + lt_ / 21.)); g_ = np.exp(-((al_ + 120) / 60) ** 2) * soft(-10, 25, cr_) * 2.8 * np.cos((al_ * .55 + lt_ * .9) / 31. * 6.283); j.v = j.v + j.n * ((f_ + g_) * on_)[:, None]
+# the sleeves of these years lie close to the upper arm: what stands off to the side is drawn in
+for s in 'LR':
+    a_, e0 = at('upperarm01.' + s), at('lowerarm01.' + s); u_ = unit(e0 - a_); sd = np.array([1. if s == 'R' else -1., 0, 0]); sd = unit(sd - u_ * (sd @ u_)); on_ = soft(.25, .7, arm) * (j.rest[:, 0] * (1 if s == 'R' else -1) > 0); q = j.v - a_; al_ = q @ u_; o_ = q @ sd; lim = np.interp(al_, [-40, 0, 60, 110, 200, 260], [30, 31, 30, 28, 27, 27]); ex_ = np.maximum(o_ - lim, 0) * .62 * on_ * soft(275, 215, al_)
+    for _ in range(8): ex_ = .5 * ex_ + .5 * (j.L @ ex_)
+    j.v = j.v - sd * ex_[:, None]; print('sleeve drawn in', ex_.max().round(1))
 j.n = normals(j.v, j.f)
 exec(open(__file__.replace('tailor.py', 'shirt.py')).read())
 # ---- a frock coat is cut close to the waist: its open fronts are brought back until they lie along the waistcoat, out of the way of his forearms
@@ -162,6 +167,10 @@ for q in Q:
 V, W, n = np.stack(rows), np.stack(wr), np.stack(nr)
 even_ = (soft(16, 30, np.abs(S1 - GORGE - 8)) * soft(30, 60, S1))[None, :, None] * np.linspace(0, 1, len(rows) - 6)[:, None, None]
 for k in range(110): V[6:] = V[6:] + .5 * even_ * (np.concatenate([V[6:, :1], (V[6:, :-2] + V[6:, 2:]) / 2, V[6:, -1:]], 1) - V[6:])  # the outer edge runs in one line
+# what falls over stays well outside of the band it falls over, or the inside of the collar shows through behind
+q_ = V - base; hq = q_ @ ax_; rv = q_ - hq[..., None] * ax_; rq = np.linalg.norm(rv, axis=-1); push = np.zeros_like(rq)
+for i in range(nn): o_ = np.argsort(hq[:6, i]); push[6:, i] = np.maximum(0, np.interp(hq[6:, i], hq[:6, i][o_], rq[:6, i][o_]) + 5. * soft(0, 9, hf[i] - hq[6:, i]) - rq[6:, i]) * soft(.15, .6, B[i, 0])
+print('collar off its band by', push.max().round(1)); push = np.maximum(push, gaussian_filter(push, (1.5, 3))); V = V + rv / np.maximum(rq, 1e-6)[..., None] * push[..., None]
 rims = [V[-1, S1 > 14]]; uv = np.stack([np.repeat((S1 + 4200)[None], len(rows), 0), np.r_[np.linspace(-34, -2, 6)[:, None] * np.ones(nn), Q[:, None] * WIDE[None]]], -1); piece('jacket', *skirt(V, W, n, uv, (1,), 2.6))
 # ---- the waistcoat lies over the trousers and under the coat, the shirt under the waistcoat: how far each has to give way is worked out on its whole sheets and smoothed, and what is sewn to a sheet goes with it
 def give(v, T_v, n_all, ids, gap, far, sign=1):
