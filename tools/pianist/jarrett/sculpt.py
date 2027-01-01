@@ -8,18 +8,18 @@ for s_ in (1, -1):
     q_ = (MEAN - np.array([s_ * 3.03, 3.45, 9.2])) * [s_, 1, 1]; near_ = np.clip(1 - ((q_ / [2.5, 1.5, 2.4]) ** 2).sum(1), 0, 1) ** .8 * (q_[:, 2] > -2.4); lat_ = np.clip(q_[:, 0], -1.3, 1.6) / 1.3; rim_w = np.clip(1 - ((q_ / [2.2, 1.35, 2.2]) ** 2).sum(1), 0, 1) ** .7; shut_ = np.where(q_[:, 1] > 0, .05, .16) * np.clip(q_[:, 1], -.6, .6) / .6
     V = V + near_[:, None] * np.stack([s_ * np.where(lat_ > 0, .22, .05) * lat_, -.19 * np.clip(lat_, 0, 1.2) ** 2, -.10 * np.clip(lat_, 0, 1.2) ** 2], 1) + rim_w[:, None] * np.stack([0 * lat_, -shut_, .28 * np.abs(shut_)], 1)
 brush((3.7, 4.55, 9.2), (1.7, .65, 1.6), (.02, -.20, .07)); brush((2.5, 4.5, 9.5), (1.0, .5, 1.4), (0, -.08, .03))
-V = V + .30 * ex(eyeSquint=1.) + .40 * ex(mouthSmile=1.) + .12 * ex(mouthDimple=1.)
+V = V + .30 * ex(eyeSquint=1.) + .27 * ex(mouthSmile=1.) + .05 * ex(mouthDimple=1.)
 # the corners of his mouth lie level with its middle or above it; the lower lip is the fuller one
-brush((2.55, -3.35, 9.4), (1.3, .95, 1.8), (.02, .17, 0)); brush((0, -4.15, 11.2), (1.7, .62, 1.6), (0, -.05, .14)); brush((3.9, -6.6, 7.9), (1.9, 1.7, 2.4), (-.14, .02, 0))
+brush((2.55, -3.35, 9.4), (1.3, .95, 1.8), (.02, .12, 0)); brush((0, -4.15, 11.2), (1.7, .62, 1.6), (0, -.05, .14)); brush((3.9, -6.6, 7.9), (1.9, 1.7, 2.4), (-.14, .02, 0))
 # high cheekbones over hollow cheeks, and a fold from the wing of the nose past the corner of the mouth
-brush((4.9, -1.1, 8.1), (1.7, 1.9, 2.4), (-.19, 0, -.06)); brush((4.7, 1.55, 8.5), (1.5, .9, 1.8), (.09, .05, .05))
+brush((4.9, -1.2, 8.1), (1.7, 2.1, 2.4), (-.29, 0, -.08)); brush((4.7, 1.55, 8.5), (1.5, .9, 1.8), (.09, .05, .05))
 def crease_(pts, deep, wide, lip):
     global V
     p = np.array(pts); q = np.stack([np.interp(np.linspace(0, len(p) - 1, 60), np.arange(len(p)), p[:, k]) for k in (0, 1)], 1); X = np.c_[np.abs(MEAN[:, 0]), MEAN[:, 1]]; d, i = cKDTree(q).query(X); t = unit(np.gradient(q, axis=0))[i]; s = (X - q[i]) @ np.array([1., 0]) ; ends = np.clip(i / 14, 0, 1) * np.clip((59 - i) / 14, 0, 1) * (MEAN[:, 2] > 6); N = normals(V, T); V = V + N * (ends * (-deep * np.exp(-(d / wide) ** 2) + lip * np.exp(-((d - wide * 1.9) / (wide * 1.1)) ** 2) * (s > 0)))[:, None]
-crease_([(1.85, .1), (2.3, -.75), (2.8, -1.6), (3.15, -2.4), (3.3, -2.9)], .07, .28, .06)
+crease_([(1.85, .1), (2.3, -.75), (2.8, -1.6), (3.15, -2.4), (3.35, -3.1)], .11, .28, .08)
 # the nose a little shorter; a straight bridge with flat sides, then a tip of its own, almost square
 brush((0, -.45, 12.3), (2.3, 1.45, 3.2), (0, .21, -.03)); brush((.55, 2.2, 10.95), (.42, 1.9, .9), (.10, 0, .07)); brush((1.05, 2.0, 10.3), (.45, 1.8, .9), (-.05, 0, -.07)); brush((.5, .15, 12.75), (.45, .55, .7), (.09, .02, .05)); brush((0, 1.05, 12.3), (1.0, .42, .9), (0, 0, -.06))
 # the tip hangs a little, so that from the front little is seen of his nostrils
 brush((0, .1, 13.0), (1.15, .95, 1.6), (0, -.15, .03))
 # in profile (MAIN): the chin stands behind the lips, the brows stand over the root of the nose, the tip is square, the lower lip full
-brush((0, -7.3, 9.9), (2.8, 2.0, 2.8), (0, .03, -.40)); brush((1.3, 4.95, 10.0), (2.3, .75, 1.7), (0, 0, .17)); brush((0, .55, 13.0), (.75, .6, 1.2), (0, .06, .13)); brush((0, -4.05, 11.3), (1.5, .5, 1.4), (0, -.03, .09))
+brush((0, -7.3, 9.9), (2.8, 2.0, 2.8), (0, .03, -.52)); brush((1.3, 4.95, 10.0), (2.3, .75, 1.7), (0, 0, .17)); brush((0, .5, 13.0), (1.0, .95, 1.5), (0, -.24, .10)); brush((0, 2.3, 11.6), (.75, 1.5, 1.4), (0, 0, .12)); brush((0, -3.2, 11.3), (1.9, 1.5, 1.6), (0, 0, .13)); brush((0, -4.05, 11.3), (1.6, .55, 1.4), (0, -.03, .15)); brush((0, -2.4, 11.4), (1.7, .7, 1.4), (0, 0, -.10))

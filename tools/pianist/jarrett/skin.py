@@ -33,6 +33,8 @@ for y0, amp, dp, xa, xe in ((6.7, .10, .07, .3, 3.1), (7.35, .06, .05, 1.2, 4.3)
 fold([(.72, 4.25), (.62, 4.9), (.72, 5.5), (.95, 6.0)], .22, 1.1, .08); fold([(0, 3.72), (.45, 3.78), (.8, 3.95)], .22, .9, .05, 3, 0)
 for e, dp in (((6.2, 4.15), .2), ((6.4, 3.3), .22), ((6.1, 2.45), .18)): fold([(4.95, 3.2 + (e[1] - 3.3) * .25), (5.5, 3.25 + (e[1] - 3.3) * .55), e], dp, .75, .05)
 fold([(1.55, 2.9), (2.2, 2.25), (3.1, 2.0), (4.1, 2.25), (4.7, 2.75)], .34, 1.2, .22, 3); fold([(1.7, 2.35), (2.4, 1.7), (3.2, 1.35), (4.0, 1.35)], .22, 1.6, .1, 3)
+# the crease his upper lid folds along, seen when it is shut
+fold([(1.95, 3.8), (2.5, 4.22), (3.1, 4.36), (3.8, 4.2), (4.45, 3.7)], .26, .8, .06, 3)
 # from the nose to the corners of the mouth, and down from there; under the lip
 fold([(1.75, .35), (2.15, -.35), (2.65, -1.4), (3.15, -2.5), (3.4, -3.5)], .95, 1.9, .55, 3.4); fold([(2.85, -3.75), (3.05, -4.4), (3.0, -5.2)], .42, 1.5, .18, 3); fold([(0, -5.35), (.8, -5.4), (1.6, -5.7)], .4, 2.2, .1, 3, 0); fold([(4.1, -1.4), (4.5, -2.6), (4.5, -4.0)], .4, 2.6, .1, 3)
 # where the wing of the nose meets the cheek
@@ -73,8 +75,8 @@ tint(lips, (.78, .66, .67)); tint(lips * soft(.0, .5, dl) * .5, (.92, .84, .85))
 # the jawbone throws its shade: darker under its edge and behind its corner, a little lighter on it, and the cheek hollow above
 from scipy.spatial import cKDTree; JP, JO, JN = h['jaw']; q_ = S.astype('f8'); q_[..., 0] = np.abs(q_[..., 0]); m_ = on & (q_[..., 1] < .5) & (q_[..., 2] > -4); dj, ij = cKDTree(JP).query(q_[m_]); uj = ((q_[m_] - JP[ij]) * JN[ij]).sum(1); ny = spread(normals(h['v'], t))[..., 1][m_]; ey, ez = q_[m_][:, 1], q_[m_][:, 2]
 under_, ridge_ = np.zeros((H, W), 'f4'), np.zeros((H, W), 'f4'); under_[m_] = np.maximum(soft(.10, .85, uj) * soft(7.5, 2.4, dj) * soft(-1.6, -4.2, ey) * soft(-2.2, 2.6, ez + .25 * np.minimum(ey + 5, 0)), soft(-.35, -.85, ny) * soft(-5.8, -7.0, ey)); ridge_[m_] = np.exp(-((uj + .35) / .55) ** 2) * soft(1.6, .5, dj) * soft(-2.4, -3.8, ey)
-under_, ridge_ = [cv2.GaussianBlur(m, (0, 0), H / 700) / np.maximum(cv2.GaussianBlur(on.astype('f4'), (0, 0), H / 700), .02) for m in (under_, ridge_)]; tint(under_ * .2, (.62, .55, .50)); tint(ridge_ * .8, (1.10, 1.09, 1.07)); tint(np.exp(-(((ax - 4.9 + .25 * (y + 1.6)) / 1.25) ** 2 + ((y + 1.7) / 2.2) ** 2)) * soft(3, 6, z) * .45, (.80, .76, .76))
-tint(beard, (.79, .83, .88)); tint(beard * dots, (.66, .68, .70)); tint(brow * .42, (.45, .39, .36)); tint(must * .62, (.32, .27, .25)); 
+under_, ridge_ = [cv2.GaussianBlur(m, (0, 0), H / 700) / np.maximum(cv2.GaussianBlur(on.astype('f4'), (0, 0), H / 700), .02) for m in (under_, ridge_)]; tint(under_ * .2, (.62, .55, .50)); tint(ridge_ * .8, (1.10, 1.09, 1.07)); tint(np.exp(-(((ax - 4.9 + .25 * (y + 1.6)) / 1.25) ** 2 + ((y + 1.7) / 2.2) ** 2)) * soft(3, 6, z) * .59, (.80, .76, .76))
+tint(beard, (.79, .83, .88)); tint(beard * dots, (.66, .68, .70)); tint(brow * .66, (.45, .39, .36)); tint(must * .62, (.32, .27, .25)); 
 for mx, my, mr in ((-2.78, 5.92, .12), (-3.72, -.31, .085)): md = np.hypot(x - mx, y - my) / mr * (1 + .12 * n3); tint(soft(1.25, .7, md) * (z > 6) * .9, (.26, .17, .15)); relief += .22 * soft(1.3, .2, md) * (z > 6)
 # inside of his nostrils it is dark, whatever lamp is near
 nv, nm_, nn_ = h['v'], h['mean'], normals(h['v'], t); box = (np.abs(nm_[:, 0]) < 1.9) & (nm_[:, 1] > -1.6) & (nm_[:, 1] < .9) & (nm_[:, 2] > 9.2) & (nm_[:, 2] < 12.6); bt = t[(np.abs(nv[t].mean(1) - nv[box].mean(0)) < 2.2).all(1)]; dirs = unit(np.random.default_rng(5).normal(size=(64, 3)))
