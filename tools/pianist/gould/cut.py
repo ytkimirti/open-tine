@@ -76,13 +76,13 @@ def neck(more):
         return g
     return f
 def vee(y0, wide, top, pow_=.95): return lambda p: np.where((p[:, 2] < neckc[2] - 10) & (p[:, 1] > y0 - 1), np.abs(p[:, 0]) - wide * np.clip((p[:, 1] - y0) / (top - y0), 0, 1.4) ** pow_, 1.)
-made = {}; BUTTON, TAIL, VTOP, VHEM = C7[1] - 106., crotch + 2., C7[1] - 268., 1008.; WAIST, HEMT = at('spine04')[1] + 12, at('foot.R')[1] + 96
+made = {}; BUTTON, TAIL, VTOP, VHEM = C7[1] - 106., crotch + 22., C7[1] - 268., 1008.; WAIST, HEMT = at('spine04')[1] + 12, at('foot.R')[1] + 76
 if 'shirt' in ONLY:
     # ---- shirt: full in the sleeves, gathered into the cuffs; open at the throat, its tail long behind and short in front
     off = 9 + 24 * soft(1085, 1010, Y) + 7 * soft(C7[1] - 60, C7[1] - 200, Y) * soft(.0, .2, arm); off = off * (1 - arm) + arm * (18 + 11 * wr); sv, sf = shell(S - off, EDGE)
     def tail(p):
         """it hangs out behind and round the hips. In front it is still under the vest"""
-        t = np.arctan2(np.abs(p[:, 0]), p[:, 2] + 8); return p[:, 1] - TAIL - (VHEM + 34 - TAIL) * soft(1.22, 1.74, t) ** 1.3 - 10 * np.sin(5 * t + 1.)
+        t = np.arctan2(np.abs(p[:, 0]), p[:, 2] + 8); return p[:, 1] - TAIL - (VHEM + 120 - TAIL) * soft(1.34, 1.84, t) ** 1.2 - 10 * np.sin(5 * t + 1.)
     def cuffs(p):
         o_ = np.full(len(p), 1e3)
         for s in 'LR': a, e, w = along[s]; u = unit(w - e); t = (p - w) @ u; m = p[:, 0] * (1 if s == 'R' else -1) > 250; o_ = np.where(m, -46. - t, o_)
@@ -92,7 +92,7 @@ if 'shirt' in ONLY:
     made['shirt'] = sv, sf
 if 'vest' in ONLY:
     # ---- vest: fine knitting, close at the shoulders, a deep V, a ribbed hem at the waist
-    Sv = nd.gaussian_filter(sdf(g0), 3.4); off = 13 + 7 * soft(1250, 1120, Y) + 8 * soft(1060, 1010, Y) + 3 * soft(C7[1] - 90, C7[1] - 190, Y); vv, vf = shell(Sv - off, EDGE)
+    Sv = nd.gaussian_filter(sdf(g0), 3.4); off = 13 + 7 * soft(1250, 1120, Y) + 8 * soft(1060, 1010, Y) + 3 * soft(C7[1] - 90, C7[1] - 190, Y) + 7 * soft(1180, 1300, Y) * soft(20, 90, Z) * soft(C7[1] - 40, C7[1] - 110, Y); vv, vf = shell(Sv - off, EDGE)
     def holes(p):
         """the armholes: round the shoulder, a finger's breadth inside of where the sleeve is sewn in"""
         o_ = np.full(len(p), 1e3)

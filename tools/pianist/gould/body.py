@@ -9,7 +9,7 @@ def target(name, k):
         i, x, y, z = l.split(); V[int(i)] += k * np.array([float(x), float(y), float(z)])
 target('macrodetails/caucasian-male-young', 1.)
 for m_, w in (('averagemuscle-averageweight', .34), ('averagemuscle-minweight', .36), ('minmuscle-averageweight', .14), ('minmuscle-minweight', .16)): target('macrodetails/universal-male-young-' + m_, w)
-V[:, 0] *= -1; V[:, 2] *= -1; body = np.unique(np.concatenate([np.array(f) for f in F])); V[:, 1] -= V[body, 1].min(); V *= 1800 / V[body, 1].max(); V[:, 2] += 20 * np.exp(-((V[:, 1] - 1335) / 105) ** 2) * soft(10, 70, V[:, 2]) * soft(185, 110, np.abs(V[:, 0]))  # the upper back of one who has always sat like this
+V[:, 0] *= -1; V[:, 2] *= -1; body = np.unique(np.concatenate([np.array(f) for f in F])); V[:, 1] -= V[body, 1].min(); V *= 1800 / V[body, 1].max(); V[:, 2] += 28 * np.exp(-((V[:, 1] - 1335) / 105) ** 2) * soft(10, 70, V[:, 2]) * soft(185, 110, np.abs(V[:, 0]))  # the upper back of one who has always sat like this
 J = lambda n: V[sk['joints'][n]].mean(0); head = lambda b: J(sk['bones'][b]['head'])
 BONES = [('root', None), ('spine05', 'root'), ('spine04', 'spine05'), ('spine03', 'spine04'), ('spine02', 'spine03'), ('spine01', 'spine02'), ('neck01', 'spine01'), ('neck02', 'neck01'), ('head', 'neck02')]
 for s in 'LR': BONES += [(f'clavicle.{s}', 'spine01'), (f'upperarm01.{s}', f'clavicle.{s}'), (f'lowerarm01.{s}', f'upperarm01.{s}'), (f'upperleg01.{s}', 'root'), (f'lowerleg01.{s}', f'upperleg01.{s}'), (f'foot.{s}', f'lowerleg01.{s}')]
@@ -28,7 +28,7 @@ for b, l in wt.items():
 W[W.sum(1) == 0, 0] = 1; W /= W.sum(1, keepdims=True)
 # How he sits. Degrees each piece of the spine leans forward, against standing.
 CLAV = [-2.5, 0., .3]  # shoulders: forward, up, and turned back against the spine
-LEAN = dict(root=-12.2, spine05=7.0, spine04=15.3, spine03=27.8, spine02=36.6, spine01=34.5, neck01=39.3, neck02=50.3, head=38); HIP = np.array([0, -200., 1052.]); WRIST = {'L': np.array([-172., 90, 642]), 'R': np.array([172., 90, 642])}
+LEAN = dict(root=-12.3, spine05=-6.4, spine04=12.6, spine03=32.8, spine02=39., spine01=30.6, neck01=28.2, neck02=64.7, head=38); HIP = np.array([0, -200., 1052.]); WRIST = {'L': np.array([-172., 90, 642]), 'R': np.array([172., 90, 642])}
 def joint(a, b, l1, l2, pole):
     d = b - a; L = min(np.linalg.norm(d), (l1 + l2) * .9995); d = unit(d); c = (l1 * l1 + L * L - l2 * l2) / (2 * l1 * L); p = unit(pole - d * (pole @ d)); return a + d * l1 * c + p * l1 * np.sqrt(max(0, 1 - c * c))
 def pose(t):

@@ -21,7 +21,7 @@ SING = dict(jawOpen=.40, mouthFunnel=.28, mouthLowerDown=.20, mouthUpperUp=.10);
 MF, MK = [], []
 for a in M['f']:
     lo, hi_ = min(a), max(a); c = AV[list(a)].mean(0); k = 3 if lo >= 11248 and hi_ < 13294 else 1 if lo >= 14062 and hi_ < 17039 else 0 if lo >= 17039 and hi_ < 21451 else None
-    if k is None or c[2] < (5.0 if k != 0 else 6.6): continue
+    if k is None or c[2] < (-99. if k == 3 else 5.0 if k == 1 else 6.6): continue  # the hollow is whole: else one looks through his head
     n_ = np.cross(AV[a[1]] - AV[a[0]], AV[a[2]] - AV[a[0]])
     if k == 0 and n_ @ (c - [0, c[1], 6.2]) < 0: continue
     for i in range(1, len(a) - 1): MF.append((a[0], a[i], a[i + 1])); MK.append(k)

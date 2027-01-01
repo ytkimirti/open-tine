@@ -26,6 +26,10 @@ def longer(E, L):
     if what == 'vest': k *= 1 - .10 * soft(66, 44, m[:, 1] - float(c['VHEM'])) * (1 - d[:, 1] ** 2)
     return L * k
 L0, B0 = longer(Ed, L0), longer(Bd, B0)
+if what == 'shirt':  # cotton that has been worn all day: here a little wider and there a little tighter than it was cut
+    import scipy.sparse as sps; A_ = sps.coo_matrix((np.ones(2 * len(Ed)), (np.r_[Ed[:, 0], Ed[:, 1]], np.r_[Ed[:, 1], Ed[:, 0]])), (n, n)).tocsr(); A_ = sps.diags(1 / np.maximum(1, np.asarray(A_.sum(1)).ravel())) @ A_; q_ = rng.normal(size=n)
+    for _ in range(5): q_ = .4 * q_ + .6 * (A_ @ q_)
+    q_ = np.clip(q_ / q_.std(), -2, 2); L0 = L0 * (1 + .045 * (1 + q_[Ed].mean(1)))
 @nb.njit(cache=True, fastmath=True)
 def pull(x, im, E, L, stiff, press):
     for k in range(len(E)):
@@ -55,7 +59,7 @@ def bench(x, up):
     """pushes out of the cushion of his chair, its top or the nearest side, and keeps in front of the back of it"""
     dx = WIDE - np.abs(x[:, 0]); dz = DEEP - np.abs(x[:, 2] - SEATZ); top = SEAT - up + 5 * np.clip(1 - (x[:, 0] / WIDE) ** 4, 0, 1) * np.clip(1 - ((x[:, 2] - SEATZ) / DEEP) ** 4, 0, 1) + 2.5; dy = top - x[:, 1]; m = np.where((dx > 0) & (dz > 0) & (dy > 0) & (dy < 110))[0]
     if len(m): a = np.stack([dy[m], dx[m], dz[m]]); k = a.argmin(0); x[m[k == 0], 1] = top[m[k == 0]]; q = m[k == 1]; x[q, 0] += np.sign(x[q, 0]) * dx[q]; q = m[k == 2]; x[q, 2] += np.sign(x[q, 2] - SEATZ) * dz[q]
-    if up < 1: back = dict(trousers=1105, shirt=1112, vest=1118)[what] + .115 * (x[:, 1] - SEAT); q = (np.abs(x[:, 0]) < 205) & (x[:, 2] > back) & (x[:, 2] < back + 60); x[q, 2] = back[q]
+    if up < 1: back = dict(trousers=1105, shirt=1112, vest=1118)[what] + .115 * (x[:, 1] - SEAT); q = (np.abs(x[:, 0]) < 205) & (x[:, 1] > SEAT + 128) & (x[:, 2] > back) & (x[:, 2] < back + 60); x[q, 2] = back[q]
     return m
 XN = normals(X0, f); far_ = cKDTree(X0).query_pairs(34 if what == 'vest' else 30, output_type='ndarray'); fl = np.linalg.norm(X0[far_[:, 0]] - X0[far_[:, 1]], axis=1); ok_ = (fl > (27 if what == 'vest' else 24)) & ((XN[far_[:, 0]] * XN[far_[:, 1]]).sum(1) > .75); far_, fl = far_[ok_].astype(np.int64), fl[ok_]; q_ = rng.permutation(len(far_))[:n * 5]; far_, fl = far_[q_], fl[q_] * .86
 y0 = X0[:, 1]; im = np.ones(n); hold = np.zeros(n); side = np.sign(X0[:, 0])
@@ -66,7 +70,7 @@ else:
     TF, TT = FR['frames'], FR['f']; tn = np.array([normals(v, TT) for v in TF])
     if what == 'vest': im[(near_ < 26) & (X0[:, 2] - OFF[2] > -75)] = 0; STIFF, PRESS, BEND, THICK, OVER = .96, .6, .42, 11., 9.  # room for a shirt below it
     else:
-        im[(near_ < 24) & (X0[:, 2] - OFF[2] > -75)] = 0; STIFF, PRESS, BEND, THICK, OVER = .98, .7, .22, 4., 4.
+        im[(near_ < 24) & (X0[:, 2] - OFF[2] > -75)] = 0; STIFF, PRESS, BEND, THICK, OVER = .98, .7, .06, 4., 4.
         for s, W0 in zip('LR', b['wrist0']): u = unit(W0 - A0[name.index('lowerarm01.' + s)]); im[((X0 - OFF - W0) @ u > -58) & (X0[:, 0] * (1 if s == 'R' else -1) > 250)] = 0
         ve = np.load(WORK + 'vest.npz'); VF, VT = ve['frames'], ve['f']; vn = np.array([normals(v, VT) for v in VF]); e_ = np.sort(np.r_[VT[:, [0, 1]], VT[:, [1, 2]], VT[:, [2, 0]]], 1); e_, k_ = np.unique(e_, axis=0, return_counts=True); vedge = np.zeros(len(ve['rest']), bool); vedge[np.unique(e_[k_ == 1])] = True; dd, i = cKDTree(ve['rest']).query(X0); below = (dd < 21) & ~vedge[i] & (cl_arm < .6)  # what of the shirt the vest covers
 free = im > 0; Er, Lr = Ed[::-1].copy(), L0[::-1].copy(); x = X0.copy(); v = np.zeros_like(x); R, P = turns(0.); base = X0 - OFF; last = carry(R, P, base, w); print('off at the start', np.abs(last - X0).max().round(2)); x = last.copy(); G = 7000.; dt = 1 / 30 / SUB; T0 = time.time(); keepf = [(0, x.copy())]; r = np.median(L0) * .8; pairs = np.zeros((0, 2), np.int64); down = np.array([0, -G * dt * dt, 0])
@@ -87,8 +91,8 @@ for k in range(1, total + 1):
         if k % 2 == 0: BP = carry(R, P, PV, PW); BN = carryn(R, PN, PW); trees = [cKDTree(BP[q]) for _, q in groups]
     else: go = 0
     old = x.copy(); x = x + go; x[free] += v[free] * dt * .985 + down; x[~free] = now[~free]; start = x - v * dt - down if False else old + go
-    pull(x, im, Bd, B0, BEND, BEND); round_(x, im, far_, fl, .3 if what == 'shirt' else .42)
-    for _ in range(7): pull(x, im, Ed, L0, STIFF, PRESS); pull(x, im, Er, Lr, STIFF, PRESS)
+    pull(x, im, Bd, B0, BEND, BEND); round_(x, im, far_, fl, .05 if what == 'shirt' else .42)
+    for _ in range(12 if what == 'trousers' else 7): pull(x, im, Ed, L0, STIFF, PRESS); pull(x, im, Er, Lr, STIFF, PRESS)
     if what != 'trousers':
         if k % 5 == 1: pairs = cKDTree(x).query_pairs(r * 1.25, output_type='ndarray'); pairs = pairs[np.linalg.norm(X0[pairs[:, 0]] - X0[pairs[:, 1]], axis=1) > r * 1.6].astype(np.int64)
         apart(x, im, pairs, r)

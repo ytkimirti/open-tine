@@ -104,10 +104,10 @@ for s in 'RL':  # cloth that slipped through the arm while he bent it goes back 
     a, e, w = ax[s]; ea, ee, ew = at('upperarm01.' + s), at('lowerarm01.' + s), b['wrist'][0 if s == 'L' else 1]; r0 = s_.rest; l1, l2 = np.linalg.norm(e - a), np.linalg.norm(w - e); far = ((r0 - e) @ unit(unit(e - a) + unit(w - e))) > 0; d1 = np.where(far[:, None], unit(w - e), unit(e - a)); o0 = np.where(far[:, None], e, a); q = r0 - o0; al = (q * d1).sum(1); rad = unit(q - d1 * al[:, None]); D1, O1 = np.where(far[:, None], unit(ew - ee), unit(ee - ea)), np.where(far[:, None], ee, ea); ix_ = [name.index(k + s) for k in ('upperarm01.', 'lowerarm01.')]; R_ = R1[ix_]; rad = np.where(far[:, None], rad @ R_[1].T, rad @ R_[0].T); rad = unit(rad - D1 * (rad * D1).sum(1)[:, None]); m = (arm > .93) & (r0[:, 0] * (1 if s == 'R' else -1) > 0) & (hand(s)[0](s_.v)[:, 2] > CUFF + 55)
     for k in range(6): q = s_.v - O1; al = (q * D1).sum(1); off = q - D1 * al[:, None]; h = (off * rad).sum(1); back = np.clip(16 - h, 0, 34) * (m & (h < 8)); back = np.maximum(back, .85 * (s_.L @ back)); s_.v += rad * back[:, None] * .7
 s_.n = normals(s_.v, s_.f); dw = np.minimum(*[np.abs(hand(s)[0](s_.v)[:, 2] - CUFF) for s in 'RL']); look_ = (arm > .5) & (dw > 45)
-for k in range(12):
+for k in range(6):
     bad = inside_out(s_, look_); print('inside out', int(bad.sum()), end=' ')
     if bad.sum() < 4: break
-    m_ = (bad > 1).astype(float)
+    m_ = (bad > 5).astype(float)
     for _ in range(3): m_ = np.maximum(m_, .92 * (s_.L @ m_ > .02))
     for _ in range(3): m_ = s_.L @ m_
     m_[s_.edge] = 0
@@ -119,6 +119,9 @@ for s in 'RL':
     to, back_ = hand(s); q = to(s_.v); on = (s_.w[:, name.index('lowerarm01.' + s)] > .5) & (q[:, 2] < 175); lo = np.where(on)[0]; q = q[lo]; c_ = mid_(q[:, 2]); r = q[:, :2] - c_; a = np.arctan2(r[:, 1] / CR[1], r[:, 0] / CR[0]); rim = np.isin(lo, s_.edge); o_ = np.argsort(a[rim]); zr = np.interp(a, a[rim][o_], q[rim, 2][o_], period=2 * np.pi)
     z = CUFF - 6 + np.maximum(q[:, 2] - zr, 0) * (1 + 0 * zr); z = np.where(q[:, 2] > 150, q[:, 2], z + (q[:, 2] - z) * soft(0, 110, q[:, 2] - zr)); k = soft(CUFF, CUFF + 46, z); ring = np.stack([np.cos(a), np.sin(a)], 1) * CR; full = np.hypot(r[:, 0], r[:, 1]); wide = np.hypot(ring[:, 0], ring[:, 1]); gather = np.exp(-((z - CUFF - 15) / 17) ** 2) * (1.9 * np.sin(a * 13 + .6 * np.sin(3 * a)) + 1.1 * np.sin(a * 21 + 2 + np.sin(a * 2))); puff = wide + 9 * soft(CUFF - 2, CUFF + 20, z); rad = np.maximum(puff * (1 - k) + full * k, wide * (.985 if 1 else 0)) + gather; q2 = np.c_[mid_(z) + np.stack([np.cos(a), np.sin(a)], 1) * 0 + (ring / wide[:, None]) * rad[:, None], z]
     s_.v[lo] = back_(q2)
+s_.n = normals(s_.v, s_.f)
+# ---- the top of a sleeve: cut for an arm held out, it stands up in a corner once the arm hangs. It is set in round
+for s in 'RL': top_ = np.exp(-(np.linalg.norm(s_.v - at('upperarm01.' + s) - [0, 38, 0], axis=1) / 62) ** 4) * (s_.rest[:, 0] * (1 if s == 'R' else -1) > 0); D_ = s_.v.copy(); lo_ = s_.v.copy(); _ = [lo_.__setitem__(slice(None), lo_ + .6 * (s_.L @ lo_ - lo_) * top_[:, None]) for _ in range(70)]; s_.v = lo_ + unit(lo_ - at('upperarm01.' + s)) * (4 * top_)[:, None]; print('shoulder set in', np.linalg.norm(s_.v - D_, axis=1).max().round(1))
 s_.n = normals(s_.v, s_.f)
 # ---- what of the shirt lies under the vest stays there; the tail hangs over the trousers, and both go where those go
 hole = cKDTree(v.rest[[i for l in loops(v.f) if np.abs(v.rest[l][:, 0].mean()) > 100 for i in l]]).query(s_.rest)[0]; dr, ir = cKDTree(v.rest).query(s_.rest); ved = np.zeros(len(v.v), bool); ved[v.edge] = True
@@ -142,7 +145,7 @@ def order():
     below, de = under(); h, n_, d_, _ = over(s_.v, v); s_.v -= n_ * (np.clip(h + 2.6, 0, 30) * below * (d_ < 60))[:, None]
     m = ~below & (d_ < 26) & (h < 4) & (h > -26) & (de < 60) & (arm > .3) & (de > 16); s_.v += n_ * (np.clip(4 - h, 0, 8) * m)[:, None]
     h, n_, d_, _ = over(s_.v, t); m = (d_ < 45) & (h > -40) & (arm < .3) & (s_.rest[:, 1] < WAIST + 15) & ((n_ * s_.n).sum(1) > 0); s_.v += n_ * (np.clip(3.4 - h, 0, 10) * m)[:, None]
-for k in range(5): order(); s_.v += .35 * (s_.L @ s_.v - s_.v) * (1 - np.isin(np.arange(len(s_.v)), s_.edge))[:, None]; s_.n = normals(s_.v, s_.f)
+for k in range(5): order(); s_.v += .35 * (s_.L @ s_.v - s_.v) * ((1 - np.isin(np.arange(len(s_.v)), s_.edge)) * (1 - soft(.3, .6, arm)) * soft(VHEM - 40, VHEM + 30, s_.rest[:, 1]))[:, None]; s_.n = normals(s_.v, s_.f)
 order(); s_.n = normals(s_.v, s_.f); below, _ = under()
 def tuck(c, o, far, gap):
     """what of `c` lies under `o` stays there"""
@@ -165,7 +168,7 @@ def profile(P, N, sharp=0.):
     return f
 GA, GH = np.linspace(-np.pi, np.pi, 73), np.linspace(-95, 80, 76); wrap_ = lambda a: (np.asarray(a) + np.pi) % (2 * np.pi) - np.pi; tr_ = arm < .35; sel_ = BW[:, armk].sum(1) < .4
 HN_ = normals(HV, HT); skin_r = profile(HV, HN_)
-GAP = .40; long_ = lambda fr: 38 + 2 * np.exp(-((fr - 1.5) / .6) ** 2) + 17 * np.clip((1.25 - fr) / .85, 0, 1) ** 1.25
+GAP = .40; long_ = lambda fr: 46 + 8 * soft(2.6, 1.5, fr) + 14 * np.clip((1.25 - fr) / .85, 0, 1) ** 1.25
 hi_ = lambda fr: 40 + 7 * soft(2.6, 1.6, fr) + 11 * soft(1.4, .5, fr); R0 = np.minimum(skin_r(GA, hi_(np.abs(GA)) - 3), 74); R0 = np.array([np.average(R0, weights=np.exp(-(wrap_(GA - a) / .25) ** 2)) for a in GA]) + 3.4; neck_ring = lambda a: np.interp(wrap_(a), GA, R0) + 4 * np.exp(-(wrap_(a) / .8) ** 2); print('neck', R0[::9].round()); stand_ = lambda a, h: np.maximum(neck_ring(a), skin_r(a, h) + 2.6)
 ring_ = lambda a, r, h: base + rt * (np.sin(a) * r)[..., None] + fw * (np.cos(a) * r)[..., None] + ax_ * np.asarray(h)[..., None]; out_ = lambda a: rt * np.sin(a)[..., None] + fw * np.cos(a)[..., None]
 def outside(a, h): fr = np.abs(wrap_(a)); return np.maximum(neck_ring(a) + 5.0 + .12 * np.maximum(hi_(fr) - h, 0), him_r(a, h) + 5.4)

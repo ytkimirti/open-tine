@@ -1,2 +1,2 @@
-"""How his eyes are while he plays and nothing else is asked: nearly shut, looking down. Used where lids and lashes are placed."""
-LOOK = dict(lid=.42, down=.55)
+"""His eyes as his file has them: open, a little heavy. Everything else is asked for on the page: half shut is .45 of `lid`, shut .88."""
+LOOK = dict(lid=.06, down=.10)
