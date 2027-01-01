@@ -5,9 +5,9 @@ const TAU = Math.PI * 2, { sin, cos } = Math;
 let away: [number, number][] = [];
 const back = (t: number) => away.reduce((m, [a, b]) => Math.max(m, soft(a, a + 2.4, t) * (1 - soft(b - 2.6, b, t))), 0);
 export const man = (): Man => ({
-  pictures: { face: 'colour', relief: 'data', shine: 'data' }, sleeves: 'shirt', elbows: { near: 205, low: 3.4 },
+  pictures: { face: 'colour', relief: 'data', shine: 'data' }, sleeves: 'shirt', elbows: { near: 250, low: 1.6 },
   dress: (p, { face, relief, shine }) => ({
-    skin: p.skin({ face, relief, shine }), eyes: p.eyes({ iris: ['.050,.064,.078', '.20,.245,.28'] }), hair: p.hair('.040,.026,.017'), ...p.strands('strands', 'vec3(.034,.0215,.0135)', 'vec3(.118,.074,.044)'), ...p.soft('fine', 'vec3(.034,.0215,.0135)', 'vec3(.125,.080,.048)'), ...p.soft('brows', 'vec3(.024,.016,.011)', 'vec3(.075,.050,.033)'),
+    skin: p.skin({ face, relief, shine }), eyes: p.eyes({ iris: ['.050,.064,.078', '.20,.245,.28'] }), hair: p.hair('.030,.0195,.0128'), ...p.strands('strands', 'vec3(.0255,.016,.010)', 'vec3(.088,.055,.033)'), ...p.soft('fine', 'vec3(.0255,.016,.010)', 'vec3(.094,.060,.036)'), ...p.soft('brows', 'vec3(.024,.016,.011)', 'vec3(.075,.050,.033)'),
     vest: vest(p), shirt: cotton(p, 'shirt'), sleeves: cotton(p, 'sleeves'), trousers: wool(p), horn: p.horn({ color: 0xe6e0d2, thread: '.9' }), shoes: p.shoes({ sock: '.020,.019,.021' }),
   }),
   /** Locks, single hairs that stray between them, brows, lashes. */
@@ -21,7 +21,7 @@ export const man = (): Man => ({
     const { t, nod, loud, side, over, z } = m, far = back(t), k = 1 - far, big = (0.55 + 0.55 * loud) * (1 - 0.55 * far), a = TAU * t / 6.1 + 0.9 * sin(t * 0.17), b = TAU * t / 4.6 + 0.8 * sin(t * 0.23 + 1), fore = cos(a), aside = sin(a), reach = -0.010 * (625 - z);
     p.shift = [34 * over, 0, 0]; p.hips = [0.8 * fore * big, 0, 0.9 * aside * big];
     for (const [bone, n, s, b_] of [['spine05', 1.7, 2.2, 6.5], ['spine04', 1.8, 2.0, 7.5], ['spine03', 1.6, 1.6, 5.5], ['spine02', 1.2, 1.0, 4], ['spine01', 0.8, 0.5, 2]] as const) add(p, bone, n * fore * big + b_ * far + reach * k - 0.5 * loud * k, side * -1.3, s * aside * big - over * (s * 1.5));
-    add(p, 'neck01', 3.6 * cos(b) * big - 1.4 * nod + 15 * far, side * -2.5 + 4 * sin(b) * big, 4.2 * sin(b) * big + over * 2); add(p, 'neck02', 3.0 * cos(b + 0.3) * big - 1.0 * nod + 17 * far, 3.5 * sin(b + 0.3) * big, 3.8 * sin(b + 0.3) * big + over * 1.6); add(p, 'head', 2.4 * cos(b + 0.6) * big - 1.2 * nod + 6 * far, side * -2.5 + 3 * sin(b + 0.5) * big, 2.6 * sin(b + 0.6) * big + over);
+    add(p, 'neck01', 3.6 * cos(b) * big - 1.4 * nod + 15 * far, side * -2.5 + 4 * sin(b) * big, 4.2 * sin(b) * big + over * 2); add(p, 'neck02', -1 * k + 3.0 * cos(b + 0.3) * big - 1.0 * nod + 17 * far, 3.5 * sin(b + 0.3) * big, 3.8 * sin(b + 0.3) * big + over * 1.6); add(p, 'head', -2 * k + 2.4 * cos(b + 0.6) * big - 1.2 * nod + 6 * far, side * -2.5 + 3 * sin(b + 0.5) * big, 2.6 * sin(b + 0.6) * big + over);
     // His eyes are shut for most of it. Now and then he looks at what his hands do.
     const look = soft(0.72, 0.8, chance(Math.floor(t / 5.3) + 11)) * soft(0, 0.5, t % 5.3) * soft(5.3, 4.8, t % 5.3) * k; p.lid = p.lid + (0.6 - p.lid) * (1 - look);
     // And he sings, never quite what he plays: the mouth opens on the stronger notes and is never still.

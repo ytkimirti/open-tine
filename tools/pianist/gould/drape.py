@@ -16,7 +16,7 @@ E = np.sort(np.r_[f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]], 1); opp = np.r_[f[:
 rng = np.random.default_rng(1); Ed = Ed[rng.permutation(len(Ed))]; Bd = Bd[rng.permutation(len(Bd))]; L0 = np.linalg.norm(X0[Ed[:, 0]] - X0[Ed[:, 1]], axis=1); B0 = np.linalg.norm(X0[Bd[:, 0]] - X0[Bd[:, 1]], axis=1); ARMS = [i for i, b_ in enumerate(name) if 'arm' in b_]; cl_arm = w[:, ARMS].sum(1)
 def longer(E, L):
     m = X0[E].mean(1); d = np.abs(unit(X0[E[:, 0]] - X0[E[:, 1]])); k = np.ones(len(E))
-    if what == 'shirt': k *= 1 + .07 * soft(.5, .9, cl_arm[E].mean(1))
+    if what == 'shirt': k *= 1 + .05 * soft(.5, .9, cl_arm[E].mean(1))
     if what == 'vest': k *= 1 - .10 * soft(66, 44, m[:, 1] - float(c['VHEM'])) * (1 - d[:, 1] ** 2)
     return L * k
 L0, B0 = longer(Ed, L0), longer(Bd, B0)
