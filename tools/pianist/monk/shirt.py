@@ -10,7 +10,7 @@ for i, a in enumerate(GA):
 GR = gaussian_filter(GR[:-1], (1.2, 1.2), mode=('wrap', 'nearest')); GR = np.r_[GR, GR[:1]]; from scipy.interpolate import RegularGridInterpolator; GI = RegularGridInterpolator((GA, GH), GR, bounds_error=False, fill_value=None)
 wrap_ = lambda a: (np.asarray(a) + np.pi) % (2 * np.pi) - np.pi
 def him_r(a, h): a, h = np.broadcast_arrays(wrap_(a), np.clip(h, -70, 45)); return GI(np.stack([a, h], -1))
-R0 = np.minimum(him_r(GA, np.full(73, 14.)), 66); R0 = np.array([np.average(R0, weights=np.exp(-(wrap_(GA - a) / .3) ** 2)) for a in GA]) + 3.6; neck_ring = lambda a: np.interp(wrap_(a), GA, R0); print('neck', R0[::9].round())
+R0 = np.minimum(him_r(GA, np.full(73, 14.)), 82); R0 = np.array([np.average(R0, weights=np.exp(-(wrap_(GA - a) / .3) ** 2)) for a in GA]) + 3.6; neck_ring = lambda a: np.interp(wrap_(a), GA, R0); print('neck', R0[::9].round())
 ring_ = lambda a, r, h: base + rt * (np.sin(a) * r)[..., None] + fw * (np.cos(a) * r)[..., None] + ax_ * np.asarray(h)[..., None]; out_ = lambda a: rt * np.sin(a)[..., None] + fw * np.cos(a)[..., None]
 # the band, and the collar folded over it: low and close, open in front over the knot, with two long points
 hi_ = bd.collar_top; long_ = lambda fr: 43 + 33 * np.exp(-((fr - .02) / .50) ** 2)

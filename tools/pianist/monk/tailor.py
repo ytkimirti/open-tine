@@ -71,7 +71,7 @@ def press(c, m, n, k0=.5, k1=-.515):
 ALONG = unit(np.array([-.164, -.082, 1.])); OPEN = 27.5
 def hand(s):
     """from him to the frame of a hand, and back; the right hand is the left one mirrored"""
-    m = np.array([1 if s == 'L' else -1, 1, 1.]); w = b['wrist'][0 if s == 'L' else 1] * m; Q = between(ALONG, at('lowerarm01.' + s) * m - w); return lambda p: (p * m - w) @ Q, lambda q: (w + q @ Q.T) * m
+    m = np.array([1 if s == 'L' else -1, 1, 1.]); w = b['wrist'][0 if s == 'L' else 1] * m; Q = between(ALONG, at('lowerarm01.' + s) * m - w); return lambda p: (p * m - w) @ Q * bd.GROW, lambda q: (w + q @ Q.T / bd.GROW) * m  # the hand is as large as it is; the rest of him grows in pack.py
 def round_sleeve(z, a, more=0.): t = z - OPEN; return np.stack([-1.1 - .164 * (z - 4) + np.cos(a) * (39.5 + .10 * t + more), -5.2 - .082 * (z - 4) + np.sin(a) * (32.8 + .11 * t + more), z], -1)
 for s in 'RL':
     to, back_ = hand(s); lo = np.where((j.w[:, name.index('lowerarm01.' + s)] > .5))[0]; q = to(j.v[lo]); lo, q = lo[q[:, 2] < 130], q[q[:, 2] < 130]; on = np.isin(lo, j.edge); turn_ = np.arctan2(q[:, 1] + 5 + .082 * q[:, 2], q[:, 0] + 1 + .164 * q[:, 2]); o_ = np.argsort(turn_[on]); rim = np.interp(turn_, turn_[on][o_], q[on, 2][o_], period=2 * np.pi); q[:, 2] = np.maximum(q[:, 2] + (OPEN - rim) * np.exp(-np.maximum(q[:, 2] - rim, 0) / 30), OPEN + .3); q[on, 2] = OPEN; c_ = round_sleeve(q[:, 2], np.pi / 2) * [1, 0, 1]; c_[:, 1] = -5.2 - .082 * (q[:, 2] - 4)
@@ -134,7 +134,7 @@ for _ in range(3): seamd = .5 * seamd + .5 * (j.L @ seamd)
 top_ = soft(1395, 1450, j.rest[:, 1]); j.v = j.v + j.n * (top_ * (3.4 * np.exp(-((seamd - 13) / 10) ** 2) - 1.2 * np.exp(-((seamd + 3) / 7) ** 2)))[:, None]
 exec(open(__file__.replace('tailor.py', 'shirt.py')).read())
 # ---- collar and lapels, one line from button to button round his neck: up the edge of the opening, then where the collar folds over, close to the collar of the shirt
-LP = loops(ft); L = max((l for l in LP if j.rest[l][:, 1].max() > 1500), key=len); r = j.rest[L]; ok = (r[:, 1] > TOP + 1) & (r[:, 2] < 200); k0 = np.where(ok & ~np.roll(ok, 1))[0]; k0 = max(k0, key=lambda k: np.argmin(np.roll(ok, -k)) if not np.roll(ok, -k).all() else len(ok)); L = np.roll(L, -k0); L = L[:np.argmin(ok[(np.arange(len(L)) + k0) % len(L)])]
+LP = loops(ft); L = max((l for l in LP if j.rest[l][:, 1].max() > 1500), key=len); r = j.rest[L]; ok = (r[:, 1] > max(TOP, r[:, 1].min()) + 1) & (r[:, 2] < 200); k0 = np.where(ok & ~np.roll(ok, 1))[0]; k0 = max(k0, key=lambda k: np.argmin(np.roll(ok, -k)) if not np.roll(ok, -k).all() else len(ok)); L = np.roll(L, -k0); L = L[:np.argmin(ok[(np.arange(len(L)) + k0) % len(L)])]
 if j.rest[L[0], 0] < 0: L = L[::-1]  # from his right to his left
 r = j.rest[L]; u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(r, axis=0), axis=1))]; U = u[-1]; half = np.unique(np.r_[np.arange(0, 270, 6.), np.arange(270, 345, 1.5), np.arange(345, U / 2, 6.)]); half = half[half < U / 2 - 2]; A = np.r_[half, U / 2, (U - half)[::-1]]; S1 = np.minimum(A, U - A); nn = len(A); fine = np.linspace(0, U, int(U)); ip = lambda q, sig: np.stack([np.interp(A, fine, gaussian_filter1d(np.interp(fine, u, q[:, k]), sig, mode='nearest')) for k in range(q.shape[1])], 1); print('from button to button', U.round())
 def about(p): q = p - base; return np.arctan2(q @ rt, q @ fw), q @ ax_

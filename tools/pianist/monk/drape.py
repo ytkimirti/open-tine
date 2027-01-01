@@ -38,7 +38,7 @@ def round_(x, im, P, L, stiff):
 def turns(t): R, P = bd.pose(t); return R, P - np.einsum('bij,bj->bi', R, A0)
 def carry(R, P, V, W): return np.einsum('vb,vbi->vi', W, np.einsum('bij,vj->vbi', R, V) + P)
 def carryn(R, N, W): return unit(np.einsum('vb,vbi->vi', W, np.einsum('bij,vj->vbi', R, N)))
-SEAT = float(b['frames'][-1][:, 1][b['frames'][-1][:, 2] > 850].min()) + 10; SEATZ = 954.
+SEAT = float(b['frames'][-1][:, 1][b['frames'][-1][:, 2] > 850].min()) + 10; SEATZ = 980. / bd.GROW
 def bench(x, up):
     """pushes out of the cushion: its top, or the nearest side"""
     dx = 318 - np.abs(x[:, 0]); dz = 186 - np.abs(x[:, 2] - SEATZ); top = SEAT - up + 5 * np.clip(1 - (x[:, 0] / 318) ** 4, 0, 1) * np.clip(1 - ((x[:, 2] - SEATZ) / 186) ** 4, 0, 1) + 2.5; dy = top - x[:, 1]; m = np.where((dx > 0) & (dz > 0) & (dy > 0) & (dy < 110))[0]
