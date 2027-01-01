@@ -5,7 +5,7 @@ const JAW = (at: string) => `{ vec3 d_=position-vec3(0.,${at}); float h_=max(dot
 export const man = (): Man => {
   const sing = { value: 0 }, up = { value: new THREE.Vector3(0, 0.982, -0.191) }, out = { value: new THREE.Vector3(0, -0.191, -0.982) }; let beat: Beat = { at: [], firm: [] };
   /** A hand that has nothing to do for a while hangs in the air. */
-  const loose = (g: Gap) => g.up(0.34, 0.26) * soft(0.35, 1.3, g.since + g.until);
+  const loose = (g: Gap) => g.up(0.24, 0.2) * soft(0.2, 1, g.since + g.until);
   /** In some phrases he sings along, in others he only hums. */
   const voice = (t: number) => { const k = Math.floor(t / 5.2), f = soft(0.75, 1, t / 5.2 - k), v = (n: number) => soft(0.3, 0.75, chance(n + 17)); return v(k) * (1 - f) + v(k + 1) * f; };
   return {
@@ -44,8 +44,8 @@ export const man = (): Man => {
       },
     },
     elbows: { near: 180, low: 2.4 },
-    /** From his right and a little before him, at the height of his eyes, as the Danish camera saw him most of the time. */
-    camera: kind => ({ eye: [5200, 560, -1500], look: kind === 'grand' || kind === 'upright' ? [0, 190, 520] : [0, 90, 640], tall: [5600, 520, -700], fov: 13.6 }),
+    /** From his right, at the height of his shoulders and only a little before him, as the Danish camera saw him most of the time: over the cheek of the grand one sees his hands come up. */
+    camera: kind => ({ eye: [5300, 470, 170], look: kind === 'grand' || kind === 'upright' ? [0, 120, 500] : [0, 60, 600], tall: [5400, 470, 300], fov: 13.6 }),
     listen(song) { beat = beats(song); },
     /** He sits still and heavy. What moves is a slow rocking over two beats, the head that goes with every beat, and a lean into the strong notes. */
     move(m: Moment, p) {
@@ -61,7 +61,7 @@ export const man = (): Man => {
       /* they hang, and come up a little with a hand that hangs in the air */ p.shoulder.L = [0, 0, 3.4 - 2.4 * loose(m.hands[0])]; p.shoulder.R = [0, 0, -3.4 + 2.4 * loose(m.hands[1])];
       p.mouth = Math.min(0.62, 0.05 + hum * (0.12 + 0.34 * nod) * (0.6 + 0.4 * Math.sin(two * 2 + 1)));
       // Where the song leaves the pedal alone his right foot goes beside it: it turns on the heel, out and back, and comes down flat with the beat.
-      const off = m.foot.up(0.45, 0.4) * soft(0.8, 1.7, m.foot.since + m.foot.until); if (off > 0) { const r = m.feet.R, f = b - Math.floor(b), lift = Math.max(0, soft(0.35, 0.78, f) - soft(0.86, 1, f)), pivot = Math.sin(two * 0.5 + 0.6); p.foot.R = { at: [r[0] + 58 + 10 * pivot, r[1] + 20 * lift * deep, r[2] + 18], turn: [13 * lift * deep, 16 + 15 * pivot, 0], bend: 0, much: off }; }
+      const off = m.foot.up(0.45, 0.4) * soft(0.8, 1.7, m.foot.since + m.foot.until); if (off > 0) { const r = m.feet.R, f = b - Math.floor(b), lift = Math.max(0, soft(0.35, 0.78, f) - soft(0.86, 1, f)), pivot = Math.sin(two * 0.5 + 0.6); p.foot.R = { at: [r[0] + 58 + 10 * pivot, r[1] + 32 * lift * deep, r[2] + 18], turn: [17 * lift * deep, 16 + 15 * pivot, 0], bend: 0, much: off }; }
     },
     after(_, p) { sing.value = p.mouth; },
     /** His hands come off the keys high, and hang there from the wrist with long flat fingers until they are wanted. */
