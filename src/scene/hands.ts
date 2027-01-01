@@ -1,37 +1,12 @@
 // Two hands that play the piece. Their whole movement was worked out beforehand (tools/hands), one set of joint angles every 1/60 s,
 // together with when each key goes down and up under which finger. Here they are only posed and drawn.
-import * as THREE from 'three'; import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'; import { LOW } from '../audio/engine.ts'; import { down, risen } from '../audio/touch.ts'; import { cloths, fading, measured, PLAIN, type Hand, type Wear, type Worn } from './wrists.ts'; import { dyed, fingers, point } from './playing.ts';
-import { hair, mapSkin, cutSkin, skin, type SkinLight } from './skin.ts'; import { SHEEN } from './mirror.ts'; import { PANEL } from './panel.ts'; import { fileAt } from '../files.ts'; import { opened } from '../pack.ts'; import { afarBent } from './coarse.ts'; import { tidy } from './slim.ts'; import { bender, ride } from './reach.ts';
+import * as THREE from 'three'; import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'; import { LOW } from '../audio/engine.ts'; import { down } from '../audio/touch.ts'; import { pose, type Touch, type Track } from './track.ts'; export { pose, unpack, type Touch, type Track } from './track.ts'; import { cloths, fading, measured, PLAIN, type Hand, type Wear, type Worn } from './wrists.ts'; import { dyed, fingers, point } from './playing.ts';
+import type { Glove } from './cloth.ts'; import { Picture } from './picture.ts'; import { hair, skin, type SkinLight } from './skin.ts'; import { gloves, unrolled } from './sew.ts'; import { SHEEN } from './mirror.ts'; import { PANEL } from './panel.ts'; import { sent, told } from '../files.ts'; import { afarBent } from './coarse.ts'; import { bender, ride } from './reach.ts';
 type Bone = { name: string; parent: number; at: number[]; axes: number[][] };
 export type Body = { verts: number; index: number; bones: Bone[]; arm: number[]; dof: string[]; balls: number[][] };
-/** key 0 to 87, hand 0 left 1 right, finger 1 to 5; seconds: starts down, lands, starts up, the finger is up, and the key after it. */
-export type Touch = { i: number; hand: number; finger: number; s: number; b: number; e: number; u: number; r: number };
-export type Track = { fps: number; frames: number; dims: number; q: [Float32Array, Float32Array]; touches: Touch[]; /** solved for black keys where they really are */ true: boolean; /** what still has to be done to a frame before it is shown, see reach.ts */ fix?: (hand: 0 | 1, frame: number) => void; /** When the song has the pedal down: from, to, from, to. Told by the page, which has its notes. */ pedal?: readonly number[] };
-
 const ease = (x: number) => x * x * (3 - 2 * x), sat = (x: number) => Math.min(1, Math.max(0, x));
 /** How far down a finger has its key at a moment of one touch. It was placed on a key moving exactly like this; the key itself takes longer to come up. */
 export const depth = (n: Omit<Touch, 'r'>, t: number) => sat((t - n.s) / (n.b - n.s)) ** 1.7 * (1 - ease(sat((t - n.e) / (n.u - n.e))));
-
-type Head = { fps: number; frames: number; dims: number; pos: number; ang: number; true?: number; touches: number[][]; /** How many touches there are, in a file that was laid out anew. */ laid?: number };
-/** Unpack a track: a line of JSON, then every joint's path as differences of differences, deflated. The site has them laid out anew by tools/pack.ts: differences once more, and the touches in columns. */
-export async function unpack(buf: ArrayBuffer): Promise<Track> {
-  const b = new Uint8Array(buf), n = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n))) as Head, { frames: F, dims: D } = h, all = F * D, step = (d: number) => d < 3 ? h.pos : h.ang; let q: [Float32Array, Float32Array];
-  if (h.laid !== undefined) {
-    const N = h.laid, at = 4 + n, W = 7, body = at + N * W * 4; h.touches = Array.from({ length: N }, () => new Array<number>(W)); for (let k = 0, i = 0; k < W; k++) for (let t = 0, was = 0; t < N; t++, i++) { const z = b[at + i] | b[at + N * W + i] << 8 | b[at + 2 * N * W + i] << 16 | b[at + 3 * N * W + i] << 24, x = z >>> 1 ^ -(z & 1), T = h.touches[t]; T[k] = k < 3 ? x : k === 3 ? was += x : x + T[3]; }
-    q = [0, 1].map(k => { const o = new Float32Array(all); for (let d = 0; d < D; d++) { let v = 0, s = 0, c = 0; const u = step(d); for (let f = 0, p = body + k * all + d * F; f < F; f++, p++) { const z = b[p] | b[p + 2 * all] << 8; c = c + (z >>> 1 ^ -(z & 1)) << 16 >> 16; s += c; v += s; o[f * D + d] = v * u; } } return o; }) as [Float32Array, Float32Array];
-  } else {
-    const raw = new Uint8Array(await new Response(new Blob([b.subarray(4 + n)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
-    q = [0, 1].map(k => { const o = new Float32Array(all), at = k * all * 2; for (let d = 0; d < D; d++) { let v = 0, s = 0; const u = step(d); for (let f = 0; f < F; f++) { const p = d * F + f; s += (raw[at + p] | raw[at + all + p] << 8) << 16 >> 16; v += s; o[f * D + d] = v * u; } } return o; }) as [Float32Array, Float32Array];
-  }
-  return { fps: h.fps, frames: F, dims: D, q, true: !!h.true, touches: risen(h.touches.map(([i, hand, finger, s, b, e, u]) => ({ i, hand, finger, s: s / 1e4, b: b / 1e4, e: e / 1e4, u: u / 1e4 })), n => n.u) };
-}
-
-/** Every joint of one hand at a moment, on a smooth curve through the stored frames. */
-export function pose(tr: Track, hand: 0 | 1, t: number, out: Float32Array) {
-  const { frames: F, dims: D } = tr, q = tr.q[hand], x = Math.min(F - 1.001, Math.max(0, t * tr.fps)), f = Math.floor(x), k = x - f, a = Math.max(0, f - 1) * D, b = f * D, c = Math.min(F - 1, f + 1) * D, d = Math.min(F - 1, f + 2) * D; if (tr.fix) for (let j = a; j <= d; j += D) tr.fix(hand, j / D);
-  const w0 = ((-k + 2) * k - 1) * k / 2, w1 = ((3 * k - 5) * k * k + 2) / 2, w2 = ((-3 * k + 4) * k + 1) * k / 2, w3 = (k - 1) * k * k / 2;
-  for (let i = 0; i < D; i++) out[i] = q[a + i] * w0 + q[b + i] * w1 + q[c + i] * w2 + q[d + i] * w3; return out;
-}
 
 const V = THREE.Vector3, Q = THREE.Quaternion, AX = new V(1, 0, 0), AY = new V(0, 1, 0), AZ = new V(0, 0, 1);
 /** The skeleton. Rotations are changes from the pose the skin was scanned in, so they are also what moves the skin. */
@@ -128,27 +103,29 @@ export class Hands {
     s.uniforms.uBalls = this.uBalls; s.uniforms.uReach = this.uReach; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying float vHand; ${SHADE}`).replace('#include <project_vertex>', '#include <project_vertex>\nvHand=handShade((modelMatrix*vec4(transformed,1.)).xyz,normalize(mat3(modelMatrix)*objectNormal));');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHand;').replace('#include <aomap_fragment>', APPLY('vHand', warm)); }
 
-  /** Asked to make a thing ready to be drawn before it is shown. */ prepare: ((o: THREE.Object3D) => Promise<void>) | null = null;
+  /** Asked to make a thing ready to be drawn before it is shown. */ prepare: ((o: THREE.Object3D, pictures: Picture[]) => Promise<void>) | null = null; /** What comes before them: until then other threads may work on them, but not the page. */ after: Promise<void> = Promise.resolve();
+  private async pictures() {
+    const tex = (f: string, c = false) => Picture.of(`hands/${f}.webp`, c, t => { t.anisotropy = 2; t.wrapS = THREE.RepeatWrapping; }), all = await Promise.all([tex('skin', true), tex('bumps'), tex('shine')]); [this.skin.map, this.skin.normalMap, this.skin.roughnessMap] = all; this.skin.normalScale.set(1.35, 1.35); return all;
+  }
+  /** What the hands at all pianos share. */ glove: Glove | null = null;
   private ready() {
     return this.loading ??= (async () => {
-      const get = (f: string) => fetch(fileAt(`hands/${f}`), { priority: 'low' }), [j, b] = await Promise.all([get('hand.json').then(r => r.json() as Promise<Body>), get('hand.pack').then(opened)]), n = j.verts; let o = 0;
-      const take = <T extends { length: number }>(A: { new(b: ArrayBuffer, o: number, n: number): T; BYTES_PER_ELEMENT: number }, k: number) => { const a = new A(b, o, k); o += k * A.BYTES_PER_ELEMENT; return a; };
-      const p = Float32Array.from(take(Int16Array, n * 3), x => x * 0.008), nr = take(Int8Array, n * 3).slice(); if (o % 2) o++; const uv = take(Uint16Array, n * 2), si = take(Uint8Array, n * 4), sw = take(Uint8Array, n * 4); if (o % 2) o++; const ix = take(Uint16Array, j.index), g = new THREE.BufferGeometry();
-      const n3 = Float32Array.from(nr, x => x / 127), uvs = Float32Array.from(uv, x => x / 65535); g.setAttribute('aCut', new THREE.BufferAttribute(cutSkin(p, uvs), 1)); g.setAttribute('aSkin', new THREE.BufferAttribute(mapSkin(p, n3, si, sw, j.bones, j.balls), 4)); for (const [name, a, k] of [['position', p, 3], ['normal', n3, 3], ['uv', uvs, 2], ['skinWeight', Float32Array.from(sw, x => x / 255), 4], ['skinIndex', Uint16Array.from(si), 4]] as const) g.setAttribute(name, new THREE.BufferAttribute(a, k));
-      const keep: number[] = []; for (let t = 0; t < ix.length; t += 3) if (Math.min(p[ix[t] * 3 + 2], p[ix[t + 1] * 3 + 2], p[ix[t + 2] * 3 + 2]) < 42) keep.push(ix[t], ix[t + 1], ix[t + 2]); g.setIndex(new THREE.BufferAttribute(tidy(keep, n), 1)); // the rest of the arm is inside the sleeve
-      const L = new THREE.TextureLoader(), tex = async (f: string, c = false) => { const t = await L.loadAsync(fileAt(`hands/${f}.webp`)); if (c) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2; t.wrapS = THREE.RepeatWrapping; return t; }; [this.skin.map, this.skin.normalMap, this.skin.roughnessMap] = await Promise.all([tex('skin', true), tex('bumps'), tex('shine')]); this.skin.normalScale.set(1.35, 1.35);
-      skin(this.skin, this.seen, this.light, s => this.shade(s, 'vec3(.62,.86,.95)')); dyed(this.skin, this.play); this.among?.(this.skin); const [fuzz, fine] = hair(g, this.seen, this.light); this.tall = (fine as THREE.ShaderMaterial).uniforms.uTall; this.balls = balls(j); const far = afarBent(g, j.bones.map(b => new THREE.Vector3(...b.at)), [0.15, 0.3, 0.6, 1.2, 2.4]);
+      const pics = this.pictures(); pics.catch(() => {}); const j = await told<Body>('hands/hand.json'), { p, n: n3, uv, weight, bone, cut, skin: lines, ix, main, net } = this.glove = await gloves(() => sent('hands/hand.pack'), j), g = new THREE.BufferGeometry();
+      for (const [name, a, k] of [['aCut', cut, 1], ['aSkin', lines, 4], ['position', p, 3], ['normal', n3, 3], ['uv', uv, 2], ['skinWeight', weight, 4], ['skinIndex', bone, 4]] as const) g.setAttribute(name, new THREE.BufferAttribute(a, k)); g.setIndex(new THREE.BufferAttribute(ix, 1)); const pictures = await pics; await this.after;
+      skin(this.skin, this.seen, this.light, s => this.shade(s, 'vec3(.62,.86,.95)'), net); dyed(this.skin, this.play); this.among?.(this.skin); const [fuzz, fine] = hair(g, this.seen, this.light); this.tall = (fine as THREE.ShaderMaterial).uniforms.uTall; this.balls = balls(j); const far = afarBent(g, j.bones.map(b => new THREE.Vector3(...b.at)), [0.15, 0.3, 0.6, 1.2, 2.4]);
       for (const side of [0, 1]) {
         const bones = [...j.bones.map(b => b.name), 'arm'].map(name => { const b = new THREE.Bone(); b.name = name; b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; }), rig = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), h = new THREE.Group(); if (side) h.scale.x = -1; this.group.add(h); this.sk.push(new Skeleton(j)); this.bones.push(bones);
         const m = new THREE.SkinnedMesh(g, this.skin); m.bindMode = THREE.DetachedBindMode; m.bind(rig, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.renderOrder = 5; m.userData.front = 0; void far.then(f => f(m, bones[0])); h.add(m); this.skins.push(m); this.sides.push(h); const f = new THREE.SkinnedMesh(fuzz, fine); f.bindMode = THREE.DetachedBindMode; f.bind(rig, new THREE.Matrix4()); f.frustumCulled = false; f.renderOrder = 6; h.add(f); this.fuzz.push(f);
       }
-      const main = Uint8Array.from({ length: n }, (_, i) => { let k = 0; for (let c = 1; c < 4; c++) if (sw[i * 4 + c] > sw[i * 4 + k]) k = c; return si[i * 4 + k]; }); this.hand = { finger: measured(p, main, j.bones.map(b => b.at), j.bones.map(b => b.name)), fades: fading(this.seen), cloths: cloths(this.seen, this.alone, this.light.uMm) }; this.put();
-      this.group.updateMatrixWorld(true); this.group.traverse(o => { if (!this.fuzz.includes(o as THREE.SkinnedMesh)) { o.layers.enable(SHEEN); o.layers.enable(PANEL); } }); await this.prepare?.(this.group);
-    })();
+      this.hand = { finger: measured(p, main, j.bones.map(b => b.at), j.bones.map(b => b.name)), fades: fading(this.seen), cloths: cloths(this.seen, this.alone, this.light.uMm) }; this.put();
+      this.group.updateMatrixWorld(true); this.group.traverse(o => { if (!this.fuzz.includes(o as THREE.SkinnedMesh)) { o.layers.enable(SHEEN); o.layers.enable(PANEL); } }); await this.prepare?.(this.group, pictures);
+    })().catch(e => { this.loading = null; throw e; });
   }
   /** The hands for a piece, if they were worked out for it. If its notes have changed since, they would play the wrong keys, so they stay away. */
   /** Fetch how a song is played, also ahead of time. */
-  ask(id: string, folder = 'takes') { let w = this.tracks.get(id); if (!w) this.tracks.set(id, w = fetch(fileAt(`${folder}/${id}.hands`), { priority: 'low' }).then(async r => r.ok && !(r.headers.get('content-type') ?? '').includes('html') ? unpack(await r.arrayBuffer()) : null).catch(() => null)); return w; }
+  ask(id: string, folder = 'takes') { let w = this.tracks.get(id); if (!w) this.tracks.set(id, w = unrolled(`${folder}/${id}`, () => sent(`${folder}/${id}.hands`)).catch(() => { this.tracks.delete(id); return null; })); return w; }
+  /** Lets go of a song on every kind of keyboard. One that is being played stays until the next. */
+  forget(id: string) { for (const k of this.tracks.keys()) if (k === id || k.startsWith(id + '.')) this.tracks.delete(k); }
   async load(id: string | null, notes?: number, folder = 'takes', pedal?: readonly number[]) { if (this.asked !== id) this.track = null; /* they do not play one song to the notes of another */ const a = this.asked = id; let tr: Track | null = null; if (id) { tr = await this.ask(id, folder); if (tr && notes && notes !== tr.touches.length) tr = null; if (tr) { await this.ready(); this.settle?.(tr, this.sk[0].body); tr.pedal = pedal ?? tr.pedal; } } if (a === this.asked) { this.track = tr; this.last = -1; } return !!tr; }
   /** Tells the skin of the keys round it. */ among: ((m: THREE.MeshPhysicalMaterial) => void) | null = null;
   private asked: string | null = null; /** Fit a track to the keys that are here. */ settle: ((tr: Track, body: Body) => void) | null = null;

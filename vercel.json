@@ -1,9 +1,10 @@
 {
-  "buildCommand": "bun tools/build.ts", "installCommand": "bun install", "outputDirectory": "dist", "framework": null,
+  "buildCommand": "TIGHT=1 bun tools/build.ts", "installCommand": "bun install", "outputDirectory": "dist", "framework": null,
   "routes": [
     { "handle": "hit" },
     { "src": "/.*", "has": [{ "type": "query", "key": "v" }], "headers": { "Cache-Control": "public, max-age=31536000, immutable" }, "continue": true },
     { "src": "/(display|text)\\.woff2", "headers": { "Cache-Control": "public, max-age=31536000, immutable" }, "continue": true },
-    { "src": "/.*-[a-z0-9]{8}\\.js", "headers": { "Cache-Control": "public, max-age=31536000, immutable" }, "continue": true }
+    { "src": "/.*-[a-z0-9]{8}\\.js", "headers": { "Cache-Control": "public, max-age=31536000, immutable" }, "continue": true },
+    { "src": "/(.*\\.(js|pack)|sounds/.*\\.json|takes/evans-alone\\..*)", "headers": { "Content-Encoding": "br", "Vary": "Accept-Encoding" }, "continue": true }
   ]
 }
