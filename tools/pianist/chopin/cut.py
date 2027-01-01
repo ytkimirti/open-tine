@@ -66,7 +66,7 @@ S = nd.gaussian_filter(sdf(g), 3.4)
 WAISTC = 1020.; skirt_ = np.maximum(WAISTC - 12 - Y, 0); WIDEN = .46  # how much the skirt widens on its way down
 off = 13 - 6 * soft(1360, 1410, Y) * soft(150, 100, np.abs(X)) - 3 * np.exp(-((Y - WAISTC) / 60) ** 2) + 5 * np.exp(-((np.abs(X) - 165) / 30) ** 2) * soft(C7[1] - 100, C7[1] - 55, Y) + WIDEN * skirt_ * soft(0, 90, skirt_) * (1 + .25 * soft(-20, 60, Z)); wr = np.zeros(X.shape)
 for s in 'LR': a, e, w = along[s]; u = unit(w - e); wr = np.maximum(wr, soft(20, 230, (X - e[0]) * u[0] + (Y - e[1]) * u[1] + (Z - e[2]) * u[2]) * (X * (1 if s == 'R' else -1) > 0))
-off = off * (1 - arm) + arm * (13 - 5 * wr); jv, jf = shell(S - off, EDGE)
+off = off * (1 - arm) + arm * (9 - 2.5 * wr); jv, jf = shell(S - off, EDGE)
 HEM = 575.; TOP = 1085.; LOW = WAISTC; neckc = C7 + [0, 8, -52]
 def body_cut(p): return p[:, 1] - HEM - 14 * soft(40, -140, p[:, 2])
 import body as bd; _NB, _NU, _NF = bd.neck_frame(); _R, _P = bd.pose(1.); _P = _P - np.einsum('bij,bj->bi', _R, d['A0']); _TR = cKDTree(V0)

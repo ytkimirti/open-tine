@@ -124,6 +124,18 @@ for _ in range(14): am_ = .4 * am_ + .6 * (j.L @ am_)
 e_ = np.unique(np.sort(np.r_[ft[:, :2], ft[:, 1:], ft[:, [0, 2]]], 1), axis=0); x_ = (am_[e_[:, 0]] - .5) * (am_[e_[:, 1]] - .5) < 0; e_ = e_[x_]; k_ = ((.5 - am_[e_[:, 0]]) / (am_[e_[:, 1]] - am_[e_[:, 0]]))[:, None]; line = j.rest[e_[:, 0]] * (1 - k_) + j.rest[e_[:, 1]] * k_; dd, i_ = cKDTree(line).query(j.rest, k=3); seamd = np.clip(np.where(dd[:, 0] < 1, 0, dd[:, 0]) * np.sign(am_ - .5), -39, 39)
 for _ in range(3): seamd = .5 * seamd + .5 * (j.L @ seamd)
 top_ = soft(1300, 1355, j.rest[:, 1]); j.v = j.v + j.n * (top_ * (3.4 * np.exp(-((seamd - 13) / 10) ** 2) - 1.2 * np.exp(-((seamd + 3) / 7) ** 2)))[:, None]
+# ---- the skirt: its hem is one even line, and where it goes over the edge of the seat it bends in one curve
+r_ = j.rest; body_ = arm < .3; seat_y = float(np.load(WORK + 'jacket.npz')['seat']); m_ = (body_ * np.exp(-((j.v[:, 1] - seat_y + 8) / 34) ** 2) * soft(165, 185, np.abs(j.v[:, 0])))[:, None] * .8
+for k in range(26): j.v = j.v + m_ * (j.L @ j.v - j.v)
+hem_ = np.where(body_ & (r_[:, 1] < HEM + 4))[0]; ang_ = lambda q: np.arctan2(q[:, 0], q[:, 2] - 40); o_ = np.argsort(ang_(r_[hem_])); hem_ = hem_[o_]; ha = ang_(r_[hem_]); hy = j.v[hem_, 1]
+for s in (1, -1):  # each tail for itself: the line its lowest points make, without the single drops
+    k_ = np.where(r_[hem_, 0] * s > 0)[0]; A_ = np.linspace(ha[k_].min(), ha[k_].max(), 240); y_ = np.array([np.average(hy[k_], weights=np.exp(-((ha[k_] - a) / .03) ** 2) + 1e-9) for a in A_]); fit_ = np.polyval(np.polyfit(A_, y_, 2), A_); goal = gaussian_filter1d(y_, 34, mode='nearest') * .35 + fit_ * .65; side_ = body_ & (r_[:, 0] * s > 0); down_ = np.clip((WAISTC - 90 - r_[side_, 1]) / (WAISTC - 90 - HEM), 0, 1.02) ** 1.4; a_ = ang_(r_[side_]); move_ = np.interp(a_, A_, goal - y_); own_ = np.interp(a_, A_, y_) ; j.v[side_, 1] += move_ * down_; print('hem evened by', np.abs(goal - y_).max().round(), 'mm, from', goal.min().round(), 'to', goal.max().round())
+# ---- short folds in the crook of each arm, and a pull from there towards the armhole
+Wa = j.w
+for s in 'LR':
+    E_, u1, u2 = at('lowerarm01.' + s), unit(at('upperarm01.' + s) - at('lowerarm01.' + s)), None; w_ = np.array([WR for WR in [bd.WRIST[s]]][0]); u2 = unit(w_ - E_); b_ = unit(u1 + u2); ax2 = unit(u2 - u1); la_ = np.cross(ax2, b_); q = j.v - E_; on_ = (arm > .6) & (j.rest[:, 0] * (1 if s == 'R' else -1) > 0); al_, cr_, lt_ = q @ ax2, q @ b_, q @ la_
+    f_ = np.exp(-(al_ / 62) ** 2) * soft(-22, 22, cr_) * (2.9 * np.cos(al_ / 27. * 6.283 + .55 * np.sin(lt_ / 17. + 1) + .012 * lt_) + 1.2 * np.cos(al_ / 15.5 * 6.283 + lt_ / 21.)); g_ = np.exp(-((al_ + 120) / 60) ** 2) * soft(-10, 25, cr_) * 1.9 * np.cos((al_ * .55 + lt_ * .9) / 31. * 6.283); j.v = j.v + j.n * ((f_ + g_) * on_)[:, None]
+j.n = normals(j.v, j.f)
 exec(open(__file__.replace('tailor.py', 'shirt.py')).read())
 # ---- a frock coat is cut close to the waist: its open fronts are brought back until they lie along the waistcoat, out of the way of his forearms
 from scipy.interpolate import LinearNDInterpolator as Lin_
@@ -141,7 +153,7 @@ dd, i_ = cKDTree(j.rest[L]).query(j.rest, k=6); ww = 1 / (dd + 2.); ww /= ww.sum
 body_ok = (j.w[ft][:, :, armk].sum(2).max(1) < .6); front_ok = body_ok & (j.rest[ft][:, :, 2].mean(1) < 30)
 rp, vp, wp = ip(r, 9), ip(j.v[L], 7), ip(j.w[L], 9); th, _ = about(vp); B = gaussian_filter1d(soft(.50, 1.0, np.abs(th)), 2)[:, None]; hf = fold_at(th); F0 = ring_(th, outside(th, hf) + 4.4, hf); tr, ba = j.tri(j.rest, rp, body_ok); rn = normals(j.rest, ft); rno = unit((rn[tr] * ba[..., None]).sum(1)); vn = unit((j.sn[tr] * ba[..., None]).sum(1)); tang = unit(np.gradient(rp, A, axis=0)); outr = np.cross(tang, rno); outr *= np.sign((outr * (rp - [0, rp[:, 1].mean(), C7[2] - 52])).sum(1).mean()); outr = unit(np.stack([gaussian_filter1d(outr[:, k], 4) for k in range(3)], 1))
 F = F0 * B + (vp + vn * 3.2) * (1 - B); F = np.stack([np.interp(A, fine, gaussian_filter1d(np.interp(fine, A, F[:, k]), 9, mode='nearest')) for k in range(3)], 1); NF_ = wp * (1 - .45 * B) + NW[None] * .45 * B; radial = unit(F - base - ax_ * ((F - base) @ ax_)[:, None])
-WIDE = np.interp(S1, [0, 12, 50, 110, 175, 225, GORGE - 9, GORGE - 7.5, GORGE, GORGE + 1.5, GORGE + 17, GORGE + 24, GORGE + 32, GORGE + 60, U / 2 - 50, U / 2], [.8, 7, 25, 46, 62, 70, 75, 73, 45, 45.5, 60, 63, 63, 58, 54, 54]); stand = STAND * B[:, 0]; ns = 18; Q = np.linspace(0, 1, ns) ** 1.15
+WIDE = np.interp(S1, [0, 12, 50, 110, 175, 225, GORGE - 9, GORGE - 7.5, GORGE, GORGE + 1.5, GORGE + 17, GORGE + 24, GORGE + 32, GORGE + 60, U / 2 - 50, U / 2], [.8, 8, 29, 54, 73, 82, 88, 86, 43, 43.5, 64, 69, 69, 61, 55, 55]); stand = STAND * B[:, 0]; ns = 18; Q = np.linspace(0, 1, ns) ** 1.15
 def laid(d, lift): P = rp + outr * d[:, None]; tr, ba = j.tri(j.rest, P, body_ok); V, W = j.lay(tr, ba, lift); return V, W, unit((j.sn[tr] * ba[..., None]).sum(1))
 reach = np.maximum(WIDE - stand, 1.); P3, W3, n3 = laid(reach, np.full(nn, 3.6)); P2, _, _ = laid(np.maximum(reach - 14, 0) + 0., np.full(nn, 3.6)); up_ = unit(P2 - P3 + n3 * 1e-3); up_ = unit(np.where((reach > 6)[:, None], up_, unit(F - P3))); far = np.linalg.norm(F - P3, axis=1)[:, None]; rows, wr, nr = [], [], []
 for h in np.linspace(0, .93, 6): rows.append((vp - vn * 1.4) * (1 - h) + (F - radial * 1.2) * h); wr.append(wp * (1 - h) + NF_ * h); nr.append(-radial * B - (1 - B) * vn)
@@ -149,7 +161,7 @@ for q in Q:
     bez = F * (1 - q) ** 3 + (F + radial * 7 + ax_ * 2.5) * 3 * q * (1 - q) ** 2 + (P3 + up_ * far * .42) * 3 * q * q * (1 - q) + P3 * q ** 3; a_ = WIDE * q; X, W, n = laid(a_, 3.2 + 3.6 * np.exp(-(a_ / 9) ** 2)); rows.append(bez * B + X * (1 - B)); wr.append((NF_ * (1 - q) + W3 * q) * B + W * (1 - B)); nr.append(unit((radial * (1 - q) + n3 * q) * B + n * (1 - B)))
 V, W, n = np.stack(rows), np.stack(wr), np.stack(nr)
 even_ = (soft(16, 30, np.abs(S1 - GORGE - 8)) * soft(30, 60, S1))[None, :, None] * np.linspace(0, 1, len(rows) - 6)[:, None, None]
-for k in range(40): V[6:] = V[6:] + .5 * even_ * (np.concatenate([V[6:, :1], (V[6:, :-2] + V[6:, 2:]) / 2, V[6:, -1:]], 1) - V[6:])  # the outer edge runs in one line
+for k in range(110): V[6:] = V[6:] + .5 * even_ * (np.concatenate([V[6:, :1], (V[6:, :-2] + V[6:, 2:]) / 2, V[6:, -1:]], 1) - V[6:])  # the outer edge runs in one line
 rims = [V[-1, S1 > 14]]; uv = np.stack([np.repeat((S1 + 4200)[None], len(rows), 0), np.r_[np.linspace(-34, -2, 6)[:, None] * np.ones(nn), Q[:, None] * WIDE[None]]], -1); piece('jacket', *skirt(V, W, n, uv, (1,), 2.6))
 # ---- the waistcoat lies over the trousers and under the coat, the shirt under the waistcoat: how far each has to give way is worked out on its whole sheets and smoothed, and what is sewn to a sheet goes with it
 def give(v, T_v, n_all, ids, gap, far, sign=1):
@@ -215,6 +227,12 @@ np.savez_compressed(WORK + 'jacket_marks.npz', opening=j.v[L])
 t = Cloth('trousers'); r = t.rest; VN = normals(VV, VF); band_ = soft(902, 926, r[:, 1]) * soft(30, 0, r[:, 2])
 for k in range(4):  # their band is under the waistcoat
     p_, n_ = give(t.v, VV, VN, main_, 2.4, 45); t.v = t.v + n_ * (p_ * band_)[:, None]
+hip_ = soft(850, 890, r[:, 1]); idj = np.unique(ft[body_ok])
+for k in range(6):  # and his hips stay inside the coat, whatever fold it makes there
+    p_, n_ = give(t.v, j.v, NJ, idj, 3.5, 45); p_ = p_ * hip_
+    if k == 0: print('hips under the coat', p_.max().round(1))
+    for _ in range(6): p_ = np.maximum(.95 * (t.L @ p_), p_ * .8)
+    t.v = t.v + n_ * p_[:, None]
 t.n = normals(t.v, t.f); a_ = np.abs(np.arctan2(r[:, 0] - np.sign(r[:, 0]) * 95, r[:, 2] + 15)) * 95; low = [l for l in loops(t.f) if r[l][:, 1].max() < 600]; press(t, np.max([np.exp(-(cKDTree(r[l]).query(r)[0] / 40) ** 2) for l in low], 0), 20)
 legm = (r[:, 1] < 880); uvt = np.where((r[:, 1] < 800)[:, None], np.stack([np.arctan2(r[:, 0] - np.sign(r[:, 0]) * 95, r[:, 2] + 15) * 95 + np.sign(r[:, 0]) * 900, r[:, 1]], 1), np.stack([np.arctan2(r[:, 0], r[:, 2] + 20) * 170, r[:, 1]], 1)); T = t.f; hi = r[T][:, :, 1].mean(1) > 800; o = 0
 for sel in (hi, ~hi & (r[T][:, :, 0].mean(1) > 0), ~hi & (r[T][:, :, 0].mean(1) <= 0)):
