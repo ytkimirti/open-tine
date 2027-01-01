@@ -43,13 +43,21 @@ F = b['F']; BT = np.r_[F[:, [0, 1, 2]], F[:, [0, 2, 3]]]; BT = BT[(BT[:, 0] != B
 if KNIT:
     for s, t_ in zip('LR', b['scan']): m_ = t_.mean(1, keepdims=True); PV = np.r_[PV, t_.reshape(-1, 3)]; PN = np.r_[PN, unit(t_ - m_).reshape(-1, 3)]; PW = np.r_[PW, np.eye(len(b['name']))[np.full(t_.shape[0] * t_.shape[1], list(b['name']).index('lowerarm01.' + s))]]
 def crease(q):
-    t0 = time.time(); base = even(d[q], 2); far_ = even(base, 60); base = base + (far_ - base) * calm[:, None]; base = np.where(held[:, None], d[q], base); N = normals(even(base, 6), f); RT = bd.turns(q); P = bd.carry(RT, PV, PW); PN_ = unit(np.einsum('vb,vbi->vi', PW, np.einsum('bij,vj->vbi', RT[0], PN))); dd, i = cKDTree(P).query(base, k=3); pn = unit(PN_[i].mean(1)); pc = P[i].mean(1); gap = ((base - pc) * pn).sum(1); ok = (gap > -12) & (gap < 30) & ((pn * N).sum(1) > .3)
+    t0 = time.time(); base = even(d[q], 2); far_ = even(base, 60); base = base + (far_ - base) * calm[:, None]; base = np.where(held[:, None], d[q], base); N = normals(even(base, 6), f); RT = bd.turns(q); P = bd.carry(RT, PV, PW); PN_ = unit(np.einsum('vb,vbi->vi', PW, np.einsum('bij,vj->vbi', RT[0], PN))); P, PN_ = (P, PN_) if KNIT else [np.r_[a, q_] for a, q_ in zip((P, PN_), bd.shoes(RT)[:2])]; i = np.zeros((n, 3), int)
+    for mine, his in ([(arm, ARMS > .3), (~arm, ARMS < .7)] if KNIT else [(side > 0, P[:, 0] > -30), (side <= 0, P[:, 0] < 30)]): h_ = np.where(his)[0]; i[mine] = h_[cKDTree(P[h_]).query(base[mine], k=3)[1]]
+    pn = unit(PN_[i].mean(1)); pc = P[i].mean(1); gap = ((base - pc) * pn).sum(1); ok = (gap > -25) & (gap < 30) & ((pn * N).sum(1) > .1)
     x = base + N * (H * A * (im > 0))[:, None]
     for k in range(STEPS):
         for _ in range(3): pull(x, im, Ed, L0, .9, .85)
         bend(x, im, Bd, B0, BK); o = x - base; h = (o * N).sum(1); t = o - h[:, None] * N; l = np.linalg.norm(t, axis=1); t *= np.minimum(1, FAR * .6 / np.maximum(l, 1e-9))[:, None] * .97; x = np.where(im[:, None] > 0, base + t + N * np.clip(h, -FAR * .55, FAR)[:, None] * .995, x)
-        g_ = ((x - pc) * pn).sum(1); m = ok & (g_ < np.minimum(THICK, gap)) & (im > 0); x[m] += pn[m] * (np.minimum(THICK, gap) - g_)[m][:, None]
-    x = np.where(im[:, None] > 0, x + .35 * (even(x) - x), x); h = ((x - base) * N).sum(1); print(what, q, round(time.time() - t0), 's folds', np.percentile(h, [5, 50, 95]).round(1), 'stretch', np.percentile(np.linalg.norm(x[Ed[:, 0]] - x[Ed[:, 1]], axis=1) / L0, [2, 50, 98]).round(2), flush=True); return x
+        g_ = ((x - pc) * pn).sum(1); m = ok & (g_ < np.maximum(1.2, np.minimum(THICK, gap))) & (im > 0); x[m] += pn[m] * (np.maximum(1.2, np.minimum(THICK, gap)) - g_)[m][:, None]
+    x = np.where(im[:, None] > 0, x + .35 * (even(x) - x), x)
+    if KNIT:  # over the belt it lies in one soft roll
+        r_ = soft(BELT + 62, BELT + 26, v) * ~arm * (im > 0)
+        for _ in range(10): x = x + (even(x) - x) * (.6 * r_)[:, None]
+    for _ in range(3): g_ = ((x - pc) * pn).sum(1); m = ok & (g_ < 1.6) & (im > 0) & (np.linalg.norm(x - base, axis=1) < 30); x[m] += pn[m] * (1.6 - g_[m])[:, None]; x = np.where(im[:, None] > 0, x + .2 * (even(x) - x), x)
+    h = ((x - base) * N).sum(1); print(what, q, round(time.time() - t0), 's folds', np.percentile(h, [5, 50, 95]).round(1), 'stretch', np.percentile(np.linalg.norm(x[Ed[:, 0]] - x[Ed[:, 1]], axis=1) / L0, [2, 50, 98]).round(2), flush=True); return x
+ARMS = PW[:, [k for k, b_ in enumerate(b['name']) if 'arm' in b_]].sum(1)
 if __name__ == '__main__':
     qs = [q for q in ('sit', 'dive', 'back', 'rise', 'stand') if q in d]; from multiprocessing import get_context; pull(X0.copy(), im, Ed[:10], L0, .1, .1)
     if os.environ.get('QUICK'): out = {'sit': crease('sit')}

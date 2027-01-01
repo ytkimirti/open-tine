@@ -29,6 +29,7 @@ function along(keys: Key[], t: number) { let a = 0, b = keys.length - 1; if (t <
 /** How far up he is, 0 to 2, and how the left foot is on its way: 0 in front, 1 behind, and how high it is lifted. */
 function up(rises: Rise[], t: number) { for (const r of rises) if (t > r.from - 0.9 && t < r.to + 1) { const on = ease(sat((t - r.from + 0.25) / (r.high > 1 ? 0.75 : 0.55))), off = ease(sat((t - r.to) / 0.65)), step = ease(sat((t - r.from + 0.5) / 0.32)), home = ease(sat((t - r.to - 0.35) / 0.34)); return { u: r.high * on * (1 - off), foot: step * (1 - home), lift: Math.sin(Math.PI * step) + Math.sin(Math.PI * home), high: r.high }; } return { u: 0, foot: 0, lift: 0, high: 1 }; }
 const REACH = (['L', 'R'] as const).map(s => bone0('upperarm01.' + s).distanceTo(bone0('lowerarm01.' + s)) + bone0('lowerarm01.' + s).distanceTo(hand0(s)));
+const LEGS = { L: bone0('upperleg01.L').distanceTo(bone0('lowerleg01.L')) + bone0('lowerleg01.L').distanceTo(bone0('foot.L')), R: bone0('upperleg01.R').distanceTo(bone0('lowerleg01.R')) + bone0('lowerleg01.R').distanceTo(bone0('foot.R')) };
 /** Where his shoulders are when he sits like this. */
 function shoulder(p: Pose, s: Side, out: THREE.Vector3, r = new Q(), q = new Q(), e = new THREE.Euler(), v = new V()) {
   const set = (a: readonly number[]) => q.setFromEuler(e.set(a[0] * D, a[1] * D, a[2] * D, 'YXZ')); let was = 'root'; out.copy(bone0('root')).add(v.set(...p.shift)); r.copy(set(p.hips));
@@ -42,7 +43,7 @@ export function into(h: THREE.Vector3) { let deep = 0; for (const [z, y] of SOLI
 /** Where the middle of his skull is when he sits like this. */
 function skull(p: Pose, out: THREE.Vector3, r = new Q(), q = new Q(), e = new THREE.Euler(), v = new V()) { const set = (a: readonly number[]) => q.setFromEuler(e.set(a[0] * D, a[1] * D, a[2] * D, 'YXZ')); out.copy(bone0('root')).add(v.set(...p.shift)); r.copy(set(p.hips)); SPINE.forEach((b, i) => { if (!i) return; out.add(v.copy(bone0(b)).sub(bone0(SPINE[i - 1])).applyQuaternion(r)); const a = p.turn[b]; if (a) r.premultiply(set(a)); }); return out.add(v.set(...SKULL).sub(bone0('head')).applyQuaternion(r)); }
 export function moves() {
-  let now: Plan = { force: new Float32Array(2), keys: [{ t: 0, x: 0 }, { t: 1, x: 0 }], rises: [], lead: new Float32Array(2), voice: new Float32Array(2), wrists: new Float32Array(0) }; const s0 = new V(), w0 = new V();
+  let now: Plan = { force: new Float32Array(2), keys: [{ t: 0, x: 0 }, { t: 1, x: 0 }], rises: [], lead: new Float32Array(2), voice: new Float32Array(2), wrists: new Float32Array(0) }; const s0 = new V(), w0 = new V(), E0 = new THREE.Euler();
   const state = (m: Moment) => { const f = at(now.force, m.t), x = along(now.keys, m.t), u = up(now.rises, m.t); return { f, x, ...u, lead: at(now.lead, m.t), voice: at(now.voice, m.t) }; };
   const pose = (m: Moment, p: Pose, back: number, dive: number, s: ReturnType<typeof state>) => {
     const { f, u, lead } = s, rise = u < 1 ? u : 2 - u, stand = Math.max(0, u - 1), held = 1 - 0.55 * Math.min(1, u), w: [keyof typeof POSES, number][] = [['dive', dive * held], ['back', back * held], ['rise', rise], ['stand', stand]], { t, side, over } = m, sway = Math.sin(t * 0.53 + 1) * 0.7 + Math.sin(t * 0.31) * 0.8 + Math.sin(t * 0.97 + 2) * 0.35;
@@ -61,6 +62,8 @@ export function moves() {
     // and his head stays out of the piano: he bends less, most of it in the upper back and the neck
     for (let k = 0; k < 9; k++) { const deep = into(skull(p, s0)); if (deep < 0.5) break; const g = Math.min(12, deep * 0.07); add(p, 'spine04', g * 0.3); add(p, 'spine02', g * 0.35); add(p, 'spine01', g * 0.35); add(p, 'neck01', g * 0.4); add(p, 'neck02', g * 0.3); add(p, 'head', -g * 0.35); }
     const L = m.feet.L, to = s.high > 1 ? POSES.stand : POSES.rise; if (s.foot || s.lift) p.foot.L = { at: [L[0] + (to.foot[0] + 112) * s.foot, L[1] + 46 * s.lift, L[2] + (to.foot[2] - POSES.sit.foot[2]) * s.foot], turn: [-6 * s.lift, 10, 0], much: 1 };
+    // no higher than his legs are long
+    for (let k = 0; k < 2; k++) for (const S of ['L', 'R'] as const) { const foot = p.foot[S]?.at ?? m.feet[S], hip = w0.copy(bone0('upperleg01.' + S)).sub(bone0('root')).applyEuler(E0.set(p.hips[0] * D, p.hips[1] * D, p.hips[2] * D, 'YXZ')).add(s0.copy(bone0('root'))).add(s0.set(...p.shift)), dx = hip.x - foot[0], dz = hip.z - foot[2], dy = hip.y - foot[1] - m.floor, l = LEGS[S] * 0.988, over = Math.hypot(dx, dy, dz) - l; if (over > 0) { p.shift[1] -= over * 1.1; } }
     /* his head is held higher than it looks down: the keys are a little below straight ahead */ const g = p.gaze; g.set(g.x, -0.46 + 0.5 * (g.y + 0.9), -0.86).normalize();
     const shut = sat(0.15 + 1.5 * s.f + 0.5 * soft(0.4, 0.9, Math.sin(m.t * 0.23 + 1) * 0.5 + 0.5)); p.lid = Math.max(p.lid, 0.24 + 0.76 * ease(sat(shut * 1.25 - 0.12)));
   };

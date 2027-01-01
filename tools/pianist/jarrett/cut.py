@@ -29,7 +29,7 @@ g |= bridged(g & (Y > crotch - 20), 55) & (Y > crotch + 10); S = nd.gaussian_fil
 yy = np.array([-50, an[1] - 72, an[1] + 90, kn[1] - 150, kn[1] - 20, kn[1] + 120, crotch - 60]); rr = np.array([93., 90, 86, 80, 77.5, 78, 60]); axx = np.array([an[0], an[0], an[0], (an[0] + kn[0]) / 2, kn[0], (kn[0] * 2 + hj[0]) / 3, hj[0] * .9]); axz = np.array([an[2] - 14, an[2] - 14, an[2] - 2, (an[2] + kn[2]) / 2, kn[2], (kn[2] + HIP[2]) / 2, HIP[2] - 10])
 q = Y[0, :, 0]; r_, ax_, az_ = (np.interp(q, yy, a)[None, :, None] for a in (rr, axx, axz)); tube = np.minimum(np.hypot(X - ax_, (Z - az_) * .93), np.hypot(X + ax_, (Z - az_) * .93)) - r_; tube = np.where(Y < crotch - 30, tube, tube + (Y - crotch + 30) * .6)
 off = 6.5 + 5 * soft(crotch + 60, crotch - 140, Y); phi = np.minimum(S - off, tube); phi = nd.gaussian_filter(phi, 1.4); phi = np.where(Y < crotch - 8, np.maximum(phi, 2.6 - np.abs(X)), phi); jv, jf = shell(phi, EDGE, o); HEM = an[1] - 62
-jv, jf = snip(jv, jf, lambda p: BELT + 24 - p[:, 1]); jv, jf = snip(jv, jf, lambda p: p[:, 1] - HEM - .16 * (an[2] - p[:, 2])); jv, jf = tidy(jv, jf, EDGE)
+jv, jf = snip(jv, jf, lambda p: BELT + 24 - p[:, 1]); jv, jf = snip(jv, jf, lambda p: p[:, 1] - HEM - .27 * (an[2] - p[:, 2])); jv, jf = tidy(jv, jf, EDGE)
 # ---- how each point goes along with the body before the cloth hangs by itself
 tree = cKDTree(V0); out = {}
 def weigh(v, no=()):
