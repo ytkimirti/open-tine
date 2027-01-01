@@ -22,7 +22,7 @@ Everything else, clothes, hair, skin, chair and cuffs, is worked out by these fi
 | `ITER` | For `drape.py`: how often a cloth is pulled back into its lengths at every step. |
 | `TUNE` | For `drape.py`: numbers for how much the cloth gives, to try others than those in the file. |
 
-Python needs numpy, scipy, numba, opencv and pymeshlab.
+Python needs numpy, scipy, numba, opencv, shapely, scikit-image and pymeshlab.
 
 ## Steps, in order
 
