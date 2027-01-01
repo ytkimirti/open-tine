@@ -26,3 +26,9 @@ test('the same moment always looks the same, his head goes after his chest, and 
   const s = sit('gould', man(), file, clair), all = () => s.he.P.map(p => p.toArray()).flat(); s.at(33.3, 0.4); const a = all(), mouth = s.he.face.uJaw.value; s.at(70); s.at(12); s.at(33.3, 0.4); expect(all()).toEqual(a); expect(s.he.face.uJaw.value).toBe(mouth);
   let was: THREE.Vector3 | null = null, before: THREE.Vector3 | null = null, fast = 0, jolt = 0; for (let t = 20; t < 60; t += 1 / 60) { s.at(t); const h = s.bone('head').clone(); if (was) fast = Math.max(fast, h.distanceTo(was) * 60); if (was && before) jolt = Math.max(jolt, h.clone().addScaledVector(was, -2).add(before).length() * 3.6); before = was; was = h; } expect(fast).toBeGreaterThan(150); expect(fast).toBeLessThan(900); expect(jolt).toBeLessThan(45);
 });
+
+test('his ankles are crossed where nothing needs the pedal, and nowhere else', async () => {
+  const tr = await song('prelude'), m = new Moves(); m.hear(tr); expect(m.crossed.length).toBe(tr.pedal ? m.crossed.length : 0);
+  const free = { ...tr, pedal: [] as number[] }, s = sit('gould', man(), file, free as typeof tr, 'grand'); m.hear(free as typeof tr); expect(m.crossed.length).toBeGreaterThan(0);
+  const [from, to] = m.crossed[0], across = (t: number) => { s.at(t, 0); return s.bone('foot.L').x - s.bone('foot.R').x; }; expect(from).toBeLessThan(0); expect(across(to / 2)).toBeGreaterThan(80); expect(across(to + 0.2)).toBeLessThan(-120);
+});
