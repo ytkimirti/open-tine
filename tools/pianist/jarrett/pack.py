@@ -31,7 +31,10 @@ g = lambda *k: [(parts[x]['v'], parts[x]['t']) for x in k]; big = g('skin', 'hai
 for k in ('shirt', 'collar', 'studs', 'jeans', 'belt', 'buckle'): parts[k]['ao'] = sky(parts[k]['v'], parts[k]['n'], big, 4., 4.5, ND, 1.5)
 parts['jeans']['up'] = sky(c['jeans_v_stand'], c['jeans_n_stand'], [(c['jeans_v_stand'], c['jeans_t']), box(-318, 318, SEAT - 110, SEAT - 3, 800, 1170)], 4., 4.5, ND, 1.5)  # and on the jeans when he stands
 jt = parts['shirt']['t']; near = g('skin', 'hair', 'collar') + [(parts['shirt']['v'], jt[(parts['shirt']['v'][jt][:, :, 1].max(1) > 120)])]
+# his lids mostly show when they are shut, and the page turns no normals for them: they are lit as they lie then
+k_ = parts['skin']; go_ = np.linalg.norm(k_['lid'], axis=1); m_ = len(vi); shut_ = np.zeros((m_, 3)); shut_[:] = normals(H + p['lid'], p['headt'])[vi]; on_ = np.clip(go_[:m_] / 4, 0, 1)[:, None] * .8; k_['n'] = np.asarray(k_['n'], float).copy(); k_['n'][:m_] = unit(k_['n'][:m_] * (1 - on_) + shut_ * on_)
 for k in ('skin', 'hair', 'eyes', 'mouth'): parts[k]['ao'] = sky(parts[k]['v'], parts[k]['n'], near, 1.6, 2.2, ND, .8)
+parts['skin']['ao'] = np.maximum(parts['skin']['ao'], .74 * np.clip(go_ / 4, 0, 1))
 tip = p['leaf'] + p['up'] * p['size'][:, 1:] * .6; leaflit = sky(tip, unit(tip - p['skull']), near, 2.5, 6., max(60, ND // 2), 1.)
 mid = p['hairs'][:, 0, 2]; hn = HN[cKDTree(H).query(mid)[1]]; hairlit = sky(mid, hn, near, 2., 5., max(60, ND // 3), 1.)
 # ---- write
