@@ -41,7 +41,7 @@ export type Man = {
   /** The part whose sleeves stay in a close view of the hands, where the rest of him goes. */ sleeves?: string;
   /** What his wrists and fingers wear, and the colour of his hands. Nothing: a white cuff and a black sleeve. */ wear?: Wear;
   smokes?: true;
-  /** His feet: how long against the 300 mm of Bill's shoes, how many millimetres thicker the soles, and whether his file has the shoes (a part called `shoes`, held by foot.L, toe.L and so on) or he wears Bill's. */ shoes?: { size?: number; sole?: number; own?: true };
+  /** His feet: how long against the 300 mm of Bill's shoes, how many millimetres thicker the soles, and whether his file has the shoes (a part called `shoes`, held by foot.L, toe.L and so on) or he wears Bill's. */ shoes?: { size?: number; sole?: number; own?: true; /** Laced boots up round the ankle instead of low shoes. */ boot?: true };
   /** How far his elbows stay from the middle of his body, millimetres, and how much they want to hang down. Bill: 168 and 2.2. */ elbows?: { near?: number; low?: number };
   /** For each piano, where he is best seen from. `grand` and `upright` have a case that hides some of him. */ camera: (kind: 'grand' | 'upright' | 'tine' | 'reed') => View;
   /** Called once for every song, before the first moment of it. Whatever he plans ahead (when he gets up, which hand conducts) is worked out here. */ listen?: (song: Track) => void;

@@ -4,11 +4,11 @@ b = np.load(WORK + 'body.npz'); name = list(b['name']); A0 = b['A0']; HB = name.
 seat = lambda V, W: np.einsum('vb,vbi->vi', W, np.einsum('bij,vj->vbi', R1, V) + P1)
 HEAD = 11.2 / bd.K  # his head is large: from chin to crown 24 cm
 TOMM = np.array([-1., 1, -1]) * HEAD; UP = np.array([0, 1650., -50.]); stand = lambda v: v * TOMM + UP; one = lambda n: np.eye(len(name))[np.full(n, HB)]
-h = np.load(WORK + 'head.npz'); q = np.load(WORK + 'hair.npz'); LOOK = dict(lid=.0, down=.26)
+h = np.load(WORK + 'head.npz'); q = np.load(WORK + 'hair.npz'); LOOK = dict(lid=.0, down=.0)
 v = h['v'] + LOOK['lid'] * h['lid'] + LOOK['down'] * h['down']; t = h['t'][:, ::1]; N0 = normals(v, t)
 # the neck goes along with the bones of the body in it
 tree = cKDTree(b['V0'][:, :]); d, i = tree.query(stand(v), k=8); w = 1 / (d + 6) ** 2; w /= w.sum(1, keepdims=True); W = np.einsum('vk,vkb->vb', w, b['W'][i]); k = soft(-9.5, -5.5, v[:, 1] - .35 * np.clip(-v[:, 2], 0, 6)); W = W * (1 - k[:, None]) + one(len(v)) * k[:, None]
-keep = (v[t].max(1)[:, 1] > -15.5) & (np.hypot(v[t].mean(1)[:, 0], v[t].mean(1)[:, 2] - 0) < 9.5) | (v[t].mean(1)[:, 1] > -8); t, tu, face = t[keep], h['tu'][keep], h['face'][keep]
+keep = (v[t].max(1)[:, 1] > -17.) & (np.hypot(v[t].mean(1)[:, 0], v[t].mean(1)[:, 2] - 0) < 9.5) | (v[t].mean(1)[:, 1] > -8); t, tu, face = t[keep], h['tu'][keep], h['face'][keep]
 # ---- eyes, looking down at the keys
 eyes = []
 for c in h['eye']:

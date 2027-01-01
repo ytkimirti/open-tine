@@ -31,8 +31,8 @@ POSES = dict(
     sit=P_((-14, -11, -6, 0, 9, 19, 28, 22, 2), (0, -112, 1046)),
     dive=P_((2, 10, 20, 32, 46, 62, 80, 86, 78), (0, -112, 1040), wl=(-196., 70, 566), wr=(196., 70, 566), elbow=(.8, -.7, .35)),
     back=P_((-26, -28, -29, -29, -26, -18, -10, -22, -50), (0, -114, 985), elbow=(.3, -1, .1), clav=(22, 0)),
-    rise=P_((8, 16, 22, 28, 36, 45, 54, 50, 34), (0, -18, 800), al=(-118., FLOOR, 690), kl=(-.24, .5, -1), kr=(.24, .5, -1), elbow=(.75, -.8, .5)),
-    stand=P_((28, 36, 41, 46, 52, 60, 66, 60, 44), (0, 196, 872), al=(-120., FLOOR, 800), ar=(74., FLOOR, 520), kl=(-.2, .2, -1), kr=(.2, .2, -1), elbow=(.8, -.5, .5)))
+    rise=P_((-13, -8, -2, 6, 16, 29, 45, 52, 44), (0, -10, 904), al=(-118., FLOOR, 690), kl=(-.24, .5, -1), kr=(.38, .5, -1), elbow=(.6, -1, .5)),
+    stand=P_((-14, -9, -3, 5, 15, 27, 44, 56, 52), (0, 104, 912), al=(-120., FLOOR, 770), ar=(74., FLOOR, 520), kl=(-.2, .2, -1), kr=(.38, .2, -1), elbow=(.5, -1, .5)))
 def joint(a, b, l1, l2, pole):
     d = b - a; L = min(np.linalg.norm(d), (l1 + l2) * .9995); d = unit(d); c = (l1 * l1 + L * L - l2 * l2) / (2 * l1 * L); p = unit(pole - d * (pole @ d)); return a + d * l1 * c + p * l1 * np.sqrt(max(0, 1 - c * c))
 def between_poses(a, b, t): return {k: POSES[a][k] * (1 - t) + POSES[b][k] * t for k in POSES[a]}
@@ -51,11 +51,12 @@ def pose(q, t=1.):
         elif b.startswith('lowerleg'): f = name.index('foot.' + s); R[i] = slerp(between(R[g] @ (A0[f] - A0[i]), q['a'][n] - knees[s]), t) @ R[g]
         elif b.startswith('foot'): R[i] = np.eye(3)
     return np.array(R), P
+GROUND = FLOOR - 108 + 4
 def shoes(RT, out=3.):
     """points and normals of his shoes when he stands or sits like this, a little wider than they are; the left ones first, and how many those are"""
     d = json.load(open(WORK + 'shoes.json')); P, N = [], []
     for s, a in (('L', 10), ('R', -5)):
-        k = name.index('foot.' + s); at = RT[0][k] @ A0[k] + RT[1][k]; c, n = np.cos(np.radians(a)), np.sin(np.radians(a)); M = np.array([[c, 0, n], [0, 1, 0], [-n, 0, c]]); q, m = np.array(d[s]['p']) @ M.T, np.array(d[s]['n']) @ M.T; P.append(at + q + m * out); N.append(m)
+        k = name.index('foot.' + s); at = RT[0][k] @ A0[k] + RT[1][k]; c, n = np.cos(np.radians(a)), np.sin(np.radians(a)); M = np.array([[c, 0, n], [0, 1, 0], [-n, 0, c]]); q, m = np.array(d[s]['p']) @ M.T, np.array(d[s]['n']) @ M.T; k_ = (m[:, 1] > -.3) & (q[:, 1] < 4); q, m = q[k_], m[k_]; low = (q[:, 1] < -48) & (np.abs(m[:, 1]) < .6); side = unit(m[low] * [1, 0, 1]); q = np.r_[q] if not low.any() else np.concatenate([q] + [q[low] - [0, d_, 0] for d_ in (20, 40, 60, 85, 110)]); m = np.concatenate([m] + [side] * 5) if low.any() else m; P.append(at + q + m * out); N.append(m)  # without their soles, and going on downwards
     return np.concatenate(P), np.concatenate(N), len(P[0])
 def turns(q, t=1.): R, P = pose(q, t); return R, P - np.einsum('bij,bj->bi', R, A0)
 def carry(RT, X, w): return np.einsum('vb,vbi->vi', w, np.einsum('bij,vj->vbi', RT[0], X) + RT[1])

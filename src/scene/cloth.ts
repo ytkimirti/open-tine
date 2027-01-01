@@ -6,8 +6,8 @@ const V = THREE.Vector3, sat = (x: number) => Math.min(1, Math.max(0, x)), ease 
 /** A shape as a thread can send it. */ export type Sheet = { all: [name: string, a: THREE.TypedArray, size: number, norm: boolean][]; ix: Uint16Array | Uint32Array; /** The corners of its coarse shape. */ rough?: Uint16Array | Uint32Array };
 export type Piece = Sheet & { name: string; /** What it rides on, or nothing if it bends. */ on: 'head' | 'seat' | 'body' | null; /** Corners of the sleeves, which have the same points. */ sleeves?: { ix: Uint16Array | Uint32Array; rough: Uint16Array | Uint32Array } };
 export type Cloth = { file: ArrayBuffer; pieces: Piece[]; /** Where his mouth and the end of his cigarette are now that his lips meet round it. */ mouth: V3; tip?: V3; /** His lips closed, and round the cigarette. */ lips?: Lips };
-/** `shoes`: how much longer they are than Bill's, or nothing if he has his own. */
-export type Order = { file: ArrayBuffer; j: File; smokes: boolean; sleeves?: string; shoes: number | null };
+/** `shoes`: how much longer they are than Bill's, or nothing if he has his own; `boot`: they are laced boots. */
+export type Order = { file: ArrayBuffer; j: File; smokes: boolean; sleeves?: string; shoes: number | null; boot?: boolean };
 /** One part as it lies in his file. */
 function shape(b: ArrayBuffer, p: Part, j: File) {
   const g = new THREE.BufferGeometry(); const n = p.verts, set = (name: string, a: THREE.TypedArray, k: number, norm = false) => g.setAttribute(name, new THREE.BufferAttribute(a, k, norm)), rigid = !!p.on || HEAD.has(p.name);
@@ -23,21 +23,21 @@ function cut(g: THREE.BufferGeometry, j: File) {
   g.setAttribute('down', new THREE.BufferAttribute(down, 1)); const h = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) h.setAttribute(k, a); h.setIndex(on); g.setIndex(off); return h;
 }
 /** Bill's shoes, in his size. */
-function shoes(j: File, size: number) {
-  const n = (k: string) => j.bones.findIndex(b => b.name === k), pair = (S: 'L' | 'R') => { const m = S === 'R' ? 1 : -1, a = j.bones[n('foot.' + S)].at, up = j.bones[n('lowerleg01.' + S)].at, o = shoe(m, [n('foot.' + S), n('toe.' + S), n('lowerleg01.' + S)], [m * (up[0] - a[0]) / (up[1] - a[1]), (a[2] - up[2]) / (up[1] - a[1])]); for (let i = 0; i < o.position.length; i++) o.position[i] = o.position[i] * size + a[i % 3]; return o; }, both = [pair('L'), pair('R')], g = new THREE.BufferGeometry(), wide = { position: 3, normal: 3, uv: 2, tag: 3, skinIndex: 4, skinWeight: 4 } as const;
+function shoes(j: File, size: number, boot: boolean) {
+  const n = (k: string) => j.bones.findIndex(b => b.name === k), pair = (S: 'L' | 'R') => { const m = S === 'R' ? 1 : -1, a = j.bones[n('foot.' + S)].at, up = j.bones[n('lowerleg01.' + S)].at, o = shoe(m, [n('foot.' + S), n('toe.' + S), n('lowerleg01.' + S)], [m * (up[0] - a[0]) / (up[1] - a[1]), (a[2] - up[2]) / (up[1] - a[1])], boot); for (let i = 0; i < o.position.length; i++) o.position[i] = o.position[i] * size + a[i % 3]; return o; }, both = [pair('L'), pair('R')], g = new THREE.BufferGeometry(), wide = { position: 3, normal: 3, uv: 2, tag: 3, skinIndex: 4, skinWeight: 4 } as const;
   for (const [k, w] of Object.entries(wide) as [keyof typeof wide, number][]) { const [a, b] = both.map(o => o[k]), all = k === 'skinIndex' ? new Uint8Array(a.length + b.length) : new Float32Array(a.length + b.length); all.set(a); all.set(b, a.length); g.setAttribute(k, new THREE.BufferAttribute(all, w)); } g.setIndex(new THREE.BufferAttribute(new Uint16Array([...both[0].index, ...both[1].index.map(i => i + both[0].position.length / 3)]), 1)); return g;
 }
 /** Corners in an order the card likes, and the coarse shape that casts shadows. */
 const round = (g: THREE.BufferGeometry) => { const ix = tidy(g.index!.array, g.attributes.position.count); g.setIndex(new THREE.BufferAttribute(ix, 1)); return { ix, rough: rough(g, 6).index!.array as Uint16Array }; };
 const sheet = (g: THREE.BufferGeometry): Sheet => ({ all: Object.entries(g.attributes).map(([k, a]) => [k, a.array as THREE.TypedArray, a.itemSize, a.normalized]), ix: g.index!.array as Uint16Array });
-export function cloth({ file, j, smokes, sleeves, shoes: size }: Order): Cloth {
+export function cloth({ file, j, smokes, sleeves, shoes: size, boot = false }: Order): Cloth {
   const b = open(new Uint8Array(file)).buffer as ArrayBuffer, mouth = new V(...j.mouth), along = new V(...j.along ?? [0, 0, -1]), out: Cloth = { file: b, pieces: [], mouth: j.mouth, tip: j.tip };
   for (const p of j.parts) {
     if (p.name === 'shoes' && size !== null) continue; let g = shape(b, p, j); const on = (p.on ?? (HEAD.has(p.name) ? 'head' : null)) as Piece['on'];
     if (p.name === 'skin' && smokes) { const between = meet(g, mouth, along, new V(...j.face)); g = finer(g, mouth, 24); g = finer(g, mouth, 17); out.lips = pursed(g, between, along); out.tip = j.tip!.map((v, k) => v + mouth.getComponent(k) - j.mouth[k]) as V3; out.mouth = mouth.toArray() as V3; }
     const arms = !on && p.name === sleeves ? cut(g, j) : null, casts = p.name !== 'lens' ? round(g) : {}; out.pieces.push({ name: p.name, on, ...sheet(g), ...casts, ...(arms ? { sleeves: round(arms) } : {}) });
   }
-  if (size !== null) { const g = shoes(j, size); out.pieces.push({ name: 'shoes', on: null, ...sheet(g), ...round(g) }); } return out;
+  if (size !== null) { const g = shoes(j, size, boot); out.pieces.push({ name: 'shoes', on: null, ...sheet(g), ...round(g) }); } return out;
 }
 
 /** The skin of a hand, and what each of its points knows of wrinkles, nails and where the other fingers are. */

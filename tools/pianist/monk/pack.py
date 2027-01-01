@@ -29,12 +29,19 @@ def box(x0, x1, y0, y1, z0, z1): v = np.array([[x, y, z] for x in (x0, x1) for y
 big = [(parts[k]['v'], parts[k]['t']) for k in ('skin', 'hair', 'hat', 'jacket', 'trousers', 'shirt')] + [box(-318 / G, 318 / G, SEAT - 110, SEAT - 3, 792 / G, 1160 / G)]
 ND = int(os.environ.get('RAYS', 220))
 for k in ('jacket', 'trousers', 'shirt', 'tie', 'horn'): parts[k]['ao'] = sky(parts[k]['v'], parts[k]['n'], big, 4., 4.5, ND, 1.5)
+# a fold of black wool is seen by the shade beside it more than by its light: hollows too shallow for the rays above are darkened a little by how hollow they are
+for k in ('jacket', 'trousers'):
+    q_ = parts[k]; _, i_, back_ = np.unique(np.round(q_['v'], 2), axis=0, return_index=True, return_inverse=True); T_ = back_.ravel()[q_['t']]; T_ = T_[(T_[:, 0] != T_[:, 1]) & (T_[:, 1] != T_[:, 2]) & (T_[:, 0] != T_[:, 2])]; L_ = around(T_, len(i_)); v_, n_ = q_['v'][i_], q_['n'][i_]; far_ = v_
+    for _ in range(6): far_ = L_ @ far_
+    hol = np.clip(((far_ - v_) * n_).sum(1), -4, 4)
+    for _ in range(2): hol = .5 * hol + .5 * (L_ @ hol)
+    q_['ao'] = np.clip(q_['ao'] * (1 - .24 * hol)[back_.ravel()], 0, 1)
 # the cloth in his armpits opens when he reaches out: the dark of its folds must not come along into the light
 q_ = parts['jacket']; sd_ = (q_['tag'][:, 0] - .5) * 80; q_['ao'] = np.maximum(q_['ao'], .46 * np.exp(-(sd_ / 30) ** 2) * (q_['tag'][:, 0] > .01) * (q_['v'][:, 1] < 420)); q_['ao'] = np.maximum(q_['ao'], .44 * soft(95, 130, np.abs(q_['v'][:, 0])) * soft(60, 130, q_['v'][:, 1]) * soft(790, 830, q_['v'][:, 2]))
 near = [(parts[k]['v'], parts[k]['t']) for k in ('skin', 'hair', 'hat', 'shirt', 'tie')] + [(parts['jacket']['v'], parts['jacket']['t'])]; top = parts['jacket']['v'][:, 1].max()
 jt = parts['jacket']['t']; jk = jt[(parts['jacket']['v'][jt][:, :, 2].min(1) < 900) & (parts['jacket']['v'][jt][:, :, 1].max(1) > 120)]; near[-1] = (parts['jacket']['v'], jk)
 for k in ('skin', 'hair', 'eyes', 'hat'): parts[k]['ao'] = sky(parts[k]['v'], parts[k]['n'], near, 1.6, 2.2, ND, .8)
-L = p['locks']; K = p['kind']; sel = np.argsort(K, kind='stable'); L, K = L[sel], K[sel]; o = unit(L - p['skull']); la = sky(L.reshape(-1, 3), o.reshape(-1, 3), [near[0], near[1], near[2], near[-1]], 2., 7., max(60, ND // 3), 1.).reshape(L.shape[:2]); deep = np.linspace(.45, 1, L.shape[1])[None]; JW = p['jaw'][sel] @ np.diag([-1, 1, -1]) @ RH.T; lit = np.where(K[:, None] < 3, la * deep, .9)
+L = p['locks']; K = p['kind']; ct = np.concatenate([c['shirt_v'], c['jacket_v']]); dc = cKDTree(ct[ct[:, 1] > L[..., 1].min() - 20]).query(L.reshape(-1, 3), distance_upper_bound=20.)[0].reshape(L.shape[:2]).min(1); stray = (K > 0) & (K < 3) & (np.abs(L[:, -1, 0] - p['skull'][0]) > 24) & (dc < np.where(K == 2, 20., 9.)); print('hairs off the collar', stray.sum()); ok_ = np.where(~stray)[0]; sel = ok_[np.argsort(K[ok_], kind='stable')]; L, K = L[sel], K[sel]; o = unit(L - p['skull']); la = sky(L.reshape(-1, 3), o.reshape(-1, 3), [near[0], near[1], near[2], near[-1]], 2., 7., max(60, ND // 3), 1.).reshape(L.shape[:2]); deep = np.linspace(.45, 1, L.shape[1])[None]; JW = p['jaw'][sel] @ np.diag([-1, 1, -1]) @ RH.T; lit = np.where(K[:, None] < 3, la * deep, .9)
 # ---- mouth
 ict = p['ict']; ix = json.load(open(os.path.dirname(os.path.abspath(__file__)) + '/../fit/corr.json'))['idx']; mean = p['mean']; mv = np.load(WORK + 'head.npz')['mean']; import pickle; MV = pickle.load(open(WORK + 'ict.pkl', 'rb'))['v']; near_ = cKDTree(mv); lipv = lambda *q: p['head'][near_.query(MV[[ix[a] for a in q]])[1]].mean(0); groove = lipv(81, 178, 80, 88); side = np.array([1., 0, 0]); mouth = groove + fwd * 5.5 + side * 0; along = unit(side * .44 + fwd * .87 - upw * .20); tip = mouth + along * 65; print('mouth', mouth.round(1), 'face', fwd.round(3), 'along', along.round(3), 'eyes', E.mean(0).round())
 # ---- what is behind his lips: the open edge of his mouth drawn inwards to a dark hollow that goes along with the jaw, or one would look through his head when he sings
@@ -63,7 +70,7 @@ for k, a in parts.items():
     js.append(j); print(k, m, T.size // 3)
 locks = dict(count=[int((K == k).sum()) for k in range(5)], points=L.shape[1], pos=put(np.round(L * G / STEP).astype('<i2')), lit=put(np.round(np.clip(lit, 0, 1) * 255).astype(np.uint8)))
 r3 = lambda a: [round(float(x), 3) for x in np.asarray(a).ravel()]; W1 = b['wrist']
-man = dict(step=STEP, seat=round(SEAT * G, 2), bench=976, bones=[dict(name=str(nm), parent=int(bd.par[i]), at=r3(J[i] * G)) for i, nm in enumerate(name)], wrist=dict(L=r3(W1[0] * G), R=r3(W1[1] * G)), knee=dict(L=[-.46, 1, -.6], R=[.42, 1, -.6]), mouth=r3(mouth * G), face=r3(fwd), skull=r3(p['skull'] * G), eyes=[r3(e * G) for e in E], locks=locks, parts=js)
+man = dict(step=STEP, seat=round(SEAT * G + 5, 2), bench=976, bones=[dict(name=str(nm), parent=int(bd.par[i]), at=r3(J[i] * G)) for i, nm in enumerate(name)], wrist=dict(L=r3(W1[0] * G), R=r3(W1[1] * G)), knee=dict(L=[-.46, 1, -.6], R=[.42, 1, -.6]), mouth=r3(mouth * G), face=r3(fwd), skull=r3(p['skull'] * G), eyes=[r3(e * G) for e in E], locks=locks, parts=js)
 os.makedirs(OUT, exist_ok=True); open(OUT + 'man.json', 'w').write(json.dumps(man, separators=(',', ':'))); open(OUT + 'man.bin', 'wb').write(blob); print('man.bin', len(blob))
 q = [cv2.IMWRITE_WEBP_QUALITY]; fa = cv2.imread(WORK + 'face.png'); cv2.imwrite(OUT + 'face.webp', fa, q + [82]); cv2.imwrite(OUT + 'relief.webp', cv2.imread(WORK + 'face_n.png'), q + [86]); cv2.imwrite(OUT + 'shine.webp', cv2.imread(WORK + 'face_r.png'), q + [80])
 for f in ('suit.webp', 'shoes.webp'):

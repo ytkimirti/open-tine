@@ -30,11 +30,11 @@ def boot(s): f = J[name.index('foot.' + s)]; v, _ = box(-42, 42, -75, 48, -60, 1
 _, BOOT = box(0, 1, 0, 1, 0, 1)
 big = [(parts[k]['v'], parts[k]['t']) for k in ('skin', 'hair', 'jacket', 'trousers', 'shirt', 'tie', 'velvet')] + [box(-205, 205, SEAT - 60, SEAT - 3, 722, 1114)] + [(boot(m), BOOT) for m in 'LR']
 ND = int(os.environ.get('RAYS', 220))
-for k in KINDS: parts[k]['ao'] = sky(parts[k]['v'], parts[k]['n'], big, 4., 4.5, ND, 1.5)
+for k in KINDS: parts[k]['ao'] = sky(parts[k]['v'], parts[k]['n'], big, 4., 4.5, ND, 1.5) * (.70 if k in ('jacket', 'trousers', 'velvet', 'tie') else 1) + (.30 if k in ('jacket', 'trousers', 'velvet', 'tie') else 0)
 near = [(parts[k]['v'], parts[k]['t']) for k in ('skin', 'hair', 'shirt', 'tie')] + [(parts['jacket']['v'], parts['jacket']['t'])]; top = parts['jacket']['v'][:, 1].max()
 jt = parts['jacket']['t']; jk = jt[(parts['jacket']['v'][jt][:, :, 2].min(1) < 900) & (parts['jacket']['v'][jt][:, :, 1].max(1) > 120)]; near[-1] = (parts['jacket']['v'], jk)
 for k in ('skin', 'hair', 'eyes'): parts[k]['ao'] = sky(parts[k]['v'], parts[k]['n'], near, 1.6, 2.2, ND, .8)
-L = p['locks']; K = p['kind']; sel = np.argsort(K, kind='stable'); L, K = L[sel], K[sel]; o = unit(L - p['skull']); la = sky(L.reshape(-1, 3), o.reshape(-1, 3), [near[0], (parts['hair']['v'], parts['hair']['t']), near[-1]], 2., 7., max(60, ND // 3), 1.).reshape(L.shape[:2]); hd = np.linalg.norm(L - p['skull'], axis=2); ct = cKDTree(unit(p['cap'] - p['skull'])); base = np.linalg.norm(p['cap'] - p['skull'], axis=1)[ct.query(o.reshape(-1, 3))[1]].reshape(L.shape[:2]); deep = np.clip((hd - base + 1.5) / 5.5, 0, 1); lit = np.where(K[:, None] < 1, la * (.5 + .5 * deep), np.where(K[:, None] == 1, .8, .9))
+L = p['locks']; K = p['kind']; sel = np.argsort(K, kind='stable'); L, K = L[sel], K[sel]; o = unit(L - p['skull']); la = sky(L.reshape(-1, 3), o.reshape(-1, 3), [near[0], (parts['hair']['v'], parts['hair']['t']), near[-1]], 2., 7., max(60, ND // 3), 1.).reshape(L.shape[:2]); hd = np.linalg.norm(L - p['skull'], axis=2); ct = cKDTree(unit(p['cap'] - p['skull'])); base = np.linalg.norm(p['cap'] - p['skull'], axis=1)[ct.query(o.reshape(-1, 3))[1]].reshape(L.shape[:2]); deep = np.load(WORK + 'hair.npz')['depth'][sel]; lit = np.where(K[:, None] < 1, la * (.22 + .78 * deep), np.where(K[:, None] == 1, .8, .9))
 # ---- where his mouth is
 ict = p['ict']; ix = json.load(open(HERE + '../fit/corr.json'))['idx']; mv = np.load(WORK + 'head.npz')['mean']; import pickle; MV = pickle.load(open(WORK + 'ict.pkl', 'rb'))['v']; near_ = cKDTree(mv); lipv = lambda *q: p['head'][near_.query(MV[[ix[a] for a in q]])[1]].mean(0); mouth = lipv(13, 14, 82, 312) + fwd * 2; print('mouth', mouth.round(1), 'face', fwd.round(3), 'eyes', E.mean(0).round())
 # ---- write

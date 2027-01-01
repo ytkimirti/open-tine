@@ -14,7 +14,7 @@ V[:, 0] *= -1; V[:, 2] *= -1; body = np.unique(np.concatenate([np.array(f) for f
 J = lambda n: V[sk['joints'][n]].mean(0); head = lambda b: J(sk['bones'][b]['head'])
 BONES = [('root', None), ('spine05', 'root'), ('spine04', 'spine05'), ('spine03', 'spine04'), ('spine02', 'spine03'), ('spine01', 'spine02'), ('neck01', 'spine01'), ('neck02', 'neck01'), ('head', 'neck02')]
 for s in 'LR': BONES += [(f'clavicle.{s}', 'spine01'), (f'upperarm01.{s}', f'clavicle.{s}'), (f'lowerarm01.{s}', f'upperarm01.{s}'), (f'upperleg01.{s}', 'root'), (f'lowerleg01.{s}', f'upperleg01.{s}'), (f'foot.{s}', f'lowerleg01.{s}')]
-name = [b for b, _ in BONES]; par = [name.index(p) if p else -1 for _, p in BONES]; A0 = np.array([head(b) for b in name]); A0[name.index('head')] += [0, -27., -9.]; A0[name.index('neck02')] += [0, -12., -4.];  # a short heavy neck: the beard hangs below the line of his shoulders
+name = [b for b, _ in BONES]; par = [name.index(p) if p else -1 for _, p in BONES]; A0 = np.array([head(b) for b in name]); A0[name.index('head')] += [0, -42., 0.]; A0[name.index('neck02')] += [0, -18., 0.];  # a short heavy neck: the beard hangs below the line of his shoulders
 W0 = {s: head('wrist.' + s) for s in 'LR'}
 # whose weights go to whom
 def mine(b):
@@ -53,7 +53,7 @@ def skin(t):
     R, P = pose(t); M = np.einsum('bij,vj->vbi', R, V) + (P - np.einsum('bij,bj->bi', R, A0)); return np.einsum('vb,vbi->vi', W, M)
 def neck_frame():
     """a spot in the middle of his neck where the collar of the shirt goes round it, which way is up along the neck, and which way is front. Seated"""
-    at = lambda n: pose(1.)[1][name.index(n)]; up = unit(unit(at('head') - at('neck01')) + np.array([0, .30, 0])); fw = unit(np.array([0, 0, -1.]) - up * (up @ np.array([0, 0, -1.]))); return at('spine01') * .28 + at('neck01') * .72 + np.array([0, 4., 0]) + fw * 27 + up * 21, up, fw
+    at = lambda n: pose(1.)[1][name.index(n)]; up = unit(unit(at('head') + np.array([0, 30., 0]) - at('neck01')) + np.array([0, .30, 0])); fw = unit(np.array([0, 0, -1.]) - up * (up @ np.array([0, 0, -1.]))); return at('spine01') * .28 + at('neck01') * .72 + np.array([0, 4., 0]) + fw * 27 + up * 21, up, fw
 def collar_top(front):
     """how high the collar of the shirt stands, by how far round from the front, radians"""
     return 24 + 14 * soft(.3, 2.3, front) + 6 * np.exp(-((front - 1.5) / .6) ** 2)

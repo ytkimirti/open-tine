@@ -23,7 +23,7 @@ Look at him with `bun run dev` and `?pianist=<id>&camera=pianist`, with any song
 | `sit` | Builds his seat. `bench(s, {...})` is the bench; for a chair use `s.add` and give every material `s.dust(...)`. `s.height` and `s.z` come from his file, `s.floor` from the piano. |
 | `sleeves`, `wear` | The part whose sleeves stay in a close view of the hands. What his wrists and fingers wear, and the tone of his hands. |
 | `smokes` | Only for those who do. His file then needs `tip`, `along` and `air`. |
-| `shoes`, `elbows` | Size and soles, or shoes of his own. How near his elbows stay and how much they hang. |
+| `shoes`, `elbows` | Size and soles, laced boots instead of low shoes (`boot`), or shoes of his own. How near his elbows stay and how much they hang. |
 | `camera` | Where he is best seen from at each piano. |
 | `listen`, `move`, `after`, `posed`, `hand` | How he plays, below. `posed` comes last, when every bone stands: for what follows from a limb. |
 
@@ -37,7 +37,7 @@ His proportions are his own: a longer upper arm or a lower seat in the file is e
 
 ## How he plays
 
-`listen(song)` is called once for a song: plan there when he gets up or which hand conducts. `move(m, p)` is asked for any moment in any order, also ahead of time by the film's camera, and may only change `p`. `m` is what the music does at that moment (a nod on each strong note, how loud it is, where the hands are, what each hand is doing until its next note). The same moment must always look the same, so no clock and no `Math.random`; `chance(n)` is there for what should look like chance.
+`listen(song)` is called once for a song: plan there when he gets up or which hand conducts. `move(m, p)` is asked for any moment in any order, also ahead of time by the film's camera, and may only change `p`. `m` is what the music does at that moment (a nod on each strong note, how loud it is, where the hands are, how high the floor is, what each hand is doing until its next note). The same moment must always look the same, so no clock and no `Math.random`; `chance(n)` is there for what should look like chance.
 
 - **Hips**: `p.shift` in millimetres and `p.hips` in degrees. Standing up is a shift up and forward with the spine bent over. The feet and hands stay where they are and the legs follow, as far as they are long.
 - **Spine and head**: `p.turn.spine03 = [nod, turn, tilt]` in degrees, each against the bone below. `add(p, 'head', -4)` adds to it. Nod is negative forwards.

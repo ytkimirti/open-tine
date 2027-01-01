@@ -82,7 +82,7 @@ def go(x, a, b_, move, rest, first=False, log=''):
                 trees = [cKDTree(BP[q]) for _, q in groups]
         else: step = 0
         old = x + step; x = old.copy(); x[free] += v[free] * dt * .985 + down; x[~free] = now[~free]; pull(x, im, Bd, B0, BEND, BEND); apart(x, im, far_, fl, WIDE)
-        for _ in range(8 if KNIT else 6): pull(x, im, Ed, L0, STIFF, PRESS); pull(x, im, Er, Lr, STIFF, PRESS)
+        for _ in range(8 if KNIT else 9): pull(x, im, Ed, L0, STIFF, PRESS); pull(x, im, Er, Lr, STIFF, PRESS)
         if k % 5 == 1: pairs = cKDTree(x).query_pairs(r * 1.3, output_type='ndarray'); pairs = pairs[np.linalg.norm(X0[pairs[:, 0]] - X0[pairs[:, 1]], axis=1) > r * 1.7].astype(np.int64); pl = np.full(len(pairs), r)
         apart(x, im, pairs, pl, .5)
         if k % 2 == 0:
@@ -90,6 +90,7 @@ def go(x, a, b_, move, rest, first=False, log=''):
                 dd, i = tree.query(x[a_], k=3); nn = unit(BN[q][i].mean(1)); h = ((x[a_] - BP[q][i].mean(1)) * nn).sum(1); hit = (h < THICK) & (h > -45) & free[a_]; hit &= ~(seat & (BP[q][i[:, 0], 1] < SEAT + 6) & (BP[q][i[:, 0], 1] > SEAT - 60) & (np.abs(BP[q][i[:, 0], 2] - SEATZ) < DEEP + 8)); j = a_[hit]; x[j] += nn[hit] * (THICK - h[hit])[:, None]; s = x[j] - old[j]; s -= nn[hit] * (s * nn[hit]).sum(1, keepdims=True); x[j] -= s * (.30 if KNIT else .35)
             strap(x, RT)
             if KNIT: beside(x)
+        if not KNIT: lo = x[:, 1] < bd.GROUND; x[lo, 1] = bd.GROUND; x[lo] -= .6 * (x[lo] - old[lo]) * [1, 0, 1]  # the floor
         if seat:
             on = bench(x, 700 * (1 - soft(.62, .95, t)) if first else 0.)
             if len(on): x[on] -= .5 * (x[on] - old[on]) * [1, 0, 1]
