@@ -1,7 +1,9 @@
 """Cuts the knit shirt and the jeans round the standing body: what lies so and so far off it, opened where a tailor opens it, in even triangles, and where on its pattern every point is. -> cut.npz"""
 import sys; from sheet import *; import body as bd; from scipy.spatial import cKDTree
 d = np.load(WORK + 'body.npz'); V0 = d['V0'].astype(float); F = d['F']; T = np.r_[F[:, [0, 1, 2]], F[:, [0, 2, 3]]]; T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])]; name = list(d['name']); W = d['W']; A0 = d['A0']; at = lambda b: A0[name.index(b)]; EDGE = float(sys.argv[1]) if len(sys.argv) > 1 else 7.5
-o = V0.min(0) - 80 + np.array([.123, .217, .331]); n = np.ceil((V0.max(0) + 80 - o) / H).astype(int); G = nd.binary_closing(fill(V0, T.astype(np.int64), o, H, n).astype(bool), iterations=2); X, Y, Z = np.meshgrid(*[o[k] + H * np.arange(n[k]) for k in range(3)], indexing='ij')
+o = V0.min(0) - 80 + np.array([.123, .217, .331]); n = np.ceil((V0.max(0) + 80 - o) / H).astype(int); G = nd.binary_closing(fill(V0, T.astype(np.int64), o, H, n).astype(bool), iterations=2); 
+for t_ in d['scan']: a_, c_ = t_.shape[:2]; i_ = np.arange(a_ * c_).reshape(a_, c_)[:-1].ravel(); j_ = i_ + np.where(i_ % c_ == c_ - 1, 1 - c_, 1); TT_ = np.r_[np.c_[i_, j_, i_ + c_], np.c_[j_, j_ + c_, i_ + c_], [(0, q, q + 1) for q in range(1, c_ - 1)], [((a_ - 1) * c_, (a_ - 1) * c_ + q + 1, (a_ - 1) * c_ + q) for q in range(1, c_ - 1)]]; G |= fill(t_.reshape(-1, 3), TT_.astype(np.int64), o, H, n).astype(bool)
+X, Y, Z = np.meshgrid(*[o[k] + H * np.arange(n[k]) for k in range(3)], indexing='ij')
 crotch = V0[(np.abs(V0[:, 0]) < 12) & (V0[:, 1] > 600) & (V0[:, 1] < 1000), 1].min(); HIP = bd.MID; C7 = at('neck01'); sh = {s: at('upperarm01.' + s) for s in 'LR'}; BELT = HIP[1] + 100; print('crotch', crotch.round(), 'belt', BELT.round(), 'hip', HIP.round(), 'neck', C7.round(), 'spine01', at('spine01').round(), 'ankle', at('foot.R').round())
 # ---- shirt
 arm = np.zeros(X.shape); wr = np.zeros(X.shape); el = np.zeros(X.shape); along = {}

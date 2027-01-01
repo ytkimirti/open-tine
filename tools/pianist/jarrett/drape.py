@@ -6,6 +6,8 @@ ed = np.unique(np.sort(np.r_[BT[:, :2], BT[:, 1:], BT[:, [0, 2]]], 1), axis=0); 
 keep = np.ones(len(PV), bool)
 for s, W_0 in zip('LR', b['wrist0']): k = name.index('lowerarm01.' + s); keep &= ~((PW[:, k] > .5) & ((PV - W_0) @ unit(W_0 - A0[k]) > 15))
 keep &= (PV[:, 1] > 850) & (PV[:, 1] < 1560) if KNIT else PV[:, 1] < 1120; PV, PW, PN = PV[keep], PW[keep], PN[keep]
+if KNIT:  # and the forearms of the scanned hands, which are thicker than his
+    for s, t_ in zip('LR', b['scan']): m_ = t_.mean(1, keepdims=True); PV = np.r_[PV, t_.reshape(-1, 3)]; PN = np.r_[PN, unit(t_ - m_).reshape(-1, 3)]; PW = np.r_[PW, np.eye(len(name))[np.full(t_.shape[0] * t_.shape[1], name.index('lowerarm01.' + s))]]
 # what holds it: belt, cuffs, collar
 y0 = X0[:, 1]; im = np.ones(n); side = np.sign(X0[:, 0]); BELT = float(c['BELT'])
 if KNIT:

@@ -3,12 +3,12 @@ from common import *; import cv2
 S, SS = 256, 4; out = np.zeros((S * 4, S * 4, 3), np.uint8); W_, H_ = 15.6, 20.
 for tile in range(16):
     rng = np.random.default_rng(100 + tile); segs = []
-    for k in range(int(rng.integers(38, 46))):  # a ringlet: a few hairs that turn together
-        long_ = rng.uniform(3.5, 10.); n = int(long_ * 16); s = np.linspace(0, 1, n); y0 = 15.5 * rng.beta(.9, 1.5) - 1.5; lean = rng.normal(0, .55 + .5 * (y0 > 7)); deep = rng.normal(0, .9); x0 = rng.normal(0, 3.4) * (1 - .25 * (y0 > 9)); over = rng.normal(0, .9); z0 = rng.normal(0, 2.6)
-        way = np.stack([np.sin(lean + over * s), np.cos(lean + over * s) * np.cos(deep), np.sin(deep) * np.ones(n)], 1); ax = np.array([x0, y0, z0]) + np.cumsum(way, 0) / 16; t = unit(way.mean(0)); a = unit(np.cross(t, [.2, .1, 1.])); b = np.cross(t, a); R0 = rng.choice([.5, .8, 1.15, 1.6], p=[.2, .35, .3, .15]) * rng.uniform(.85, 1.15); turns = long_ / rng.uniform(1.5, 2.9); hand = rng.choice([-1, 1]); ph0 = rng.uniform(0, 6.28); wob = rng.uniform(0, 6)
+    for k in range(int(rng.integers(64, 76))):  # a ringlet: a few hairs that turn together
+        long_ = rng.uniform(3., 7.); n = int(long_ * 16); s = np.linspace(0, 1, n); y0 = 15. * rng.beta(1., 1.15) - 1.5; lean = rng.normal(0, .6 + .7 * (y0 > 8)); deep = rng.normal(0, .9); x0 = rng.normal(0, 3.4) * (1 - .25 * (y0 > 9)); over = rng.normal(0, .9); z0 = rng.normal(0, 2.6)
+        way = np.stack([np.sin(lean + over * s), np.cos(lean + over * s) * np.cos(deep), np.sin(deep) * np.ones(n)], 1); ax = np.array([x0, y0, z0]) + np.cumsum(way, 0) / 16; t = unit(way.mean(0)); a = unit(np.cross(t, [.2, .1, 1.])); b = np.cross(t, a); R0 = rng.choice([.45, .65, .9, 1.2], p=[.25, .4, .25, .1]) * rng.uniform(.85, 1.15); turns = long_ / rng.uniform(1.0, 2.0); hand = rng.choice([-1, 1]); ph0 = rng.uniform(0, 6.28); wob = rng.uniform(0, 6)
         for c in range(int(rng.integers(2, 6))):
             rad = R0 * (.7 + .5 * s) * rng.uniform(.82, 1.2) * (1 + .15 * np.sin(s * 9 + rng.uniform(0, 6))); ph = ph0 + rng.normal(0, .35) + s * turns * rng.uniform(.95, 1.05) * 2 * np.pi * hand + .7 * np.sin(s * 5 + wob); P = ax + rng.normal(0, .22, 3) + (a * np.cos(ph)[:, None] + b * np.sin(ph)[:, None]) * rad[:, None]
-            q = np.c_[(P[:, 0] / W_ + .5) * S * SS, (1 - P[:, 1] / H_) * S * SS, P[:, 2]]; ang = np.arctan2(-(q[1:, 1] - q[:-1, 1]), q[1:, 0] - q[:-1, 0]) % np.pi; wide = rng.uniform(.08, .125); m = int(n * rng.uniform(.7, 1))
+            q = np.c_[(P[:, 0] / W_ + .5) * S * SS, (1 - P[:, 1] / H_) * S * SS, P[:, 2]]; ang = np.arctan2(-(q[1:, 1] - q[:-1, 1]), q[1:, 0] - q[:-1, 0]) % np.pi; wide = rng.uniform(.075, .115); m = int(n * rng.uniform(.7, 1))
             for i in range(m - 1): segs.append((q[i, 2], q[i], q[i + 1], ang[i], wide * (1 - .5 * (i / m) ** 3)))
     segs.sort(key=lambda g: g[0]); im = np.zeros((S * SS, S * SS, 3), np.float32); pad = 3 * SS
     for z, p, q, a, w in segs: cv2.line(im, (int(p[0] * 8), int(p[1] * 8)), (int(q[0] * 8), int(q[1] * 8)), (a / np.pi, 1., float(np.clip(.5 + z / 9, .08, 1))), max(1, int(round(w / W_ * S * SS))), cv2.LINE_AA, 3)

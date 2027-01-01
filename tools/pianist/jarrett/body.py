@@ -53,9 +53,16 @@ def pose(q, t=1.):
     return np.array(R), P
 def turns(q, t=1.): R, P = pose(q, t); return R, P - np.einsum('bij,bj->bi', R, A0)
 def carry(RT, X, w): return np.einsum('vb,vbi->vi', w, np.einsum('bij,vj->vbi', RT[0], X) + RT[1])
+def scanned():
+    """the forearm of the scanned hands, as far as it goes into his sleeves: a tube round each, standing, ring after ring from the wrist up"""
+    d = os.path.abspath(os.path.dirname(os.path.abspath(__file__)) + '/../../../static/hands') + '/'; n = json.load(open(d + 'hand.json'))['verts']; X = np.frombuffer(open(d + 'hand.bin', 'rb').read(), '<i2', n * 3).reshape(-1, 3) * .008; ARM = unit(np.array([-.164, -.082, 1.])); RT = turns('sit'); out = []
+    e1 = unit(np.cross([0, 1., 0], ARM)); e2 = np.cross(ARM, e1); t = X @ ARM; a = np.arctan2(X @ e2, X @ e1); r = np.hypot(X @ e1, X @ e2); A = np.linspace(-np.pi, np.pi, 40, endpoint=False); Z = np.arange(-14, 62, 4.); R_ = np.array([[np.max(r[(np.abs(t - z) < 5) & (np.abs((a - q + np.pi) % (2 * np.pi) - np.pi) < .16)], initial=0) for q in A] for z in Z]); R_ = np.maximum(R_, 20)
+    for s, m in (('L', 1), ('R', -1)):
+        k = name.index('lowerarm01.' + s); w = POSES['sit']['w'][0 if s == 'L' else 1]; e = pose('sit')[1][k]; P = (ARM * Z[:, None, None]) + (e1 * np.cos(A)[:, None] + e2 * np.sin(A)[:, None]) * R_[..., None]; d_ = unit((e - w) * [m, 1, 1]); P = (P @ between(ARM, d_).T) * [m, 1, 1] + w; out.append((P - RT[1][k]) @ RT[0][k])
+    return np.stack(out)
 if __name__ == '__main__':
     used = np.zeros(len(V), bool); used[body] = 1; re_ = np.cumsum(used) - 1; f4 = np.array([[re_[i] for i in f] if len(f) == 4 else [re_[f[0]], re_[f[1]], re_[f[2]], re_[f[2]]] for f in F]); R, P = pose('sit')
-    np.savez_compressed(WORK + 'body.npz', V0=V[used], F=f4, W=W[used].astype('f4'), name=name, par=par, A0=A0, R=R, P=P, wrist0=np.stack([W0['L'], W0['R']]), wrist=POSES['sit']['w'])
+    np.savez_compressed(WORK + 'body.npz', V0=V[used], F=f4, W=W[used].astype('f4'), name=name, par=par, A0=A0, R=R, P=P, wrist0=np.stack([W0['L'], W0['R']]), wrist=POSES['sit']['w'], scan=scanned())
     eye = J(sk['bones']['eye.L']['head']) if 'eye.L' in sk['bones'] else None; print('eye', eye, 'hip-knee-ankle', *(np.linalg.norm(A0[name.index(a)] - A0[name.index(b)]).round() for a, b in (('upperleg01.R', 'lowerleg01.R'), ('lowerleg01.R', 'foot.R'), ('upperarm01.R', 'lowerarm01.R'))), np.linalg.norm(W0['R'] - A0[name.index('lowerarm01.R')]).round(), 'ankle height', A0[name.index('foot.R')].round())
     for q in POSES:
         RT = turns(q); _, P = pose(q); X = carry(RT, V[used], W[used]); d = lambda a: P[name.index(a)].round().astype(int).tolist(); w = POSES[q]['w'][1]; print(q, 'shoulder', d('upperarm01.R'), 'head', d('head'), 'reach', np.linalg.norm(w - P[name.index('upperarm01.R')]).round(), 'knee', d('lowerleg01.R'), 'leg', np.linalg.norm(POSES[q]['a'][1] - P[name.index('upperleg01.R')]).round(), np.linalg.norm(POSES[q]['a'][0] - P[name.index('upperleg01.L')]).round())

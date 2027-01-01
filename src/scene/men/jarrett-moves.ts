@@ -51,6 +51,7 @@ export function moves() {
     // his arms have to reach: as far as they do not, he leans back less, and then goes with them
     for (let k = 0; k < 4; k++) { let far = 0, dx = 0, dz = 0; for (const S of ['L', 'R'] as const) { const o = S === 'L' ? -1 : 1, a = shoulder(p, S, s0), d = w0.set(m.x + o * m.apart / 2, 95, m.z + 20).sub(a), l = d.length() / REACH[S === 'L' ? 0 : 1] - 0.955; if (l > far) { far = l; dx = d.x / d.length(); dz = d.z / d.length(); } } if (far <= 0) break; if (back > 0.05) { back = Math.max(0, back - far * 3.2 - 0.04); pose(m, p, back, dive, s); } else { const g = far * REACH[0] * 1.15; p.shift[0] += dx * g; p.shift[2] += dz * g * 0.6; add(p, 'spine04', -g * 0.05); add(p, 'spine02', -g * 0.05); } }
     const L = m.feet.L, to = s.high > 1 ? POSES.stand : POSES.rise; if (s.foot || s.lift) p.foot.L = { at: [L[0] + (to.foot[0] + 112) * s.foot, L[1] + 46 * s.lift, L[2] + (to.foot[2] - POSES.sit.foot[2]) * s.foot], turn: [-6 * s.lift, 10, 0], much: 1 };
+    /* his head is held higher than it looks down: the keys are a little below straight ahead */ const g = p.gaze; g.set(g.x, -0.46 + 0.5 * (g.y + 0.9), -0.86).normalize();
     const shut = sat(0.15 + 1.5 * s.f + 0.5 * soft(0.4, 0.9, Math.sin(m.t * 0.23 + 1) * 0.5 + 0.5)); p.lid = Math.max(p.lid, 0.12 + 0.88 * ease(sat(shut * 1.25 - 0.12)));
   };
   /** What his face does: eyes shut, brows together, and singing. */
