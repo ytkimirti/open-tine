@@ -12,7 +12,7 @@ if KNIT:
     im[(y0 < BELT - 2) & (np.abs(X0[:, 0]) < 215)] = 0; wristy = np.zeros(n, bool)
     for s, W_0 in zip('LR', b['wrist0']): wristy |= ((X0 - OFF - W_0) @ unit(W_0 - A0[name.index('lowerarm01.' + s)]) > -34) & (X0[:, 0] * (1 if s == 'R' else -1) > 250)
     im[wristy] = 0; im[((X0 - OFF - c['NB']) @ c['NU'] > -26) & (np.abs(X0[:, 0]) < 110)] = 0; g = soft(BELT + 70, BELT - 4, y0) * (np.abs(X0[:, 0]) < 215)
-    STIFF, PRESS, BEND, THICK, WIDE = .96, .5, .12, 5., .15
+    STIFF, PRESS, BEND, THICK, WIDE = .96, .5, .10, 4., .12
 else: im[y0 > BELT - 46] = 0; g = soft(BELT - 105, BELT - 46, y0); STIFF, PRESS, BEND, THICK, WIDE = .98, .7, .38, 5., .5
 w = w * (1 - g[:, None]) + np.eye(len(name))[ROOT] * g[:, None]; free = im > 0
 # springs: every edge, and across every edge for its stiffness. The knit is cut a little too long, so that it gathers over the belt and in the bend of the arm
@@ -20,7 +20,7 @@ E = np.sort(np.r_[f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]], 1); opp = np.r_[f[:
 rng = np.random.default_rng(1); Ed = Ed[rng.permutation(len(Ed))]; Bd = Bd[rng.permutation(len(Bd))]; slack = lambda P: np.ones(len(P))
 if KNIT:
     uv = c['shirt_uv']; slv = c['sleeve']
-    def slack(P): d = np.abs(uv[P[:, 0], 1] - uv[P[:, 1], 1]) / np.maximum(np.linalg.norm(X0[P[:, 0]] - X0[P[:, 1]], axis=1), 1e-6); d = np.clip(d, 0, 1) ** 2; y = uv[P, 1].mean(1); arm_ = slv[P[:, 0]] != 0; return 1 + d * np.where(arm_, .035 + .065 * np.exp(-((y - 262) / 95) ** 2) + .03 * soft(360, 480, y), .05 * soft(BELT + 330, BELT + 120, y))
+    def slack(P): d = np.abs(uv[P[:, 0], 1] - uv[P[:, 1], 1]) / np.maximum(np.linalg.norm(X0[P[:, 0]] - X0[P[:, 1]], axis=1), 1e-6); d = np.clip(d, 0, 1) ** 2; y = uv[P, 1].mean(1); arm_ = slv[P[:, 0]] != 0; return 1 + d * np.where(arm_, .04 + .085 * np.exp(-((y - 262) / 95) ** 2) + .04 * soft(360, 480, y), .065 * soft(BELT + 330, BELT + 120, y))
 else:
     # room to sit: the back is cut longer over the seat and behind the thigh and the knee
     def slack(P): m = X0[P].mean(1); d = np.abs(X0[P[:, 0], 1] - X0[P[:, 1], 1]) / np.maximum(np.linalg.norm(X0[P[:, 0]] - X0[P[:, 1]], axis=1), 1e-6); back = soft(-15, 60, m[:, 2] - OFF[2] - float(np.median(X0[:, 2]) - OFF[2])); return 1 + back * soft(430, 560, m[:, 1]) * soft(BELT, BELT - 90, m[:, 1]) * (.17 * np.clip(d, 0, 1) ** 2 + .05)
@@ -80,7 +80,7 @@ def go(x, a, b_, move, rest, first=False, log=''):
         apart(x, im, pairs, pl, .5)
         if k % 2 == 0:
             for (a_, q), tree in zip(groups, trees):
-                dd, i = tree.query(x[a_], k=3); nn = unit(BN[q][i].mean(1)); h = ((x[a_] - BP[q][i].mean(1)) * nn).sum(1); hit = (h < THICK) & (h > -45) & free[a_]; hit &= ~(seat & (BP[q][i[:, 0], 1] < SEAT + 6)); j = a_[hit]; x[j] += nn[hit] * (THICK - h[hit])[:, None]; s = x[j] - old[j]; s -= nn[hit] * (s * nn[hit]).sum(1, keepdims=True); x[j] -= s * (.30 if KNIT else .35)
+                dd, i = tree.query(x[a_], k=3); nn = unit(BN[q][i].mean(1)); h = ((x[a_] - BP[q][i].mean(1)) * nn).sum(1); hit = (h < THICK) & (h > -45) & free[a_]; hit &= ~(seat & (BP[q][i[:, 0], 1] < SEAT + 6) & (BP[q][i[:, 0], 1] > SEAT - 60) & (np.abs(BP[q][i[:, 0], 2] - SEATZ) < DEEP + 8)); j = a_[hit]; x[j] += nn[hit] * (THICK - h[hit])[:, None]; s = x[j] - old[j]; s -= nn[hit] * (s * nn[hit]).sum(1, keepdims=True); x[j] -= s * (.30 if KNIT else .35)
             strap(x, RT)
             if KNIT: beside(x)
         if seat:

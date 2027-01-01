@@ -1,5 +1,6 @@
 // How Keith Jarrett plays, after films of 1972 to 1974 (tools/pianist/jarrett/README.md). Loud and dense music throws him about: the head dives to the keys on a strong note and is flung back after it, the shoulders twist with the hands, and at the strongest moments his hips leave the bench, forwards, sometimes until he stands. In quiet music he only listens. All of it is worked out from the notes before the song begins.
 import * as THREE from 'three'; import { add, chance, soft, type Moment, type Pose, type Side } from './man.ts'; import type { Track } from '../hands.ts'; import { AT, POSES, SPINE, WRIST } from './jarrett-body.ts'; import type { Sway } from './jarrett-hair.ts';
+type V3 = [number, number, number]; /** Where a bone lies in his file. */ const bone0 = (n: string) => new THREE.Vector3(...AT[n] as V3), hand0 = (s: Side) => new THREE.Vector3(...WRIST[s] as V3);
 const sat = (x: number) => Math.min(1, Math.max(0, x)), ease = (x: number) => x * x * (3 - 2 * x), D = Math.PI / 180, FPS = 30, V = THREE.Vector3, Q = THREE.Quaternion;
 /** Smoothed three times over, so many seconds wide. */
 const blur = (a: Float32Array, s: number) => { let o = a; const n = a.length, w = Math.max(1, Math.round(s * FPS)); for (let r = 0; r < 3; r++) { const p = o; o = new Float32Array(n); let sum = 0; for (let i = -w; i < n; i++) { sum += (p[i + w] ?? 0) - (p[i - w - 1] ?? 0); if (i >= 0) o[i] = sum / (2 * w + 1); } } return o; };
@@ -11,7 +12,7 @@ const at = (a: Float32Array, t: number) => { const x = Math.min(a.length - 2, Ma
 export function plan(tr: Track): Plan {
   const n = Math.ceil(tr.frames / tr.fps * FPS) + 90, all = new Float32Array(n), L = new Float32Array(n), R = new Float32Array(n), put = (a: Float32Array, t: number, w: number) => { a[Math.min(n - 1, Math.max(0, Math.round(t * FPS)))] += w * FPS; };
   for (const k of tr.touches) { const w = 0.2 + 0.8 * sat((0.075 - (k.b - k.s)) / 0.06); put(all, k.b, w); put(k.hand ? R : L, k.b, w); }
-  const slow = blur(all, 0.9), long = blur(all, 2.6), quick = blur(all, 0.09), lq = blur(L, 0.32), rq = blur(R, 0.32), mel = blur(R, 0.16), phrase = blur(R, 0.6), force = slow.map((x, i) => ease(sat((0.6 * x + 0.4 * long[i] - 1.1) / 7.5))), lead = lq.map((l, i) => (rq[i] - l) / (rq[i] + l + 1.5)), voice = mel.map((m, i) => sat(m / (phrase[i] + 1.2) * 0.8 - 0.18) * soft(0.10, 0.45, force[i])), end = n / FPS - 3;
+  const slow = blur(all, 0.9), long = blur(all, 2.6), quick = blur(all, 0.09), lq = blur(L, 0.32), rq = blur(R, 0.32), mel = blur(R, 0.16), phrase = blur(R, 0.6), force = slow.map((x, i) => sat((0.6 * x + 0.4 * long[i] - 0.7) / 7.4) ** 1.45), lead = lq.map((l, i) => (rq[i] - l) / (rq[i] + l + 1.5)), voice = mel.map((m, i) => sat(m / (phrase[i] + 1.2) * 0.8 - 0.18) * soft(0.10, 0.45, force[i])), end = n / FPS - 3;
   // From one strong note to the next: down on it, and back in between. The stronger the music, the sooner and the further.
   const keys: Key[] = [{ t: -1, x: 0 }]; let t = 0.4, q = 0;
   while (t < end) { const f = at(force, t), least = 2.3 - 1.25 * f + 0.5 * chance(q + 3), most = least + 1.5 - 0.6 * f; let best = t + least, top = -1; for (let s = t + least; s < Math.min(end, t + most); s += 1 / FPS) { const v = at(quick, s); if (v > top) { top = v; best = s; } } const g = at(force, best), wild = 0.55 + 0.45 * chance(q * 3 + 1), gap = best - t, back = best - Math.min(0.62, gap * 0.46); keys.push({ t: back, x: -(0.10 + 1.0 * g) * (0.5 + 0.55 * chance(q * 5 + 2)) * wild }, { t: best, x: (0.12 + 0.95 * g) * wild, k: 1.5 }); t = best; q++; }
@@ -25,12 +26,12 @@ export function plan(tr: Track): Plan {
 function along(keys: Key[], t: number) { let a = 0, b = keys.length - 1; if (t <= keys[0].t) return keys[0].x; if (t >= keys[b].t) return keys[b].x; while (b - a > 1) { const m = a + b >> 1; if (keys[m].t <= t) a = m; else b = m; } const p = keys[a], q = keys[b]; return p.x + (q.x - p.x) * ease(((t - p.t) / (q.t - p.t)) ** (q.k ?? 1)); }
 /** How far up he is, 0 to 2, and how the left foot is on its way: 0 in front, 1 behind, and how high it is lifted. */
 function up(rises: Rise[], t: number) { for (const r of rises) if (t > r.from - 0.9 && t < r.to + 1) { const on = ease(sat((t - r.from + 0.25) / (r.high > 1 ? 0.75 : 0.55))), off = ease(sat((t - r.to) / 0.65)), step = ease(sat((t - r.from + 0.5) / 0.32)), home = ease(sat((t - r.to - 0.35) / 0.34)); return { u: r.high * on * (1 - off), foot: step * (1 - home), lift: Math.sin(Math.PI * step) + Math.sin(Math.PI * home), high: r.high }; } return { u: 0, foot: 0, lift: 0, high: 1 }; }
-const REACH = (['L', 'R'] as const).map(s => new V(...AT['upperarm01.' + s]).distanceTo(new V(...AT['lowerarm01.' + s])) + new V(...AT['lowerarm01.' + s]).distanceTo(new V(...WRIST[s])));
+const REACH = (['L', 'R'] as const).map(s => bone0('upperarm01.' + s).distanceTo(bone0('lowerarm01.' + s)) + bone0('lowerarm01.' + s).distanceTo(hand0(s)));
 /** Where his shoulders are when he sits like this. */
 function shoulder(p: Pose, s: Side, out: THREE.Vector3, r = new Q(), q = new Q(), e = new THREE.Euler(), v = new V()) {
-  const set = (a: readonly number[]) => q.setFromEuler(e.set(a[0] * D, a[1] * D, a[2] * D, 'YXZ')); let was = 'root'; out.set(...AT.root).add(v.set(...p.shift)); r.copy(set(p.hips));
-  for (const b of SPINE.slice(1, 6)) { out.add(v.set(...AT[b]).sub(new V(...AT[was])).applyQuaternion(r)); const a = p.turn[b]; if (a) r.premultiply(set(a)); was = b; }
-  out.add(v.set(...AT['clavicle.' + s]).sub(new V(...AT[was])).applyQuaternion(r)); r.premultiply(set(p.shoulder[s])); return out.add(v.set(...AT['upperarm01.' + s]).sub(new V(...AT['clavicle.' + s])).applyQuaternion(r));
+  const set = (a: readonly number[]) => q.setFromEuler(e.set(a[0] * D, a[1] * D, a[2] * D, 'YXZ')); let was = 'root'; out.copy(bone0('root')).add(v.set(...p.shift)); r.copy(set(p.hips));
+  for (const b of SPINE.slice(1, 6)) { out.add(v.copy(bone0(b)).sub(bone0(was)).applyQuaternion(r)); const a = p.turn[b]; if (a) r.premultiply(set(a)); was = b; }
+  out.add(v.copy(bone0('clavicle.' + s)).sub(bone0(was)).applyQuaternion(r)); r.premultiply(set(p.shoulder[s])); return out.add(v.copy(bone0('upperarm01.' + s)).sub(bone0('clavicle.' + s)).applyQuaternion(r));
 }
 export function moves() {
   let now: Plan = { force: new Float32Array(2), keys: [{ t: 0, x: 0 }, { t: 1, x: 0 }], rises: [], lead: new Float32Array(2), voice: new Float32Array(2) }; const s0 = new V(), w0 = new V();
@@ -58,7 +59,7 @@ export function moves() {
   /** How far his clothes are from how they hang when he sits, from how his back and arms are bent. */
   const shapes = (bone: (n: string) => THREE.Matrix4, m: Moment): Record<string, number> => {
     const lean = (n: string) => e.setFromRotationMatrix(bone(n), 'YXZ').x / D, flex = -(lean('spine01') - lean('root')), out: Record<string, number> = {}, set = (k: string, v: number, d: number, b: number) => { out['dive' + k] = Math.min(1.15, Math.max(0, v / d)); out['back' + k] = Math.min(1.15, Math.max(0, v / b)); }; set('', flex, POSES.dive.spine - POSES.sit.spine, POSES.back.spine - POSES.sit.spine);
-    for (const s of ['L', 'R'] as const) { const U = bone('upperarm01.' + s), F = bone('lowerarm01.' + s); a.set(...AT['upperarm01.' + s]).applyMatrix4(U); b.set(...AT['lowerarm01.' + s]).applyMatrix4(F); c.set(...WRIST[s]).applyMatrix4(F).sub(b); b.sub(a); set(s, b.angleTo(c) / D - POSES.sit.elbow, POSES.dive.elbow - POSES.sit.elbow, POSES.back.elbow - POSES.sit.elbow); }
+    for (const s of ['L', 'R'] as const) { const U = bone('upperarm01.' + s), F = bone('lowerarm01.' + s); a.copy(bone0('upperarm01.' + s)).applyMatrix4(U); b.copy(bone0('lowerarm01.' + s)).applyMatrix4(F); c.copy(hand0(s)).applyMatrix4(F).sub(b); b.sub(a); set(s, b.angleTo(c) / D - POSES.sit.elbow, POSES.dive.elbow - POSES.sit.elbow, POSES.back.elbow - POSES.sit.elbow); }
     const { u } = up(now.rises, m.t); out.rise = u < 1 ? u : 2 - u; out.stand = Math.max(0, u - 1); return out;
   };
   /** His hair is a little late when his head is thrown, and is pushed up where it comes down on his collar. */

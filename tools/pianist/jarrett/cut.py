@@ -8,7 +8,7 @@ arm = np.zeros(X.shape); wr = np.zeros(X.shape); el = np.zeros(X.shape); along =
 for s, m in (('L', -1), ('R', 1)):
     a = sh[s]; e = at('lowerarm01.' + s); w = d['wrist0'][0 if s == 'L' else 1]; q = ((X - a[0]) * (e - a)[0] + (Y - a[1]) * (e - a)[1] + (Z - a[2]) * (e - a)[2]) / ((e - a) @ (e - a)); k_ = np.clip(q, 0, 2.2); far = np.sqrt(sum((C_ - a[k] - k_ * (e - a)[k]) ** 2 for k, C_ in enumerate((X, Y, Z)))); arm = np.maximum(arm, soft(.05, .5, q) * (X * m > 0) * soft(125, 90, far)); along[s] = (a, e, w); u = unit(w - e); t = (X - e[0]) * u[0] + (Y - e[1]) * u[1] + (Z - e[2]) * u[2]; wr = np.maximum(wr, soft(60, 230, t) * (X * m > 0) * (arm > .5)); el = np.maximum(el, np.exp(-(t / 75) ** 2) * (X * m > 0) * (arm > .5))
 g = G & (Y > HIP[1] - 30) & (Y < C7[1] + 60); trunk = g & (arm < .1) & (np.abs(X) < 230) & (Y < C7[1] - 35); g |= bridged(trunk, 45) & (Y < C7[1] - 40); S = nd.gaussian_filter(sdf(g), 1.6)
-low = soft(HIP[1] + 330, HIP[1] + 150, Y); off = (7.5 + 6.5 * low * soft(BELT - 10, BELT + 45, Y)) * (1 - arm) + arm * (7.5 + 3 * el - 4.5 * wr); off = off - 2 * soft(BELT + 30, BELT, Y); sv, sf = shell(S - off, EDGE, o)
+low = soft(HIP[1] + 330, HIP[1] + 150, Y); off = (6. + 4.5 * low * soft(BELT - 10, BELT + 45, Y)) * (1 - arm) + arm * (6.5 + 3 * el - 3. * wr); off = off - 2 * soft(BELT + 30, BELT, Y); sv, sf = shell(S - off, EDGE, o)
 NB, NU = C7 + [0, -8, -18], unit(np.array([0, 1, -.40]))  # the collar is sewn on round here: high behind, low in front
 def body_hem(p): return np.where(np.abs(p[:, 0]) < 215, p[:, 1] - (BELT - 34), 1.)
 def neck(p): q = p - NB; h = q @ NU; r = np.hypot(q[:, 0], q @ np.cross(NU, [1, 0, 0])); return np.where(r < 130, -h, 1.)
