@@ -16,7 +16,7 @@ R0 = np.minimum(np.min([him_r(GA, np.full(73, h)) for h in (-10., 0., 8.)], 0), 
 # the cravat goes up until it meets the jaw
 HS = np.linspace(-20, 62, 83); JAWH = np.array([next((h for h in HS if him_r(a, h) > neck_ring(a) + 15), 62.) for a in GA]); JAWH = loop_(np.minimum(JAWH, 44)); print('jaw over the neck', JAWH[::6].round()); jaw = lambda a: np.interp(wrap_(a), GA, JAWH)
 def hi_(fr): return np.minimum(jaw(fr) - 3, 24 + 12 * soft(.5, 1.5, fr) - 4 * soft(2., 2.8, fr))  # the upper edge of the cravat
-LOWC = -60.
+lowc = lambda fr: -60 + 24 * soft(.9, 1.9, fr)  # in front it reaches over the waistcoat, behind it stays inside the collar of the coat
 def outside(a, h):
     """how far out the cravat lies at a height"""
     fr = np.abs(wrap_(a)); h = np.asarray(h, float); return np.maximum(neck_ring(a) + 7 + .06 * np.maximum(hi_(fr) - h, 0), him_r(a, h) + 6 * soft(0, -25, h) + 4)
@@ -28,7 +28,7 @@ SR = np.stack([r[1] for r in rows]); SR = np.maximum(SR, gaussian_filter(SR, (1.
 # ---- the cravat: silk wound round twice, in soft folds that run a little aslant
 a = np.linspace(-np.pi, np.pi, 121); fr = np.abs(a); hs = np.linspace(0, 1, 30); rows, nr = [], []
 for g in hs:
-    h = LOWC + (hi_(fr) - LOWC) * g; f_ = 1.5 * np.sin(g * 15 + 1.1 * np.sin(a * 2 + .6) + a * .8) + .9 * np.sin(g * 27 - a * 1.7 + 2.) + .8 * np.sin(a * 7 + g * 5) * soft(.9, .2, fr); edge_ = np.sqrt(np.clip(1 - (2 * np.clip(g, .5, 1) - 1) ** 6, 0, 1)); rows.append(ring_(a, np.maximum(outside(a, h), him_r(a, h) + 3) + f_ * (.3 + .7 * edge_) - 4. * (1 - edge_), h)); nr.append(out_(a))
+    h = lowc(fr) + (hi_(fr) - lowc(fr)) * g; f_ = 1.5 * np.sin(g * 15 + 1.1 * np.sin(a * 2 + .6) + a * .8) + .9 * np.sin(g * 27 - a * 1.7 + 2.) + .8 * np.sin(a * 7 + g * 5) * soft(.9, .2, fr); edge_ = np.sqrt(np.clip(1 - (2 * np.clip(g, .5, 1) - 1) ** 6, 0, 1)); rows.append(ring_(a, np.maximum(outside(a, h), him_r(a, h) + 3) + f_ * (.3 + .7 * edge_) - 4. * (1 - edge_), h)); nr.append(out_(a))
 rows.append(ring_(a, neck_ring(a) + 1., hi_(fr) - 3.)); nr.append(out_(a)); rows.append(ring_(a, neck_ring(a) + .5, hi_(fr) - 12.)); nr.append(out_(a)); V = np.stack(rows); V[:, -1] = V[:, 0]; v, t_ = grid(V); t_ = facing(v, t_, np.stack(nr).reshape(-1, 3)); N_ = normals(v, t_).reshape(V.shape); N_[:, 0] = N_[:, -1] = unit(N_[:, 0] + N_[:, -1]); uv = np.stack([np.repeat((a * 70)[None], len(rows), 0), np.r_[hs * 75, 78, 86][:, None] * np.ones(len(a))], -1); add('tie', v, t_, np.repeat(NW[None], len(v), 0), uv.reshape(-1, 2), None, N_.reshape(-1, 3)); CRAV = V
 # the bow: two flat loops and two ends out of a small knot, close under the chin
 kh = float(hi_(np.zeros(1))[0]) - 21; kr = float(outside(np.zeros(1), np.full(1, kh))[0]) + 3.5; about_ = lambda x, h, r: ring_(np.asarray(x) / (kr + 34), kr + np.asarray(r) - .0026 * np.asarray(x) ** 2, kh + np.asarray(h))

@@ -39,7 +39,7 @@ def turns(t): R, P = bd.pose(t); return R, P - np.einsum('bij,bj->bi', R, A0)
 def carry(R, P, V, W): return np.einsum('vb,vbi->vi', W, np.einsum('bij,vj->vbi', R, V) + P)
 def carryn(R, N, W): return unit(np.einsum('vb,vbi->vi', W, np.einsum('bij,vj->vbi', R, N)))
 SEAT = float(b['frames'][-1][:, 1][b['frames'][-1][:, 2] > 800].min()) + 9; SEATZ = 918.; DEEP = 196.
-half_ = lambda z: 214 - 24 * np.clip((z - SEATZ + DEEP) / (2 * DEEP), 0, 1)  # a seat that is narrower behind
+half_ = lambda z: 202 - 22 * np.clip((z - SEATZ + DEEP) / (2 * DEEP), 0, 1)  # a seat that is narrower behind
 def bench(x, up):
     """pushes out of the chair: on to its seat, or out at the nearest side; nothing hangs in under it"""
     dx = half_(x[:, 2]) + 3 - np.abs(x[:, 0]); dz = DEEP + 3 - np.abs(x[:, 2] - SEATZ); top = SEAT - up + 6 * np.clip(1 - (x[:, 0] / 200) ** 4, 0, 1) * np.clip(1 - ((x[:, 2] - SEATZ) / DEEP) ** 4, 0, 1) + 2.5 - 9 * np.exp(-np.maximum(np.minimum(dx, dz), 0) / 7); dy = top - x[:, 1]; m = np.where((dx > 0) & (dz > 0) & (dy > 0) & (dy < 330))[0]
@@ -78,7 +78,7 @@ for k in range(1, total + 1):
         if k % 2 == 0: BP = carry(R, P, PV, PW); BN = carryn(R, PN, PW); trees = [cKDTree(BP[q]) for _, q in groups]
     else: go = 0
     old = x.copy(); x = x + go; x[free] += v[free] * dt * .985 + down; x[~free] = now[~free]; start = x - v * dt - down if False else old + go
-    pull(x, im, Bd, B0, BEND, BEND); round_(x, im, far_, fl, .45 if what == 'jacket' else .4)
+    pull(x, im, Bd, B0, BEND, BEND); round_(x, im, far_, fl, .62 if what == 'jacket' else .4)
     for _ in range(7): pull(x, im, Ed, L0, STIFF, PRESS); pull(x, im, Er, Lr, STIFF, PRESS)
     if what == 'jacket':
         if k % 5 == 1: pairs = cKDTree(x).query_pairs(r * 1.25, output_type='ndarray'); pairs = pairs[np.linalg.norm(X0[pairs[:, 0]] - X0[pairs[:, 1]], axis=1) > r * 1.6].astype(np.int64)
