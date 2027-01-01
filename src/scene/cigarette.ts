@@ -31,12 +31,17 @@ export function finer(g: THREE.BufferGeometry, at: THREE.Vector3, far: number) {
   const h = new THREE.BufferGeometry(); from.forEach((t, c) => { const T = t.array.constructor as Float32ArrayConstructor, o = new T(count * t.itemSize); o.set(t.array as Float32Array); add[c].forEach((x, i) => { o[n * t.itemSize + i] = o instanceof Float32Array ? x : Math.round(x); }); h.setAttribute(names[c], new THREE.BufferAttribute(o, t.itemSize, t.normalized)); }); h.setIndex(new THREE.BufferAttribute(count > 65535 ? new Uint32Array(out) : new Uint16Array(out), 1)); return h;
 }
 /** His lips closed round it: what lies within its width goes outwards, most of it close by, and pushes forward a little. `middle` is a point on its axis, between the lips. Gives back what puts them as they were (true) and round it again. */
-export function hold(g: THREE.BufferGeometry, middle: THREE.Vector3, along: THREE.Vector3): (free: boolean) => void {
+export function pursed(g: THREE.BufferGeometry, middle: THREE.Vector3, along: THREE.Vector3): Lips {
   const P = g.attributes.position as THREE.BufferAttribute, M = g.attributes.normal as THREE.BufferAttribute, A = g.attributes.tag as THREE.BufferAttribute, n = P.count, p = new V(), was = [P, M, A].map(a => a.array.slice()), moved = new Set<number>(), r = R - 0.12;
   for (let i = 0; i < n; i++) { p.fromBufferAttribute(P, i).sub(middle); const s = p.dot(along); if (s < -14 || s > 22 || p.length() > 26) continue; p.addScaledVector(along, -s); const d = Math.max(1e-3, p.length()), wide = soft(-14, -8, s) * soft(22, 12, s) * Math.exp(-((d / 9) ** 2)), in_ = d * (1 - 0.3 * wide), to = Math.sqrt(in_ * in_ + r * r * wide); if (Math.abs(to - d) < 0.01) continue;
     moved.add(i); const out = 0.9 * wide * soft(0, 4, d); p.multiplyScalar(to / d).addScaledVector(along, s + out).add(middle); P.setXYZ(i, p.x, p.y, p.z); A.setX(i, A.getX(i) * (0.42 + 0.58 * soft(R - 0.4, R + 3.2, to))); }
   // Which way they face now, for all points in one place together.
   const sum = new Map<string, THREE.Vector3>(), id = (i: number) => `${P.getX(i).toFixed(2)},${P.getY(i).toFixed(2)},${P.getZ(i).toFixed(2)}`, ix = g.index!, q = [new V(), new V(), new V()]; for (let i = 0; i < ix.count; i += 3) { const t = [0, 1, 2].map(k => ix.getX(i + k)); if (!t.some(v => moved.has(v))) continue; t.forEach((v, k) => q[k].fromBufferAttribute(P, v)); const f = new V().crossVectors(q[1].clone().sub(q[0]), q[2].clone().sub(q[0])); for (const v of t) { const k = id(v), o = sum.get(k); if (o) o.add(f); else sum.set(k, f.clone()); } }
   for (const i of moved) { const f = sum.get(id(i)); if (f && f.lengthSq() > 1e-12) { f.normalize(); M.setXYZ(i, f.x, f.y, f.z); } }
-  const now = [P, M, A].map(a => a.array.slice()); return free => [P, M, A].forEach((a, k) => { (a.array as Float32Array).set((free ? was : now)[k] as Float32Array); a.needsUpdate = true; });
+  return [was, [P, M, A].map(a => a.array.slice())] as unknown as Lips;
 }
+/** His lips as they are by themselves and as they are round the cigarette: where the points of his skin are, which way they face, and how much light gets there. */
+export type Lips = [free: THREE.TypedArray[], held: THREE.TypedArray[]];
+/** Lets go of it, or takes it between his lips. */
+export const purse = (g: THREE.BufferGeometry, [was, now]: Lips) => (free: boolean) => ['position', 'normal', 'tag'].forEach((name, k) => { const a = g.attributes[name] as THREE.BufferAttribute; (a.array as Float32Array).set((free ? was : now)[k] as Float32Array); a.needsUpdate = true; });
+export const hold = (g: THREE.BufferGeometry, middle: THREE.Vector3, along: THREE.Vector3) => purse(g, pursed(g, middle, along));
