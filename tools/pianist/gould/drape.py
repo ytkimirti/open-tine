@@ -22,14 +22,14 @@ rng = np.random.default_rng(1); Ed = Ed[rng.permutation(len(Ed))]; Bd = Bd[rng.p
 LOW = w[:, [i for i, b_ in enumerate(name) if 'lowerarm' in b_]].sum(1)
 def longer(E, L):
     m = X0[E].mean(1); d = np.abs(unit(X0[E[:, 0]] - X0[E[:, 1]])); k = np.ones(len(E))
-    if what == 'shirt': k *= 1 + .05 * soft(.5, .9, cl_arm[E].mean(1)) + LOW[E].mean(1) * .05; k *= 1 + .16 * soft(30, -50, m[:, 1] - float(c['VHEM'])) * (1 - d[:, 1] ** 2)  # the forearm of a sleeve is longer than the arm, and the tail is wider than he is: it has been sat on
+    if what == 'shirt': k *= 1 + .08 * soft(.5, .9, cl_arm[E].mean(1)) + LOW[E].mean(1) * .05; k *= 1 + .16 * soft(30, -50, m[:, 1] - float(c['VHEM'])) * (1 - d[:, 1] ** 2)  # the forearm of a sleeve is longer than the arm, and the tail is wider than he is: it has been sat on
     if what == 'vest': k *= 1 - .10 * soft(66, 44, m[:, 1] - float(c['VHEM'])) * (1 - d[:, 1] ** 2)
     return L * k
 L0, B0 = longer(Ed, L0), longer(Bd, B0)
 if what == 'shirt':  # cotton that has been worn all day: here a little wider and there a little tighter than it was cut
     import scipy.sparse as sps; A_ = sps.coo_matrix((np.ones(2 * len(Ed)), (np.r_[Ed[:, 0], Ed[:, 1]], np.r_[Ed[:, 1], Ed[:, 0]])), (n, n)).tocsr(); A_ = sps.diags(1 / np.maximum(1, np.asarray(A_.sum(1)).ravel())) @ A_; q_ = rng.normal(size=n)
     for _ in range(5): q_ = .4 * q_ + .6 * (A_ @ q_)
-    q_ = np.clip(q_ / q_.std(), -2, 2); L0 = L0 * (1 + .045 * (1 + q_[Ed].mean(1)))
+    q_ = np.clip(q_ / q_.std(), -2, 2); L0 = L0 * (1 + .05 * (1 + q_[Ed].mean(1)))
 @nb.njit(cache=True, fastmath=True)
 def pull(x, im, E, L, stiff, press):
     for k in range(len(E)):
@@ -59,7 +59,7 @@ def bench(x, up):
     """pushes out of the cushion of his chair, its top or the nearest side, and keeps in front of the back of it"""
     dx = WIDE - np.abs(x[:, 0]); dz = DEEP - np.abs(x[:, 2] - SEATZ); top = SEAT - up + 5 * np.clip(1 - (x[:, 0] / WIDE) ** 4, 0, 1) * np.clip(1 - ((x[:, 2] - SEATZ) / DEEP) ** 4, 0, 1) + 2.5; dy = top - x[:, 1]; m = np.where((dx > 0) & (dz > 0) & (dy > 0) & (dy < 110))[0]
     if len(m): a = np.stack([dy[m], dx[m], dz[m]]); k = a.argmin(0); x[m[k == 0], 1] = top[m[k == 0]]; q = m[k == 1]; x[q, 0] += np.sign(x[q, 0]) * dx[q]; q = m[k == 2]; x[q, 2] += np.sign(x[q, 2] - SEATZ) * dz[q]
-    if up < 1: back = dict(trousers=1105, shirt=1112, vest=1118)[what] + .115 * (x[:, 1] - SEAT); q = (np.abs(x[:, 0]) < 205) & (x[:, 1] > SEAT + 128) & (x[:, 2] > back) & (x[:, 2] < back + 60); x[q, 2] = back[q]
+    if up < 1: back = dict(trousers=1105, shirt=1112, vest=1118)[what] + .115 * (x[:, 1] - SEAT) + 45 * soft(SEAT + 165, SEAT + 95, x[:, 1]); q = (np.abs(x[:, 0]) < 205) & (x[:, 2] > back) & (x[:, 2] < back + 60); x[q, 2] = back[q]
     return m
 XN = normals(X0, f); far_ = cKDTree(X0).query_pairs(34 if what == 'vest' else 30, output_type='ndarray'); fl = np.linalg.norm(X0[far_[:, 0]] - X0[far_[:, 1]], axis=1); ok_ = (fl > (27 if what == 'vest' else 24)) & ((XN[far_[:, 0]] * XN[far_[:, 1]]).sum(1) > .75); far_, fl = far_[ok_].astype(np.int64), fl[ok_]; q_ = rng.permutation(len(far_))[:n * 5]; far_, fl = far_[q_], fl[q_] * .86
 y0 = X0[:, 1]; im = np.ones(n); hold = np.zeros(n); side = np.sign(X0[:, 0])

@@ -76,18 +76,18 @@ def neck(more):
         return g
     return f
 def vee(y0, wide, top, pow_=.95): return lambda p: np.where((p[:, 2] < neckc[2] - 10) & (p[:, 1] > y0 - 1), np.abs(p[:, 0]) - wide * np.clip((p[:, 1] - y0) / (top - y0), 0, 1.4) ** pow_, 1.)
-made = {}; BUTTON, TAIL, VTOP, VHEM = C7[1] - 106., crotch + 22., C7[1] - 268., 1008.; WAIST, HEMT = at('spine04')[1] + 12, at('foot.R')[1] + 76
+made = {}; BUTTON, TAIL, VTOP, VHEM = C7[1] - 98., crotch + 22., C7[1] - 268., 1008.; WAIST, HEMT = at('spine04')[1] + 12, at('foot.R')[1] + 52
 if 'shirt' in ONLY:
     # ---- shirt: full in the sleeves, gathered into the cuffs; open at the throat, its tail long behind and short in front
     off = 9 + 24 * soft(1085, 1010, Y) + 7 * soft(C7[1] - 60, C7[1] - 200, Y) * soft(.0, .2, arm); off = off * (1 - arm) + arm * (18 + 11 * wr); sv, sf = shell(S - off, EDGE)
     def tail(p):
         """it hangs out behind and round the hips. In front it is still under the vest"""
-        t = np.arctan2(np.abs(p[:, 0]), p[:, 2] + 8); return p[:, 1] - TAIL - (VHEM + 120 - TAIL) * soft(1.34, 1.84, t) ** 1.2 - 10 * np.sin(5 * t + 1.)
+        t = np.arctan2(np.abs(p[:, 0]), p[:, 2] + 8); return 400 * soft(250, 300, np.abs(p[:, 0])) + p[:, 1] - TAIL - 26 - 40 * soft(1.42, 1.12, t) - (VHEM + 120 - TAIL) * soft(1.34, 1.84, t) ** 1.2 - 10 * np.sin(5 * t + 1.)
     def cuffs(p):
         o_ = np.full(len(p), 1e3)
         for s in 'LR': a, e, w = along[s]; u = unit(w - e); t = (p - w) @ u; m = p[:, 0] * (1 if s == 'R' else -1) > 250; o_ = np.where(m, -46. - t, o_)
         return o_
-    for g_ in (tail, cuffs, neck(0.), vee(BUTTON, 40, C7[1] - 58)): sv, sf = snip(sv, sf, g_)
+    for g_ in (tail, cuffs, neck(0.), vee(BUTTON, 22, C7[1] - 58)): sv, sf = snip(sv, sf, g_)
     sv, sf = tidy(sv, sf, EDGE)
     made['shirt'] = sv, sf
 if 'vest' in ONLY:
@@ -110,7 +110,18 @@ if 'trousers' in ONLY:
     off = 10 + 13 * soft(WAIST - 30, 900, Y) * soft(60, -60, Z) + 9 * soft(1000, 860, Y) + 13 * soft(620, 420, Y); phi = nd.gaussian_filter(S - off, .8); phi = np.where(Y < crotch - 5, np.maximum(phi, (3.2 - np.abs(X))), phi); tv, tf = shell(phi, EDGE)
     tv, tf = snip(tv, tf, lambda p: WAIST - p[:, 1]); tv, tf = snip(tv, tf, lambda p: p[:, 1] - HEMT + .07 * (p[:, 2] - foot[2])); tv, tf = tidy(tv, tf, EDGE)
     made['trousers'] = tv, tf
+def plug(v, f):
+    """small holes that the remeshing leaves in a sleeve are closed; its end is not"""
+    e = np.r_[f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]; k = {(a, b_) for a, b_ in e.tolist()}; nx = {a: b_ for a, b_ in k if (b_, a) not in k}; L = []
+    while nx:
+        s, n_ = nx.popitem(); l = [s]
+        while n_ != s and n_ in nx: l.append(n_); n_ = nx.pop(n_)
+        L.append(l)
+    for l in L:
+        m = v[l].mean(0); far = max(abs(v[q][:, 0].mean()) for q in L if v[q][:, 0].mean() * m[0] > 0) if abs(m[0]) > 300 else 0
+        if len(l) < 30 and abs(m[0]) < far - 1 or len(l) < 9: f = np.r_[f, [(l[(i + 1) % len(l)], l[i], len(v)) for i in range(len(l))]]; v = np.r_[v, m[None]]; print('closed a hole of', len(l))
+    return v, f
 # ---- how each point goes along with the body before the cloth hangs by itself
 for k in ONLY:
-    v, f = made[k]
+    v, f = plug(*made[k])
     dd, i = _TR.query(v, k=12); w = 1 / (dd + 4) ** 2; w /= w.sum(1, keepdims=True); w = np.einsum('vk,vkb->vb', w, W[i]).astype('f4'); np.savez_compressed(WORK + f'cut-{k}.npz', v=v + c0, f=f, w=w, c0=c0, **{q: globals()[q] for q in ('WAIST', 'HEMT', 'BUTTON', 'TAIL', 'VTOP', 'VHEM')}); print(k, len(v), len(f), v.min(0).round(), v.max(0).round())
