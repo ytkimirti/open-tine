@@ -1,0 +1,19 @@
+// Cropped hair: some ten thousand short strips with three hairs on each, standing on his scalp, so that the skin shows between them. Where they grow, which way they are combed, how long and how grey they are comes from the scalp in his file (tools/pianist/rachmaninoff/hair.py).
+import type * as THREE from 'three'; import type { Own } from '../locks.ts'; import { soft } from './man.ts';
+/** What the scalp has for every point: `tag`: light, length (255 is 20 mm), how many of its hairs are grey; `uv.x`: how far inside the hairline, millimetres; `comb`. */
+export function crop(g: THREE.BufferGeometry, /** Strips on a square millimetre. */ dense: number, points: number, /** Only where his hair is this long, millimetres. */ from: number, to: number): { short: Own; n: number } {
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, ix = g.index!, P = g.attributes.position, N = g.attributes.normal, C = g.attributes.comb, T = g.attributes.tag, E = g.attributes.uv;
+  const pos: number[] = [], lit: number[] = [], up: number[] = [], tone: number[] = [], w = [0, 0, 0], at = [0, 0, 0], mix = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, c: number) => w[0] * a.getComponent(at[0], c) + w[1] * a.getComponent(at[1], c) + w[2] * a.getComponent(at[2], c); let owed = 0, n = 0;
+  for (let t = 0; t < ix.count; t += 3) {
+    for (let k = 0; k < 3; k++) at[k] = ix.getX(t + k); const e = (k: number, c: number) => P.getComponent(at[k], c) - P.getComponent(at[0], c), x = e(1, 1) * e(2, 2) - e(1, 2) * e(2, 1), y = e(1, 2) * e(2, 0) - e(1, 0) * e(2, 2), z = e(1, 0) * e(2, 1) - e(1, 1) * e(2, 0);
+    for (owed += Math.hypot(x, y, z) / 2 * dense; owed >= 1; owed--) {
+      const a = Math.sqrt(rnd()), b = rnd(); w[0] = 1 - a; w[1] = a * (1 - b); w[2] = a * b; const edge = mix(E, 0), r = [rnd(), rnd(), rnd()];
+      if (r[0] > soft(-1.5, 11, edge) * 0.93 + 0.07 * soft(-3, 1, edge)) continue; // the hairline is not a line: towards it they stand further and further apart
+      const full = mix(T, 1) * 20; if (full < from || full >= to) continue;
+      const long = full * (0.62 + 0.6 * r[1]) * (0.5 + 0.5 * soft(0, 9, edge)), n_ = [mix(N, 0), mix(N, 1), mix(N, 2)], c_ = [mix(C, 0), mix(C, 1), mix(C, 2)], l = Math.hypot(...n_) || 1, m = Math.hypot(...c_) || 1, rise = 0.62 - 0.26 * soft(4, 12, full) + 0.3 * r[2] - 0.3 * soft(13, 2, edge) * soft(5, 9, full), d = [0, 1, 2].map(c => n_[c] / l * rise + c_[c] / m * (1.05 - rise) + 0.34 * (rnd() - 0.5)), q = Math.hypot(...d), light = mix(T, 0);
+      for (let p = 0; p < points; p++) { const f = p / (points - 1), s = (f * long - 0.25) / q; for (let c = 0; c < 3; c++) pos.push(mix(P, c) + d[c] * s + (c_[c] / m - n_[c] / l * 0.45) * long * 0.2 * f * f); lit.push(255 * Math.min(1, Math.max(0, light)) * (0.62 + 0.38 * f)); }
+      up.push(n_[0] / l, n_[1] / l, n_[2] / l); tone.push(255 * mix(T, 2)); n++;
+    }
+  }
+  return { n, short: { points, pos: Float32Array.from(pos), lit: Uint8Array.from(lit), up: Float32Array.from(up), tone: Uint8Array.from(tone) } };
+}

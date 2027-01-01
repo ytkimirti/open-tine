@@ -7,16 +7,19 @@ LINE = np.r_[HALF, HALF[::-1][1:-1] * [-1, 1, 1]]; TOP = unit(np.array([0, .75, 
 def flat(d): a = np.arccos(np.clip(d @ TOP, -1, 1)); s = np.stack([d @ E1, d @ E2], -1); return s / np.maximum(np.linalg.norm(s, axis=-1, keepdims=True), 1e-9) * a[..., None] * 9.8
 PL = sg.Polygon(flat(unit(LINE - C))); ring = PL.exterior; shapely.prepare(PL)
 def inside(d): p = shapely.points(flat(d)); return np.where(shapely.contains(PL, p), 1, -1) * shapely.distance(ring, p)  # cm inside the hairline
-d_ = unit(V - C); hold = inside(d_); ear = ((np.abs(V[:, 0]) > 6.55) & (V[:, 1] < 5.6) & (V[:, 1] > -3.2) & (V[:, 2] < 3.4) & (V[:, 2] > -2.9) & (np.linalg.norm(V - C, axis=1) > 7.35)); hold[ear & (hold > -.3)] = -.3
+d_ = unit(V - C); hold = inside(d_); ear = np.zeros(len(V))
+for s_ in (1, -1):  # an ear is what stands off the side of his head, and the side is as bent as it is round the ear
+    X = V * [s_, 1, 1]; r_ = np.hypot(X[:, 1] - 1.2, X[:, 2]); ring_ = (X[:, 0] > 4.5) & (r_ > 4.3) & (r_ < 6.5); A = np.stack([np.ones(len(X)), X[:, 1], X[:, 2], X[:, 1] ** 2, X[:, 2] ** 2, X[:, 1] * X[:, 2]], 1); off = X[:, 0] - A @ np.linalg.lstsq(A[ring_], X[ring_, 0], rcond=None)[0]; ear = np.maximum(ear, soft(.5, .75, off) * (r_ < 4.6) * (X[:, 0] > 5) * soft(3.75, 3.5, X[:, 1]))
+hold = np.minimum(hold, np.where(ear > 0, .25 - .75 * ear, 99))
 # from the crown, a little to the left behind, it lies away on all sides: forward on the top, down at the sides and behind
 def comb(X, n):
     g = X - np.array([.9, 13.6, -4.2]); g = unit(g - (g * n).sum(1, keepdims=True) * n); w = np.array([.9, 13.6, -4.2]); r = np.linalg.norm(X - w, axis=1)[:, None]; swirl = np.cross(n, g) * np.exp(-(r / 3.) ** 2) * 1.1; down = np.array([0, -1., .22]); side = soft(3.5, 6., np.abs(X[:, 0]))[:, None] * soft(9.5, 6.5, X[:, 1])[:, None]; g = unit(g + swirl) * (1 - .75 * side) + down * .75 * side; edge = soft(9.2, 10.6, X[:, 1]) * soft(3., 5.5, X[:, 2]); g = g + np.array([0, -.35, .7]) * edge[:, None]; return unit(g - (g * n).sum(1, keepdims=True) * n)
 on = (hold[T] > -.35).any(1) & (V[T][:, :, 1].min(1) > -6); u, inv = np.unique(T[on], return_inverse=True); CV, CT, CN = V[u], inv.reshape(-1, 3), N[u]; e = hold[u]; x, y, z = np.abs(CV[:, 0]), CV[:, 1], CV[:, 2]
-long = 3.0 + 6.5 * soft(7.5, 11.5, y) + 1.5 * soft(9.5, 11., y) * soft(2., 5., z); long *= .55 + .45 * soft(0, 2.2, e); long = np.where(y < 1, np.minimum(long, 2.4), long)  # millimetres
-grey = np.clip(.80 * soft(9.3, 5.0, y) + .10 + .25 * soft(2.5, 5., z) * soft(10.5, 8.5, y), 0, .88)  # how many of them are grey
+long = 5.2 + 6.8 * soft(5.5, 11.5, y) + 2.5 * soft(9.5, 11., y) * soft(1., 5., z); long *= .7 + .3 * soft(0, 1.6, e); long = np.where(y < 1, np.minimum(long, 3.6), long)  # millimetres
+grey = np.clip(.10 + .75 * soft(10.2, 5.0, y) * (.55 + .45 * soft(-3., 2., z)) + .30 * soft(1.5, 4.5, z) * soft(10.8, 8.5, y), 0, .92)  # how many of them are grey: most at his temples
 np.seterr(all='ignore')
 # brows and lashes grow on the face itself
-import json, pickle; ix = json.load(open(os.path.dirname(os.path.abspath(__file__)) + '/fit/corr.json'))['idx']; MV = pickle.load(open(WORK + 'ict.pkl', 'rb'))['v'].astype('f8'); at = lambda *i: MV[[ix[k] for k in i]] * [np.sign(MV[ix[i[0]], 0]), 1, 1]; mean = h['mean']; LOOK = dict(lid=.10, down=.45); Vl = V + LOOK['lid'] * h['lid'] + LOOK['down'] * h['down']; Nl = normals(Vl, T); M = 4; G, K = [], []
+import json, pickle; ix = json.load(open(os.path.dirname(os.path.abspath(__file__)) + '/fit/corr.json'))['idx']; MV = pickle.load(open(WORK + 'ict.pkl', 'rb'))['v'].astype('f8'); at = lambda *i: MV[[ix[k] for k in i]] * [np.sign(MV[ix[i[0]], 0]), 1, 1]; mean = h['mean']; LOOK = dict(lid=.0, down=.26); Vl = V + LOOK['lid'] * h['lid'] + LOOK['down'] * h['down']; Nl = normals(Vl, T); M = 4; G, K = [], []
 low_, high = (at(55, 65, 52, 53, 46) + at(285, 295, 282, 283, 276)) / 2, (at(107, 66, 105, 63, 70) + at(336, 296, 334, 293, 300)) / 2; fr = np.where((mean[:, 2] > 5) & (Nl[:, 2] > -.2))[0]; mt = cKDTree(mean[fr])
 def on_face(P): dd, i = mt.query(P, k=4); w = 1 / (dd + .02) ** 2; w /= w.sum(1, keepdims=True); i = fr[i]; return (Vl[i] * w[..., None]).sum(1), unit((Nl[i] * w[..., None]).sum(1))
 mid = lambda c, u: np.stack([np.interp(u, np.linspace(0, 1, len(c)), c[:, k]) for k in range(3)], 1)
@@ -28,4 +31,4 @@ for s in (1, -1):  # fullest over the inner half, thin and short towards the tem
 rim_ = {1: (362, 398, 384, 385, 386, 387, 388, 466, 263), -1: (133, 173, 157, 158, 159, 160, 161, 246, 33)}
 for s in (1, -1):
     r_ix = np.array([cKDTree(mean).query(MV[ix[k]])[1] for k in rim_[s]]); c = Vl[r_ix]; m = 80; u = np.linspace(.12, 1, m) + rng.normal(0, .004, m); p = mid(c, np.clip(u, 0, 1)); fan_ = (u - .45) * 1.1; d = unit(np.c_[s * (fan_ * .8 + .1), np.full(m, -.55), np.full(m, .8)] + rng.normal(0, .07, (m, 3))); L = rng.uniform(.40, .62, m) * (.7 + .4 * u); f = np.linspace(0, 1, M)[None, :, None]; G.append(p[:, None] + d[:, None] * f * L[:, None, None] + np.array([0, .30, .05]) * f ** 2 * L[:, None, None]); K.append(np.full(m, 3))
-G, K = np.concatenate(G), np.concatenate(K); np.savez_compressed(WORK + 'hair.npz', locks=G, kind=K, cap=CV + CN * .01, capt=CT, comb=comb(CV, CN), long=long, grey=grey, edge=e, hold=hold, centre=C); print('scalp', len(CV), len(CT), 'hairs of brows and lashes', len(G))
+G, K = np.concatenate(G), np.concatenate(K); np.savez_compressed(WORK + 'hair.npz', locks=G, kind=K, cap=CV + CN * .01, capt=CT, comb=comb(CV, CN), long=long, grey=grey, edge=e, greyv=np.clip(.10 + .75 * soft(10.2, 5.0, V[:, 1]) * (.55 + .45 * soft(-3., 2., V[:, 2])) + .30 * soft(1.5, 4.5, V[:, 2]) * soft(10.8, 8.5, V[:, 1]), 0, .92), hold=hold, centre=C); print('scalp', len(CV), len(CT), 'hairs of brows and lashes', len(G))
