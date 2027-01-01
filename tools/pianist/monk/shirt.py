@@ -19,7 +19,7 @@ def outside(a, h):
     """how far out the fallen collar lies at a height"""
     fr = np.abs(wrap_(a)); return np.maximum(neck_ring(a) + 5.2 + .10 * np.maximum(hi_(fr) - h, 0), him_r(a, h) + 6.5 + 2.5 * soft(1.2, .4, fr))
 gap = .055; a = np.r_[np.linspace(gap, .9, 34)[:-1], np.linspace(.9, 2 * np.pi - .9, 60), np.linspace(2 * np.pi - .9, 2 * np.pi - gap, 34)[1:]]; na = len(a); Rn = neck_ring(a); fr = np.minimum(a, 2 * np.pi - a); hi = hi_(fr); rows, nr = [], []
-for h in np.linspace(-16, 1, 7): u_ = (h + 16) / 17; rows.append(ring_(a, Rn + (0 if u_ > 0 else -2), hi * u_ - 16 * (1 - u_))); nr.append(out_(a))
+for h in np.linspace(-16, 1, 7): u_ = (h + 16) / 17; rows.append(ring_(a, Rn + (0 if u_ > 0 else -2), hi * u_ - 16 * (1 - u_))); nr.append(-out_(a))
 for g in (.25, .5, .75): rows.append(ring_(a, Rn + 2.3 * (1 - np.cos(g * np.pi)), hi + 2.6 * np.sin(g * np.pi))); nr.append(np.repeat(ax_[None], na, 0))
 sg_ = np.where(a < np.pi, 1, -1)
 for s in np.linspace(0, 1, 18): d = long_(fr) * s; swing = sg_ * .36 * np.clip(1 - (fr - .05) / .80, 0, 1) * s; a_ = a + swing; h_ = hi - d; rows.append(ring_(a_, np.maximum(outside(a_, h_), Rn + 4.6) + 1. * np.sin(np.pi * s) * soft(.2, 1, fr), h_)); nr.append(out_(a_))
