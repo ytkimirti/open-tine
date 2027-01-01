@@ -8,4 +8,12 @@ for s_ in (1, -1):
     q_ = (MEAN - np.array([s_ * 3.03, 3.45, 9.2])) * [s_, 1, 1]; near_ = np.clip(1 - ((q_ / [2.5, 1.5, 2.4]) ** 2).sum(1), 0, 1) ** .8 * (q_[:, 2] > -2.4); lat_ = np.clip(q_[:, 0], -1.3, 1.6) / 1.3; rim_w = np.clip(1 - ((q_ / [2.1, .95, 2.2]) ** 2).sum(1), 0, 1) ** .7
     V = V + near_[:, None] * np.stack([s_ * np.where(lat_ > 0, .40, .10) * lat_, -.19 * np.clip(lat_, 0, 1.2) ** 2, -.10 * np.clip(lat_, 0, 1.2) ** 2], 1) + rim_w[:, None] * np.stack([0 * lat_, -.10 * np.clip(q_[:, 1], -.6, .6) / .6, 0 * lat_], 1)
 brush((3.7, 4.55, 9.2), (1.7, .65, 1.6), (.02, -.20, .07)); brush((2.5, 4.5, 9.5), (1.0, .5, 1.4), (0, -.08, .03))
-V = V + .12 * ex(eyeSquint=1.) + .16 * ex(mouthSmile=1.)
+V = V + .12 * ex(eyeSquint=1.) + .26 * ex(mouthSmile=1.)
+# high cheekbones over hollow cheeks, and a fold from the wing of the nose past the corner of the mouth
+brush((4.9, -1.1, 8.1), (1.7, 1.9, 2.4), (-.19, 0, -.06)); brush((4.7, 1.55, 8.5), (1.5, .9, 1.8), (.09, .05, .05))
+def crease_(pts, deep, wide, lip):
+    global V
+    p = np.array(pts); q = np.stack([np.interp(np.linspace(0, len(p) - 1, 60), np.arange(len(p)), p[:, k]) for k in (0, 1)], 1); X = np.c_[np.abs(MEAN[:, 0]), MEAN[:, 1]]; d, i = cKDTree(q).query(X); t = unit(np.gradient(q, axis=0))[i]; s = (X - q[i]) @ np.array([1., 0]) ; ends = np.clip(i / 14, 0, 1) * np.clip((59 - i) / 14, 0, 1) * (MEAN[:, 2] > 6); N = normals(V, T); V = V + N * (ends * (-deep * np.exp(-(d / wide) ** 2) + lip * np.exp(-((d - wide * 1.9) / (wide * 1.1)) ** 2) * (s > 0)))[:, None]
+crease_([(1.85, .1), (2.3, -.75), (2.8, -1.7), (3.2, -2.7), (3.35, -3.5)], .085, .26, .07)
+# the nose a little shorter; a straight bridge with flat sides, then a tip of its own, almost square
+brush((0, -.45, 12.3), (2.3, 1.45, 3.2), (0, .21, -.03)); brush((.55, 2.2, 10.95), (.42, 1.9, .9), (.10, 0, .07)); brush((1.05, 2.0, 10.3), (.45, 1.8, .9), (-.05, 0, -.07)); brush((.5, .15, 12.75), (.45, .55, .7), (.09, .02, .05)); brush((0, 1.05, 12.3), (1.0, .42, .9), (0, 0, -.06))

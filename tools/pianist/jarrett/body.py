@@ -51,11 +51,12 @@ def pose(q, t=1.):
         elif b.startswith('lowerleg'): f = name.index('foot.' + s); R[i] = slerp(between(R[g] @ (A0[f] - A0[i]), q['a'][n] - knees[s]), t) @ R[g]
         elif b.startswith('foot'): R[i] = np.eye(3)
     return np.array(R), P
+GROUND = FLOOR - 108 + 4
 def shoes(RT, out=3.):
     """points and normals of his shoes when he stands or sits like this, a little wider than they are; the left ones first, and how many those are"""
     d = json.load(open(WORK + 'shoes.json')); P, N = [], []
     for s, a in (('L', 10), ('R', -5)):
-        k = name.index('foot.' + s); at = RT[0][k] @ A0[k] + RT[1][k]; c, n = np.cos(np.radians(a)), np.sin(np.radians(a)); M = np.array([[c, 0, n], [0, 1, 0], [-n, 0, c]]); q, m = np.array(d[s]['p']) @ M.T, np.array(d[s]['n']) @ M.T; P.append(at + q + m * out); N.append(m)
+        k = name.index('foot.' + s); at = RT[0][k] @ A0[k] + RT[1][k]; c, n = np.cos(np.radians(a)), np.sin(np.radians(a)); M = np.array([[c, 0, n], [0, 1, 0], [-n, 0, c]]); q, m = np.array(d[s]['p']) @ M.T, np.array(d[s]['n']) @ M.T; k_ = (m[:, 1] > -.3) & (q[:, 1] < 4); q, m = q[k_], m[k_]; low = (q[:, 1] < -48) & (np.abs(m[:, 1]) < .6); side = unit(m[low] * [1, 0, 1]); q = np.r_[q] if not low.any() else np.concatenate([q] + [q[low] - [0, d_, 0] for d_ in (20, 40, 60, 85, 110)]); m = np.concatenate([m] + [side] * 5) if low.any() else m; P.append(at + q + m * out); N.append(m)  # without their soles, and going on downwards
     return np.concatenate(P), np.concatenate(N), len(P[0])
 def turns(q, t=1.): R, P = pose(q, t); return R, P - np.einsum('bij,bj->bi', R, A0)
 def carry(RT, X, w): return np.einsum('vb,vbi->vi', w, np.einsum('bij,vj->vbi', RT[0], X) + RT[1])
