@@ -25,7 +25,7 @@ export const man = (): Man => ({
   },
   hair(grow, count, part) {
     const at = count.reduce<number[]>((a, c) => [...a, a[a.length - 1] + c], [0]); grow(at[2], at[4], 'brows', () => 1, () => 0, i => i < at[3] ? 0.1 : 0.075, 3);
-    const scalp = part('hair'); if (scalp) for (const [dense, points, from, to, wide] of [[1.5, 2, 0, 6, 0.8], [1.5, 3, 6, 99, 0.62]] as const) { const { n, short } = crop(scalp, dense, points, from, to); grow(0, n, 'crop', () => 1, () => 0, () => wide, 1, short); }
+    const scalp = part('hair')?.geometry; if (scalp) for (const [dense, points, from, to, wide] of [[1.5, 2, 0, 6, 0.8], [1.5, 3, 6, 99, 0.62]] as const) { const { n, short } = crop(scalp, dense, points, from, to); grow(0, n, 'crop', () => 1, () => 0, () => wide, 1, short); }
   },
   sit: chair,
   wear: { on: h => { const gold = h.fades(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0.78, 0.56, 0.27), metalness: 1, roughness: 0.27, envMapIntensity: 1.2 }), 'gold'), { at, wide, high } = h.finger('ring0', 0.5), ring = new THREE.TorusGeometry(1, 0.12, 12, 64); ring.rotateX(Math.PI / 2); ring.scale(wide + 0.45, 19, high + 0.45); return [...cuffs(h, h.cloths({ shirt: LINEN_, coat: COAT, buttons: false })), { g: ring.applyMatrix4(at), m: gold, bone: 'ring0', hand: 1 }]; } },
