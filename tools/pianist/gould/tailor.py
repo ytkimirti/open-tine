@@ -215,6 +215,20 @@ for L in loops(s_.f):
     for _ in range(50): q = q + .5 * w_ * ((np.roll(q, 1, 0) + np.roll(q, -1, 0)) / 2 - q)
     d, i = cKDTree(r[on]).query(s_.rest, k=4); ww = 1 / (d + 1.) ** 2; ww /= ww.sum(1, keepdims=True); mv = ((q - o_)[on][i] * ww[..., None]).sum(1) * (soft(60, 0, d[:, 0]) * (arm < .3))[:, None]; s_.v += mv; kd = soft(48, 26, d[:, 0]) * (arm < .3) * (1 - np.isin(np.arange(len(s_.v)), s_.edge)); s_.v = [x_ := s_.v] and [x_ := x_ + .5 * (s_.L @ x_ - x_) * kd[:, None] for _ in range(40)][-1]; print('opening straightened', np.linalg.norm(q - o_, axis=1).max().round(1))
 press(s_, .9 * m * (1 - soft(6, 0, DV)), 20); s_.n = normals(s_.v, s_.f)
+# the vest's edge over the top of his shoulders lies on the sleeve and does not stand up in a point
+rim_a = np.array([i for l in loops(v.f) if np.abs(v.rest[l][:, 0].mean()) > 100 for i in l]); da_ = cKDTree(v.rest[rim_a]).query(v.rest)[0]; top_ = np.zeros(len(v.v))
+for q_ in SHOULDERS: top_ = np.maximum(top_, soft(1.5, .8, np.linalg.norm(v.v - q_, axis=1) / 100))
+top_ *= soft(45, 12, da_)
+for k in range(6):
+    if k < 2: v.v += .5 * (v.L @ v.v - v.v) * top_[:, None]
+    d, i = cKDTree(s_.v).query(v.v, k=6); ww = 1 / (d + 2.); ww /= ww.sum(1, keepdims=True); nn = unit((s_.n[i] * ww[..., None]).sum(1)); up_ = ((v.v - (s_.v[i] * ww[..., None]).sum(1)) * nn).sum(1); D_ = -nn * ((up_ - 2.5 - .05 * da_) * top_)[:, None]
+    if k in (0, 5): print('vest over the shoulders', np.percentile(up_[top_ > .5], [5, 50, 95]).round(1), end=' ')
+    for _ in range(3): D_ = .5 * D_ + .5 * (v.L @ D_)
+    v.v += D_
+v.n = normals(v.v, v.f)
+d, i = cKDTree(s_.v).query(v.v, k=12); ww = 1 / (d + 4.); ww /= ww.sum(1, keepdims=True); tw_ = .85 * top_
+for _ in range(4): tw_ = v.L @ tw_
+v.w = v.w * (1 - tw_[:, None]) + (s_.w[i] * ww[..., None]).sum(1) * tw_[:, None]  # and goes where the sleeve under it goes
 # ======== bands: a strip along an edge of a cloth, laid on it, its ribs across
 def strip(c, L, rows, lift, step=4., smooth=5., closed=True):
     """`rows`: how far inwards from the edge; `lift`: how high over the cloth"""
@@ -263,10 +277,10 @@ d, i = cKDTree(v.v).query(s_.v, k=8); w_ = 1 / (d + 5.); w_ /= w_.sum(1, keepdim
 ub_ = 1. - bl_
 for _ in range(150): s_.w = s_.w + .5 * (s_.L @ s_.w - s_.w) * TOP_[:, None]
 for _ in range(6): ub_ = s_.L @ ub_
-d, i = cKDTree(t.v).query(s_.v, k=8); k_ = (np.maximum(soft(90, 45, d[:, 0]) * soft(WAIST + 110, WAIST + 40, s_.rest[:, 1]) * (.35 + .65 * ub_), soft(30, 10, d[:, 0]) * ub_) * (arm < .25))[:, None]; w_ = 1 / (d + 5.); w_ /= w_.sum(1, keepdims=True); s_.w = s_.w * (1 - k_) + k_ * (t.w[i] * w_[..., None]).sum(1); print('with the trousers', int((k_ > .5).sum()))
-below, de = under(); gone = (below & (de > 24) & (hole > 150)).astype(float)
+d, i = cKDTree(t.v).query(s_.v, k=8); k_ = (np.maximum(soft(90, 45, d[:, 0]) * soft(WAIST + 110, WAIST + 40, s_.rest[:, 1]) * (.35 + .65 * ub_), soft(30, 10, d[:, 0]) * ub_ * np.maximum(soft(-60, 0, s_.rest[:, 2]), (.2 + .8 * soft(WAIST + 130, WAIST + 70, s_.rest[:, 1])))) * (arm < .25))[:, None]; w_ = 1 / (d + 5.); w_ /= w_.sum(1, keepdims=True); s_.w = s_.w * (1 - k_) + k_ * (t.w[i] * w_[..., None]).sum(1); print('with the trousers', int((k_ > .5).sum()))
+below, de = under(); RIMD = cKDTree(v.rest[v.edge]).query(s_.rest)[0] + 16 * soft(-60, -110, s_.rest[:, 2]); gone = (below & (RIMD > 50) & (hole > 60)).astype(float)  # what lies well under the vest is left out, or it comes through where he folds
 for k in range(10): gone = s_.L @ gone
-q_ = s_.v - base; nk = (np.abs(np.arctan2(q_ @ rt, q_ @ fw)) > 1.0) & (arm < .12) & (s_.rest[:, 1] > C7[1] - 150) & (cKDTree(v.rest[v.edge][np.abs(v.rest[v.edge, 0]) > 140]).query(s_.rest)[0] > 30); front_ = (s_.rest[:, 1] < VTOP - 50) & (np.arctan2(np.abs(s_.rest[:, 0]), s_.rest[:, 2] + 8) > 1.72) & (arm < .25) & (hole > 120); gone = (((gone > .6) & below & (de > 22) & (hole > 140)) | nk | front_)[ft].all(1); pairs = np.r_[ft[:, :2], ft[:, 1:], ft[:, [0, 2]]]
+q_ = s_.v - base; nk = (np.abs(np.arctan2(q_ @ rt, q_ @ fw)) > 1.0) & (arm < .12) & (s_.rest[:, 1] > C7[1] - 150) & (cKDTree(v.rest[v.edge][np.abs(v.rest[v.edge, 0]) > 140]).query(s_.rest)[0] > 30); front_ = (s_.rest[:, 1] < VTOP - 50) & (np.arctan2(np.abs(s_.rest[:, 0]), s_.rest[:, 2] + 8) > 1.72) & (arm < .25) & (hole > 120); gone = (((gone > .6) & below & (RIMD > 42) & (hole > 55)) | nk | front_)[ft].all(1); pairs = np.r_[ft[:, :2], ft[:, 1:], ft[:, [0, 2]]]
 for want in (True, False):  # islands smaller than a hand are not holes, and not patches either
     who = np.zeros(len(s_.v), bool); who[ft[gone == want].ravel()] = True; sel = np.tile(gone == want, 3); gr = sp.coo_matrix((np.ones(sel.sum()), pairs[sel].T), (len(s_.v),) * 2); _, lab = sp.csgraph.connected_components(gr, False); cnt = np.bincount(lab[ft[gone == want][:, 0]], minlength=lab.max() + 1); small = (gone == want) & (cnt[lab[ft[:, 0]]] < 400); print('islands', int(small.sum()), end=' '); gone = gone ^ small
 q = s_.v - base; a_ = np.abs(np.arctan2(q @ rt, q @ fw)); shade = soft(12, 3, cKDTree(rim_).query(s_.v)[0]); tagS = np.stack([.5 + seamd / 80, shade * .8], 1); am = arm[ft].mean(1) > .5; sideR = s_.rest[ft][:, :, 0].mean(1) > 0
