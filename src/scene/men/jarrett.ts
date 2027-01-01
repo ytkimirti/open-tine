@@ -26,11 +26,11 @@ type Feet = { uFoot: { value: THREE.Matrix4[] }; uBare: { value: THREE.Matrix4[]
 /** Light skin lights itself: what it sends back falls on it again where it is hollow, redder each time, so that under his jaw and hair it is never as dark as the sky above it says (Jimenez, Wu, Pesce and Jarabo, 2016). And his white shirt and the keys throw light up at his chin and throat. */
 const lively = (f: string) => { const shade = 'vec3 t=pow(vec3(a),vec3(.74,.91,.97));'; if (!f.includes(shade)) throw new Error('skin is shaded differently now'); return f.replace(shade, `vec3 k_=diffuseColor.rgb, t=max(vec3(a),((a*(2.0404*k_-.3324)-4.7951*k_+.6417)*a+2.7552*k_+.6903)*a), up_=(viewMatrix*vec4(0.,1.,0.,0.)).xyz; float low_=.5-.5*dot(normal,up_);
   #if defined(USE_ENVMAP) && defined(STANDARD)
-  reflectedLight.indirectDiffuse+=k_*RECIPROCAL_PI*getIBLIrradiance(up_)*low_*vec3(.78,.71,.62);
+  reflectedLight.indirectDiffuse+=k_*RECIPROCAL_PI*getIBLIrradiance(up_)*low_*vec3(.64,.57,.49);
   #endif
   #if NUM_DIR_LIGHTS > 0
   reflectedLight.indirectDiffuse+=k_*RECIPROCAL_PI*directionalLights[0].color*low_*vec3(.075,.066,.055);
-  #endif`); };
+  #endif\n`); };
 /** His eyes are long and the iris in them no larger than anyone's: the ball here is, so the iris is drawn smaller on it. */
 function calm(m: THREE.Material) { const was = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('an=acos(clamp(dot(w_,uGaze),-1.,1.))', 'an=acos(clamp(dot(w_,uGaze),-1.,1.))*1.15').replace('smoothstep(.175,.2,an)', 'smoothstep(.235,.265,an)'); }; return m; }
 const OVER = `uniform mat4 uFoot[2], uBare[2]; uniform vec3 uAnkle[2];
