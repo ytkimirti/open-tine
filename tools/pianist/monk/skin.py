@@ -58,7 +58,7 @@ def cells(size, seed): o = np.full((H, W), 9., 'f4'); o[on] = _cells((S[on] / si
 pore = cells(.085, 5); fine = cells(.045, 6); nose = np.exp(-((ax / 1.9) ** 2 + ((y - .6) / 2.4) ** 2)) * soft(9, 11, z); cheek = np.exp(-(((ax - 3.6) / 2.) ** 2 + ((y + .2) / 2.4) ** 2)); skin_ = 1 - lips
 relief += skin_ * (-(.045 + .07 * nose + .05 * cheek) * np.exp(-(pore / .30) ** 2) - .022 * np.exp(-(fine / .4) ** 2) + .035 * n4 + .05 * n3 * .6)
 # beard: the skin under it is dark, and every hair leaves a small pit
-import growth as gr; mm_ = np.stack([x[on], y[on], z[on]], 1).astype('f8'); beard = np.zeros((H, W), 'f4'); beard[on] = np.clip(np.maximum.reduce([gr.tash(mm_) * .62, gr.patch(mm_) * .9, gr.chin(mm_), gr.cheek(mm_) * .85]), 0, 1); beard = cv2.GaussianBlur(beard, (0, 0), H / 170) * (1 - lips)
+import growth as gr; mm_ = np.stack([x[on], y[on], z[on]], 1).astype('f8'); beard = np.zeros((H, W), 'f4'); beard[on] = np.clip(np.maximum.reduce([gr.tash(mm_) * .85, gr.patch(mm_) * .9, gr.chin(mm_), gr.cheek(mm_) * .85]), 0, 1); beard = cv2.GaussianBlur(beard, (0, 0), H / 170) * (1 - lips)
 hairs = cells(.062, 9); dots = np.exp(-(hairs / .30) ** 2); relief += beard * dots * .03
 # the small raised mole low on his left cheek
 mole = np.exp(-(((x - 4.45) ** 2 + (y + 2.05) ** 2) / .16 ** 2) ** 1.5) * (z > 4); relief += mole * .55
