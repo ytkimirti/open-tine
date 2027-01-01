@@ -80,8 +80,8 @@ def neck(p):
     return g
 def half(y):
     """how far the edge of each front lies from the middle"""
-    return np.interp(y, [HEM, WAISTC - 90, WAISTC, 1120, 1250, C7[1] - 75, C7[1] + 20], [62, 44, 41, 46, 62, 80, 84])
-def vee(p): return np.where((p[:, 2] < neckc[2] - 10) & (p[:, 1] < C7[1] + 10), np.abs(p[:, 0]) - half(p[:, 1]), 1.)
+    return np.interp(y, [HEM, WAISTC - 90, WAISTC, 1120, 1250, C7[1] - 75, C7[1] + 20], [62, 44, 41, 46, 62, 84, 112])
+def vee(p): return np.where((p[:, 2] < neckc[2] + 32) & (p[:, 1] < C7[1] + 10), np.abs(p[:, 0]) - half(p[:, 1]), 1.)
 def cuffs(p):
     o_ = np.full(len(p), 1e3)
     for s in 'LR': a, e, w = along[s]; u = unit(w - e); t = (p - w) @ u; k = np.clip((p - e) @ u, 0, None); m = (p[:, 0] * (1 if s == 'R' else -1) > 250) & (np.linalg.norm(p - e - k[:, None] * u, axis=1) < 95) & (k > 60); o_ = np.where(m, -27.5 - t, o_)
@@ -97,7 +97,7 @@ for m in (1, -1): f_ = at('foot.R' if m > 0 else 'foot.L'); g &= ~((X * m > 0) &
 for m in (1, -1): g |= bridged(g & (X * m > 0) & (Y < crotch - 10), 82) & (X * m > 0)
 g |= bridged(g & (Y > crotch - 20), 60) & (Y > crotch + 10); S = nd.gaussian_filter(sdf(g), 2.6); leg = soft(crotch + 5, crotch - 45, Y); kn = at('lowerleg01.R')[1]
 off = 11 + 5 * soft(950, 820, Y) - 2 * soft(520, 420, Y) + 1 * soft(300, 90, Y); phi = nd.gaussian_filter(S - off, .8)
-phi = np.where(Y < crotch - 5, np.maximum(phi, (3.2 - np.abs(X))), phi); tv, tf = shell(phi, EDGE); WAIST = at('spine05')[1] + 40; HEMT = at('foot.R')[1] + 34
+phi = np.where(Y < crotch - 5, np.maximum(phi, (3.2 - np.abs(X))), phi); tv, tf = shell(phi, EDGE); WAIST = at('spine05')[1] + 40; HEMT = at('foot.R')[1] - 6
 tv, tf = snip(tv, tf, lambda p: WAIST - p[:, 1]); tv, tf = snip(tv, tf, lambda p: p[:, 1] - HEMT - .30 * np.maximum(at('foot.R')[2] - p[:, 2], -60)); tv, tf = tidy(tv, tf, EDGE)
 # ---- how each point goes along with the body before the cloth hangs by itself
 tree = cKDTree(V0); out = {}
