@@ -29,7 +29,7 @@ python skin.py                 # colour, relief and shine
 python pack.py                 # shade in the folds, and the files. RAYS=40 for a quick look, 220 for the page
 ```
 
-`socks.json` holds points of the socks in `src/scene/shoe.ts`, so that the trousers can be kept outside them; `bun socks.ts` writes it again when the shoes change.
+`socks.json` holds points round both socks as `src/scene/shoe.ts` builds them, in millimetres from his ankle with the feet as he sits, so that the trousers can be kept outside them.
 
 **The beard and the jaw.** In the page only skin has its own way of opening the mouth; strands of hair have none. The beard therefore moves by a formula in `src/scene/men/monk.ts` (`JAW`): how far each place goes, by its height and depth from the middle of the mouth. It was read off the modelled jaw (`sing` in `head.npz`) by a least squares fit. Its two numbers are that middle, 81.9 mm below and 24.9 mm in front of the eyes in `man.json`: when the head moves, they must move too.
 
