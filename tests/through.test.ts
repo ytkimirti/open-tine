@@ -41,3 +41,8 @@ if (!REED) for (const id of HERE) test(`${MEN[id].name} does not go through hims
   }
   expect(bad.list()).toEqual([]);
 }, 60000);
+
+if (!REED) for (const id of HERE) test(`${MEN[id].name}: the whole forearm stays in a close view of his hands`, async () => {
+  const w = await him(id), o = w.pieces.find(p => p.name === 'sleeves')!, { skinIndex: b, skinWeight: m, down } = o.mesh.geometry.attributes, fore = new Set(['L', 'R'].map(s => w.file.bones.findIndex(x => x.name === 'lowerarm01.' + s))); let n = 0, thin = 0;
+  for (const i of o.all) { let low = 0; for (let k = 0; k < 4; k++) if (fore.has(b.getComponent(i, k))) low += m.getComponent(i, k); if (low > 0.95) { n++; if (down.getX(i) < 1.9) thin++; } } expect(n).toBeGreaterThan(50); expect(thin).toBe(0);
+});

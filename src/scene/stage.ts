@@ -11,7 +11,7 @@ const GRAND = STRING && !UPRIGHT;
 const slot = REED ? reedSlot : tineSlot;
 /** Builds this kind of piano, piece by piece. */
 export const building = function* () { wearMap(); const b = yield* (REED ? reed : tine)(); yield* welded(b.all); alike(b.all); return b; } as unknown as typeof tine; type Piano = ReturnType<typeof piano.build>;
-type View = { name: string; p: [number, number, number]; t: [number, number, number]; /** Where from on an upright screen. */ tall?: [number, number, number]; fov?: number; explode?: number; flip?: number; lift?: number; /** Follows the hands (shots.ts). */ shot?: string; /** A film of the performance (cinema.ts). */ film?: boolean };
+type View = { name: string; p: [number, number, number]; t: [number, number, number]; /** Where from on an upright screen. */ tall?: [number, number, number]; /** And what it looks at there. */ aim?: [number, number, number]; fov?: number; explode?: number; flip?: number; lift?: number; /** Follows the hands (shots.ts). */ shot?: string; /** A film of the performance (cinema.ts). */ film?: boolean };
 export const VIEWS: Record<string, View> = STRING ? (piano as unknown as { VIEWS: Record<string, View> }).VIEWS : REED ? {
   hero: { name: 'Three-quarter', p: [-14.3, 9.9, 19.8], t: [0.2, -1.15, 0] },
   ringing: { name: 'Ringing reeds', p: [-5.2, 2.75, 1.5], t: [-2.35, 1.25, -1.05], fov: 27, flip: 1, lift: 1 },
@@ -243,7 +243,7 @@ export class Stage {
   private target(name: string) {
     this.filming = this.entering = false; if (name === 'learn') return this.roll();
     const v = VIEWS[name]; if (v.film && this.hands) { this.filming = true; this.cine = 1; this.cut = -1; const c = this.cuts.filter(c => c.at <= this.now).pop(); return this.frameOf(TAKES[c?.take ?? 'room'], c ? (this.now - c.at) / (c.end - c.at) : 0, this.now, c?.other); } if (v.shot && this.hands) { const s = v.shot, w = this.place(s), a = this.camera.aspect, far = Math.min(1.9, Math.max(1, 1.45 / a)); return { p: w.p.sub(w.t).multiplyScalar(a < 1 ? 1 + (far - 1) * 0.5 : far).add(w.t), t: w.t, f: SHOTS[s].fov * (a < 1 ? 1.35 : 1), l: [0, 0, v.lift ?? (this.coverOff ? 1 : 0)] }; }
-    const aspect = this.camera.aspect, wide = Math.min(1, aspect / 1.55), t = new THREE.Vector3(...v.t), p = new THREE.Vector3(...(aspect < 1 && v.tall || v.p)).sub(t).multiplyScalar(1 / Math.max(0.24, wide)).add(t);
+    const aspect = this.camera.aspect, wide = Math.min(1, aspect / 1.55), t = new THREE.Vector3(...(aspect < 1 && v.aim || v.t)), p = new THREE.Vector3(...(aspect < 1 && v.tall || v.p)).sub(t).multiplyScalar(1 / Math.max(0.24, wide)).add(t);
     return { p, t, f: v.fov ?? 28, l: [v.explode ?? 0, v.flip ?? 0, v.lift ?? (this.coverOff ? 1 : 0)] };
   }
   /** Stand exactly where another piano's stage stands: same camera round the keyboard, same light, as much taken apart. `at` and `was` are the front edge of the white keys and the size of a millimetre, here and there. */
