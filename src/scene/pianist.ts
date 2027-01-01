@@ -21,17 +21,22 @@ export class Pianist {
   ask(who: Id) { if (who === this.now?.who || this.asked.has(who)) return; this.asked.add(who); const folder = MEN[who].folder, get = (f: string) => fetch(fileAt(`${folder}/${f}`), { priority: 'low' }).then(r => r.arrayBuffer()); void this.send(who).then(m => Promise.all(['man.json', 'man.pack', ...Object.keys(m.pictures).map(k => k + '.webp')].map(get))).catch(() => this.asked.delete(who)); } private asked = new Set<Id>();
   /** Sends for whoever is to sit here. Done once he could be shown. If he cannot be had, whoever is here stays. */
   ready(): Promise<void> {
-    const who = this.who; if (this.now?.who === who || this.failed.has(who)) return this.now ? Promise.resolve() : who === FIRST ? Promise.reject(new Error('nobody came')) : (this.who = FIRST, this.ready()); if (this.coming?.who === who) return this.coming.done;
-    const me = this.coming = { who, f: null as Figure | null, done: Promise.resolve() }; me.done = (async () => {
-      try { const m = await this.send(who); if (this.coming !== me) return; const f = me.f = this.figure(who, m); this.group.add(f.group); await f.load(this.prepare); if (this.coming === me && f.done) { f.hear(this.hands.track); if (!this.now) this.enter(); } }
-      catch (e) { me.f?.leave(); if (this.coming === me) { this.coming = null; this.failed.add(who); } if (!this.now && who !== FIRST) { this.who = FIRST; return this.ready(); } throw e; }
+    const who = this.who; if (this.now?.who === who || this.failed.has(who)) return this.now ? Promise.resolve() : who === FIRST ? Promise.reject(new Error('nobody came')) : (this.who = FIRST, this.ready()); return this.fetch(who);
+  }
+  /** Gets somebody ready, hidden, for when it is his turn. */
+  private fetch(who: Id): Promise<void> {
+    if (this.coming?.who === who) return this.coming.done; this.coming?.f?.leave(); const me = this.coming = { who, f: null as Figure | null, done: Promise.resolve() }; me.done = (async () => {
+      try { const m = await this.send(who); if (this.coming !== me) return; const f = me.f = this.figure(who, m); this.group.add(f.group); await f.load(this.prepare); if (this.coming === me && f.done) { if (this.who === who) { f.hear(this.hands.track); if (!this.now) this.enter(); } } }
+      catch (e) { me.f?.leave(); if (this.coming === me) { this.coming = null; this.failed.add(who); } if (!this.now && this.who === who && who !== FIRST) { this.who = FIRST; return this.ready(); } throw e; }
     })(); me.done.catch(() => {}); return me.done;
   }
+  /** Somebody will be next here: he is got ready while the other plays on, and takes his place the moment he is to. Nobody: whoever was expected is not needed after all. */
+  expect(who: Id | null) { if (who === this.now?.who) who = null; if (who === (this.coming?.who ?? null) || who && this.failed.has(who)) return; if (!this.now || this.now.who !== this.who) return; /* he himself is still on his way */ if (who) void this.fetch(who).catch(() => {}); else { this.coming?.f?.leave(); this.coming = null; } }
   /** One who sits at this piano, with his files still to come. */
   figure(who: Id, m: Man) { const f = new Figure(who, MEN[who].folder, m, this.hands.light.uMm), { floor, treadle, into } = this.spot_!; f.place(this.group.position, this.group.scale.x, this.hands.group.matrixWorld, floor, treadle, into); return f; }
   /** The next one takes his place. */
   private enter() {
-    const was = this.now, f = this.coming?.f; if (!f?.done) return; const seen = !!was && this.here > 0.02; this.change?.('before', seen); this.now = f; this.coming = null; f.dry = this.dry; this.last = ''; this.hands.wear(f.man.wear); this.hands.stir(); was?.leave(); this.change?.('after', seen);
+    const was = this.now, f = this.coming?.f; if (!f?.done || this.coming!.who !== this.who) return; const seen = !!was && this.here > 0.02; this.change?.('before', seen); this.now = f; this.coming = null; f.dry = this.dry; this.last = ''; this.hands.wear(f.man.wear); this.hands.stir(); was?.leave(); this.change?.('after', seen);
   }
   /** Lets go of him, at a piano nobody looks at. */
   clear() { this.coming?.f?.leave(); this.coming = null; this.now?.leave(); this.now = null; this.here = 0; this.last = ''; }
@@ -46,7 +51,7 @@ export class Pianist {
   get settled() { return this.here === 1 && (this.now?.who === this.who || this.failed.has(this.who)); }
   /** Before the hands are drawn: true if he has changed. */
   update(dt: number, t: number, pedal: number, day: number, eye: THREE.Vector3, look: THREE.Vector3) {
-    const h = this.hands, near = h.shown > 0.02 && this.want; if (near && this.now?.who !== this.who && !this.coming && !this.failed.has(this.who)) void this.ready().then(() => { this.last = ''; }, () => {}); if (this.coming?.f?.done) this.enter();
+    const h = this.hands, near = h.shown > 0.02 && this.want; if (near && this.now?.who !== this.who && this.coming?.who !== this.who && !this.failed.has(this.who)) void this.ready().then(() => { this.last = ''; }, () => {}); if (this.coming?.f?.done) this.enter();
     const f = this.now, was = this.here; if (f) { if (h.track !== this.of) { this.of = h.track; this.last = ''; } f.hear(h.track); f.dry = this.dry; f.pedal = pedal; }
     this.away = !this.posed && !!f?.blocks(eye, look); const goal = near && f && !this.away ? Math.min(1, h.shown) : 0; this.here += (goal - this.here) * Math.min(1, dt * 7); if (Math.abs(goal - this.here) < 0.006) this.here = goal; const all = this.bare ? 0 : 1, part = this.part; this.part += (all - part) * Math.min(1, dt * 7); if (Math.abs(all - this.part) < 0.006) this.part = all;
     this.group.visible = this.here > 0; f?.show(this.here, this.here * this.part, day); const key = `${t} ${pedal.toFixed(3)} ${this.here} ${this.part}`, moved = key !== this.last; this.last = key; if (moved) h.stir(); return moved || was !== this.here;
