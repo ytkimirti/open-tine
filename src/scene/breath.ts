@@ -99,6 +99,7 @@ class Puff {
 /** What he breathes out, for as long as it can be seen. */
 export class Breath {
   readonly group = new THREE.Group(); private puffs: Puff[]; private list: Cloud[][] = [[], []];
+  /** Lets go of what they take on the graphics card. */ dispose() { for (const p of this.puffs) { p.mesh.geometry.dispose(); (p.mesh.material as THREE.Material).dispose(); p.sharp.dispose(); } }
   constructor(light: Light) { this.puffs = [0, 1].map(() => new Puff(light)); this.group.add(...this.puffs.map(p => p.mesh)); }
   play(all: Draw[]) { this.list = [0, 1].map(i => all.map(d => clouds(d)[i])); }
   update(t: number, lips: THREE.Vector3, way: THREE.Vector3) { this.puffs.forEach((p, i) => p.update(this.list[i].find(c => t > c.at && t < c.at + c.long + LAST) ?? null, t, lips, way)); }
