@@ -15,7 +15,7 @@ if (!('__JUCE__' in window)) {
   /** The page starts to work once that picture is on the screen, or soon if it takes long: nothing can be painted while it does. */
   const wait = (ms: number) => new Promise(r => setTimeout(r, ms)); (window as { openTineShown?: Promise<unknown> }).openTineShown = Promise.race([there.then(() => new Promise(r => requestAnimationFrame(() => setTimeout(r)))), wait(700)]);
   // In the order it is needed: the piano, its sound and its song while the piano is being built, and then whoever plays it, who is by far the biggest.
-  void Promise.all([...CHUNKS[kind].map(c => link('modulepreload', c)), get('takes/index.json'), ...(kind === 'upright' ? [get('upright/piano.bin')] : [])])
+  void Promise.all([...CHUNKS[kind].map(c => link('modulepreload', c)), get('takes/index.json'), ...(kind === 'upright' ? [get('upright/piano.pack')] : [])])
     .then(() => Promise.all([...(sound ? [get(`sounds/${sound}.json`)] : []), ...(id ? [get(`takes/${id}.json`), get(`takes/${id}.heard`)] : []), fetch(fileAt(`${k === 'string' ? 'string/' : k === 'reed' ? 'reed/' : ''}worklet.js`)).then(r => r.arrayBuffer()).catch(() => {})]))
     .then(() => { if (who) { void get('hands/hand.json'); void get('hands/hand.pack'); if (id) void get(`takes/${id}${(OTHERS[id] ?? 'string') === k ? '' : `.${k}`}.hands`); } if (who === 'man') { let picked = q.get('pianist'); try { picked ??= localStorage.getItem('sitter'); } catch { /* as above */ } const he = seated({}, picked ?? WHOSE[id ?? '']), { folder } = MEN[he], code = PLAYERS[kind][he]; if (code) void link('modulepreload', code); void get(`${folder}/man.json`); void get(`${folder}/man.pack`); } });
 }
