@@ -15,7 +15,7 @@ e = h['eye']; EV, EN, ET, EU = [], [], [], []; a = np.r_[np.linspace(0, .56, 13)
 for n_, c_ in enumerate(e):
     # a ball of a real eye's size, where the edges of his lids rest on it, open and shut
     EYE_R = 1.22; m_ = np.linalg.norm(v - c_, axis=1) < 2.1; lids = [v[m_], v[m_] + .9 * h['lid'][m_]]; rim = np.linalg.norm(h['lid'][m_], axis=1); rim = rim > np.percentile(rim, 97); best = (9e9,)
-    for p in np.stack(np.meshgrid(np.linspace(-.1, .1, 5), np.linspace(-.15, .15, 7), np.linspace(-.35, .35, 15), indexing='ij'), -1).reshape(-1, 3):
+    for p in np.zeros((1, 3)):
         ctr = c_ + p; cost = (p ** 2).sum() * .004
         for l in lids: dn = np.linalg.norm(l - ctr, axis=1); fr = unit(l - ctr)[:, 2] > .35; cost += (np.clip(EYE_R + .012 - dn[fr], 0, .3) ** 2).mean() * 6 + (np.clip(dn[rim] - EYE_R - .03, 0, 1) ** 2).mean()
         best = min(best, (cost, *ctr))

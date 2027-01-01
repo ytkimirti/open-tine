@@ -30,7 +30,7 @@ def fold(pts, deep, wide, ridge=0., rw=3., ends=.18):
 # lines of the forehead, deeper towards the middle; between the brows; round the eyes
 # (short, shallow, each with its own wave and broken in places: seen only when the lamp is low)
 for y0, amp, dp, xa, xe in ((6.7, .10, .07, .3, 3.1), (7.35, .06, .05, 1.2, 4.3), (7.95, .12, .08, .0, 3.6), (8.75, .10, .05, .5, 3.2)): X = np.linspace(xa, xe, 9); fold(np.c_[X, y0 + amp * np.sin(X * 1.35 + y0 * 3) - .05 * np.maximum(0, X - 2.6) ** 2], dp, 1.3, dp * .3, 3.6, .22)
-fold([(.72, 4.25), (.62, 4.9), (.72, 5.5), (.95, 6.0)], .36, 1.1, .12); fold([(0, 3.72), (.45, 3.78), (.8, 3.95)], .22, .9, .05, 3, 0)
+fold([(.72, 4.25), (.62, 4.9), (.72, 5.5), (.95, 6.0)], .22, 1.1, .08); fold([(0, 3.72), (.45, 3.78), (.8, 3.95)], .22, .9, .05, 3, 0)
 for e, dp in (((6.2, 4.15), .2), ((6.4, 3.3), .22), ((6.1, 2.45), .18)): fold([(4.95, 3.2 + (e[1] - 3.3) * .25), (5.5, 3.25 + (e[1] - 3.3) * .55), e], dp, .75, .05)
 fold([(1.55, 2.9), (2.2, 2.25), (3.1, 2.0), (4.1, 2.25), (4.7, 2.75)], .34, 1.2, .22, 3); fold([(1.7, 2.35), (2.4, 1.7), (3.2, 1.35), (4.0, 1.35)], .22, 1.6, .1, 3)
 # from the nose to the corners of the mouth, and down from there; under the lip
@@ -102,7 +102,7 @@ hole = np.zeros((len(nv), 1), 'f4'); hole[box, 0] = soft(.55, .88, shut_(nv[box]
 spots = cells(.95, 21); tint((spots < .055 + .02 * n2) * .5 * skin_, (.72, .6, .52)); tint((cells(.42, 22) < .07 + .03 * n2) * .42 * skin_ * np.clip(cheek + nose + soft(5, 7, y) * .6, 0, 1), (.74, .62, .52))
 # the lashes' own line along the upper lid
 lid_ = lambda q: [tuple((np.abs(at(a)[:2] if False else at(a)[:2]) * [1, 1])) for a in q]; du_, _ = line(lid_((362, 398, 384, 385, 386, 387, 388, 466, 263))); dl_, _ = line(lid_((382, 381, 380, 374, 373, 390, 249))); tint(np.exp(-(du_ / .065) ** 2) * .85, (.16, .12, .10)); tint(np.exp(-(dl_ / .05) ** 2) * .35, (.45, .34, .30))
-hold = spread(np.load(WORK + 'hair.npz')['hold'].astype('f4')[:, None])[..., 0][tuple(fill)]; roots = cells(.10, 31); scalp = soft(-.25, 1.25, hold + .16 * n2 + .10 * n3) * (ear < .3); tint(soft(-.32, .42, hold + .14 * n2 + .10 * n3) * .93, (.11, .09, .085)); tint(scalp * soft(5.0, 6.0, ax) * soft(3.2, 2.0, y) * soft(1, 2.5, z) * .8, (.35, .33, .33)); tint(soft(-.45, .3, hold + .1 * n2) * np.exp(-(roots / .28) ** 2) * (ear < .3), (.42, .38, .36))
+hold = spread(np.load(WORK + 'hair.npz')['hold'].astype('f4')[:, None])[..., 0][tuple(fill)]; roots = cells(.10, 31); scalp = soft(-.25, 1.25, hold + .16 * n2 + .10 * n3) * (ear < .3); tint(soft(-1.05, .30, hold + .30 * n2 + .22 * n3 + .12 * n1) ** 1.7 * .93, (.11, .09, .085)); tint(scalp * soft(5.0, 6.0, ax) * soft(3.2, 2.0, y) * soft(1, 2.5, z) * .8, (.35, .33, .33)); tint(soft(-.45, .3, hold + .1 * n2) * np.exp(-(roots / .28) ** 2) * (ear < .3), (.42, .38, .36))
 shine = .50 + .4 * hole + .05 * n2 + .06 * beard - .10 * nose - .07 * np.exp(-((ax / 3.6) ** 2 + ((y - 7.6) / 1.8) ** 2)) * front - .12 * lips + .06 * cheek + .05 * eyez + .05 * soft(-8, -10, y); warm = np.clip(.55 * ear + .35 * nose + .25 * lips + .05 * eyez, 0, 1)
 # relief to normals
 du = np.linalg.norm(cv2.Sobel(S, cv2.CV_32F, 1, 0, ksize=3) / 8, axis=2) * 10 + 1e-3; dv = np.linalg.norm(cv2.Sobel(S, cv2.CV_32F, 0, 1, ksize=3) / 8, axis=2) * 10 + 1e-3; du, dv = np.maximum(cv2.GaussianBlur(du, (0, 0), 3), .02), np.maximum(cv2.GaussianBlur(dv, (0, 0), 3), .02); relief[~on] = 0

@@ -5,10 +5,10 @@ W = around(T, n0); d_ = iron(V - MEAN, 160, (0, -3.6, 10.5), (4.4, 3.0, 5), W); 
 JAW = np.array([(6.45, -1.9, 1.7), (6.3, -4.3, 2.5), (6.1, -5.15, 4.1), (5.6, -6.0, 5.9), (4.75, -6.85, 7.6), (3.5, -7.45, 9.1), (2.2, -7.6, 10.0)]); JAW = V[cKDTree(MEAN).query(JAW)[1]]; JT = np.linspace(0, len(JAW) - 1, 400); JP = np.stack([np.interp(JT, np.arange(len(JAW)), JAW[:, k]) for k in range(3)], 1); JP = np.stack([np.convolve(np.pad(JP[:, k], 30, mode='edge'), np.ones(61) / 61, 'valid') for k in range(3)], 1); JD = unit(np.gradient(JP, axis=0)); JO = np.tile([1., 0, 0], (400, 1)); JO = unit(JO - (JO * JD).sum(1, keepdims=True) * JD); JN = np.cross(JD, JO); JN *= -np.sign(JN[:, 1:2])
 # seen through the cameras of the photographs: his eyes are longer and lower than this face's, their outer corners hang a little, and the skin above folds down to the lashes; his mouth is a little wider and never sulks
 for s_ in (1, -1):
-    q_ = (MEAN - np.array([s_ * 3.03, 3.45, 9.2])) * [s_, 1, 1]; near_ = np.clip(1 - ((q_ / [2.5, 1.5, 2.4]) ** 2).sum(1), 0, 1) ** .8 * (q_[:, 2] > -2.4); lat_ = np.clip(q_[:, 0], -1.3, 1.6) / 1.3; rim_w = np.clip(1 - ((q_ / [2.1, .95, 2.2]) ** 2).sum(1), 0, 1) ** .7
-    V = V + near_[:, None] * np.stack([s_ * np.where(lat_ > 0, .22, .05) * lat_, -.19 * np.clip(lat_, 0, 1.2) ** 2, -.10 * np.clip(lat_, 0, 1.2) ** 2], 1) + rim_w[:, None] * np.stack([0 * lat_, -.13 * np.clip(q_[:, 1], -.6, .6) / .6, 0 * lat_], 1)
+    q_ = (MEAN - np.array([s_ * 3.03, 3.45, 9.2])) * [s_, 1, 1]; near_ = np.clip(1 - ((q_ / [2.5, 1.5, 2.4]) ** 2).sum(1), 0, 1) ** .8 * (q_[:, 2] > -2.4); lat_ = np.clip(q_[:, 0], -1.3, 1.6) / 1.3; rim_w = np.clip(1 - ((q_ / [2.2, 1.35, 2.2]) ** 2).sum(1), 0, 1) ** .7; shut_ = np.where(q_[:, 1] > 0, .05, .16) * np.clip(q_[:, 1], -.6, .6) / .6
+    V = V + near_[:, None] * np.stack([s_ * np.where(lat_ > 0, .22, .05) * lat_, -.19 * np.clip(lat_, 0, 1.2) ** 2, -.10 * np.clip(lat_, 0, 1.2) ** 2], 1) + rim_w[:, None] * np.stack([0 * lat_, -shut_, .28 * np.abs(shut_)], 1)
 brush((3.7, 4.55, 9.2), (1.7, .65, 1.6), (.02, -.20, .07)); brush((2.5, 4.5, 9.5), (1.0, .5, 1.4), (0, -.08, .03))
-V = V + .22 * ex(eyeSquint=1.) + .40 * ex(mouthSmile=1.) + .12 * ex(mouthDimple=1.)
+V = V + .30 * ex(eyeSquint=1.) + .40 * ex(mouthSmile=1.) + .12 * ex(mouthDimple=1.)
 # the corners of his mouth lie level with its middle or above it; the lower lip is the fuller one
 brush((2.55, -3.35, 9.4), (1.3, .95, 1.8), (.02, .17, 0)); brush((0, -4.15, 11.2), (1.7, .62, 1.6), (0, -.05, .14)); brush((3.9, -6.6, 7.9), (1.9, 1.7, 2.4), (-.14, .02, 0))
 # high cheekbones over hollow cheeks, and a fold from the wing of the nose past the corner of the mouth
@@ -19,3 +19,5 @@ def crease_(pts, deep, wide, lip):
 crease_([(1.85, .1), (2.3, -.75), (2.8, -1.6), (3.15, -2.4), (3.3, -2.9)], .07, .28, .06)
 # the nose a little shorter; a straight bridge with flat sides, then a tip of its own, almost square
 brush((0, -.45, 12.3), (2.3, 1.45, 3.2), (0, .21, -.03)); brush((.55, 2.2, 10.95), (.42, 1.9, .9), (.10, 0, .07)); brush((1.05, 2.0, 10.3), (.45, 1.8, .9), (-.05, 0, -.07)); brush((.5, .15, 12.75), (.45, .55, .7), (.09, .02, .05)); brush((0, 1.05, 12.3), (1.0, .42, .9), (0, 0, -.06))
+# the tip hangs a little, so that from the front little is seen of his nostrils
+brush((0, .1, 13.0), (1.15, .95, 1.6), (0, -.15, .03))
