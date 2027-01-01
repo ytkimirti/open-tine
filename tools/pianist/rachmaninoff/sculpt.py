@@ -21,7 +21,7 @@ for view, want, r in lines.PULL:
 # deep-set at the inner corner, the outer corner of the eye hangs, the bridge of the nose is broad
 brush((1.75, 3.75, 9.0), (1.0, 1.1, 1.6), (-.02, 0, -.26)); brush((.75, 2.6, 11.0), (.7, 1.6, 1.2), (.07, 0, .02))
 # lips: the lower one full, the upper one with a clear bow, drawn down at the corners
-brush((0, -4.15, 11.6), (2.7, .8, 1.5), (0, -.05, .33)); brush((.65, -2.95, 11.8), (1.3, .5, 1.1), (0, 0, .14))
+brush((0, -4.15, 11.6), (2.25, .8, 1.5), (0, -.05, .35)); brush((.65, -2.95, 11.8), (1.3, .5, 1.1), (0, 0, .14))
 brush((4.5, 3.3, 7.9), (1.2, 1.0, 1.7), (0, 0, -.24))
 brush((0, -3.6, 11.5), (3.0, 1.9, 2.6), (0, 0, -.30)); brush((0, -.95, 12.2), (1.3, .8, 1.5), (0, .10, 0))
 # a tall crown
