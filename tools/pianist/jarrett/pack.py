@@ -32,7 +32,6 @@ for k in ('shirt', 'collar', 'studs', 'jeans', 'belt', 'buckle'): parts[k]['ao']
 parts['jeans']['up'] = sky(c['jeans_v_stand'], c['jeans_n_stand'], [(c['jeans_v_stand'], c['jeans_t']), box(-318, 318, SEAT - 110, SEAT - 3, 800, 1170)], 4., 4.5, ND, 1.5)  # and on the jeans when he stands
 jt = parts['shirt']['t']; near = g('skin', 'hair', 'collar') + [(parts['shirt']['v'], jt[(parts['shirt']['v'][jt][:, :, 1].max(1) > 120)])]
 for k in ('skin', 'hair', 'eyes', 'mouth'): parts[k]['ao'] = sky(parts[k]['v'], parts[k]['n'], near, 1.6, 2.2, ND, .8)
-parts['skin']['ao'] = parts['skin']['ao'] ** .62  # light skin lights itself: under his jaw and hair it is never as dark as the sky above it says
 tip = p['leaf'] + p['up'] * p['size'][:, 1:] * .6; leaflit = sky(tip, unit(tip - p['skull']), near, 2.5, 6., max(60, ND // 2), 1.)
 mid = p['hairs'][:, 0, 2]; hn = HN[cKDTree(H).query(mid)[1]]; hairlit = sky(mid, hn, near, 2., 5., max(60, ND // 3), 1.)
 # ---- write
