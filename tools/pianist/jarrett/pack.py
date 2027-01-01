@@ -34,7 +34,7 @@ jt = parts['shirt']['t']; near = g('skin', 'hair', 'collar') + [(parts['shirt'][
 # his lids mostly show when they are shut, and the page turns no normals for them: they are lit as they lie then
 k_ = parts['skin']; go_ = np.linalg.norm(k_['lid'], axis=1); m_ = len(vi); shut_ = np.zeros((m_, 3)); shut_[:] = normals(H + p['lid'], p['headt'])[vi]; on_ = np.clip(go_[:m_] / 4, 0, 1)[:, None] * .8; k_['n'] = np.asarray(k_['n'], float).copy(); k_['n'][:m_] = unit(k_['n'][:m_] * (1 - on_) + shut_ * on_)
 for k in ('skin', 'hair', 'eyes', 'mouth'): parts[k]['ao'] = sky(parts[k]['v'], parts[k]['n'], near, 1.6, 2.2, ND, .8)
-parts['skin']['ao'] = np.maximum(parts['skin']['ao'], .74 * np.clip(go_ / 4, 0, 1))
+parts['skin']['ao'] = np.maximum(parts['skin']['ao'], .46 * np.clip(go_ / 4, 0, 1))
 tip = p['leaf'] + p['up'] * p['size'][:, 1:] * .6; leaflit = sky(tip, unit(tip - p['skull']), near, 2.5, 6., max(60, ND // 2), 1.)
 mid = p['hairs'][:, 0, 2]; hn = HN[cKDTree(H).query(mid)[1]]; hairlit = sky(mid, hn, near, 2., 5., max(60, ND // 3), 1.)
 # ---- write
