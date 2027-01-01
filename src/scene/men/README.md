@@ -23,7 +23,7 @@ Look at him with `bun run dev` and `?pianist=<id>&camera=pianist`, with any song
 | `sit` | Builds his seat. `bench(s, {...})` is the bench; for a chair use `s.add` and give every material `s.dust(...)`. `s.height` and `s.z` come from his file, `s.floor` from the piano. |
 | `sleeves`, `wear` | The part whose sleeves stay in a close view of the hands. What his wrists and fingers wear, and the tone of his hands. |
 | `smokes` | Only for those who do. His file then needs `tip`, `along` and `air`. |
-| `shoes`, `elbows` | Size and soles, or shoes of his own. How near his elbows stay and how much they hang. |
+| `shoes`, `elbows` | Size and soles, laced boots instead of low shoes (`boot`), or shoes of his own. How near his elbows stay and how much they hang. |
 | `camera` | Where he is best seen from at each piano. |
 | `listen`, `move`, `after`, `posed`, `hand` | How he plays, below. `posed` comes last, when every bone stands: for what follows from a limb. |
 
@@ -54,3 +54,5 @@ His proportions are his own: a longer upper arm or a lower seat in the file is e
 ## Tests
 
 `tests/men-<id>.test.ts`. `tests/sit.ts` sits him at any piano without a browser: `const s = sit('gould', man(), file, await song('prelude'), 'grand'); s.at(12, 0.3)`, then `s.bone('head')` is where his head is. `tests/pianist.test.ts` has the checks each of them should pass: arms that reach every note, no broken points, wrists that bend no further than real ones.
+
+`tests/through.test.ts` finds by itself whoever goes through the piano, his seat, the floor or himself, and cloth that comes out through what lies over it. It puts every man together whole (`tests/whole.ts`) and looks where three songs bend him most. For one man: `bun test tests/through.test.ts -t Monk`, and once more with `INSTRUMENT=reed` for the Wurlitzer. Each fault says how deep it is, and in which song and second to open the page to see it. Something that only its material puts in its place, such as a hem laid over a shoe, says so with `mesh.userData.laid`.

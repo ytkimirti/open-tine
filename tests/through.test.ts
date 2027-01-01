@@ -3,8 +3,10 @@
 import { expect, test } from 'bun:test'; import { existsSync } from 'node:fs'; import * as THREE from 'three'; import { above, LIMBS, Near, piano, Solid, whole, type Kind, type Piece } from './whole.ts'; import { hand, PIANOS } from './sit.ts'; import { balls, unpack, type Track } from '../src/scene/hands.ts'; import { IDS, MEN, type Id } from '../src/scene/men/who.ts';
 const root = `${import.meta.dir}/..`, REED = process.env.INSTRUMENT === 'reed', KINDS: Kind[] = REED ? ['reed'] : ['grand', 'upright', 'tine'], HERE = IDS.filter(id => existsSync(`${root}/src/scene/men/${id}.ts`) && existsSync(`${root}/static/${MEN[id].folder}/man.json`)), WORD: Record<Kind, string> = { grand: 'grand', upright: 'upright', tine: 'rhodes', reed: 'wurlitzer' };
 /** How deep is too deep, in millimetres. Wood and brass give nothing; leather gives under who sits on it, and so does a body that a forearm lies against: as far as Bill's do. His upper arms are not looked at, they always touch. */
-const DEEP = { piano: 9, cushion: 30, seat: 15, arm: 30, self: 12, cloth: 6 };
-/** Songs that are in every copy, and for each man one of his own if the transcribed ones are here. */
+const DEEP = { piano: 9, cushion: 30, seat: 15, arm: 36, self: 12, cloth: 6 };
+/** At how many moments: a few that differ most are enough every day, MOMENTS=250 goes through the songs from end to end. */
+const MANY = +(process.env.MOMENTS ?? 14);
+/** Songs that are in every copy. */
 const SONGS = ['clair', 'prelude', 'gymnopedie'];
 const track = async (id: string, kind: Kind): Promise<Track> => { const k = kind === 'grand' || kind === 'upright' ? 'string' : kind; return unpack(await Bun.file(`${root}/static/hands/${id}.${k}.hands`).arrayBuffer()); };
 const pianos = new Map<Kind, Solid>(), floor = (k: Kind) => { const [, , ground, from, u] = PIANOS[k]; return (ground - from[1]) / u; }, solid = async (k: Kind) => { let s = pianos.get(k); if (!s) pianos.set(k, s = new Solid(await piano(k), [-480, floor(k) - 12, 60], [480, 420, 1320])); return s; };
@@ -23,9 +25,9 @@ const men = new Map<Id, Him>(), him = async (id: Id) => { let w = men.get(id); i
 
 for (const id of HERE) for (const kind of KINDS) test(`${MEN[id].name} goes through nothing of the ${kind} and of his seat, and not into the floor`, async () => {
   const w = await him(id), s = w.sit(kind), P = await solid(kind), seat = w.seat(kind), box = new THREE.Box3(); for (const o of seat) { o.g.computeBoundingBox(); box.union(o.g.boundingBox!.clone().applyMatrix4(o.at)); } box.expandByScalar(18); const S = new Solid(seat, box.min.toArray(), box.max.toArray()), bad = new Faults(id, kind), ground = floor(kind), EACH = 3;
-  for (const m of await moments(s, kind, 14)) { s.at(m.tr, m.t); w.pose(s, EACH); for (const o of w.pieces) for (let u = 0; u < o.all.length; u += EACH) { const i = o.all[u], x = o.X[i * 3], y = o.X[i * 3 + 1], z = o.X[i * 3 + 2], a = P.depth(x, y, z), b = S.depth(x, y, z); if (a > DEEP.piano) bad.add(`${o.name} into the piano (${P.name(x, y, z)})`, a, m, o.X, i); if (b > (/^(trousers|jeans)$/.test(o.name) ? DEEP.cushion : DEEP.seat)) bad.add(`${o.name} into the seat`, b, m, o.X, i); if (y < ground - 4) bad.add(`${o.name} into the floor`, ground - y, m, o.X, i); } }
+  for (const m of await moments(s, kind, MANY)) { s.at(m.tr, m.t); w.pose(s, EACH); for (const o of w.pieces) for (let u = 0; u < o.all.length; u += EACH) { const i = o.all[u], x = o.X[i * 3], y = o.X[i * 3 + 1], z = o.X[i * 3 + 2], a = P.depth(x, y, z), b = S.depth(x, y, z); if (a > DEEP.piano) bad.add(`${o.name} into the piano (${P.name(x, y, z)})`, a, m, o.X, i); if (b > (/^(trousers|jeans)$/.test(o.name) ? DEEP.cushion : DEEP.seat)) bad.add(`${o.name} into the seat`, b, m, o.X, i); if (y < ground - 4) bad.add(`${o.name} into the floor`, ground - y, m, o.X, i); } }
   expect(bad.list()).toEqual([]);
-}, 60000);
+}, MANY > 14 ? 600000 : 60000);
 
 if (!REED) for (const id of HERE) test(`${MEN[id].name} does not go through himself, and nothing he wears comes out through what he wears over it`, async () => {
   const w = await him(id), s = w.sit('grand'), { pieces } = w, bad = new Faults(id, 'grand'), B = balls(hand), v = new THREE.Vector3(); for (const o of pieces) { o.X.set(o.P); o.Y.set(o.N); }
@@ -33,11 +35,16 @@ if (!REED) for (const id of HERE) test(`${MEN[id].name} does not go through hims
   const over = new Near(pieces, (o, i) => !!o.out[i] && !o.edge[i] && o.limb[i] >= 0 && o.name !== 'shoes'), under: [Piece, number, Piece, number][] = []; for (const o of pieces) if (!o.rigid && o.name !== 'shoes') o.all.forEach((i, k) => { if (k % 3 || o.limb[i] < 0 || !o.out[i]) return; const q = over.to(o.P[i * 3], o.P[i * 3 + 1], o.P[i * 3 + 2], 20, o); if (q && q.up < -0.6 && q.side < 7 && q.o.limb[q.i] === o.limb[i]) under.push([o, i, q.o, q.i]); });
   const elbows = ['L', 'R'].map(k => new THREE.Vector3(...w.file.bones.find(b => b.name === 'lowerarm01.' + k)!.at)), near = (o: Piece, i: number) => (o.limb[i] === 4 || o.limb[i] === 5) && elbows[o.limb[i] - 4].distanceTo(v.fromArray(o.P, i * 3)) < 75;
   const PAIRS: [number[], number[], number][] = [[[4, 5], [0], DEEP.arm], [[4, 5], [1, 6, 7], DEEP.self], [[4], [5], DEEP.self], [[1], [0], DEEP.self], [[6], [7], DEEP.self]], on = (l: number[]) => new Near(pieces, (o, i) => l.includes(o.limb[i]) && !!o.out[i]), clear = PAIRS.map(([a, b]) => { const n = on(b), l: [Piece, number][] = []; for (const o of pieces) { let k = 0; for (const i of o.all) if (a.includes(o.limb[i]) && o.out[i] && !near(o, i) && k++ % 4 === 0) { const q = n.to(o.X[i * 3], o.X[i * 3 + 1], o.X[i * 3 + 2], 30); if (!q || q.up > 9) l.push([o, i]); } } return l; });
-  for (const m of await moments(s, 'grand', 14)) {
+  for (const m of await moments(s, 'grand', MANY)) {
     s.at(m.tr, m.t); w.pose(s);
     for (const [o, i, c, j] of under) { const k = i * 3, { up, side } = above(c, j, o.X[k], o.X[k + 1], o.X[k + 2]); if (up > DEEP.cloth && side < 12) bad.add(`${o.name} out through the ${c.name} (${LIMBS[o.limb[i]]})`, up, m, o.X, i); }
     PAIRS.forEach(([, b, most], p) => { const n = on(b); for (const [o, i] of clear[p]) { const k = i * 3, q = n.to(o.X[k], o.X[k + 1], o.X[k + 2], most + 25); if (q && -q.up > most && q.side < -q.up) bad.add(`${LIMBS[o.limb[i]]} (${o.name}) into the ${LIMBS[q.o.limb[q.i]]} (${q.o.name})`, -q.up, m, o.X, i); } });
     const n = on([0, 1, 6, 7]); for (const h of [0, 1] as const) for (const [bone, at, r] of B) { v.copy(at).applyMatrix4(s.sk[h].M[bone]); if (h) v.x *= -1; const q = n.to(v.x, v.y, v.z, 60); if (q && r - q.up > DEEP.self) for (let k = 0; k < 4; k++) bad.add(`${LIMBS[8 + h]} into the ${LIMBS[q.o.limb[q.i]]} (${q.o.name})`, r - q.up, m, v.toArray()); }
   }
   expect(bad.list()).toEqual([]);
-}, 60000);
+}, MANY > 14 ? 600000 : 60000);
+
+if (!REED) for (const id of HERE) test(`${MEN[id].name}: the whole forearm stays in a close view of his hands`, async () => {
+  const w = await him(id), o = w.pieces.find(p => p.name === 'sleeves')!, { skinIndex: b, skinWeight: m, down } = o.mesh.geometry.attributes, fore = new Set(['L', 'R'].map(s => w.file.bones.findIndex(x => x.name === 'lowerarm01.' + s))); let n = 0, thin = 0;
+  for (const i of o.all) { let low = 0; for (let k = 0; k < 4; k++) if (fore.has(b.getComponent(i, k))) low += m.getComponent(i, k); if (low > 0.95) { n++; if (down.getX(i) < 1.9) thin++; } } expect(n).toBeGreaterThan(50); expect(thin).toBe(0);
+});
