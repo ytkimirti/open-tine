@@ -24,9 +24,9 @@ def comb(d, top):
 is_top = lambda d: (part(d) > 0) & (d[:, 1] > .60) & (d[:, 2] > -.62)
 def high(d):
     """how high the hair stands over the skull, cm: as high on both sides of the parting, thin round the ears and down the nape"""
-    y, z, x = d[:, 1], d[:, 2], np.abs(d[:, 0]); e = inside(d); pt = part(d); t = .74 + .92 * soft(.45, .85, y) * soft(-.75, -.1, z) + 2.3 * soft(-.10, -.75, z) * soft(-.95, .25, y) * (1 - .40 * soft(.55, .9, y)) * (1 - .62 * soft(.25, .75, x)) * .90; t = t * (1 - np.where(d[:, 0] > 0, .06, .5) * np.exp(-((y - .68) / .20) ** 2) * soft(.40, .68, x)); t = t * (1 - .35 * soft(-.35, -.8, y)) * (1 - .35 * soft(.5, .85, x) * soft(.80, .35, y))
+    y, z, x = d[:, 1], d[:, 2], np.abs(d[:, 0]); e = inside(d); pt = part(d); t = .74 + .92 * soft(.45, .85, y) * soft(-.75, -.1, z) + 2.0 * soft(-.10, -.75, z) * soft(-.95, .25, y) * (1 - .40 * soft(.55, .9, y)) * (1 - .62 * soft(.25, .75, x)) * .90; t = t * (1 - np.where(d[:, 0] > 0, .06, .5) * np.exp(-((y - .68) / .20) ** 2) * soft(.40, .68, x)); t = t * (1 - .35 * soft(-.35, -.8, y)) * (1 - .35 * soft(.5, .85, x) * soft(.80, .35, y))
     # from the parting it rises slowly, flatter on his left: a valley with a fine line at its bottom, and nothing like a cleft
-    near = soft(-.75, -.35, z); t = t * (1 - near) + near * np.where(pt > 0, .98 + (t - .98) * soft(0, 4.5, pt), .98 - .30 * soft(0, 7., -pt)); wid = 1.5 + 1.9 * soft(.30, .62, z) + 3.6 * soft(.68, .38, y) * soft(.30, .62, x) * soft(.62, .30, z) + 1.5 * soft(.1, -.2, y); return t * (.10 + .90 * soft(-.1, wid, e))
+    near = soft(-.75, -.35, z); t = t * (1 - near) + near * (lambda line: np.where(pt > 0, line + (np.minimum(t, 1.62) - line) * soft(0, 6.5, pt), line - (line - .68) * soft(0, 7., -pt)))(1.0 + .25 * soft(-.1, .35, z)); wid = 1.5 + 1.9 * soft(.30, .62, z) + 3.6 * soft(.68, .38, y) * soft(.30, .62, x) * soft(.62, .30, z) + 1.5 * soft(.1, -.2, y); return t * (.10 + .90 * soft(-.1, wid, e))
 DOWN = unit(np.array([0, -1., .82]))  # where down is for a head bent like his
 TUCK = .55
 def grow(root, length, lay, top, wave, curl, phase, turn, tuck=1., pull=None, fall=1., crest=.20, askew=None, field=None):
@@ -72,15 +72,15 @@ def spaced_i(d, r):
 def take(d, n): return d[rng.permutation(len(d))[:n]]
 raw = fib(90000); e = inside(raw); thin_ = rng.random(len(raw)) < .06 + .94 * soft(-.1, 1.3, e); raw, e = raw[(e > .03) & thin_], e[(e > .03) & thin_]; o_ = rng.permutation(len(raw)); raw, e = raw[o_], e[o_]; topr = is_top(raw); y, z = raw[:, 1], raw[:, 2]; low = (y < .30) & ~topr; M_ = int(os.environ.get('HAIRS', 11500)); pr_ = np.abs(part(raw))
 # the top: from the parting over to his right, long enough to reach the edge of it, where it ends at different places; its front half falls over his forehead in locks that curl
-ahead = topr & (z > .12); d = take(raw[topr & ~ahead & (e > .1)], int(M_ * .20)); coat(d, (10., 15.), .75, .9, 4.4, (.80, 1.), (.3, .7), 2.0, (-.6, 1.6), (.2, 2.4), .8, crest=.36, loose=.02, mess=.03, askew=.10, jit=.12, field=True)
-d = take(raw[ahead & (e > .1)], int(M_ * .25)); coat(d, (11.5, 16.), .70, 1.9, 4.8, (.80, 1.), (.80, .97), 2.4, (2.9, 5.6), (.2, 2.6), .08, crest=.30, pull=np.array([-.95, 0., -.1]), loose=.03, mess=.06, askew=.24, hook=True)
+ahead = topr & (z > .12); d = take(raw[topr & ~ahead & (e > .1)], int(M_ * .165)); coat(d, (10., 15.), .75, .9, 4.4, (.80, 1.), (.3, .7), 2.0, (-.6, 1.6), (.2, 2.4), .8, crest=.36, loose=.02, mess=.03, askew=.10, jit=.12, field=True)
+d = take(raw[ahead & (e > .1)], int(M_ * .25)); coat(d, (11.5, 16.), .70, 1.9, 4.8, (.80, 1.), (.80, .97), 2.4, (2.9, 5.6), (.2, 2.6), .08, crest=.22, pull=np.array([-.95, 0., -.1]), loose=.03, mess=.06, askew=.24, hook=True)
 d = take(raw[topr & (pr_ < 1.0)], int(M_ * .05)); coat(d, (10., 14.), .75, .9, 4.4, (.85, 1.), (.3, .7), 1.5, (-.2, 1.8), (.2, 2.4), .4, crest=.20, hook=True, loose=.035, askew=.30)
 # and some that begin on the other side of it and arch over: between them one sees the line
-over_ = ~topr & (pr_ < 1.5) & (z > -.12) & (e > .4) & (np.sin(flat(raw)[:, 1] * 1.5 + 1.) > -.75); d = take(raw[over_], int(M_ * .065)); coat(d, (9., 13.), .5, .8, 4.8, (.95, 1.1), (.4, .8), 1.5, (-.2, 2.2), (.2, 2.4), .3, top=True, crest=.24, hook=True, loose=.02, mess=.03, askew=.12, jit=.12)
+over_ = ~topr & (pr_ < 1.5) & (z > -.12) & (e > .4); d = take(raw[over_], int(M_ * .105)); coat(d, (9., 13.), .5, .8, 4.8, (1.05, 1.2), (.25, .6), 1.5, (-.2, 2.2), (.2, 2.4), .3, top=True, crest=.24, hook=True, loose=.02, mess=.03, askew=.12, jit=.12)
 # the other side of the parting: back and down over the ear
-left = ~topr & ~low & (raw[:, 0] > .15) & (z > -.45); d = take(raw[left], int(M_ * .11)); coat(d, (6.5, 9.5), .66, .25, 5.0, (.84, .98), (.15, .5), 2.2, tuck=1., crest=.27, jit=.07, field=True, mess=.02, askew=.05, loose=.015)
+left = ~topr & ~low & (raw[:, 0] > .15) & (z > -.45); d = take(raw[left], int(M_ * .11)); coat(d, (6.5, 9.5), .66, .25, 5.0, (.84, .98), (.15, .5), 2.2, tuck=1., crest=.20, jit=.07, field=True, mess=.02, askew=.05, loose=.015)
 # whorl, back and his right side under the top hair
-rest = ~topr & ~low & ~left; d = take(raw[rest], int(M_ * .22)); coat(d, (6.5, 9.5), .66, .25, 5.0, (.84, .98), (.15, .5), 2.2, tuck=1., crest=.27, rand=(-.2, .5), jit=.07, field=True, mess=.02, askew=.05, loose=.015)
+rest = ~topr & ~low & ~left; d = take(raw[rest], int(M_ * .22)); coat(d, (6.5, 9.5), .66, .25, 5.0, (.84, .98), (.15, .5), 2.2, tuck=1., crest=.20, rand=(-.2, .5), jit=.07, field=True, mess=.02, askew=.05, loose=.015)
 whorl = (y > .35) & (z < -.38) & (z > -.92); d = take(raw[whorl], int(M_ * .06)); coat(d, (7., 9.5), .55, .2, 5.0, (.78, .92), (.1, .4), 1.8, tuck=1., crest=.26, jit=.07, field=True, mess=.02, askew=.05, loose=.015)
 # lower down it is cut shorter and shorter
 d = take(raw[low & (e > .7)], int(M_ * .17)); coat(d, np.minimum(7.5, 1. + 1.3 * inside(d)), .46, .1, 5.0, (.6, .95), (.05, .25), 1.6, tuck=1., crest=.16, rand=(-.9, 1.7), jit=.07, field=True, mess=.02, askew=.05, loose=.015)
@@ -98,7 +98,7 @@ def short(d, L, lay):
     return P
 G.append(short(fz, ln, (.03 + .10 * rng.random(n_)) * (1 + .5 * np.clip(ef, 0, 3)))); KD.append(np.ones(n_, int)); print('short', n_)
 # closer together round the ears, so that no strip of skin is left between them and what hangs over
-m_ = np.abs(fr_[:, 0]) > .55; f2 = fr_[m_]; ef = inside(f2); p2 = C + f2 * 9; m_ = (ef > -.25) & (ef < 2.2) & (p2[:, 1] > -2.) & (p2[:, 1] < 6.5) & (p2[:, 2] > -4.5) & (p2[:, 2] < 3.4); f2, ef = f2[m_], ef[m_]; o_ = rng.permutation(len(f2)); o_ = o_[rng.random(len(o_)) < soft(-.35, .5, ef[o_])][:3200]; f2, ef = f2[o_], ef[o_]
+m_ = np.abs(fr_[:, 0]) > .55; f2 = fr_[m_]; ef = inside(f2); p2 = C + f2 * 9; m_ = (ef > -.25) & (ef < 2.2) & (p2[:, 1] > -2.) & (p2[:, 1] < 6.5) & (p2[:, 2] > -4.5) & (p2[:, 2] < 3.4); f2, ef = f2[m_], ef[m_]; o_ = rng.permutation(len(f2)); o_ = o_[rng.random(len(o_)) < soft(-.35, .5, ef[o_])][:2600]; f2, ef = f2[o_], ef[o_]
 G.append(short(f2, .45 + .55 * np.clip(ef, 0, 2) + rng.uniform(0, .45, len(f2)), (.04 + .14 * rng.random(len(f2))) * (1 + .5 * np.clip(ef, 0, 2)))); KD.append(np.ones(len(f2), int))
 # brows and lashes grow on the face itself
 ix = json.load(open(os.path.dirname(os.path.abspath(__file__)) + '/fit/corr.json'))['idx']; MV = pickle.load(open(WORK + 'ict.pkl', 'rb'))['v'].astype('f8'); at = lambda *i: MV[[ix[k] for k in i]] * [np.sign(MV[ix[i[0]], 0]), 1, 1]; import person_look; LK = person_look.LOOK; Vl = V + LK['lid'] * h['lid'] + LK['down'] * h['down']; Nl = normals(Vl, T)
