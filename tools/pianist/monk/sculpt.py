@@ -2,9 +2,10 @@
 # first the lumps the fit left round the mouth are ironed out: what it added to the plain face is spread wide there
 ident = MEAN + np.tensordot(D['x'][:100], M['ids'][:, :n0].astype('f8'), 1); ident = (ident + ident[MIR] * [-1, 1, 1]) / 2; W = around(T, n0)
 d_ = iron(V - ident, 200, (0, -3.8, 10.5), (4.6, 3.4, 5), W); V = ident + d_; V = (V + V[MIR] * [-1, 1, 1]) / 2
-V = V + ex(browDown=.24, eyeSquint=.08, eyeBlink=.04, mouthPucker=.10, jawOpen=.035)
+V = V + ex(browDown=.15, eyeSquint=.08, eyeBlink=.04, mouthPucker=.10, jawOpen=.035)
 # nose: a broad round tip, wide wings, a bridge that is not narrow
 brush((0, .30, 12.6), (1.35, 1.1, 1.6), (0, -.07, .12)); brush((.95, .25, 12.1), (.95, .95, 1.2), (.17, -.02, .09)); brush((1.85, -.15, 10.9), (1.05, 1.0, 1.4), (.20, .0, .12)); brush((.75, 2.2, 11.3), (.9, 1.5, 1.3), (.10, 0, .02)); brush((0, 1.9, 11.9), (.9, 1.3, 1.3), (0, 0, -.05))
+V = iron(V, 14, (0, 2.1, 11.4), (1.9, 1.9, 2.6), W, .7); brush((0, .15, 12.9), (1.2, 1.0, 1.6), (0, -.10, .20)); V = iron(V, 5, (0, -.1, 13.0), (1.2, 1.1, 1.5), W, .7)  # the bridge runs over into the cheeks without an edge, and the tip is round and comes forward
 # lips: both full, the lower one rolled out, the upper with a clear edge
 brush((.9, -2.75, 11.8), (1.7, .55, 1.3), (0, .05, .13)); brush((0, -4.0, 11.7), (2.3, .65, 1.5), (0, -.10, .17)); brush((0, -5.3, 11.0), (1.9, .6, 1.3), (0, 0, -.12))
 # a heavy man: full cheeks, wide jaw, flesh under the chin, a thick neck
@@ -14,6 +15,8 @@ brush((5.2, -11, .5), (4.6, 7.0, 6.0), (1.15, 0, .35), 1.5); brush((0, -11, -5.5
 brush((2.3, 4.45, 10.3), (2.5, .85, 1.7), (0, -.10, .20)); brush((0, 4.55, 10.8), (1.3, .9, 1.3), (0, -.04, .12)); brush((.42, 4.5, 10.9), (.34, .95, 1.1), (.06, 0, .09)); brush((0, 4.5, 11.0), (.24, .9, 1.1), (0, 0, -.13))
 # lids: heavy above, a soft bag below
 brush((3.1, 3.75, 9.8), (1.7, .5, 1.3), (0, -.10, .10)); brush((3.0, 2.15, 9.9), (1.6, .55, 1.3), (0, -.02, .10))
+# small ears that lie close to his head
+e_ = (soft(6.75, 7.5, np.abs(MEAN[:, 0])) * soft(6.6, 5.6, MEAN[:, 1]) * soft(-4.2, -3.0, MEAN[:, 1]) * soft(4.6, 3.6, MEAN[:, 2]) * soft(-4.6, -3.4, MEAN[:, 2]))[:, None]; e0 = np.c_[np.sign(V[:, 0]) * 6.95, np.full(len(V), -.1), np.full(len(V), .9)]; V = V + e_ * (V - e0) * (np.array([.58, .80, .84]) - 1)
 # the line of his jaw, for the shade below it (skin.py)
 JAW = np.array([(6.9, -1.9, 1.7), (6.9, -4.2, 2.6), (6.6, -5.2, 4.1), (6.0, -6.2, 5.9), (4.9, -7.1, 7.5), (3.4, -7.7, 8.8), (1.8, -7.9, 9.5)]); JT = np.linspace(0, len(JAW) - 1, 400); JP = np.stack([np.interp(JT, np.arange(len(JAW)), JAW[:, k]) for k in range(3)], 1); JP = np.stack([np.convolve(np.pad(JP[:, k], 30, mode='edge'), np.ones(61) / 61, 'valid') for k in range(3)], 1); JD = unit(np.gradient(JP, axis=0)); JO = unit(np.c_[np.ones(400), np.zeros(400), np.zeros(400)]); JO = unit(JO - (JO * JD).sum(1, keepdims=True) * JD); JN = np.cross(JD, JO); JN *= -np.sign(JN[:, 1:2])
 np.save(WORK + 'sculpted.npy', V)

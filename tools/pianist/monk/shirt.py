@@ -1,6 +1,6 @@
 # the shirt in the opening, its collar and the tie; run by tailor.py
 hd = np.load(WORK + 'person.npz'); HV, HT = hd['head'].astype(float), hd['headt']
-base, ax_, fw = bd.neck_frame(); rt = np.array([1., 0, 0]); NW = one('neck01', 1)[0] * .5 + one('spine01', 1)[0] * .5
+base, ax_, fw = bd.neck_frame(); rt = np.array([1., 0, 0]); NW = one('neck01', 1)[0] * .38 + one('spine01', 1)[0] * .62
 # how thick he is all round, at heights along the neck: his own skin, and the shoulders and chest below it
 BS = seat(b['V0'].astype(float), BW); sel_ = BW[:, armk].sum(1) < .4; PQ = np.r_[HV, BS[sel_]]; PN_ = np.r_[normals(HV, HT), normals(BS, BT)[sel_]]; q = PQ - base; hh, th, rr = q @ ax_, np.arctan2(q @ rt, q @ fw), np.hypot(q @ rt, q @ fw); ok_ = (np.abs(hh) < 95) & (rr < 170) & (((PN_ @ rt) * np.sin(th) + (PN_ @ fw) * np.cos(th)) > .1); hh, th, rr = hh[ok_], th[ok_], rr[ok_]
 GA, GH = np.linspace(-np.pi, np.pi, 73), np.linspace(-70, 45, 47); GR = np.zeros((73, 47))
@@ -13,7 +13,7 @@ def him_r(a, h): a, h = np.broadcast_arrays(wrap_(a), np.clip(h, -70, 45)); retu
 R0 = bd.neck_ring(GA) + 1.6; neck_ring = lambda a: np.interp(wrap_(a), GA, R0); print('neck', R0[::9].round())
 ring_ = lambda a, r, h: base + rt * (np.sin(a) * r)[..., None] + fw * (np.cos(a) * r)[..., None] + ax_ * np.asarray(h)[..., None]; out_ = lambda a: rt * np.sin(a)[..., None] + fw * np.cos(a)[..., None]
 # the band, and the collar folded over it: low and close, open in front over the knot, with two long points
-hi_ = bd.collar_top; long_ = lambda fr: 43 + 33 * np.exp(-((fr - .02) / .50) ** 2)
+hi_ = bd.collar_top; long_ = lambda fr: 42 + 24 * np.exp(-((fr - .02) / .50) ** 2)
 def outside(a, h):
     """how far out the fallen collar lies at a height"""
     fr = np.abs(wrap_(a)); return np.maximum(neck_ring(a) + 5.2 + .10 * np.maximum(hi_(fr) - h, 0), him_r(a, h) + 6.5 + 2.5 * soft(1.2, .4, fr))
@@ -21,7 +21,7 @@ gap = .055; a = np.r_[np.linspace(gap, .9, 34)[:-1], np.linspace(.9, 2 * np.pi -
 for h in np.linspace(-16, 1, 7): u_ = (h + 16) / 17; rows.append(ring_(a, Rn + (0 if u_ > 0 else -2), hi * u_ - 16 * (1 - u_))); nr.append(out_(a))
 for g in (.25, .5, .75): rows.append(ring_(a, Rn + 2.3 * (1 - np.cos(g * np.pi)), hi + 2.6 * np.sin(g * np.pi))); nr.append(np.repeat(ax_[None], na, 0))
 sg_ = np.where(a < np.pi, 1, -1)
-for s in np.linspace(0, 1, 18): d = long_(fr) * s; swing = sg_ * .40 * np.exp(-((fr - .05) / .42) ** 2) * s; a_ = a + swing; h_ = hi - d; rows.append(ring_(a_, np.maximum(outside(a_, h_), Rn + 4.6) + 1. * np.sin(np.pi * s) * soft(.2, 1, fr), h_)); nr.append(out_(a_))
+for s in np.linspace(0, 1, 18): d = long_(fr) * s; swing = sg_ * .16 * np.exp(-((fr - .05) / .42) ** 2) * s; a_ = a + swing; h_ = hi - d; rows.append(ring_(a_, np.maximum(outside(a_, h_), Rn + 4.6) + 1. * np.sin(np.pi * s) * soft(.2, 1, fr), h_)); nr.append(out_(a_))
 V, n = np.stack(rows), np.stack(nr); m_ = np.zeros(V.shape[:2]); m_[12:, 1:-1] = 1
 for k in range(6): Q_ = V.copy(); Q_[1:-1, 1:-1] = (V[:-2, 1:-1] + V[2:, 1:-1] + V[1:-1, :-2] + V[1:-1, 2:]) / 4; Q_[-1, 1:-1] = (V[-1, :-2] + V[-1, 2:]) / 2 * .5 + V[-1, 1:-1] * .5; V = V + .5 * m_[..., None] * (Q_ - V)
 W = np.broadcast_to(NW, V.shape[:2] + NW.shape).copy(); uv = np.stack([np.repeat((a * 66)[None], len(rows), 0), np.repeat(np.arange(len(rows))[:, None] * 4., na, 1)], -1); piece('shirt', *skirt(V, W, n, uv, (1, 2, 3), 1.6))

@@ -58,14 +58,14 @@ def cells(size, seed): o = np.full((H, W), 9., 'f4'); o[on] = _cells((S[on] / si
 pore = cells(.085, 5); fine = cells(.045, 6); nose = np.exp(-((ax / 1.9) ** 2 + ((y - .6) / 2.4) ** 2)) * soft(9, 11, z); cheek = np.exp(-(((ax - 3.6) / 2.) ** 2 + ((y + .2) / 2.4) ** 2)); skin_ = 1 - lips
 relief += skin_ * (-(.045 + .07 * nose + .05 * cheek) * np.exp(-(pore / .30) ** 2) - .022 * np.exp(-(fine / .4) ** 2) + .035 * n4 + .05 * n3 * .6)
 # beard: the skin under it is dark, and every hair leaves a small pit
-import growth as gr; mm_ = np.stack([x[on], y[on], z[on]], 1).astype('f8'); beard = np.zeros((H, W), 'f4'); beard[on] = np.clip(np.maximum.reduce([gr.tash(mm_), gr.patch(mm_) * .9, gr.chin(mm_), gr.cheek(mm_) * .8]), 0, 1); beard = cv2.GaussianBlur(beard, (0, 0), H / 170) * (1 - lips)
+import growth as gr; mm_ = np.stack([x[on], y[on], z[on]], 1).astype('f8'); beard = np.zeros((H, W), 'f4'); beard[on] = np.clip(np.maximum.reduce([gr.tash(mm_) * .6, gr.patch(mm_) * .9, gr.chin(mm_), gr.cheek(mm_) * .8]), 0, 1); beard = cv2.GaussianBlur(beard, (0, 0), H / 170) * (1 - lips)
 hairs = cells(.062, 9); dots = np.exp(-(hairs / .30) ** 2); relief += beard * dots * .03
 # the small raised mole low on his left cheek
 mole = np.exp(-(((x - 4.45) ** 2 + (y + 2.05) ** 2) / .16 ** 2) ** 1.5) * (z > 4); relief += mole * .55
 # brows: the shade under the hairs
 upb = [at(i)[:2] for i in (70, 63, 105, 66, 107)]; lob = [at(i)[:2] for i in (55, 65, 52, 53, 46)]; dbR = poly(upb + lob, 0); dbL = nd.map_coordinates(dbR, [np.arange(H)[:, None] * np.ones(W), np.arange(W)[None] * np.ones((H, 1))], order=0) if False else poly([(-a, b_) for a, b_ in upb + lob], 0); brow = soft(-.16, .16, np.maximum(dbR, dbL) + .06 * n3) * (z > 6)
 # colour, linear: deep warm brown, lighter where the bone is near, darker and cooler round the eyes and under the jaw
-base = np.array([.205, .1000, .0585]); col = np.ones((H, W, 3), 'f4') * base
+base = np.array([.208, .1085, .0670]); col = np.ones((H, W, 3), 'f4') * base
 def tint(m, c): global col; col *= 1 + m[..., None] * (np.array(c, 'f4') - 1)
 eyez = np.exp(-(((ax - 3.0) / 1.9) ** 2 + ((y - 3.0) / 1.15) ** 2)) * soft(5, 7, z); ear = soft(7.2, 7.8, ax) * soft(5.2, 4.6, y) * soft(-3.4, -2.6, y); fore = soft(5.2, 7.2, y) * front * soft(5.6, 3.4, ax)
 tint(fore, (1.12, 1.13, 1.12)); tint(np.exp(-(((ax - 3.9) / 1.7) ** 2 + ((y - .7) / 1.4) ** 2)) * front * .9, (1.16, 1.12, 1.06)); tint(np.clip(nose * soft(2.6, .4, y), 0, 1) * .8, (1.10, .98, .94)); tint(nose * soft(.4, -.9, y), (.80, .72, .70)); tint(ear, (1.10, .92, .86)); tint(eyez * .85, (.66, .60, .62)); tint(np.exp(-(((ax - 2.9) / 1.5) ** 2 + ((y - 1.75) / .5) ** 2)) * front, (.80, .74, .76)); tint(soft(-8, -11, y), (.84, .82, .84)); tint(soft(3.6, 5.6, ax) * soft(6, 2, z) * soft(4, 0, y) * .6, (.88, .85, .86))
