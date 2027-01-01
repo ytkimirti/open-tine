@@ -14,10 +14,10 @@ if KNIT:
     long_ = .012 + .105 * waist + .085 * near * ~arm + .15 * elbow + .105 * fore + .03 * over; wide_ = .004 + .05 * near + .012 * waist; FAR, BEND, THICK, STEPS = 7., .16, 2.6, 150; BEND = np.where(arm, .15, .30); calm = np.maximum(np.maximum(waist, .7 * near), .8 * front * ~arm * soft(BELT + 430, BELT + 340, v)) * soft(BELT + 4, BELT + 26, v)
 else:
     side = body_side; uu = u * side + 900 * (side > 0); kn = float(c['KNEE']); cr = float(c['crotch']); back = X0[:, 2] > np.median(X0[:, 2]); hipf = np.exp(-((v - cr - 62) / 55) ** 2) * ~back; seat = np.exp(-((v - cr + 40) / 75) ** 2) * back; ham = np.exp(-((v - kn - 12) / 62) ** 2) * back; kneef = np.exp(-((v - kn - 100) / 60) ** 2) * ~back; low = soft(float(c['HEM']) + 260, float(c['HEM']) + 90, v)
-    h1 = band(0, uu, v + .35 * np.abs(u), 105, 36); h2 = band(1, v, uu, 260, 60); H = h1; fan = np.exp(-((v - cr - 25) / 85) ** 2) * soft(8, 45, np.abs(X0[:, 0])) * np.where(back, .55, 1.); 
+    h1 = band(0, uu, v + .35 * np.abs(u), 105, 36); h2 = band(1, v, uu, 260, 60); H = h1; fan = np.exp(-((v - cr - 25) / 85) ** 2) * soft(8, 45, np.abs(X0[:, 0])) * np.where(back, .9, 1.); 
     A = 2.4 * hipf + 2.2 * seat + 3.0 * ham + 1.0 * kneef + 1.4 * low + .35; long_ = .006 + .085 * hipf + .05 * seat + .10 * ham + .02 * kneef + .035 * low; wide_ = .004 + 0 * u
     # on his feet: a fan of sharp folds from the crotch over the hip, and folds behind the knee that is bent
-    h3 = band(2, np.hypot(np.abs(X0[:, 0]) + 10, v - cr + 30), np.arctan2(v - cr + 30, np.abs(X0[:, 0]) + 10) * 120 + 400 * (side > 0) + 900 * back, 210, 27); H_up = np.where(fan > .25, h3, h1); A_up = np.maximum(A, 4.6 * fan) + 1.6 * ham; long_up = long_ + .02 * fan + .05 * ham; wide_up = .004 + .115 * fan; FAR, BEND, THICK, STEPS = 9., .34, 3.2, 150; calm = 0 * u
+    h3 = band(2, np.hypot(np.abs(X0[:, 0]) + 10, v - cr + 30), np.arctan2(v - cr + 30, np.abs(X0[:, 0]) + 10) * 120 + 400 * (side > 0) + 900 * back, 210, 27); H_up = np.where(fan > .25, h3, h1); A_up = np.maximum(A, 7.5 * fan) + 2.4 * ham; long_up = long_ + .02 * fan + .08 * ham; wide_up = .004 + .19 * fan; FAR, BEND, THICK, STEPS = 9., .34, 3.2, 150; calm = 0 * u
 def longer(P, long_=long_, wide_=wide_): e = np.abs(uv[P[:, 0], 1] - uv[P[:, 1], 1]) / np.maximum(np.linalg.norm(X0[P[:, 0]] - X0[P[:, 1]], axis=1), 1e-6); e = np.clip(e, 0, 1) ** 2; return 1 + e * long_[P].mean(1) + (1 - e) * wide_[P].mean(1)
 L0 = np.linalg.norm(X0[Ed[:, 0]] - X0[Ed[:, 1]], axis=1) * longer(Ed); L_SIT, H_SIT, A_SIT = L0, H, A; L_UP = L_SIT if KNIT else np.linalg.norm(X0[Ed[:, 0]] - X0[Ed[:, 1]], axis=1) * longer(Ed, long_up, wide_up); B0 = np.linalg.norm(X0[Bd[:, 0]] - X0[Bd[:, 1]], axis=1)
 if KNIT: held = (v < BELT + 3) & ~arm | (c['sleeve'] != 0) & (v > v[arm].max() - 9) | ((X0 - [0, 0, 972.] - c['NB']) @ c['NU'] > -14) & (np.abs(X0[:, 0]) < 110)
@@ -37,7 +37,7 @@ def bend(x, im, E, L, K):
         if w == 0: continue
         d0 = x[i, 0] - x[j, 0]; d1 = x[i, 1] - x[j, 1]; d2 = x[i, 2] - x[j, 2]; l = np.sqrt(d0 * d0 + d1 * d1 + d2 * d2) + 1e-9; s = (l - L[k]) / l / w * K[k]; a = s * im[i]; b = s * im[j]
         x[i, 0] -= a * d0; x[i, 1] -= a * d1; x[i, 2] -= a * d2; x[j, 0] += b * d0; x[j, 1] += b * d1; x[j, 2] += b * d2
-BK = (BEND + 0. * u)[Bd].mean(1)
+BK = (BEND + 0. * u)[Bd].mean(1); BK_UP = BK if KNIT else (BEND - .22 * np.clip(fan + .7 * ham, 0, 1))[Bd].mean(1)
 ed = np.unique(np.r_[E, E[:, ::-1]], axis=0); deg = np.bincount(ed[:, 0], minlength=n)
 def even(x, k=1):
     for _ in range(k): x = .5 * x + .5 * np.stack([np.bincount(ed[:, 0], x[ed[:, 1], q], n) for q in range(3)], 1) / deg[:, None]
@@ -46,19 +46,20 @@ F = b['F']; BT = np.r_[F[:, [0, 1, 2]], F[:, [0, 2, 3]]]; BT = BT[(BT[:, 0] != B
 if KNIT:
     for s, t_ in zip('LR', b['scan']): m_ = t_.mean(1, keepdims=True); PV = np.r_[PV, t_.reshape(-1, 3)]; PN = np.r_[PN, unit(t_ - m_).reshape(-1, 3)]; PW = np.r_[PW, np.eye(len(b['name']))[np.full(t_.shape[0] * t_.shape[1], list(b['name']).index('lowerarm01.' + s))]]
 def crease(q):
-    t0 = time.time(); L0, H, A = (L_UP, H_up, A_up) if not KNIT and q in ('rise', 'stand') else (L_SIT, H_SIT, A_SIT); base = even(d[q], 2); far_ = even(base, 60); base = base + (far_ - base) * calm[:, None]; base = np.where(held[:, None], d[q], base); N = normals(even(base, 6), f); RT = bd.turns(q); P = bd.carry(RT, PV, PW); PN_ = unit(np.einsum('vb,vbi->vi', PW, np.einsum('bij,vj->vbi', RT[0], PN))); P, PN_ = (P, PN_) if KNIT else [np.r_[a, q_] for a, q_ in zip((P, PN_), bd.shoes(RT)[:2])]; i = np.zeros((n, 3), int)
+    t0 = time.time(); L0, H, A, BK_ = (L_UP, H_up, A_up, BK_UP) if not KNIT and q in ('rise', 'stand') else (L_SIT, H_SIT, A_SIT, BK); base = even(d[q], 2); far_ = even(base, 60); base = base + (far_ - base) * calm[:, None]; base = np.where(held[:, None], d[q], base); N = normals(even(base, 6), f); RT = bd.turns(q); P = bd.carry(RT, PV, PW); PN_ = unit(np.einsum('vb,vbi->vi', PW, np.einsum('bij,vj->vbi', RT[0], PN))); P, PN_ = (P, PN_) if KNIT else [np.r_[a, q_] for a, q_ in zip((P, PN_), bd.shoes(RT)[:2])]; i = np.zeros((n, 3), int)
     for mine, his in ([(arm, ARMS > .3), (~arm, ARMS < .7)] if KNIT else [(side > 0, P[:, 0] > -30), (side <= 0, P[:, 0] < 30)]): h_ = np.where(his)[0]; i[mine] = h_[cKDTree(P[h_]).query(base[mine], k=3)[1]]
     pn = unit(PN_[i].mean(1)); pc = P[i].mean(1); gap = ((base - pc) * pn).sum(1); ok = (gap > -25) & (gap < 30) & ((pn * N).sum(1) > .1)
     x = base + N * (H * A * (im > 0))[:, None]
     for k in range(STEPS):
         for _ in range(3): pull(x, im, Ed, L0, .9, .85)
-        bend(x, im, Bd, B0, BK); o = x - base; h = (o * N).sum(1); t = o - h[:, None] * N; l = np.linalg.norm(t, axis=1); t *= np.minimum(1, FAR * .6 / np.maximum(l, 1e-9))[:, None] * .97; x = np.where(im[:, None] > 0, base + t + N * np.clip(h, -FAR * .55, FAR)[:, None] * .995, x)
+        bend(x, im, Bd, B0, BK_); o = x - base; h = (o * N).sum(1); t = o - h[:, None] * N; l = np.linalg.norm(t, axis=1); t *= np.minimum(1, FAR * .6 / np.maximum(l, 1e-9))[:, None] * .97; x = np.where(im[:, None] > 0, base + t + N * np.clip(h, -FAR * .55, FAR)[:, None] * .995, x)
         g_ = ((x - pc) * pn).sum(1); m = ok & (g_ < np.maximum(1.2, np.minimum(THICK, gap))) & (im > 0); x[m] += pn[m] * (np.maximum(1.2, np.minimum(THICK, gap)) - g_)[m][:, None]
     x = np.where(im[:, None] > 0, x + .35 * (even(x) - x), x)
     if KNIT:  # over the belt it lies in one soft roll
         r_ = soft(BELT + 62, BELT + 26, v) * ~arm * (im > 0)
         for _ in range(10): x = x + (even(x) - x) * (.6 * r_)[:, None]
     for _ in range(3): g_ = ((x - pc) * pn).sum(1); m = ok & (g_ < 1.6) & (im > 0) & (np.linalg.norm(x - base, axis=1) < 30); x[m] += pn[m] * (1.6 - g_[m])[:, None]; x = np.where(im[:, None] > 0, x + .2 * (even(x) - x), x)
+    if not KNIT and q in ('rise', 'stand'): x += N * (3.4 * fan * soft(BELT - 60, BELT - 120, v) * np.clip(h3, -1., 1.4) * (im > 0))[:, None]  # denim drawn tight from the crotch keeps its creases
     h = ((x - base) * N).sum(1); print(what, q, round(time.time() - t0), 's folds', np.percentile(h, [5, 50, 95]).round(1), 'stretch', np.percentile(np.linalg.norm(x[Ed[:, 0]] - x[Ed[:, 1]], axis=1) / L0, [2, 50, 98]).round(2), flush=True); return x
 ARMS = PW[:, [k for k, b_ in enumerate(b['name']) if 'arm' in b_]].sum(1)
 if __name__ == '__main__':

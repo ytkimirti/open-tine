@@ -15,6 +15,13 @@ class Cloth:
         for q in s.q:
             v = d[q].astype(float)
             for r in range(3): v += m * (.5 if r % 2 == 0 else -.52) * (s.L @ v - v)  # takes the jitter of the points out, not the folds
+            for r in range(4):  # where the cloth has doubled back on itself (under the arm, in the elbow) it is let out until it lies open
+                p = v.copy()
+                for _ in range(50): p += .6 * m * (s.L @ p - p)
+                t = s.f; tn = unit(np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])); over = (tn * normals(p, t)[t].mean(1)).sum(1) < (.15 if k == 'shirt' else -.1); g = np.zeros(len(v)); g[np.unique(t[over])] = 1; print(k, q, 'doubled', int(over.sum()), end='; ')
+                for _ in range(3): g = np.maximum(g, s.L @ g * 1.15)
+                g = np.clip(g, 0, 1)[:, None] * m
+                for _ in range(24): v += .6 * g * (s.L @ v - v)
             p = v.copy()
             for _ in range(10): p += .6 * m * (s.L @ p - p)
             s.v[q], s.n[q] = v, normals(v, s.f); p += s.n[q] * np.maximum(0, ((v - p) * s.n[q]).sum(1))[:, None] * .7; s.sm[q], s.sn[q] = p, normals(p, s.f)
@@ -63,6 +70,10 @@ def stud(c, at, ok, P, kind, r, prof, lift=1.6, code=0.):
         n = unit((c.sn[c.q[0]][tr[0]] * ba[0][:, None]).sum(0)); add(kind, o, T, np.repeat(W, len(S), 0), np.c_[np.hypot(S[:, 0], S[:, 1]), np.full(len(S), code)], None, unit(S @ np.stack([x * 0 + unit(np.cross([0, 1., .01], n)), np.cross(n, unit(np.cross([0, 1., .01], n))), n]) + n * 2))
 # ======== the shirt
 c = Cloth('shirt'); r = c.rest; slv = cut['sleeve']; front = (slv == 0) & (r[:, 2] < C7[2] + 20) & (np.abs(r[:, 0]) < 175); fxy = r[:, :2]; suv = c.uv.copy(); tk_ = slv == 0; suv[tk_, 0] = np.sign(suv[tk_, 0]) * np.minimum(np.abs(suv[tk_, 0]), cut['shirt_c'][tk_] / 2 - np.abs(suv[tk_, 0])); suv[~tk_, 0] = np.abs(suv[~tk_, 0]) + 2000  # both sides alike, so that nothing jumps
+# on the outside of the elbow the two halves of the arm are measured from the same place: there the height goes on evenly instead of standing still, or the knit would have no way up
+el_ = {m: np.linalg.norm(b['A0'][name.index('lowerarm01.' + s_)] - b['A0'][name.index('upperarm01.' + s_)]) for s_, m in (('L', -1), ('R', 1))}; loose = np.zeros(len(r), bool)
+for m, l_ in el_.items(): loose |= (slv == m) & (np.abs(suv[:, 1] - l_) < 38)
+for _ in range(400): suv[loose, 1] = (c.L @ suv[:, 1])[loose]
 arm_d = np.full(len(r), 60.)
 for s_, m in (('L', -1), ('R', 1)): a_ = b['A0'][name.index('upperarm01.' + s_)]; u_ = unit(np.array([m * 1., -.10, 0])); q_ = r - (a_ + [-m * 16, 0, 0]); near_ = (np.abs(r[:, 1] - a_[1] + 40) < 130) & (r[:, 0] * m > 60); arm_d = np.where(near_, q_ @ u_ + 9 * np.exp(-((r[:, 1] - a_[1] + 50) / 45) ** 2), arm_d)
 # the shirt ends where the collar is sewn on
@@ -94,17 +105,23 @@ CP = np.stack(rows, 1); CL = np.stack(lens, 1)
 lift_ = (2.8 + 4.2 * np.exp(-(fr / .16) ** 2))[:, None].repeat(CP.shape[1], 1).ravel()  # in front it lies on the placket
 for _ in range(3):  # the fall lies on the shirt, the stand outside of the neck
     P = CP.reshape(-1, 3); d, i = shirt_tree.query(P, k=6); h = ((P - r[i].mean(1)) * unit(sn_rest[i].mean(1))).sum(1); o = (np.arange(len(P)) % CP.shape[1]) >= nst + 2; fall_ = np.clip(((np.arange(len(P)) % CP.shape[1]) - nst - 2) / nf, 0, 1); push = np.where(o & (d[:, 0] < 60), np.clip(lift_ - h, 0, 30) - np.clip(h - lift_ - .6, 0, 30) * .9 * soft(.35, 1., fall_), 0).reshape(CP.shape[:2]); push = gaussian_filter1d(gaussian_filter1d(push, 1.5, axis=0, mode='nearest'), 1., axis=1, mode='nearest'); CP = CP + unit(sn_rest[i].mean(1)).reshape(CP.shape) * push[..., None]
-P = CP.reshape(-1, 3); _, wn = neck_r(*[np.broadcast_to(x, CP.shape[:2]).ravel() for x in (A_[:, None], np.clip((CP - ax0) @ AX, -50, 80))]) if False else neck_r(np.repeat(A_, CP.shape[1]), ((CP - ax0) @ AX).ravel()); d, i = shirt_tree.query(P, k=10); ws = c.w[i].mean(1); kk = np.clip((((CP - ax0) @ AX) - sewn[:, None]) / 45, 0, 1).ravel()[:, None] * .82; CW = ws * (1 - kk) + wn * kk
+P = CP.reshape(-1, 3); _, wn = neck_r(*[np.broadcast_to(x, CP.shape[:2]).ravel() for x in (A_[:, None], np.clip((CP - ax0) @ AX, -50, 80))]) if False else neck_r(np.repeat(A_, CP.shape[1]), ((CP - ax0) @ AX).ravel()); d, i = shirt_tree.query(P, k=10); ws = c.w[i].mean(1); kk = np.clip((((CP - ax0) @ AX) - sewn[:, None]) / 45, 0, 1).ravel()[:, None] * .82 * (1 - np.clip((np.arange(len(P)) % CP.shape[1] - nst - 2) / nf, 0, 1)[:, None]) ** 1.3; CW = ws * (1 - kk) + wn * kk
 CW = CW.reshape(CP.shape[:2] + (NB_,)); CW = gaussian_filter1d(gaussian_filter1d(CW, 3, axis=0, mode='nearest'), 2, axis=1, mode='nearest').reshape(-1, NB_); CT = grid(*CP.shape[:2]); n_ = normals(P, CT); mid = CP[:, 2] - ax0; n_ = -n_ if (n_.reshape(CP.shape)[:, 2] * mid).sum() > 0 else n_; outward = np.where((np.arange(len(P)) % CP.shape[1] >= nst + 1)[:, None], 1, -1) * unit(P - ax0 - AX * ((P - ax0) @ AX)[:, None]); CUV = np.stack([4600 + (A_[:, None] - np.pi) * 62 + 0 * CL, CL + 0], -1).reshape(-1, 2)
 # and the shirt ends under it: what stands inside of the stand, and no more than the fall covers, is cut away
 def ring_(k): ra, rr, _ = round_(CP[:, k] - AX0); o = np.argsort(ra); return lambda q: np.interp(q, ra[o], gaussian_filter1d(rr[o], 2))
-in_ = np.maximum(ring_(0)(a_s), ring_(nst - 1)(a_s)) + 5; above = (slv == 0) & (rho_ < np.minimum(in_, ring_(CP.shape[1] - 1)(a_s) - 12)) & (z_s > sewn_(a_s) + 3); print('cut away under the collar', int(above.sum())); p0 = parts['shirt'][0]; parts['shirt'][0] = (p0[0], p0[1][~above[shirt_more[p0[1]]].any(1)], *p0[2:])
-add('collar', {q: bd.carry(RT[q], P, CW) for q in c.q}, CT, CW, np.c_[5000 + fr[:, None].repeat(CP.shape[1], 1).ravel() * 190, CUV[:, 1]], np.c_[(FALL + STAND + 6 - CL.T).T.ravel() / 255, np.tile(.5 * (np.arange(CP.shape[1]) < nst), M_)], outward)
+in_ = np.maximum(ring_(0)(a_s), ring_(nst - 1)(a_s)) + 5; above = (slv == 0) & (rho_ < np.minimum(in_, ring_(CP.shape[1] - 1)(a_s) - 20)) & (z_s > sewn_(a_s) + 5); print('cut away under the collar', int(above.sum())); p0 = parts['shirt'][0]; parts['shirt'][0] = (p0[0], p0[1][~above[shirt_more[p0[1]]].any(1)], *p0[2:])
+def lies(q):
+    """the collar in another pose: carried along, and its fall laid on the shirt again as the shirt lies there"""
+    C = bd.carry(RT[q], P, CW).reshape(CP.shape); v, n_ = c.v[q], c.n[q]; kept = np.where((slv == 0) | (r[:, 1] > C7[1] - 120))[0]; tr_ = cKDTree(v[kept]); sm = lambda a: gaussian_filter1d(gaussian_filter1d(a, 2., axis=0, mode='nearest'), 1., axis=1, mode='nearest'); o = np.arange(CP.shape[1]) >= nst + 2; f_ = np.clip((np.arange(CP.shape[1]) - nst - 2) / nf, 0, 1)
+    for _ in range(5): d, i = tr_.query(C.reshape(-1, 3), k=6); i = kept[i]; nn = unit(n_[i].mean(1)); h = ((C.reshape(-1, 3) - v[i].mean(1)) * nn).sum(1).reshape(CP.shape[:2]); far = d[:, 0].reshape(CP.shape[:2]) < 60; l_ = lift_.reshape(CP.shape[:2]); push = np.where(o & far, np.clip(l_ - h, 0, 30) - np.clip(h - l_ - .6, 0, 30) * .9 * soft(.25, .9, f_), 0); C = C + (nn.reshape(CP.shape) * sm(push)[..., None])
+    return C.reshape(-1, 3)
+LAID = {q: lies(q) for q in c.q}; print('collar laid again by', {q: np.percentile(np.linalg.norm(LAID[q] - bd.carry(RT[q], P, CW), axis=1), [50, 98]).round(1).tolist() for q in c.q})
+add('collar', LAID, CT, CW, np.c_[5000 + fr[:, None].repeat(CP.shape[1], 1).ravel() * 190, CUV[:, 1]], np.c_[(FALL + STAND + 6 - CL.T).T.ravel() / 255, np.tile(.5 * (np.arange(CP.shape[1]) < nst), M_)], outward)
 # ======== the jeans
 c = Cloth('jeans'); r = c.rest; juv = c.uv.copy(); leg = np.where(r[:, 0] >= 0, 1, -1); T = c.f[(r[c.f][:, :, 1].max(1) < BELT - 4)]; jc = cut['jeans_c']; an = b['A0'][name.index('foot.R')]; edge_ = r[:, 1] - HEM - .16 * (an[2] - r[:, 2]); code = np.zeros((len(r), 2)); code[:, 0] = np.clip(.5 + np.where((edge_ < 40) & (np.abs(edge_ - 11) < np.abs(jc / 2 - np.abs(juv[:, 0]))), edge_ - 11, jc / 2 - np.abs(juv[:, 0])) / 120, 0, 1); JUV = juv + [500, 0]
 x_ = juv[T][:, :, 0]; over = np.ptp(x_, axis=1) > jc[T].mean(1) * .5; bad = np.unique(T[over][x_[over] < 0]); to = np.arange(len(r)); to[bad] = len(r) + np.arange(len(bad)); T = T.copy(); T[over] = np.where(x_[over] < 0, to[T[over]], T[over]); more_ = np.r_[np.arange(len(r)), bad]; JUV2 = np.r_[JUV, JUV[bad] + np.c_[jc[bad], 0 * jc[bad]]]; parts['jeans'] = [({q: c.v[q][more_] for q in c.q}, T, c.w[more_], JUV2, np.r_[code, np.c_[np.clip(.5 + (jc[bad] / 2 - np.abs(juv[bad, 0] + jc[bad])) / 120, 0, 1), 0 * bad]], {q: c.n[q][more_] for q in c.q})]
 for L in loops(c.f):
-    if r[L, 1].mean() < HEM + 60: hem(c, L[::-1], 'jeans', JUV, 13, 2.0, (1., 0))
+    if r[L, 1].mean() < HEM + 60: hem(c, L[::-1], 'jeans', JUV, 7, 1.8, (1., 0))
 for m in (1, -1):
     ok = (leg == m) & (r[:, 1] > CROTCH - 160) & (np.abs(c.uv[:, 0]) < 290); rt = (1., 0)
     a = np.linspace(-1, 1, 23); d = np.linspace(0, 1, 23); A, D = np.meshgrid(a, d, indexing='xy'); lx = A * (60 - 6 * D); ly = -D * (132 + 20 * (1 - np.abs(A))); t_ = np.radians(-1.); Gx = 118 + lx * np.cos(t_) - ly * np.sin(t_); Gy = 916 + lx * np.sin(t_) + ly * np.cos(t_); patch(c, c.uv, ok, np.stack([Gx, Gy], -1), 1.7 + 1.5 * np.exp(-(D / .10) ** 2) * (1 - A ** 2), np.stack([2500 + lx, 400 + ly], -1), 'jeans', rt, 1.5)
