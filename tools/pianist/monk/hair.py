@@ -1,6 +1,6 @@
 """His hair and beard: close tight curls that show below the hat, a thick moustache, short growth on the cheeks, and the long ragged goatee. Every lock is one curl of ten points. Same space as the head (centimetres). -> hair.npz"""
 from common import *; from scipy.spatial import cKDTree, ConvexHull; import json, pickle, shapely, shapely.geometry as sg; rng = np.random.default_rng(11)
-h = np.load(WORK + 'head.npz'); V, T, mean = h['v'] + .10 * h['down'], h['t'], h['mean']; N = normals(V, T); hat = np.load(WORK + 'hat.npz'); C = np.array([0, 3.5, .5]); NP = 10
+h = np.load(WORK + 'head.npz'); V, T, mean = h['v'] + .17 * h['down'], h['t'], h['mean']; N = normals(V, T); hat = np.load(WORK + 'hat.npz'); C = np.array([0, 3.5, .5]); NP = 10
 def inhat(p):
     """how deep a place is inside the hat (cm), below its rim counted as outside"""
     q = (p - hat['at']) @ hat['ax'].T; a = np.mod(np.arctan2(q[..., 0], q[..., 2]), 2 * np.pi); r = np.interp(a, np.r_[hat['ph'], 2 * np.pi], np.r_[hat['r0'], hat['r0'][0]]); return np.where(q[..., 1] > -.15, 1., -1.) * np.where(np.hypot(q[..., 0], q[..., 2]) < r + 4.2, 1, -1), r - np.hypot(q[..., 0], q[..., 2]), q[..., 1]

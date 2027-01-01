@@ -3,7 +3,7 @@ from common import *; import body as bd; from scipy.spatial import cKDTree
 b = np.load(WORK + 'body.npz'); name = list(b['name']); A0 = b['A0']; HB = name.index('head'); R1, P1 = bd.pose(1.); P1 = P1 - np.einsum('bij,bj->bi', R1, A0)
 seat = lambda V, W: np.einsum('vb,vbi->vi', W, np.einsum('bij,vj->vbi', R1, V) + P1)
 TOMM = np.array([-10.5, 10.5, -10.5]); UP = A0[HB] + [0, -3., -2.]; stand = lambda v: v * TOMM + UP; one = lambda n: np.eye(len(name))[np.full(n, HB)]
-h = np.load(WORK + 'head.npz'); q = np.load(WORK + 'hair.npz'); ht = np.load(WORK + 'hat.npz'); LOOK = dict(lid=.0, down=.10)
+h = np.load(WORK + 'head.npz'); q = np.load(WORK + 'hair.npz'); ht = np.load(WORK + 'hat.npz'); LOOK = dict(lid=.0, down=.17)
 v = h['v'] + LOOK['lid'] * h['lid'] + LOOK['down'] * h['down']; t = h['t'][:, ::1]; N0 = normals(v, t)
 # the neck goes along with the bones of the body in it
 tree = cKDTree(b['V0'][:, :]); d, i = tree.query(stand(v), k=8); w = 1 / (d + 6) ** 2; w /= w.sum(1, keepdims=True); W = np.einsum('vk,vkb->vb', w, b['W'][i]); k = soft(-9.5, -5.5, v[:, 1] - .35 * np.clip(-v[:, 2], 0, 6)); W = W * (1 - k[:, None]) + one(len(v)) * k[:, None]
