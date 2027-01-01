@@ -29,14 +29,14 @@ V = V + np.array([0, .32, 0]) * soft(7., 13., m0[:, 1])[:, None]
 # the line between the lips lies as level as in the plate
 pv = lift._X[lift._f.NI + lift._f.N.index('deck') * lift._f.NV:][:lift._f.NV]; SX_, SY_ = np.array(lines.SEAM, float).T; op_ = OPEN[:, 0] / np.percentile(OPEN[np.abs(m0[:, 0]) < 2], 99)
 seam_ = lambda ks, lo: np.array([(c := np.where((op_ > .45) == lo)[0])[np.argmin(((m0[c] - MEAN[ix[k]]) ** 2).sum(1))] for k in ks])
-for ks, lo, off in ((lines.ABOVE, False, .2), (lines.BELOW, True, -.2)):  # what goes along with the jaw is the lower lip: each lip by itself
+for ks, lo, off in ((lines.ABOVE, False, .2), (lines.BELOW, True, -1.3)):  # what goes along with the jaw is the lower lip: each lip by itself
     who = seam_(ks, lo); side_ = soft(.30, .55, op_) if lo else soft(.60, .35, op_)
     for step in range(4):
         P_ = V[who]; U_, _ = lift._f.cam(pv, P_); d_ = np.c_[np.zeros(len(who)), np.interp(U_[:, 0], SX_, SY_) - U_[:, 1] + off]
         if step in (0, 3): print('below' if lo else 'above', 'the line of the mouth is off by, px', d_[:, 1].round(1).tolist())
         J_ = np.stack([(lift._f.cam(pv, P_ + 1e-3 * np.eye(3)[k])[0] - U_) / 1e-3 for k in range(3)], 2); mv = np.stack([np.linalg.pinv(j) @ q for j, q in zip(J_, d_)]); C_ = m0[who]; G = np.exp(-((m0[:, None] - C_[None]) ** 2).sum(2) / (2 * .36 ** 2)) * (m0[:, 2:3] > 7.5) * side_[:, None]; V = V + G @ np.linalg.solve(G[who] + .25 * np.eye(len(who)), mv)
 # the lower lip lies a little behind the edge of the upper one, all along: closed, and one clean line
-C_ = m0[seam_(lines.BELOW, True)]; C_ = np.concatenate([C_[:-1] * (1 - t) + C_[1:] * t for t in (0, .34, .67)]); V = V - np.array([0, -.03, .085]) * (np.exp(-(cKDTree(C_).query(m0)[0] / .17) ** 2) * soft(.35, .6, op_))[:, None]
+C_ = m0[seam_(lines.BELOW, True)]; C_ = np.concatenate([C_[:-1] * (1 - t) + C_[1:] * t for t in (0, .34, .67)]); V = V - np.array([0, -.03, .03]) * (np.exp(-(cKDTree(C_).query(m0)[0] / .17) ** 2) * soft(.35, .6, op_))[:, None]
 # and at its ends it fades into the cheek
 for s_ in (1, -1):
     c_ = MEAN[ix[61 if s_ * MEAN[ix[61]][0] > 0 else 291]]; e_ = np.exp(-(((m0 - c_ - [s_ * .10, 0, 0]) / [.34, .34, .8]) ** 2).sum(1)) * (m0[:, 2] > 7)
