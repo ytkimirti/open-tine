@@ -19,6 +19,13 @@ const denim = (p: Palette) => p.cloth('jeans', { color: [1, 1, 1], nap: 0x2b3340
     else if(q.x<3300.) st_=max(sewn_(q.x-3001.6,q.y,fw_),sewn_(q.x-3006.6,q.y+1.3,fw_)); else if(q.x<3700.) st_=sewn_(abs(q.x-3500.)-5.,q.y,fw_);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.36,.19),.62*st_); cloth_.xyz*=1.-st_;`,
   edit: f => f.replace('void main() {', SEW + 'void main() {') });
+/** His jeans lie over his shoes, wherever his feet are: what would be inside of a shoe comes out on top of it, at its side or behind the heel, whichever is nearer. `uFoot` is how each foot stands, `uBare` the way back. */
+type Feet = { uFoot: { value: THREE.Matrix4[] }; uBare: { value: THREE.Matrix4[] }; uAnkle: { value: THREE.Vector3[] } };
+const OVER = `uniform mat4 uFoot[2], uBare[2]; uniform vec3 uAnkle[2];
+vec3 over_(vec3 p, int k, float m){ vec3 l=((uBare[k]*vec4(p,1.)).xyz-uAnkle[k])/SIZE_; float s=66.-l.z, x=abs(l.x), y=l.y+100.; if(s<-6.||s>306.||y<-22.) return p;
+  float w=(31.+19.*smoothstep(70.,205.,s)-5.*smoothstep(220.,290.,s))*sqrt(max(0.,1.-pow(max(0.,22.-s)/28.,2.)))*sqrt(max(0.,1.-pow(max(0.,s-250.)/58.,2.)))+5., top=50.+170.*exp(-max(0.,s-60.)/66.)+5., side=w-x, up=s<84.?1e3:top-y, back=s<60.?s+6.:1e3; if(side<=0.||up<=0.) return p;
+  if(back<side&&back<up) l.z+=back; else if(side<up) l.x+=(l.x<0.?-1.:1.)*side; else l.y+=up; return (uFoot[k]*vec4(l*SIZE_+uAnkle[k],1.)).xyz; }\n`;
+function draped(m: THREE.Material, feet: Feet, size: number) { const was = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { was.call(m, s, r); Object.assign(s.uniforms, feet); s.vertexShader = s.vertexShader.replace('void main() {', OVER.replaceAll('SIZE_', size.toFixed(3)) + 'void main() {').replace('#include <skinning_vertex>', '#include <skinning_vertex>\nif(position.y<uAnkle[0].y+190.) transformed=position.x<(uAnkle[0].x+uAnkle[1].x)*.5?over_(transformed,0,-1.):over_(transformed,1,1.);'); }; return m; }
 function dress(p: Palette, { face, relief, shine, curls: curl }: Record<string, THREE.Texture>, sway: Sway, point: { value: number }): Record<string, THREE.Material> {
   const leather = `float n_=flatNoise(vMm*.55)*.5+flatNoise(vMm*1.9)*.5, fine_=1.-smoothstep(.3,1.2,fwidth(vMm.x)+fwidth(vMm.y)), e_=min(vMm.y,42.-vMm.y), thr_=smoothstep(.5,.15,abs(e_-3.6))*smoothstep(.5,.3,abs(fract(vMm.x/3.4)-.5))*fine_; diffuseColor.rgb*=(.75+.5*flatNoise(vMm*vec2(.03,.12)))*(1.+.5*smoothstep(3.,0.,e_))*(1.-.25*n_*fine_); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.10,.05),thr_*.8); float bump_=n_;`;
   const cloths = shirt(p, 'shirt'), white = { sleeves: shirt(p, 'sleeves'), collar: shirt(p, 'collar') };
@@ -63,19 +70,19 @@ function bench(s: Seat) {
   add(new RoundedBoxGeometry(W - 22, 46, L - 22, 2, 4), wood, 0, height - H - 20, z); const foot = s.floor, h = height - H - 30 - foot; for (const x of [44 - W / 2, W / 2 - 44]) for (const y of [40 - L / 2, L / 2 - 40]) { const leg = new THREE.LatheGeometry([[16, 0], [20, 4], [18, 14], [21, 60], [25, h - 120], [30, h - 90], [24, h - 78], [30, h - 64], [32, h - 40], [32, h]].map(([r, y]) => new THREE.Vector2(r, y)), 24); add(leg, wood, x, foot, z + y); }
 }
 export const man = (): Man => {
-  const sway: Sway = { uLag: { value: new THREE.Vector3() }, uWall: { value: new THREE.Vector4(0, 1, 0, -1e4) }, uSkull: { value: new THREE.Vector3() } }, points: { value: number }[] = [{ value: 0.001 }], point = { get value() { return points[0].value; }, set value(v: number) { for (const p of points) p.value = v; } }, he = moves(), cloth: Record<string, THREE.Mesh[]> = {}, SIZE = 0.95, SOLE = 13;
+  const sway: Sway = { uLag: { value: new THREE.Vector3() }, uWall: { value: new THREE.Vector4(0, 1, 0, -1e4) }, uSkull: { value: new THREE.Vector3() } }, points: { value: number }[] = [{ value: 0.001 }], point = { get value() { return points[0].value; }, set value(v: number) { for (const p of points) p.value = v; } }, he = moves(), cloth: Record<string, THREE.Mesh[]> = {}, SIZE = 0.95, SOLE = 13, feet: Feet = { uFoot: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uBare: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uAnkle: { value: [new THREE.Vector3(), new THREE.Vector3()] } };
   const set = (of: THREE.Mesh[] | undefined, w: Record<string, number>) => { for (const o of of ?? []) for (const [k, i] of Object.entries(o.morphTargetDictionary ?? {})) o.morphTargetInfluences![i] = w[k] ?? 0; };
   return {
     pictures: { face: 'colour', relief: 'data', shine: 'data', curls: 'data' }, sleeves: 'shirt', shoes: { size: SIZE, sole: SOLE }, elbows: { near: 176, low: 1.9 },
-    dress(p, pics) { const all = dress(p, pics, sway, points[0]); for (const m of [all.whiskers, all.whiskersBack]) { const was = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { was.call(m, s, r); points.push(s.uniforms.uPoint as { value: number }); }; } return all; },
+    dress(p, pics) { const all = dress(p, pics, sway, points[0]); draped(all.jeans, feet, SIZE); for (const m of [all.whiskers, all.whiskersBack]) { const was = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { was.call(m, s, r); points.push(s.uniforms.uPoint as { value: number }); }; } return all; },
     build(b) {
       const g = b.mesh('shirt')!.geometry, { skinIndex: bi, skinWeight: bw } = g.attributes, arm = new Map(b.file.bones.map((o, i) => [i, /^(upperarm|lowerarm)/.test(o.name) ? o.name.slice(-1) : ''])), much = (s: string) => (i: number) => { let w = 0; for (let k = 0; k < 4; k++) if (arm.get(bi.getComponent(i, k)) === s) w += bw.getComponent(i, k); return w; }, L = much('L'), R = much('R');
-      cloth.shirt = [...shaped(b, 'shirt', ['sleeves'], [['', i => Math.max(0, 1 - L(i) - R(i))], ['L', L], ['R', R]]), ...shaped(b, 'collar'), ...shaped(b, 'studs')]; cloth.jeans = shaped(b, 'jeans'); cloth.face = [...shaped(b, 'skin'), ...shaped(b, 'mouth')]; cloth.face.push(...hair(b, point).filter(o => o.name.startsWith('whiskers'))); sway.uSkull.value.set(...b.file.skull); crepe(b, SIZE, SOLE);
+      cloth.shirt = [...shaped(b, 'shirt', ['sleeves'], [['', i => Math.max(0, 1 - L(i) - R(i))], ['L', L], ['R', R]]), ...shaped(b, 'collar'), ...shaped(b, 'studs')]; cloth.jeans = shaped(b, 'jeans'); cloth.face = [...shaped(b, 'skin'), ...shaped(b, 'mouth')]; cloth.face.push(...hair(b, point).filter(o => o.name.startsWith('whiskers'))); sway.uSkull.value.set(...b.file.skull); crepe(b, SIZE, SOLE); ['L', 'R'].forEach((s, i) => feet.uAnkle.value[i].set(...b.file.bones.find(o => o.name === 'foot.' + s)!.at as [number, number, number]));
     },
     sit: bench, wear: { on: h => h.cloths({ shirt: [0.8, 0.752, 0.655], coat: [0.8, 0.752, 0.655], nap: 0x2a2722, cuff: false, buttons: false, dark: false }) },
     /** From his right and a little above, as on the photograph of 1975. */
     camera: kind => ({ eye: [6900, 620, -1000], look: kind === 'grand' || kind === 'upright' ? [0, 150, 520] : [0, 60, 640], tall: [6900, 620, -600], fov: 13.6 }),
     listen: he.listen, move: he.move,
-    posed(bone, m, p) { const w = he.shapes(bone, m); set(cloth.shirt, w); set(cloth.jeans, w); const f = he.face(m); set(cloth.face, { ...f, lid: p.lid }); he.hair(bone, m, sway); },
+    posed(bone, m, p) { ['L', 'R'].forEach((s, i) => feet.uBare.value[i].copy(feet.uFoot.value[i].copy(bone('foot.' + s))).invert()); const w = he.shapes(bone, m); set(cloth.shirt, w); set(cloth.jeans, w); const f = he.face(m); set(cloth.face, { ...f, lid: p.lid }); he.hair(bone, m, sway); },
   };
 };
