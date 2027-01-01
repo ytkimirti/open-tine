@@ -20,7 +20,7 @@ const denim = (p: Palette) => p.cloth('jeans', { color: [1, 1, 1], nap: 0x2b3340
     else if(q.x<2800.){ float l_=q.x-2500., d_=clamp((400.-q.y)/152.,0.,1.), b_=60.-6.*d_-abs(l_), a_=q.y-400.+132.+20.*(1.-min(1.,abs(l_)/54.)), e_=min(b_,a_), t_=b_<a_?q.y:q.x; st_=max(max(sewn_(e_-3.2,t_,fw_),sewn_(e_-8.6,t_+1.3,fw_)),max(sewn_(400.-q.y-4.,q.x,fw_),sewn_(400.-q.y-15.,q.x,fw_))); }
     else if(q.x<3300.) st_=max(sewn_(q.x-3001.6,q.y,fw_),sewn_(q.x-3006.6,q.y+1.3,fw_)); else if(q.x<3700.) st_=sewn_(abs(q.x-3500.)-5.,q.y,fw_);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.36,.19),.62*st_); cloth_.xyz*=1.-st_;`,
-  edit: f => f.replace('void main() {', SEW + 'void main() {') });
+  edit: f => f.replace('float a=vTag.x;', 'float a=.25+.75*vTag.x;').replace('void main() {', SEW + 'void main() {') });
 /** His jeans lie over his shoes, wherever his feet are: what would be inside of a shoe comes out on top of it, at its side or behind the heel, whichever is nearer. `uFoot` is how each foot stands, `uBare` the way back. */
 type Feet = { uFoot: { value: THREE.Matrix4[] }; uBare: { value: THREE.Matrix4[] }; uAnkle: { value: THREE.Vector3[] }; /** How far he is on his feet: where he sat it is not dark any more. */ uRise: { value: number } };
 /** Light skin lights itself: what it sends back falls on it again where it is hollow, redder each time, so that under his jaw and hair it is never as dark as the sky above it says (Jimenez, Wu, Pesce and Jarabo, 2016). And his white shirt and the keys throw light up at his chin and throat. */
