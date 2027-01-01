@@ -34,8 +34,8 @@ export const man = (): Man => ({
   camera: kind => ({ eye: [8980, 60, -300], look: kind === 'grand' || kind === 'upright' ? [0, 90, 560] : [0, 20, 660], tall: [8980, 60, 300], fov: 13.4 }),
   /** "Brooding over the keys", with a minimum of exertion: his back hardly moves, the head slowly, and it sinks where the music grows. */
   move({ t, nod, loud, air, side, over, z }, p) {
-    const { chest } = air, slow = Math.sin(t * 0.23 + 1) * 0.6 + Math.sin(t * 0.137 + 2.2) * 0.7, drift = Math.sin(t * 0.171) * 0.6 + Math.sin(t * 0.291 + 4) * 0.4, bow = -0.75 * loud - 0.22 * nod + 0.3 * chest - 0.006 * (625 - z); p.shift = [22 * over, 0, 0]; p.gaze.set(p.gaze.x * 0.8, -0.95, -0.30).normalize();
-    add(p, 'spine05', bow * 0.9, side * -0.6, -over * 2.9 + slow * 0.2); add(p, 'spine04', bow * 0.8, side * -0.7, -over * 2.3 + slow * 0.15); add(p, 'spine03', bow * 0.6, side * -0.8, -over * 1.4); add(p, 'spine02', bow * 0.4 + 0.45 * chest, side * -0.7, -over * 0.5); add(p, 'spine01', bow * 0.3, 0, 0);
+    const { chest } = air, slow = Math.sin(t * 0.23 + 1) * 0.6 + Math.sin(t * 0.137 + 2.2) * 0.7, drift = Math.sin(t * 0.171) * 0.6 + Math.sin(t * 0.291 + 4) * 0.4, bow = -0.75 * loud - 0.22 * nod + 0.3 * chest - 0.006 * (625 - z); p.shift = [13 * over, 0, 0]; p.gaze.set(p.gaze.x * 0.8, -0.95, -0.30).normalize();
+    add(p, 'spine05', bow * 0.9, side * -0.6, -over * 1.5 + slow * 0.15); add(p, 'spine04', bow * 0.8, side * -0.7, -over * 1.2 + slow * 0.1); add(p, 'spine03', bow * 0.6, side * -0.8, -over * 0.8); add(p, 'spine02', bow * 0.4 + 0.45 * chest, side * -0.7, -over * 0.3); add(p, 'spine01', bow * 0.3, 0, 0);
     add(p, 'neck01', -1.5 * loud - 0.5 * nod + 1.1 * drift, side * -2 + slow * 0.8, over * 1.5 + slow * 0.4); add(p, 'neck02', -1.1 * loud - 0.5 * nod + 0.9 * drift, side * -2.2 + slow, over * 1.2 + slow * 0.5); add(p, 'head', -0.8 * loud - 0.6 * nod + 1.3 * drift, side * -2.4 + slow * 1.5, over * 0.9 + slow * 0.7);
   },
 });
