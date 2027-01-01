@@ -101,7 +101,7 @@ export function moves() {
     const shut = sat(0.15 + 1.5 * s.f + 0.5 * soft(0.4, 0.9, Math.sin(m.t * 0.23 + 1) * 0.5 + 0.5)); p.lid = Math.max(p.lid, 0.24 + 0.76 * ease(sat(shut * 1.25 - 0.12)));
   };
   /** What his face does: eyes shut, brows together, and singing. */
-  const face = (m: Moment) => { const s = state(m), sing = sat(s.voice * (0.55 + 0.6 * s.f) + 0.25 * s.f * Math.max(0, -s.x)), pain = sat(s.f * 1.3 - 0.35) * (0.35 + 0.65 * Math.max(0, s.x)) * (1 - 0.6 * sing); return { frown: sat(0.12 + 0.95 * s.f), sing: sing * 0.95, wince: pain * 0.8 }; };
+  const face = (m: Moment) => { const s = state(m), sing = sat(s.voice * (0.55 + 0.6 * s.f) + 0.25 * s.f * Math.max(0, -s.x)), pain = sat(s.f * 1.3 - 0.35) * (0.35 + 0.65 * Math.max(0, s.x)) * (1 - 0.6 * sing); return { frown: sat(0.12 + 0.95 * s.f), sing: sing * 0.78, wince: pain * 0.8 }; };
   const M = new THREE.Matrix4(), e = new THREE.Euler(), a = new V(), b = new V(), c = new V();
   /** How far his clothes are from how they hang when he sits, from how his back and arms are bent. */
   const shapes = (bone: (n: string) => THREE.Matrix4, m: Moment): Record<string, number> => {
