@@ -2,7 +2,7 @@
 import * as THREE from 'three'; import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'; import type { Seat } from '../seats.ts'; import type { V3 } from './man.ts';
 /** His knees are higher than the keys of most pianos leave room for, so he sits as far back as each needs: every photograph of him at an upright shows them in front of it. By how high its floor is in his millimetres, which is how he can tell the grand, the upright, the Wurlitzer and the Rhodes apart: how much further back than at the grand, and which way his knees point. */
 const SPOTS: { floor: number; back: number; knee: { L: V3; R: V3 } }[] = [
-  { floor: -680, back: 0, knee: { L: [-0.62, 1, -0.6], R: [0.68, 1, -0.6] } }, { floor: -706, back: 105, knee: { L: [-0.62, 1, -0.6], R: [0.55, 1, -0.6] } },
+  { floor: -680, back: 0, knee: { L: [-0.72, 1, -0.6], R: [0.8, 1, -0.6] } }, { floor: -706, back: 105, knee: { L: [-0.62, 1, -0.6], R: [0.55, 1, -0.6] } },
   { floor: -675, back: 65, knee: { L: [-0.62, 1, -0.6], R: [0.5, 1, -0.6] } }, { floor: -648, back: 0, knee: { L: [-0.85, 1, -0.6], R: [0.68, 1, -0.6] } }];
 export const spot = (floor: number) => SPOTS.reduce((a, b) => Math.abs(b.floor - floor) < Math.abs(a.floor - floor) ? b : a);
 export function chair(s: Seat) {

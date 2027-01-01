@@ -30,7 +30,7 @@ export const man = (): Man => { let calm: Still | null = null; return {
   },
   sit: chair,
   wear: { on: h => { const gold = h.fades(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0.78, 0.56, 0.27), metalness: 1, roughness: 0.27, envMapIntensity: 1.2 }), 'gold'), { at, wide, high } = h.finger('ring0', 0.5), ring = new THREE.TorusGeometry(1, 0.12, 12, 64); ring.rotateX(Math.PI / 2); ring.scale(wide + 0.45, 19, high + 0.45); return [...cuffs(h, h.cloths({ shirt: LINEN_, coat: COAT, buttons: false })), { g: ring.applyMatrix4(at), m: gold, bone: 'ring0', hand: 1 }]; } },
-  shoes: { size: 1.09, sole: 1, boot: true }, elbows: { near: 138, low: 2.2 },
+  shoes: { size: 1.09, sole: 1, boot: true }, elbows: { near: 110, low: 2.2 },
   /** From his right, as the one photograph of him playing in these years shows him. */
   camera: kind => ({ eye: [8980, 60, -300], look: kind === 'grand' || kind === 'upright' ? [0, 90, 560] : [0, 20, 660], tall: [8980, 60, 300], fov: 13.4 }),
   listen(song) { calm = still(song); },
