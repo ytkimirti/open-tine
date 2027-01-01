@@ -28,7 +28,8 @@ n1, n2, n3, n4 = noise(1.6, 1), noise(.55, 2), noise(.21, 3), noise(.08, 4); rel
 def fold(pts, deep, wide, ridge=0., rw=3., ends=.18):
     global relief, dirt; deep, ridge = deep * AGE, ridge * AGE; d, k = line(pts); d = d + .035 * n2 + .015 * n3; e = np.clip(k / ends, 0, 1) * np.clip((1 - k) / ends, 0, 1) if ends else 1; e = e * np.clip(.72 + .5 * n1 + .3 * n2, .15, 1.15); w = wide / 10; relief += e * (-deep * np.exp(-(d / w) ** 2) + ridge * np.exp(-((d - w * rw * .8) / (w * rw * .55)) ** 2)); dirt += e * deep * np.exp(-(d / (w * 1.3)) ** 2)
 # lines of the forehead, deeper towards the middle; between the brows; round the eyes
-for y0, amp, dp, xe in ((6.75, .22, .17, 4.6), (7.75, .26, .24, 4.7), (8.75, .24, .18, 4.0), (9.55, .16, .08, 3.0)): X = np.linspace(0, xe, 9); fold(np.c_[X, y0 + amp * np.sin(np.clip(X / 3.4, 0, 1.45) * np.pi / 1.45 * .9) - .10 * np.maximum(0, X - 3) ** 2], dp, 1.5, dp * .4, 3.6, 0)
+# (short, shallow, each with its own wave and broken in places: seen only when the lamp is low)
+for y0, amp, dp, xa, xe in ((6.7, .10, .07, .3, 3.1), (7.35, .06, .05, 1.2, 4.3), (7.95, .12, .08, .0, 3.6), (8.75, .10, .05, .5, 3.2)): X = np.linspace(xa, xe, 9); fold(np.c_[X, y0 + amp * np.sin(X * 1.35 + y0 * 3) - .05 * np.maximum(0, X - 2.6) ** 2], dp, 1.3, dp * .3, 3.6, .22)
 fold([(.72, 4.25), (.62, 4.9), (.72, 5.5), (.95, 6.0)], .36, 1.1, .12); fold([(0, 3.72), (.45, 3.78), (.8, 3.95)], .22, .9, .05, 3, 0)
 for e, dp in (((6.2, 4.15), .2), ((6.4, 3.3), .22), ((6.1, 2.45), .18)): fold([(4.95, 3.2 + (e[1] - 3.3) * .25), (5.5, 3.25 + (e[1] - 3.3) * .55), e], dp, .75, .05)
 fold([(1.55, 2.9), (2.2, 2.25), (3.1, 2.0), (4.1, 2.25), (4.7, 2.75)], .34, 1.2, .22, 3); fold([(1.7, 2.35), (2.4, 1.7), (3.2, 1.35), (4.0, 1.35)], .22, 1.6, .1, 3)
@@ -64,7 +65,8 @@ hairs = cells(.062, 9); dots = np.exp(-(hairs / .30) ** 2); relief += beard * do
 # brows: the shade under the hairs
 upb = [at(i)[:2] for i in (70, 63, 105, 66, 107)]; lob = [at(i)[:2] for i in (55, 65, 52, 53, 46)]; dbR = poly(upb + lob, 0); dbL = nd.map_coordinates(dbR, [np.arange(H)[:, None] * np.ones(W), np.arange(W)[None] * np.ones((H, 1))], order=0) if False else poly([(-a, b_) for a, b_ in upb + lob], 0); brow = soft(-.16, .16, np.maximum(dbR, dbL) + .06 * n3) * (z > 6)
 # colour, linear
-base = np.array([.765, .565, .445])  # measured on two colour pictures of 1975 in daylight, against a white wall: green .72 and blue .62 of red; col = np.ones((H, W, 3), 'f4') * base
+base = np.array([.765, .565, .445])  # measured on two colour pictures of 1975 in daylight, against a white wall: green .72 and blue .62 of red
+col = np.ones((H, W, 3), 'f4') * base
 def tint(m, c): global col; col *= 1 + m[..., None] * (np.array(c, 'f4') - 1)
 eyez = np.exp(-(((ax - 3.0) / 1.9) ** 2 + ((y - 3.2) / 1.2) ** 2)) * soft(5, 7, z); ear = soft(7.2, 7.8, ax) * soft(5.2, 4.6, y) * soft(-3.4, -2.6, y)
 tint(np.clip(.75 * nose * soft(2.2, -.4, y), 0, 1), (1.03, .82, .80)); tint(cheek * .5, (1.02, .84, .80)); tint(ear, (1.05, .76, .72)); tint(soft(5, 9, y) * front, (1.03, 1.02, .97)); tint(eyez * .5, (.88, .83, .80)); tint(np.exp(-(((ax - 2.9) / 1.6) ** 2 + ((y - 1.9) / .55) ** 2)) * front, (.95, .91, .89)); tint(soft(-8, -11, y), (.97, .94, .93)); tint(np.exp(-((ax / 1.2) ** 2 + ((y + 6.6) / 1.1) ** 2)) * front, (1.02, .90, .88))
