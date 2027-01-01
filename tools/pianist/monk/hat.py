@@ -11,10 +11,10 @@ def grid(P, close=True):
     a, b = P.shape[:2]; i = np.arange(a - 1)[:, None] * b + np.arange(b); j = np.arange(a - 1)[:, None] * b + (np.arange(b) + 1) % b; i, j = (i, j) if close else (i[:, :-1], j[:, :-1]); i, j = i.ravel(), j.ravel(); return P.reshape(-1, 3), np.r_[np.c_[i, j, i + b], np.c_[j, j + b, i + b]]
 def add(P, uv, tag, out, close=True):
     V, T = grid(P, close); cr = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); T = T if (cr * out.reshape(-1, 3)[T[:, 0]]).sum() > 0 else T[:, ::-1]; parts.append((V, T, normals(V, T), uv.reshape(-1, 2), np.tile(np.array(tag, float), (len(V), 1))))
-ringp = lambda r, y: np.stack([S_ * r, np.broadcast_to(y, r.shape), C_ * r], -1); H = 9.45 + .15 * C_ - .6 * np.abs(S_) ** 2.4  # how tall the crown is: a little more in front, less at the sides
+ringp = lambda r, y: np.stack([S_ * r, np.broadcast_to(y, r.shape), C_ * r], -1); H = 9.05 + .15 * C_ - .6 * np.abs(S_) ** 2.4  # how tall the crown is: a little more in front, less at the sides
 def dents(P):
     """the crease along the top, and the two fingers' pinch in front"""
-    x, y, z = P[..., 0], P[..., 1], P[..., 2]; up = soft(5.2, 9.0, y); along = soft(-8.6, -3.5, z) * soft(8.8, 5.5, z); P = P.copy(); P[..., 1] = y - up * .55 * np.exp(-(x / 2.3) ** 2) * along - up * .35 * np.exp(-((z - 7.6) / 2.2) ** 2) * np.exp(-(x / 2.) ** 2); pin = np.exp(-((np.abs(x) - 5.3) / 2.4) ** 2 - ((z - 6.6) / 2.6) ** 2) * soft(3.2, 8.2, y); P[..., 0] = P[..., 0] - np.sign(x) * .75 * pin; P[..., 2] = P[..., 2] - .25 * pin; return P
+    x, y, z = P[..., 0], P[..., 1], P[..., 2]; up = soft(5.2, 9.0, y); along = soft(-8.6, -3.5, z) * soft(8.8, 5.5, z); P = P.copy(); P[..., 1] = y - up * .42 * np.exp(-(x / 2.3) ** 2) * along - up * .35 * np.exp(-((z - 7.6) / 2.2) ** 2) * np.exp(-(x / 2.) ** 2); pin = np.exp(-((np.abs(x) - 5.3) / 2.4) ** 2 - ((z - 6.6) / 2.6) ** 2) * soft(3.2, 8.2, y); P[..., 0] = P[..., 0] - np.sign(x) * .75 * pin; P[..., 2] = P[..., 2] - .25 * pin; return P
 rows, out = [], []
 TAPER = .055 * side ** 2 + .115 * np.clip(C_, 0, 1) ** 2 + .060 * np.clip(-C_, 0, 1) ** 2  # its sides stand almost straight, the front leans back
 for t in np.linspace(0, 1, 15): r = R0 * (1 - TAPER * t ** 1.1); rows.append(ringp(r, t * (H - .85))); out.append(ringp(np.ones(M), 0))
@@ -25,8 +25,8 @@ P = dents(np.stack(rows)); h_ = np.clip(P[..., 1] / H.mean(), 0, 1); P[..., 1] +
 L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[:, 0], axis=0), axis=1))]; add(P, np.stack([np.repeat((ph * 85)[None], len(rows), 0), np.repeat(L[:, None] * 10, M, 1)], -1), (0, 0), np.stack(out)); crown = P
 # the nap on top runs straight across and not to a point in the middle
 V_, T_, N_, U_, G_ = parts.pop(); flat_ = T_.min(1) // M >= 23; parts.append((V_, T_[~flat_], N_, U_, G_)); ts_ = P[23:].reshape(-1, 3); parts.append((ts_, T_[flat_] - 23 * M, N_[23 * M:], ts_[:, [0, 2]] * 10 + [300, 400], G_[23 * M:]))
-# the brim is a shallow dish, as Copenhagen's cameras show it: flat where it leaves the crown, then rolled up in one round curve, steep at the sides and the back, hardly in front, where it dips first. Seen from the front its ends are round, not pointed
-LONG = 4.35 + .45 * np.clip(C_, 0, 1) ** 1.5 + .1 * np.clip(-C_, 0, 1); DROP = np.radians(-4 - 9 * np.clip(C_, 0, 1) ** 2); TURN = np.radians(26 + 62 * side ** 1.5 + 44 * np.clip(-C_, 0, 1) ** 1.5); k_ = np.linspace(0, 1, 61); th_ = DROP + (TURN - DROP) * np.clip((k_[:, None] - .30) / .70, 0, 1) ** 1.25; across_, up__ = [np.r_[np.zeros((1, M)), np.cumsum((f(th_)[1:] + f(th_)[:-1]) / 2, 0)] / 60 * LONG for f in (np.cos, np.sin)]; wavy = .09 * np.sin(2 * ph + .7) + .06 * np.sin(3 * ph + 2.)
+# the brim is a shallow dish, as Copenhagen's cameras show it: flat where it leaves the crown, then rolled up in one round curve, steepest at the sides, least in front, where it dips first. Seen from the front its ends are round, not pointed
+LONG = 4.35 + .45 * np.clip(C_, 0, 1) ** 1.5 + .1 * np.clip(-C_, 0, 1); DROP = np.radians(-4 - 12 * np.clip(C_, 0, 1) ** 2); TURN = np.radians(50 + 38 * side ** 1.5 + 20 * np.clip(-C_, 0, 1) ** 1.5); k_ = np.linspace(0, 1, 61); th_ = DROP + (TURN - DROP) * np.clip((k_[:, None] - .30) / .70, 0, 1) ** 1.25; across_, up__ = [np.r_[np.zeros((1, M)), np.cumsum((f(th_)[1:] + f(th_)[:-1]) / 2, 0)] / 60 * LONG for f in (np.cos, np.sin)]; wavy = .09 * np.sin(2 * ph + .7) + .06 * np.sin(3 * ph + 2.)
 def brim(k): i = int(np.clip(round(k * 60), 0, 60)); return R0 - .05 + across_[i], up__[i] + wavy * max(k, 0) ** 1.5
 K = np.linspace(0, 1, 21); TH = .15; up_, lo_ = [], []
 for k in K: r, y = brim(k); up_.append(ringp(r, y + TH)); lo_.append(ringp(r, y - TH))
