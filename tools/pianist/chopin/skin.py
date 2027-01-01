@@ -40,7 +40,7 @@ fold([(1.3, .75), (1.75, .5), (1.95, -.1), (1.85, -.7)], .5, 1.0, .1, 2.5)
 lip = np.array([at(i)[:2] for i in (61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185)]); lip = (lip + np.roll(lip[::-1], 11, 0) * [-1, 1]) / 2 if False else lip
 def poly(pts, soft_, cond=True):
     s = 40; im = np.zeros((900, 900), np.uint8); q = ((np.array(pts) + [11, 11]) * s).astype(np.int32); cv2.fillPoly(im, [q], 1); d = (nd.distance_transform_edt(im) - nd.distance_transform_edt(1 - im)) / s; return nd.map_coordinates(d, [np.clip((y + 11) * s, 0, 899), np.clip((x + 11) * s, 0, 899)], order=1) if cond is True else None
-dl = poly(lip, 0) + .03 * n3; lips = soft(-.07, .10, dl) * (z > 8); relief += lips * .035 * np.sin(ax * 27 + 5 * n2 + 5 * n1) * np.clip(.4 + .9 * n3, 0, 1); relief += .16 * np.exp(-((dl) / .09) ** 2) * (z > 8)
+dl = poly(lip, 0) + .03 * n3; lips = soft(-.15, .15, dl + .03 * n4) * (z > 8); relief += lips * .035 * np.sin(ax * 27 + 5 * n2 + 5 * n1) * np.clip(.4 + .9 * n3, 0, 1); relief += .08 * np.exp(-((dl) / .12) ** 2) * (z > 8)
 # pores and grain
 @nb.njit(cache=True, parallel=True, fastmath=True)
 def _cells(Q, J):

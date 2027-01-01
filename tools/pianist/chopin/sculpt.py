@@ -2,7 +2,7 @@
 # first the lumps the fit left round the mouth are ironed out: what it added to the plain face is spread wide there
 ident = MEAN + np.tensordot(D['x'][:100], M['ids'][:, :n0].astype('f8'), 1); ident = (ident + ident[MIR] * [-1, 1, 1]) / 2
 V = ident + iron(V - ident, 160, (0, -3.8, 10.5), (4.6, 3.4, 5)); V = (V + V[MIR] * [-1, 1, 1]) / 2
-V = V + ex(browDown=.33, eyeSquint=.03, browInnerUp=.12, mouthPucker=.09, jawOpen=.008)
+V = V + ex(browDown=.33, eyeSquint=.03, browInnerUp=.12, mouthPucker=.09)
 # the skull: the mask and the bust stand higher over the forehead than the drawing, and it is round on top
 brush((0, 13.2, 3.5), (8.5, 5, 8), (0, .02, .06))
 CC = np.array([0, 4., 1.5]); q_ = V - CC; r_ = np.linalg.norm(q_, axis=1); u_ = q_ / r_[:, None]; up_ = np.where(V[:, 1] > 5)[0]; U_ = np.exp((u_[up_] @ u_[up_].T - 1) / .055); round_ = r_.copy(); round_[up_] = (U_ * r_[up_]).sum(1) / U_.sum(1); V = V + (u_ * (round_ - r_)[:, None] + u_ * .02) * soft(8.0, 11.5, V[:, 1])[:, None]
@@ -35,6 +35,6 @@ for _ in range(6): V = V + m_ * (W @ V - V)
 
 V = iron(V, 40, (5.0, -2.5, 7.7), (2.5, 2.9, 3.4), .7)  # the hollow goes over into the jaw without a step
 # the line between the lips is a bow, not a slot: the upper lip hangs a little in the middle and the lower one gives way
-brush((0, -3.55, 11.6), (2.8, .85, 2.0), (0, -.25, 0)); brush((0, -3.70, 11.7), (.9, .6, 1.3), (0, -.05, .01)); brush((0, -4.35, 11.5), (2.0, .75, 1.6), (0, -.08, .12)); brush((0, -5.1, 11.2), (2.2, .6, 1.6), (0, .03, -.14))
+brush((0, -3.55, 11.6), (2.8, .85, 2.0), (0, -.25, 0)); brush((0, -3.70, 11.7), (.9, .6, 1.3), (0, -.05, .01)); brush((0, -4.45, 11.5), (2.0, .70, 1.6), (0, -.05, .12)); brush((0, -3.75, 11.6), (2.4, .38, 1.5), (0, .035, 0)); brush((0, -5.1, 11.2), (2.2, .6, 1.6), (0, .03, -.14))
 V = V * [1, 1, 1] - np.sign(V[:, :1]) * [1, 0, 0] * (.22 * soft(8.5, 11.5, V[:, 1]) * soft(1, 4, np.abs(V[:, 0])))[:, None]  # narrower above the temples
 np.save(WORK + 'sculpted.npy', V)

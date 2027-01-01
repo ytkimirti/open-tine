@@ -71,7 +71,7 @@ fr_ = fine_(150000); ef = inside(fr_); fz = fr_[(ef > -.30) & (ef < 1.1) & (fr_[
 for k in range(KNOTS): f = k / (KNOTS - 1); r0 = R(D); H_[:, k] = C + D * (r0 + (S(D) - r0) * lay * (1 - np.exp(-f * lon / .8)))[:, None]; g = comb(D, left); g = unit(g + np.cross(D, g) * way[:, None] + D * 0); D = unit(D + g * (lon / (KNOTS - 1) / r0)[:, None])
 G.append(H_); K.append(np.ones(n_, int))
 # brows and lashes grow on the face itself
-ix = json.load(open(HERE + '../fit/corr.json'))['idx']; MV = pickle.load(open(WORK + 'ict.pkl', 'rb'))['v'].astype('f8'); at = lambda *i: MV[[ix[k] for k in i]] * [np.sign(MV[ix[i[0]], 0]), 1, 1]; mean = MEAN; Vl = V + .09 * h['lid'] + .04 * h['down']; Nl = normals(Vl, T)
+ix = json.load(open(HERE + '../fit/corr.json'))['idx']; MV = pickle.load(open(WORK + 'ict.pkl', 'rb'))['v'].astype('f8'); at = lambda *i: MV[[ix[k] for k in i]] * [np.sign(MV[ix[i[0]], 0]), 1, 1]; mean = MEAN; Vl = V + .11 * h['lid'] + .04 * h['down']; Nl = normals(Vl, T)
 low_, high = (at(55, 65, 52, 53, 46) + at(285, 295, 282, 283, 276)) / 2, (at(107, 66, 105, 63, 70) + at(336, 296, 334, 293, 300)) / 2; fr = np.where((mean[:, 2] > 5) & (Nl[:, 2] > -.2))[0]; mt = cKDTree(mean[fr])
 def on_face(P): dd, i = mt.query(P, k=4); w = 1 / (dd + .02) ** 2; w /= w.sum(1, keepdims=True); i = fr[i]; return (Vl[i] * w[..., None]).sum(1), unit((Nl[i] * w[..., None]).sum(1))
 mid_ = lambda c, u: np.stack([np.interp(u, np.linspace(0, 1, len(c)), c[:, k]) for k in range(3)], 1); B_ = []; m = 1750
