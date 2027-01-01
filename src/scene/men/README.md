@@ -37,7 +37,7 @@ His proportions are his own: a longer upper arm or a lower seat in the file is e
 
 ## How he plays
 
-`listen(song)` is called once for a song: plan there when he gets up or which hand conducts. `move(m, p)` is asked for any moment in any order, also ahead of time by the film's camera, and may only change `p`. `m` is what the music does at that moment (a nod on each strong note, how loud it is, where the hands are, what each hand is doing until its next note). The same moment must always look the same, so no clock and no `Math.random`; `chance(n)` is there for what should look like chance.
+`listen(song)` is called once for a song: plan there when he gets up or which hand conducts. `move(m, p)` is asked for any moment in any order, also ahead of time by the film's camera, and may only change `p`. `m` is what the music does at that moment (a nod on each strong note, how loud it is, where the hands are, how high the floor is, what each hand is doing until its next note). The same moment must always look the same, so no clock and no `Math.random`; `chance(n)` is there for what should look like chance.
 
 - **Hips**: `p.shift` in millimetres and `p.hips` in degrees. Standing up is a shift up and forward with the spine bent over. The feet and hands stay where they are and the legs follow, as far as they are long.
 - **Spine and head**: `p.turn.spine03 = [nod, turn, tilt]` in degrees, each against the bone below. `add(p, 'head', -4)` adds to it. Nod is negative forwards.

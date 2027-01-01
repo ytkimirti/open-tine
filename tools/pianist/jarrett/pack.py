@@ -29,8 +29,12 @@ def sky(points, nrm, occ, cell, bias, ND=220, lift=1.):
 def box(x0, x1, y0, y1, z0, z1): v = np.array([[x, y, z] for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)], float); t = np.array([(0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5), (0, 4, 5), (0, 5, 1), (2, 3, 7), (2, 7, 6), (0, 2, 6), (0, 6, 4), (1, 5, 7), (1, 7, 3)]); return v, t
 g = lambda *k: [(parts[x]['v'], parts[x]['t']) for x in k]; big = g('skin', 'hair', 'shirt', 'collar', 'jeans', 'belt') + [box(-318, 318, SEAT - 110, SEAT - 3, 800, 1170)]; ND = int(os.environ.get('RAYS', 220))
 for k in ('shirt', 'collar', 'studs', 'jeans', 'belt', 'buckle'): parts[k]['ao'] = sky(parts[k]['v'], parts[k]['n'], big, 4., 4.5, ND, 1.5)
+parts['jeans']['up'] = sky(c['jeans_v_stand'], c['jeans_n_stand'], [(c['jeans_v_stand'], c['jeans_t']), box(-318, 318, SEAT - 110, SEAT - 3, 800, 1170)], 4., 4.5, ND, 1.5)  # and on the jeans when he stands
 jt = parts['shirt']['t']; near = g('skin', 'hair', 'collar') + [(parts['shirt']['v'], jt[(parts['shirt']['v'][jt][:, :, 1].max(1) > 120)])]
+# his lids mostly show when they are shut, and the page turns no normals for them: they are lit as they lie then
+k_ = parts['skin']; go_ = np.linalg.norm(k_['lid'], axis=1); m_ = len(vi); shut_ = np.zeros((m_, 3)); shut_[:] = normals(H + p['lid'], p['headt'])[vi]; on_ = np.clip(go_[:m_] / 4, 0, 1)[:, None] * .8; k_['n'] = np.asarray(k_['n'], float).copy(); k_['n'][:m_] = unit(k_['n'][:m_] * (1 - on_) + shut_ * on_)
 for k in ('skin', 'hair', 'eyes', 'mouth'): parts[k]['ao'] = sky(parts[k]['v'], parts[k]['n'], near, 1.6, 2.2, ND, .8)
+parts['skin']['ao'] = np.maximum(parts['skin']['ao'], .46 * np.clip(go_ / 4, 0, 1))
 tip = p['leaf'] + p['up'] * p['size'][:, 1:] * .6; leaflit = sky(tip, unit(tip - p['skull']), near, 2.5, 6., max(60, ND // 2), 1.)
 mid = p['hairs'][:, 0, 2]; hn = HN[cKDTree(H).query(mid)[1]]; hairlit = sky(mid, hn, near, 2., 5., max(60, ND // 3), 1.)
 # ---- write
@@ -43,15 +47,16 @@ for k, a in parts.items():
     used, inv = np.unique(a['t'], return_inverse=True); T = inv.reshape(-1, 3); m = len(used); uv = a['uv'][used]; uv = np.clip(uv * 65535, 0, 65535) if a['unit'] else np.clip((uv + 1000) * 10, 0, 65535); j = dict(name=k, verts=m, index=T.size, pos=put(i2(a['v'][used])), nor=put(i1(unit(a['n'][used]))), uv=put(np.round(uv).astype('<u2')), tag=put(np.c_[u1(a['ao'][used]), u1(a['tag'][used])])); j['ix'] = put(T.astype('<u2' if m < 65536 else '<u4'))
     if a['w'] is None: j['on'] = 'head'
     else: bi, bw = four(a['w'][used]); j['bone'] = put(bi); j['weight'] = put(bw)
+    if 'up' in a: j['up'] = put(u1(a['up'][used]))
     if 'lid' in a: j['lid'] = put(i1(a['lid'][used], 10))
     if a['shapes']: j['shapes'] = {q: dict(pos=put(i2(dv[used])), nor=put(i1(dn[used], 63.))) for q, (dv, dn) in a['shapes'].items()}
     js.append(j); print(k, m, T.size // 3, 'light', a['ao'].mean().round(2))
 m = len(p['leaf']); leaf = np.zeros(m, dtype=[('at', '<i2', 3), ('up', 'i1', 3), ('side', 'i1', 3), ('size', 'u1', 2), ('tile', 'u1'), ('bent', 'i1'), ('edge', 'u1'), ('lit', 'u1')]); leaf['at'] = i2(p['leaf']); leaf['up'] = i1(p['up']); leaf['side'] = i1(p['side']); leaf['size'] = u1(p['size'], 8.); leaf['tile'] = p['tile']; leaf['bent'] = i1(p['bent'], 100); leaf['edge'] = u1(p['edge'], 4.); leaf['lit'] = u1(leaflit)
-hs = p['hairs']; hairs = dict(count=[int((p['kind'] == k).sum()) for k in range(3)], points=hs.shape[2], states=['frown', 'sing', 'wince', 'lid'], pos=put(i2(hs[:, 0])), to=put(i1(hs[:, 1:] - hs[:, :1], 8.)), lit=put(u1(hairlit))); print('hairs move', np.abs(hs[:, 1:] - hs[:, :1]).max().round(1))
+hs = p['hairs']; hairs = dict(count=[int((p['kind'] == k).sum()) for k in range(5)], points=hs.shape[2], states=['frown', 'sing', 'wince', 'lid'], pos=put(i2(hs[:, 0])), to=put(i1(hs[:, 1:] - hs[:, :1], 8.)), lit=put(u1(hairlit))); print('hairs move', np.abs(hs[:, 1:] - hs[:, :1]).max().round(1))
 r3 = lambda a: [round(float(x), 3) for x in np.asarray(a).ravel()]; W1 = b['wrist']; lips = (p['ict'][:, 2] > 10.5) & (np.abs(p['mean'][:, 0]) < 1) & (np.abs(p['mean'][:, 1] + 3.3) < .5)
 man = dict(step=STEP, seat=round(SEAT, 2), bench=985, bones=[dict(name=str(nm), parent=int(bd.par[i]), at=r3(J[i])) for i, nm in enumerate(name)], wrist=dict(L=r3(W1[0]), R=r3(W1[1])), knee=dict(L=r3(bd.POSES['sit']['k'][0]), R=r3(bd.POSES['sit']['k'][1])), mouth=r3(H[lips].mean(0)), face=r3(fwd), skull=r3(p['skull']), eyes=[r3(e) for e in p['eyec']], parts=js, leaves=dict(count=m, size=leaf.itemsize, pos=put(leaf)), whiskers=hairs)
 os.makedirs(OUT, exist_ok=True); open(OUT + 'man.json', 'w').write(json.dumps(man, separators=(',', ':'))); open(OUT + 'man.bin', 'wb').write(blob); print('man.bin', len(blob))
-q = [cv2.IMWRITE_WEBP_QUALITY]; cv2.imwrite(OUT + 'face.webp', cv2.imread(WORK + 'face.png'), q + [84]); cv2.imwrite(OUT + 'relief.webp', cv2.imread(WORK + 'face_n.png'), q + [86]); cv2.imwrite(OUT + 'shine.webp', cv2.imread(WORK + 'face_r.png'), q + [80]); cv2.imwrite(OUT + 'curls.webp', cv2.imread(WORK + 'curls.png'), q + [88]); print({f: os.path.getsize(OUT + f) for f in sorted(os.listdir(OUT))})
+q = [cv2.IMWRITE_WEBP_QUALITY]; cv2.imwrite(OUT + 'face.webp', cv2.imread(WORK + 'face.png'), q + [84]); cv2.imwrite(OUT + 'relief.webp', cv2.imread(WORK + 'face_n.png'), q + [78]); cv2.imwrite(OUT + 'shine.webp', cv2.imread(WORK + 'face_r.png'), q + [80]); cv2.imwrite(OUT + 'curls.webp', cv2.imread(WORK + 'curls.png'), q + [74]); print({f: os.path.getsize(OUT + f) for f in sorted(os.listdir(OUT))})
 # ---- how far each pose is from the seated one, as the page turns his bones, and how his limbs are bent in each: for src/scene/men/jarrett.ts
 LEAN = bd.LEANS; rel = {}
 an = lambda a, b_: float(np.degrees(np.arccos(np.clip(unit(a) @ unit(b_), -1, 1)))); I = name.index; f2 = lambda a: [round(float(x), 2) for x in a]

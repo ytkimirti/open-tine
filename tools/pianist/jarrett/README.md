@@ -9,15 +9,15 @@ Set `WORK` to a folder for the steps in between, `ICT` to ICT-FaceKit's `FaceXMo
 | `fit/` | Finds the camera of each photograph and the shape of his face from points marked on them (`corr.json`). |
 | `ball.py` | The outside of his hair: a smooth ball whose outline meets three photographs. |
 | `head.py`, `sculpt.py` | The head from the fit, modelled further by hand, and what it does when he sings, frowns, winces and shuts his eyes. |
-| `hair.py`, `curls.py` | A dark core, some nine thousand small bent leaves on it, and single hairs for moustache, brows and lashes. `curls.py` paints the tufts. |
+| `hair.py`, `curls.py` | A dark core, some nine thousand small bent leaves on it, and single hairs for moustache, brows, lashes, the hairline and the loose ones round the ball. `curls.py` paints the tufts. |
 | `skin.py 2048` | Colour, relief and shine of his skin, worked out from places on the face. |
 | `body.py` | The body of MakeHuman in his size, its bones, and five poses: seated, bent to the keys, leaning back, hips off the bench, standing bent over. |
 | `sheet.py`, `cut.py` | Shirt and jeans as even triangles round the standing body. |
 | `shoes.ts` | The shoes as points, so that the jeans hang over them. |
-| `drape.py jeans`, `drape.py shirt` | Lets them fall, sits him down, and takes him into the other poses. |
+| `drape.py jeans`, `drape.py shirt` | Lets them fall, sits him down, and takes him into the other poses. The jeans know the floor and his shoes, which are open underneath: with soles, the hem is caught under them and stretched. |
 | `crease.py jeans`, `crease.py shirt` | Folds: every point stays near its place and the cloth is a little longer than its way, so it has to fold there. |
 | `person.py`, `tailor.py` | Head and hair on the body; hems, collar, front with snaps, pockets, belt. |
-| `pack.py` | Light from all sides, and everything into `man.bin`. |
+| `pack.py` | Light from all sides, for the jeans seated and standing, and everything into `man.bin`. |
 
 On the page: `jarrett.ts` has the materials and the bench, `jarrett-hair.ts` the hair, `jarrett-moves.ts` how he plays.
 
@@ -29,7 +29,7 @@ A ball of curls three millimetres wide cannot be drawn hair by hair, and painted
 
 After films of 1972 (Molde) and 1974 (Oslo, Perugia, Hannover), timed frame by frame:
 
-- On a strong note the head dives to the keys and is flung back after it, about once or twice in two seconds when the music is loud, hardly at all when it is quiet.
+- On a strong note the head dives to the keys and is flung back after it, after one second or after eight: sometimes he stays down for a phrase, or back with long arms. In quiet music whole phrases pass with no more than a small bow.
 - Where the music stays strong his hips slide forward off the bench, for one to three seconds. At the strongest he stands, bent over the keys, the left foot a step back, and then sits down again.
 - His eyes are shut most of the time; he sings along with the right hand, brows together.
 - In quiet music he sits back with long arms.
@@ -37,3 +37,7 @@ After films of 1972 (Molde) and 1974 (Oslo, Perugia, Hannover), timed frame by f
 `plan()` works all of this out from the notes before the song begins: how strong the music is by itself (not against the rest of the song), where the strong notes are, and where he gets up. Then the arms have to reach, the head stays out of the piano, and the legs are no longer than they are.
 
 His clothes know four shapes besides the seated one. Trunk and sleeves are blended by themselves, from how his back and each elbow are bent.
+
+## Skin
+
+Measured on two colour photographs of 1975 in daylight, against a white wall: of the red that comes back, green is about .72 and blue .62, and his forehead is nearly as light as the wall. Two things then made him far too dark under jaw and hair, and are in the shader (`lively` in `jarrett.ts`): light skin lights itself in its hollows, and shirt and keys throw light up at his chin and throat. His hands are tinted to match (`wear.tone`).
