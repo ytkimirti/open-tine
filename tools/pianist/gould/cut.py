@@ -79,7 +79,7 @@ def vee(y0, wide, top, pow_=.95): return lambda p: np.where((p[:, 2] < neckc[2] 
 made = {}; BUTTON, TAIL, VTOP, VHEM = C7[1] - 106., crotch + 2., C7[1] - 268., 1008.; WAIST, HEMT = at('spine04')[1] + 12, at('foot.R')[1] + 62
 if 'shirt' in ONLY:
     # ---- shirt: full in the sleeves, gathered into the cuffs; open at the throat, its tail long behind and short in front
-    off = 9 + 24 * soft(1085, 1010, Y) + 7 * soft(C7[1] - 60, C7[1] - 200, Y) * soft(.0, .2, arm); off = off * (1 - arm) + arm * (30 - 3 * wr); sv, sf = shell(S - off, EDGE)
+    off = 9 + 24 * soft(1085, 1010, Y) + 7 * soft(C7[1] - 60, C7[1] - 200, Y) * soft(.0, .2, arm); off = off * (1 - arm) + arm * (18 + 4 * wr); sv, sf = shell(S - off, EDGE)
     def tail(p):
         """longest behind, high at the sides, shorter in front"""
         t = np.arctan2(np.abs(p[:, 0]), p[:, 2] + 8); return p[:, 1] - TAIL - 112 * np.exp(-((t - 1.62) / .46) ** 2) - 74 * soft(1.9, 2.5, t)

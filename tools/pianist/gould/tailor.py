@@ -1,5 +1,5 @@
 """Everything a tailor adds to the draped cloth: the collar that stands open over the vest, the placket, sleeves gathered where the cuffs begin, ribbed bands on the vest, pleats and creases in the trousers. All in the seated pose. The cuffs themselves go with the hands: src/scene/men/gould-cuffs.ts. -> clothes.npz"""
-import os, sys; sys.path.append(os.path.dirname(os.path.abspath(__file__)) + '/..'); from common import *; import body as bd; from scipy.spatial import cKDTree; import scipy.sparse as sp; from scipy.ndimage import gaussian_filter, gaussian_filter1d, maximum_filter; from scipy.interpolate import RegularGridInterpolator
+import os, sys; sys.path.append(os.path.dirname(os.path.abspath(__file__)) + '/..'); from common import *; import body as bd; from scipy.spatial import cKDTree; import scipy.sparse as sp, scipy.sparse.csgraph; from scipy.ndimage import gaussian_filter, gaussian_filter1d, maximum_filter; from scipy.interpolate import RegularGridInterpolator
 b = np.load(WORK + 'body.npz'); name = list(b['name']); A0 = b['A0']; R1, P1 = bd.pose(1.); J = P1.copy(); P1 = P1 - np.einsum('bij,bj->bi', R1, A0); BW = b['W'].astype(float); BF = b['F']; BT = np.r_[BF[:, [0, 1, 2]], BF[:, [0, 2, 3]]]; BT = BT[(BT[:, 0] != BT[:, 1]) & (BT[:, 1] != BT[:, 2]) & (BT[:, 0] != BT[:, 2])]
 seat = lambda V, W: np.einsum('vb,vbi->vi', W, np.einsum('bij,vj->vbi', R1, V) + P1); at = lambda n: J[name.index(n)]; one = lambda n, k: np.eye(len(name))[np.full(k, name.index(n))]; K = np.load(WORK + 'cut-shirt.npz'); BUTTON, TAIL, VTOP, VHEM, WAIST = [float(K[k]) for k in ('BUTTON', 'TAIL', 'VTOP', 'VHEM', 'WAIST')]; C7 = A0[name.index('neck01')]
 def loops(T):
@@ -67,6 +67,15 @@ def sleeve_uv(p, s):
 # ======== the vest first: everything else makes way for it
 h, n_, d_, _ = over(v.v, t); v.v += n_ * (np.clip(6.5 - h, 0, 12) * (d_ < 45) * (h > -40))[:, None]; v.v += .5 * (v.L @ v.v - v.v) * (1 - np.isin(np.arange(len(v.v)), v.edge))[:, None]; v.n = normals(v.v, v.f)
 VE = v.rest[v.edge]; press(v, .8 * soft(40, 8, cKDTree(VE).query(v.rest)[0]), 8)
+# knitting holds to him below the chest: it does not hang down from there like a curtain, where his forearms have to pass
+BS = seat(b['V0'].astype(float), BW); trunk = BW[:, armk].sum(1) < .3; SN = normals(BS, BT)[trunk]; ST = BS[trunk]; tb = cKDTree(ST)
+def loose(V): d, i = tb.query(V, k=12); w = np.exp(-(d / 22) ** 2) + 1e-9; w /= w.sum(1, keepdims=True); n = unit((SN[i] * w[..., None]).sum(1)); return ((V - (ST[i] * w[..., None]).sum(1)) * n).sum(1), n
+ds_, is_ = cKDTree(v.rest).query(s_.rest, k=4); ws_ = 1 / (ds_ + 1.) ** 2; ws_ /= ws_.sum(1, keepdims=True); near_ = soft(40, 12, ds_[:, 0]) * (arm < .5); fr_ = soft(1345, 1235, v.rest[:, 1]) * soft(45, -10, v.rest[:, 2]) * soft(VHEM + 30, VHEM + 120, v.rest[:, 1])
+for k in range(4):
+    h, n = loose(v.v); D_ = -n * (np.clip(h - 15, 0, 90) * fr_)[:, None]
+    for _ in range(50): D_ = .5 * D_ + .5 * (v.L @ D_)
+    print('loose', np.percentile(h[fr_ > .9], [5, 50, 90, 100]).round(), end=' '); v.v += D_; s_.v += (D_[is_] * ws_[..., None]).sum(1) * near_[:, None]
+press(v, .9 * soft(0, .5, v.L @ (v.L @ fr_)), 60); press(s_, .9 * soft(0, .5, (fr_[is_] * ws_).sum(1) * near_), 60); h, n_, d_, _ = over(v.v, t); v.v += n_ * (np.clip(6.5 - h, 0, 12) * (d_ < 45) * (h > -40))[:, None]; v.n = normals(v.v, v.f); s_.n = normals(s_.v, s_.f); print()
 # ======== sleeves: gathered into the cuff in small folds. The cuff is a band round the wrist in the frame of the hand
 ALONG = unit(np.array([-.164, -.082, 1.])); CUFF = 64.
 def hand(s):
@@ -81,6 +90,16 @@ def inside_out(c, ok, ND=60, cell=3.):
     for d in D:
         x = unit(np.cross(d, [.3, .9, .2])); y = np.cross(d, x); q = np.stack([c.v @ x, c.v @ y, -(c.v @ d)], 1); lo = q[:, :2].min(0) - cell; S = np.ceil((q[:, :2].max(0) - lo) / cell).astype(int) + 2; _, id_, _ = raster(np.c_[(q[:, :2] - lo) / cell, q[:, 2]], c.f.astype(np.int32), S[1], S[0]); seen = np.bincount(id_[id_ >= 0].ravel(), minlength=len(c.f)); k = (seen > 0) & good & ((fn @ d) < -.15 * np.linalg.norm(fn, axis=1)) & (o @ d > .15); np.add.at(bad, c.f[k].ravel(), np.repeat(seen[k], 3))
     return bad
+for k in range(10):
+    bad = inside_out(v, v.rest[:, 2] < 60); print('vest inside out', int(bad.sum()), end=' ')
+    if bad.sum() < 4: break
+    m_ = (bad > 1).astype(float)
+    for _ in range(4): m_ = np.maximum(m_, .92 * (v.L @ m_ > .02))
+    for _ in range(4): m_ = v.L @ m_
+    m_[v.edge] = 0; o_ = v.v.copy()
+    for _ in range(14): v.v = v.v + (m_ * .7)[:, None] * (v.L @ v.v - v.v)
+    s_.v += ((v.v - o_)[is_] * ws_[..., None]).sum(1) * near_[:, None]; v.n = normals(v.v, v.f)
+s_.n = normals(s_.v, s_.f)
 for s in 'RL':  # cloth that slipped through the arm while he bent it goes back to its own side of it
     a, e, w = ax[s]; ea, ee, ew = at('upperarm01.' + s), at('lowerarm01.' + s), b['wrist'][0 if s == 'L' else 1]; r0 = s_.rest; l1, l2 = np.linalg.norm(e - a), np.linalg.norm(w - e); far = ((r0 - e) @ unit(unit(e - a) + unit(w - e))) > 0; d1 = np.where(far[:, None], unit(w - e), unit(e - a)); o0 = np.where(far[:, None], e, a); q = r0 - o0; al = (q * d1).sum(1); rad = unit(q - d1 * al[:, None]); D1, O1 = np.where(far[:, None], unit(ew - ee), unit(ee - ea)), np.where(far[:, None], ee, ea); ix_ = [name.index(k + s) for k in ('upperarm01.', 'lowerarm01.')]; R_ = R1[ix_]; rad = np.where(far[:, None], rad @ R_[1].T, rad @ R_[0].T); rad = unit(rad - D1 * (rad * D1).sum(1)[:, None]); m = (arm > .93) & (r0[:, 0] * (1 if s == 'R' else -1) > 0) & (hand(s)[0](s_.v)[:, 2] > CUFF + 55)
     for k in range(6): q = s_.v - O1; al = (q * D1).sum(1); off = q - D1 * al[:, None]; h = (off * rad).sum(1); back = np.clip(16 - h, 0, 34) * (m & (h < 8)); back = np.maximum(back, .85 * (s_.L @ back)); s_.v += rad * back[:, None] * .7
@@ -115,7 +134,9 @@ def lines(pick):
         for a_ in np.arange(0, 1, .2): P.append(q * (1 - a_) + np.roll(q, -1, 0) * a_); I.append(unit(inn * (1 - a_) + np.roll(inn, -1, 0) * a_)); N.append(unit(n * (1 - a_) + np.roll(n, -1, 0) * a_))
     return np.concatenate(P), np.concatenate(I), np.concatenate(N)
 def emerge():
-    P, I, N = lines(lambda r: np.abs(r[:, 0].mean()) > 100); d, i = cKDTree(P).query(s_.v, k=6); w = 1 / (d + 1.) ** 2; w /= w.sum(1, keepdims=True); mean = lambda a: (a[i] * w[..., None]).sum(1); q = s_.v - mean(P); s = (q * unit(mean(I))).sum(1); n = unit(mean(N)); h = (q * n).sum(1); m = (d[:, 0] < 42) & (s > -14) & (s < 30) & (h < 40) & (h > -8) & (hole < 90); s_.v -= n * (np.clip(h - (-2.8 + 1.1 * np.maximum(0, 3 - s)), 0, 40) * m)[:, None]
+    P, I, N = lines(lambda r: np.abs(r[:, 0].mean()) > 100); d, i = cKDTree(P).query(s_.v, k=6); w = 1 / (d + 1.) ** 2; w /= w.sum(1, keepdims=True); mean = lambda a: (a[i] * w[..., None]).sum(1); q = s_.v - mean(P); s = (q * unit(mean(I))).sum(1); n = unit(mean(N)); h = (q * n).sum(1); m = (d[:, 0] < 42) & (s > -14) & (s < 30) & (h < 40) & (h > -8) & (hole < 90); p_ = np.clip(h - (-2.8 + 1.1 * np.maximum(0, 3 - s)), 0, 40) * m; q_ = p_.copy()
+    for _ in range(5): q_ = .4 * q_ + .6 * (s_.L @ q_)
+    s_.v -= n * np.maximum(p_, q_ * (d[:, 0] < 60))[:, None]
 def order():
     emerge()
     below, de = under(); h, n_, d_, _ = over(s_.v, v); s_.v -= n_ * (np.clip(h + 2.6, 0, 30) * below * (d_ < 60))[:, None]
@@ -135,23 +156,23 @@ sh = soft(40, 8, dr)[:, None] * (arm < .6)[:, None] * below[:, None]; sh = s_.L 
 # ======== the collar: how thick he is all round along his neck, his skin alone and with what he has on
 hd = np.load(WORK + 'person.npz'); HV, HT = hd['head'].astype(float), hd['headt']; base, ax_, fw = bd.neck_frame(); rt = np.array([1., 0, 0]); NW = one('neck01', 1)[0] * .5 + one('spine01', 1)[0] * .5
 def profile(P, N, sharp=0.):
-    q = P - base; hh, th, rr = q @ ax_, np.arctan2(q @ rt, q @ fw), np.hypot(q @ rt, q @ fw); ok = (np.abs(hh) < 120) & (rr < 190) & (((N @ rt) * np.sin(th) + (N @ fw) * np.cos(th)) > .05); hh, th, rr = hh[ok], th[ok], rr[ok]; GR = np.zeros((73, 61))
+    q = P - base; hh, th, rr = q @ ax_, np.arctan2(q @ rt, q @ fw), np.hypot(q @ rt, q @ fw); ok = (np.abs(hh) < 120) & (rr < 190) & (((N @ rt) * np.sin(th) + (N @ fw) * np.cos(th)) > .05); hh, th, rr = hh[ok], th[ok], rr[ok]; GR = np.zeros((73, len(GH)))
     for i, a in enumerate(GA):
         dt = np.abs((th - a + np.pi) % (2 * np.pi) - np.pi)
         for k, h in enumerate(GH): w = np.exp(-((hh - h) / 7) ** 2 - (dt / .17) ** 2) + 1e-12; m = (w * rr).sum() / w.sum(); w = w * np.exp(np.clip((rr - m) * sharp, -20, 6)); GR[i, k] = (w * rr).sum() / w.sum()
     GR = gaussian_filter(GR[:-1], (1., 1.), mode=('wrap', 'nearest')); GR = np.r_[GR, GR[:1]]; G_ = RegularGridInterpolator((GA, GH), GR, bounds_error=False, fill_value=None)
     def f(a, h): a, h = np.broadcast_arrays(wrap_(a), np.clip(h, GH[0], GH[-1])); return G_(np.stack([a, h], -1))
     return f
-GA, GH = np.linspace(-np.pi, np.pi, 73), np.linspace(-95, 45, 61); wrap_ = lambda a: (np.asarray(a) + np.pi) % (2 * np.pi) - np.pi; tr_ = arm < .35; BS = seat(b['V0'].astype(float), BW); sel_ = BW[:, armk].sum(1) < .4
+GA, GH = np.linspace(-np.pi, np.pi, 73), np.linspace(-95, 80, 76); wrap_ = lambda a: (np.asarray(a) + np.pi) % (2 * np.pi) - np.pi; tr_ = arm < .35; sel_ = BW[:, armk].sum(1) < .4
 HN_ = normals(HV, HT); skin_r = profile(HV, HN_)
-hi_ = lambda fr: 24 + 20 * np.exp(-((fr - 1.45) / .62) ** 2) + 2 * soft(1.9, 2.8, fr); R0 = np.minimum(skin_r(GA, hi_(np.abs(GA)) - 3), 74); R0 = np.array([np.average(R0, weights=np.exp(-(wrap_(GA - a) / .25) ** 2)) for a in GA]) + 3.4; neck_ring = lambda a: np.interp(wrap_(a), GA, R0) + 4 * np.exp(-(wrap_(a) / .8) ** 2); print('neck', R0[::9].round()); stand_ = lambda a, h: np.maximum(neck_ring(a), skin_r(a, h) + 2.6)
+hi_ = lambda fr: 24 + 20 * np.exp(-((fr - 1.45) / .62) ** 2) + 23 * soft(1.5, 2.7, fr); R0 = np.minimum(skin_r(GA, hi_(np.abs(GA)) - 3), 74); R0 = np.array([np.average(R0, weights=np.exp(-(wrap_(GA - a) / .25) ** 2)) for a in GA]) + 3.4; neck_ring = lambda a: np.interp(wrap_(a), GA, R0) + 4 * np.exp(-(wrap_(a) / .8) ** 2); print('neck', R0[::9].round()); stand_ = lambda a, h: np.maximum(neck_ring(a), skin_r(a, h) + 2.6)
 ring_ = lambda a, r, h: base + rt * (np.sin(a) * r)[..., None] + fw * (np.cos(a) * r)[..., None] + ax_ * np.asarray(h)[..., None]; out_ = lambda a: rt * np.sin(a)[..., None] + fw * np.cos(a)[..., None]
-GAP = .25; long_ = lambda fr: 41 + 5 * np.exp(-((fr - 1.5) / .6) ** 2) + 12 * np.exp(-((fr - GAP) / .42) ** 2)
-def outside(a, h): fr = np.abs(wrap_(a)); return np.maximum(neck_ring(a) + 5.0 + .12 * np.maximum(hi_(fr) - h, 0), him_r(a, h) + 3.6)
+GAP = .25; long_ = lambda fr: 39 + 2 * np.exp(-((fr - 1.5) / .6) ** 2) + 29 * np.clip((1.15 - fr) / .9, 0, 1) ** 1.25
+def outside(a, h): fr = np.abs(wrap_(a)); return np.maximum(neck_ring(a) + 5.0 + .12 * np.maximum(hi_(fr) - h, 0), him_r(a, h) + 5.4)
 # the neckline of the shirt goes to where the band of the collar stands
-q = s_.v - base; h_ = q @ ax_; a_ = np.arctan2(q @ rt, q @ fw); r_ = np.hypot(q @ rt, q @ fw); E_ = s_.edge[(s_.rest[s_.edge, 1] > BUTTON + 30) & (np.abs(s_.rest[s_.edge, 0]) < 130)]; side = soft(.45, .9, np.abs(a_[E_])); hb = hi_(np.abs(a_[E_])) - 19; goal = ring_(a_[E_], stand_(a_[E_], hb) + 1.5, hb); dv = (goal - s_.v[E_]) * side[:, None]; print('neckline off by', np.percentile(np.linalg.norm(dv, axis=1), [10, 50, 90, 100]).round()); dd, i_ = cKDTree(s_.rest[E_]).query(s_.rest, k=5); ww = 1 / (dd + 2.) ** 2; ww /= ww.sum(1, keepdims=True); s_.v += (dv[i_] * ww[..., None]).sum(1) * (soft(70, 0, dd[:, 0]) * soft(.4, .1, arm))[:, None]; order(); s_.n = normals(s_.v, s_.f)
+q = s_.v - base; h_ = q @ ax_; a_ = np.arctan2(q @ rt, q @ fw); r_ = np.hypot(q @ rt, q @ fw); E_ = s_.edge[(s_.rest[s_.edge, 1] > BUTTON + 30) & (np.abs(s_.rest[s_.edge, 0]) < 130)]; side = soft(.45, .9, np.abs(a_[E_])); hb = hi_(np.abs(a_[E_])) - 19; goal = ring_(a_[E_], stand_(a_[E_], hb) + 1.5, hb); dv = (goal - s_.v[E_]) * side[:, None]; print('neckline off by', np.percentile(np.linalg.norm(dv, axis=1), [10, 50, 90, 100]).round()); dd, i_ = cKDTree(s_.rest[E_]).query(s_.rest, k=5); ww = 1 / (dd + 2.) ** 2; ww /= ww.sum(1, keepdims=True); s_.v += (dv[i_] * ww[..., None]).sum(1) * (soft(90, 0, dd[:, 0]) * soft(.4, .1, arm))[:, None]; order(); s_.n = normals(s_.v, s_.f)
 E2 = v.edge[(v.rest[v.edge, 1] > C7[1] - 130) & (np.abs(v.rest[v.edge, 0]) < 125)]; q = v.v[E2] - base; a_ = np.arctan2(q @ rt, q @ fw); side = soft(.9, 1.5, np.abs(a_)); hb = hi_(np.abs(a_)) - 29; goal = ring_(a_, stand_(a_, hb) + 5., hb); dv = (goal - v.v[E2]) * side[:, None]; print('vest off by', np.percentile(np.linalg.norm(dv, axis=1), [10, 50, 90, 100]).round())
-for c, tr_ in ((v, np.ones(len(v.v))), (s_, soft(.4, .1, arm) * soft(0, 30, cKDTree(s_.rest[E_]).query(s_.rest)[0]))): dd, i_ = cKDTree(v.rest[E2]).query(c.rest, k=5); ww = 1 / (dd + 2.) ** 2; ww /= ww.sum(1, keepdims=True); c.v += (dv[i_] * ww[..., None]).sum(1) * (soft(95, 0, dd[:, 0]) * tr_)[:, None]; c.n = normals(c.v, c.f)
+for c, tr_ in ((v, np.ones(len(v.v))), (s_, soft(.4, .1, arm) * soft(0, 30, cKDTree(s_.rest[E_]).query(s_.rest)[0]))): dd, i_ = cKDTree(v.rest[E2]).query(c.rest, k=5); ww = 1 / (dd + 2.) ** 2; ww /= ww.sum(1, keepdims=True); c.v += (dv[i_] * ww[..., None]).sum(1) * (soft(125, 0, dd[:, 0]) * tr_)[:, None]; c.n = normals(c.v, c.f)
 order(); s_.n = normals(s_.v, s_.f); tr_ = arm < .35; him_r = profile(np.r_[HV, s_.v[tr_], v.v], np.r_[HN_, s_.n[tr_], v.n], .35)
 a = np.r_[np.linspace(GAP, 1.1, 30)[:-1], np.linspace(1.1, 2 * np.pi - 1.1, 54), np.linspace(2 * np.pi - 1.1, 2 * np.pi - GAP, 30)[1:]]; na = len(a); Rn = neck_ring(a); fr = np.minimum(a, 2 * np.pi - a); hi = hi_(fr); rows, nr = [], []
 for u_ in np.linspace(0, 1, 7): h = hi - 30 * (1 - u_); rows.append(ring_(a, stand_(a, h) * (1 - u_ ** 4) + Rn * u_ ** 4, h)); nr.append(out_(a))
@@ -162,9 +183,12 @@ def leaf(a, hi, long):
 sw = sg_ * .22 * np.exp(-((fr - GAP) / .40) ** 2); RH_ = np.array([[leaf(a[i] + sw[i] * s, hi[i], long_(fr[i])) for s in (0., 1.)] for i in range(na)])
 for k, s in enumerate(ss): rk, hk = (RH_[:, 0, :, k] * (1 - s) + RH_[:, 1, :, k] * s).T; aa = a + sw * s ** 1.2; rows.append(ring_(aa, rk + (1.2 * np.sin(np.pi * s) + 1. * s * np.sin(5 * fr + 1)) * soft(.2, .9, fr) + 2. * np.exp(-((fr - GAP) / .25) ** 2) * s * s, hk)); nr.append(out_(aa))
 V, n = np.stack(rows), np.stack(nr); m_ = np.zeros(V.shape[:2]); m_[12:, 1:-1] = 1
-for k in range(8): Q_ = V.copy(); Q_[1:-1, 1:-1] = (V[:-2, 1:-1] + V[2:, 1:-1] + V[1:-1, :-2] + V[1:-1, 2:]) / 4; Q_[-1, 1:-1] = (V[-1, :-2] + V[-1, 2:]) / 2 * .5 + V[-1, 1:-1] * .5; V = V + .5 * m_[..., None] * (Q_ - V)
-VW = v.w[cKDTree(v.v).query(V.reshape(-1, 3))[1]].reshape(V.shape[:2] + (-1,)); lie = (np.r_[np.zeros(11), np.linspace(0, 1, 20) ** 1.5])[:, None] * soft(1.3, .5, fr)[None] * .8; W = NW * (1 - lie[..., None]) + VW * lie[..., None]; uv = np.stack([np.repeat((a * 66 + 4200)[None], len(rows), 0), np.r_[np.linspace(-24, -1, 11)[:, None] * np.ones(na), np.linspace(0, 1, 20)[:, None] * long_(fr)[None]]], -1); piece('shirt', *skirt(V, W, n, uv, (1, 2, 3), 1.8), tag=(.5, 0)); LEAF = V[11:].reshape(-1, 3)
-EV = s_.edge[(s_.rest[s_.edge, 1] > BUTTON - 6) & (np.abs(s_.rest[s_.edge, 0]) < 130)]; DV = cKDTree(s_.rest[EV]).query(s_.rest)[0]; press(s_, .9 * soft(34, 6, DV) * (s_.rest[:, 1] > BUTTON - 40) * (s_.rest[:, 2] < 0), 16); s_.n = normals(s_.v, s_.f)
+for k in range(8): Q_ = V.copy(); Q_[1:-1, 1:-1] = (V[:-2, 1:-1] + V[2:, 1:-1] + V[1:-1, :-2] + V[1:-1, 2:]) / 4; Q_[-1, 1:-1] = (V[-1, :-2] + V[-1, 2:]) / 2 * .5 + V[-1, 1:-1] * .5; Q_[14:, [1, 2, 3, 4, 5, -6, -5, -4, -3, -2]] = V[14:, [1, 2, 3, 4, 5, -6, -5, -4, -3, -2]]; V = V + .5 * m_[..., None] * (Q_ - V)
+VW = v.w[cKDTree(v.v).query(V.reshape(-1, 3))[1]].reshape(V.shape[:2] + (-1,)); lie = (np.r_[np.zeros(11), np.linspace(0, 1, 20) ** 1.5])[:, None] * soft(1.3, .5, fr)[None] * .8; W = NW * (1 - lie[..., None]) + VW * lie[..., None]; uv = np.stack([np.repeat((a * 66 + 4200)[None], len(rows), 0), np.r_[np.linspace(-24, -1, 11)[:, None] * np.ones(na), np.linspace(0, 1, 20)[:, None] * long_(fr)[None]]], -1); COLLAR = V, W, n, uv; LEAF = V[11:].reshape(-1, 3)
+EV = s_.edge[(s_.rest[s_.edge, 1] > BUTTON - 6) & (np.abs(s_.rest[s_.edge, 0]) < 130)]; DV = cKDTree(s_.rest[EV]).query(s_.rest)[0]; press(s_, .9 * soft(34, 6, DV) * (s_.rest[:, 1] > BUTTON - 40) * (s_.rest[:, 2] < 0), 16)
+m = soft(75, 40, np.hypot(s_.rest[:, 0], s_.rest[:, 1] - BUTTON)) * (s_.rest[:, 2] < 0); h, n = loose(s_.v); D_ = -n * (np.clip(h - 9, -6, 60) * m)[:, None]
+for _ in range(12): D_ = .5 * D_ + .5 * (s_.L @ D_)
+print('opening stood off', np.percentile(h[m > .9], [0, 50, 100]).round()); s_.v += D_; press(s_, .9 * m, 30); s_.n = normals(s_.v, s_.f)
 # ======== bands: a strip along an edge of a cloth, laid on it, its ribs across
 def strip(c, L, rows, lift, step=4., smooth=5., closed=True):
     """`rows`: how far inwards from the edge; `lift`: how high over the cloth"""
@@ -178,6 +202,11 @@ for L in LV:
     if v.rest[L][:, 1].mean() < VHEM + 30: V, T_, W, N, dk = roll(v, L, 2.6, 12); rs = np.r_[v.rest[L], v.rest[L[:1]]]; add('vest', V, T_, W, np.stack([np.repeat(np.arctan2(rs[:, 0], rs[:, 2] + 40) * 190, 7), VHEM - np.tile([0, 1, 2, 3, 4, 6, 9.], len(L) + 1)], 1), np.stack([np.zeros(len(V)), dk], 1), N); continue
     V, W, n, uv, _ = strip(v, L, ROW, LIFT); V[:, -1] = V[:, 0]; piece('vest', *skirt(V, W, n, uv + [k_, 0], (0,), 2.4)); k_ += 900
 uvv = np.stack([np.arctan2(v.rest[:, 0], v.rest[:, 2] + 40) * 190, v.rest[:, 1]], 1)
+# the leaf of the collar lies on the knitting and its bands, and lifts where they are thicker
+V, W, n, uv = COLLAR; bp = np.concatenate([a_[0] for a_ in parts['vest']]); bn = np.concatenate([a_[5] for a_ in parts['vest']]); k_ = (bn * v.n[cKDTree(v.v).query(bp)[1]]).sum(1) > .5; bn, bp = np.r_[bn[k_], v.n], np.r_[bp[k_], v.v]; bt = cKDTree(bp)
+for k in range(4):
+    d, i = bt.query(V[11:].reshape(-1, 3), k=5); u_ = unit(bn[i].sum(1)); h = ((V[11:].reshape(-1, 3)[:, None] - bp[i]) * u_[:, None]).sum(2).min(1); up = (np.clip(2.6 - h, 0, 14) * (d[:, 0] < 16)).reshape(V[11:].shape[:2]); up = gaussian_filter(maximum_filter(np.minimum(up, 5), 7, mode='nearest'), (2.5, 3.), mode='nearest'); V[11:] += u_.reshape(V[11:].shape) * (up * soft(0, 3, np.arange(len(V) - 11))[:, None])[..., None]; print('lifted', up.max().round(1), end=' ')
+print(); piece('shirt', *skirt(V, W, n, uv, (1, 2, 3), 1.8), tag=(.5, 0)); LEAF = V[11:].reshape(-1, 3)
 def closed(uv, T, full, mid):
     """points where the round closes are there twice"""
     wrap = np.ptp(uv[T][:, :, 0], axis=1) > full / 2; n = len(uv); u = np.arange(n); T = T.copy()
@@ -188,7 +217,12 @@ rim_ = LEAF[::1]; u, uv, T = closed(uvv, v.f, 380 * np.pi, 0); sh_ = soft(13, 3,
 ft = s_.f; am_ = arm.copy()
 for _ in range(14): am_ = .4 * am_ + .6 * (s_.L @ am_)
 e_ = np.unique(np.sort(np.r_[ft[:, :2], ft[:, 1:], ft[:, [0, 2]]], 1), axis=0); x_ = (am_[e_[:, 0]] - .5) * (am_[e_[:, 1]] - .5) < 0; e_ = e_[x_]; k_ = ((.5 - am_[e_[:, 0]]) / (am_[e_[:, 1]] - am_[e_[:, 0]]))[:, None]; line = s_.rest[e_[:, 0]] * (1 - k_) + s_.rest[e_[:, 1]] * k_; dd = cKDTree(line).query(s_.rest)[0]; seamd = np.clip(dd * np.sign(am_ - .5), -39, 39)
-below, de = under(); gone = (below & (de > 24))[ft].all(1); q = s_.v - base; a_ = np.abs(np.arctan2(q @ rt, q @ fw)); shade = soft(12, 3, cKDTree(rim_).query(s_.v)[0]); tagS = np.stack([.5 + seamd / 80, shade * .8], 1); am = arm[ft].mean(1) > .5; sideR = s_.rest[ft][:, :, 0].mean(1) > 0
+below, de = under(); gone = (below & (de > 24)).astype(float)
+for k in range(10): gone = s_.L @ gone
+gone = ((gone > .6) & below & (de > 22))[ft].all(1); pairs = np.r_[ft[:, :2], ft[:, 1:], ft[:, [0, 2]]]
+for want in (True, False):  # islands smaller than a hand are not holes, and not patches either
+    who = np.zeros(len(s_.v), bool); who[ft[gone == want].ravel()] = True; sel = np.tile(gone == want, 3); gr = sp.coo_matrix((np.ones(sel.sum()), pairs[sel].T), (len(s_.v),) * 2); _, lab = sp.csgraph.connected_components(gr, False); cnt = np.bincount(lab[ft[gone == want][:, 0]], minlength=lab.max() + 1); small = (gone == want) & (cnt[lab[ft[:, 0]]] < 400); print('islands', int(small.sum()), end=' '); gone = gone ^ small
+q = s_.v - base; a_ = np.abs(np.arctan2(q @ rt, q @ fw)); shade = soft(12, 3, cKDTree(rim_).query(s_.v)[0]); tagS = np.stack([.5 + seamd / 80, shade * .8], 1); am = arm[ft].mean(1) > .5; sideR = s_.rest[ft][:, :, 0].mean(1) > 0
 for k, m in enumerate((~am, am & ~sideR, am & sideR)):
     T = ft[m & ~gone]; i_, inv = np.unique(T, return_inverse=True); T = inv.reshape(-1, 3); p = s_.rest[i_]
     if k == 0: u, uv, T = closed(np.stack([np.arctan2(p[:, 0], p[:, 2] + 40) * 190, p[:, 1]], 1), T, 380 * np.pi, 0)
@@ -207,7 +241,11 @@ for yb in (BUTTON - 2, BUTTON - 88): V, W, n = on_front(np.array([[1., yb]]), np
 r = t.rest; a_ = np.abs(np.arctan2(r[:, 0] - np.sign(r[:, 0]) * 95, r[:, 2] + 15)) * 95; low = [l for l in loops(t.f) if r[l][:, 1].max() < 700]; press(t, np.max([np.exp(-(cKDTree(r[l]).query(r)[0] / 40) ** 2) for l in low], 0), 20)
 crease = np.exp(-(np.abs(a_ - 298.5) / 7)) + .5 * np.exp(-(a_ / 7)); t.v = t.v + t.n * (crease * 3.6 * soft(820, 640, r[:, 1]))[:, None]; front = soft(10, -40, r[:, 2]); up = soft(860, 960, r[:, 1]) * front
 for x0, much in ((88, 5.), (128, 4.)): d = np.abs(r[:, 0]) - x0 - .10 * (WAIST - r[:, 1]); t.v += t.n * (much * up * np.where(d > 0, np.exp(-d / 11), np.exp(d / 2.5)))[:, None]
-t.n = normals(t.v, t.f); tuck(t, s_, 40, 3.); tuck(t, v, 40, 3.); T = t.f; hi = r[T][:, :, 1].mean(1) > 840
+t.n = normals(t.v, t.f); tuck(t, s_, 40, 3.); tuck(t, v, 40, 3.); T = t.f
+# what of the trousers lies under the tail of the shirt nobody sees
+d, i = cKDTree(s_.v[~under()[0]]).query(t.v); o_ = np.where(~under()[0])[0][i]; h = ((t.v - s_.v[o_]) * s_.n[o_]).sum(1); hid = ((d < 60) & (h < 24) & (cKDTree(s_.v[s_.edge]).query(t.v)[0] > 22) & (arm[o_] < .2)).astype(float) * soft(-30, 10, r[:, 2])
+for k in range(8): hid = t.L @ hid
+T = T[~(hid > .4)[T].all(1)]; print('trousers hidden', len(t.f) - len(T)); hi = r[T][:, :, 1].mean(1) > 840
 for k, sel in enumerate((hi, ~hi & (r[T][:, :, 0].mean(1) <= 0), ~hi & (r[T][:, :, 0].mean(1) > 0))):
     i_, inv = np.unique(T[sel], return_inverse=True); q = r[i_]; m = 2 * k - 3; u, uv, F_ = closed(np.stack([np.arctan2(q[:, 0], q[:, 2] + 20) * 170, q[:, 1]], 1) if k == 0 else np.stack([np.arctan2((q[:, 0] - m * 95) * m, q[:, 2] + 15) * 95 + 2000 + 500 * m, q[:, 1]], 1), inv.reshape(-1, 3), (170 if k == 0 else 95) * 2 * np.pi, 0 if k == 0 else 2000 + 500 * m); i_ = i_[u]; add('trousers', t.v[i_], F_, t.w[i_], uv, None, t.n[i_])
 for L in low: V, F_, W, N, dk = roll(t, L, 2.2, 9); add('trousers', V, F_, W, np.stack([np.repeat(np.arange(len(L) + 1) * 8., 7), np.tile([0, 1, 2, 3, 4, 6, 9.], len(L) + 1)], 1), np.stack([np.zeros(len(V)), dk], 1), N)
