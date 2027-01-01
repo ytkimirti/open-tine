@@ -1,2 +1,2 @@
-"""His eyes as his file has them: open, a little heavy. Everything else is asked for on the page: half shut is .45 of `lid`, shut .88."""
-LOOK = dict(lid=.06, down=.10)
+"""His eyes as his file has them: wide open. Everything else is asked for on the page: open is .12 of `lid`, half shut .45, shut .9. `give` is how much of a whole blink 1 is"""
+LOOK = dict(lid=-.17, down=.04, give=1.30)
