@@ -76,13 +76,13 @@ def neck(more):
         return g
     return f
 def vee(y0, wide, top, pow_=.95): return lambda p: np.where((p[:, 2] < neckc[2] - 10) & (p[:, 1] > y0 - 1), np.abs(p[:, 0]) - wide * np.clip((p[:, 1] - y0) / (top - y0), 0, 1.4) ** pow_, 1.)
-made = {}; BUTTON, TAIL, VTOP, VHEM = C7[1] - 106., crotch + 2., C7[1] - 268., 1008.; WAIST, HEMT = at('spine04')[1] + 12, at('foot.R')[1] + 62
+made = {}; BUTTON, TAIL, VTOP, VHEM = C7[1] - 106., crotch + 2., C7[1] - 268., 1008.; WAIST, HEMT = at('spine04')[1] + 12, at('foot.R')[1] + 96
 if 'shirt' in ONLY:
     # ---- shirt: full in the sleeves, gathered into the cuffs; open at the throat, its tail long behind and short in front
-    off = 9 + 24 * soft(1085, 1010, Y) + 7 * soft(C7[1] - 60, C7[1] - 200, Y) * soft(.0, .2, arm); off = off * (1 - arm) + arm * (18 + 4 * wr); sv, sf = shell(S - off, EDGE)
+    off = 9 + 24 * soft(1085, 1010, Y) + 7 * soft(C7[1] - 60, C7[1] - 200, Y) * soft(.0, .2, arm); off = off * (1 - arm) + arm * (18 + 11 * wr); sv, sf = shell(S - off, EDGE)
     def tail(p):
-        """longest behind, high at the sides, shorter in front"""
-        t = np.arctan2(np.abs(p[:, 0]), p[:, 2] + 8); return p[:, 1] - TAIL - 112 * np.exp(-((t - 1.62) / .46) ** 2) - 74 * soft(1.9, 2.5, t)
+        """it hangs out behind and round the hips. In front it is still under the vest"""
+        t = np.arctan2(np.abs(p[:, 0]), p[:, 2] + 8); return p[:, 1] - TAIL - (VHEM + 34 - TAIL) * soft(1.22, 1.74, t) ** 1.3 - 10 * np.sin(5 * t + 1.)
     def cuffs(p):
         o_ = np.full(len(p), 1e3)
         for s in 'LR': a, e, w = along[s]; u = unit(w - e); t = (p - w) @ u; m = p[:, 0] * (1 if s == 'R' else -1) > 250; o_ = np.where(m, -46. - t, o_)
@@ -96,7 +96,7 @@ if 'vest' in ONLY:
     def holes(p):
         """the armholes: round the shoulder, a finger's breadth inside of where the sleeve is sewn in"""
         o_ = np.full(len(p), 1e3)
-        for s in 'LR': a = sh[s]; m = 1 if s == 'R' else -1; x, y, z = p[:, 0] * m, p[:, 1] - a[1], p[:, 2] - a[2]; edge = 158 + 4 * soft(-20, 40, y) + 20 * soft(-40, -175, y) ** 1.4 - 9 * soft(0, -60, z) * soft(-150, -60, y); k = 26.; u_ = edge - x; v_ = np.minimum(-(y + 176), 235 - x); h_ = np.clip(k - np.abs(u_ - v_), 0, None) / k; o_ = np.minimum(o_, np.where(p[:, 0] * m > 0, np.maximum(u_, v_) + h_ * h_ * k / 4, 1e3))
+        for s in 'LR': a = sh[s]; m = 1 if s == 'R' else -1; x, y, z = p[:, 0] * m, p[:, 1] - a[1], p[:, 2] - a[2]; edge = 158 + 4 * soft(-20, 40, y) + 20 * soft(-40, -175, y) ** 1.4 - 9 * soft(0, -60, z) * soft(-150, -60, y); k = 26.; u_ = edge - x; v_ = np.minimum(-(y + 132), 235 - x); h_ = np.clip(k - np.abs(u_ - v_), 0, None) / k; o_ = np.minimum(o_, np.where(p[:, 0] * m > 0, np.maximum(u_, v_) + h_ * h_ * k / 4, 1e3))
         return o_
     for g_ in (lambda p: p[:, 1] - VHEM, holes, neck(13.), vee(VTOP, 78, C7[1] - 78, .9)): vv, vf = snip(vv, vf, g_)
     vv, vf = tidy(vv, vf, EDGE)
@@ -107,8 +107,8 @@ if 'trousers' in ONLY:
     low = jy < 205; g[:, low] = g[:, [int(np.argmax(~low))]]  # straight down from the ankle, not round his heels
     for m in (1, -1): g |= bridged(g & (X * m > 0) & (Y < crotch - 10), 82) & (X * m > 0)
     g |= bridged(g & (Y > crotch - 20), 60) & (Y > crotch + 10); S = nd.gaussian_filter(sdf(g), 2.6); foot = at('foot.R')
-    off = 10 + 13 * soft(WAIST - 30, 900, Y) * soft(60, -60, Z) + 9 * soft(1000, 860, Y) + 3 * soft(700, 480, Y) * soft(200, 330, Y); phi = nd.gaussian_filter(S - off, .8); phi = np.where(Y < crotch - 5, np.maximum(phi, (3.2 - np.abs(X))), phi); tv, tf = shell(phi, EDGE)
-    tv, tf = snip(tv, tf, lambda p: WAIST - p[:, 1]); tv, tf = snip(tv, tf, lambda p: p[:, 1] - HEMT + .12 * (p[:, 2] - foot[2])); tv, tf = tidy(tv, tf, EDGE)
+    off = 10 + 13 * soft(WAIST - 30, 900, Y) * soft(60, -60, Z) + 9 * soft(1000, 860, Y) + 13 * soft(620, 420, Y); phi = nd.gaussian_filter(S - off, .8); phi = np.where(Y < crotch - 5, np.maximum(phi, (3.2 - np.abs(X))), phi); tv, tf = shell(phi, EDGE)
+    tv, tf = snip(tv, tf, lambda p: WAIST - p[:, 1]); tv, tf = snip(tv, tf, lambda p: p[:, 1] - HEMT + .07 * (p[:, 2] - foot[2])); tv, tf = tidy(tv, tf, EDGE)
     made['trousers'] = tv, tf
 # ---- how each point goes along with the body before the cloth hangs by itself
 for k in ONLY:

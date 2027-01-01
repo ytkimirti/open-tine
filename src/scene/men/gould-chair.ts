@@ -31,7 +31,7 @@ const line = (p: P3[], n = 6): P3[] => { const c = new THREE.CatmullRomCurve3(p.
 /** The back of the chair from the side: how far back it is at a height over the seat. */
 const LEAN = (y: number) => 176 + 17 * (y / 100) + 2.2 * (y / 100) ** 2, /** And how it is hollowed for a back, by how far out. */ HOLLOW = (x: number) => 20 * (1 - (x / 215) ** 2);
 /** How high the top of the seat's frame lies below where he sits, and how long the legs under it are, without the screws. */
-const PAD = 27, LEG = 322, TOP = 388;
+const PAD = 27, LEG = 346, TOP = 378;
 /** The leaves, as seen from where he sits: where each begins and ends, its middle, how wide it is, and how it is bowed. From the middle of the window, x to his right. */
 const LEAVES: [from: [number, number], over: [number, number], to: [number, number], wide: number][] = [[[16, -42], [62, -22], [90, 62], 19], [[10, -14], [22, 34], [-4, 74], 17], [[-14, 10], [-44, 26], [-92, 74], 18], [[-10, -2], [-56, 8], [-90, -46], 19], [[14, -40], [-16, -36], [-50, -74], 15], [[34, -50], [60, -44], [78, -74], 11]];
 export function chair(s: Seat) {

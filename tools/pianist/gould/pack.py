@@ -28,7 +28,7 @@ def sky(points, nrm, occ, cell, bias, ND=220, lift=1.):
         got += v * c_ * (.7 + .3 * (d[1] > 0)); all_ += c_ * (.7 + .3 * (d[1] > 0))
     return got / np.maximum(all_, 1e-9)
 def box(x0, x1, y0, y1, z0, z1): v = np.array([[x, y, z] for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)], float); t = np.array([(0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5), (0, 4, 5), (0, 5, 1), (2, 3, 7), (2, 7, 6), (0, 2, 6), (0, 6, 4), (1, 5, 7), (1, 7, 3)]); return v, t
-of = lambda k: (parts[k]['v'], parts[k]['t']); big = [of(k) for k in ('skin', 'hair', 'trousers', 'shirt', 'vest')] + [box(-216, 216, SEAT - 60, SEAT - 3, 662, 1054)]
+of = lambda k: (parts[k]['v'], parts[k]['t']); big = [of(k) for k in ('skin', 'hair', 'trousers', 'shirt', 'vest')] + [box(-216, 216, SEAT - 60, SEAT - 3, 737, 1129)]
 for k in CLOTH: parts[k]['ao'] = sky(parts[k]['v'], parts[k]['n'], big, 4., 4.5, ND, 1.5)
 def head_(k):
     """of what he has on, only what is round his head"""
@@ -54,6 +54,6 @@ for k, a in parts.items():
     js.append(j); print(k, m, T.size // 3)
 locks = dict(count=[int((K == k).sum()) for k in range(4)], points=L.shape[1], pos=put(np.round(L / STEP).astype('<i2')), lit=put(np.round(np.clip(lit, 0, 1) * 255).astype(np.uint8)))
 r3 = lambda a: [round(float(x), 3) for x in np.asarray(a).ravel()]; W1 = b['wrist']
-man = dict(step=STEP, seat=round(SEAT, 2), bench=858, bones=[dict(name=str(nm), parent=int(bd.par[i]), at=r3(J[i])) for i, nm in enumerate(name)], wrist=dict(L=r3(W1[0]), R=r3(W1[1])), knee={s: r3(bd.KNEE[s]) for s in 'LR'}, mouth=r3(mouth), face=r3(fwd), skull=r3(p['skull']), eyes=[r3(e) for e in E], locks=locks, parts=js)
+man = dict(step=STEP, seat=round(SEAT, 2), bench=933, bones=[dict(name=str(nm), parent=int(bd.par[i]), at=r3(J[i])) for i, nm in enumerate(name)], wrist=dict(L=r3(W1[0]), R=r3(W1[1])), knee={s: r3(bd.KNEE[s]) for s in 'LR'}, mouth=r3(mouth), face=r3(fwd), skull=r3(p['skull']), eyes=[r3(e) for e in E], locks=locks, parts=js)
 os.makedirs(OUT, exist_ok=True); open(OUT + 'man.json', 'w').write(json.dumps(man, separators=(',', ':'))); open(OUT + 'man.bin', 'wb').write(blob)
 q = [cv2.IMWRITE_WEBP_QUALITY]; cv2.imwrite(OUT + 'face.webp', cv2.imread(WORK + 'face.png'), q + [84]); cv2.imwrite(OUT + 'relief.webp', cv2.imread(WORK + 'face_n.png'), q + [86]); cv2.imwrite(OUT + 'shine.webp', cv2.imread(WORK + 'face_r.png'), q + [80]); print({f: os.path.getsize(OUT + f) for f in os.listdir(OUT)})

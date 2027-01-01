@@ -9,7 +9,7 @@ def target(name, k):
         i, x, y, z = l.split(); V[int(i)] += k * np.array([float(x), float(y), float(z)])
 target('macrodetails/caucasian-male-young', 1.)
 for m_, w in (('averagemuscle-averageweight', .34), ('averagemuscle-minweight', .36), ('minmuscle-averageweight', .14), ('minmuscle-minweight', .16)): target('macrodetails/universal-male-young-' + m_, w)
-V[:, 0] *= -1; V[:, 2] *= -1; body = np.unique(np.concatenate([np.array(f) for f in F])); V[:, 1] -= V[body, 1].min(); V *= 1800 / V[body, 1].max()
+V[:, 0] *= -1; V[:, 2] *= -1; body = np.unique(np.concatenate([np.array(f) for f in F])); V[:, 1] -= V[body, 1].min(); V *= 1800 / V[body, 1].max(); V[:, 2] += 20 * np.exp(-((V[:, 1] - 1335) / 105) ** 2) * soft(10, 70, V[:, 2]) * soft(185, 110, np.abs(V[:, 0]))  # the upper back of one who has always sat like this
 J = lambda n: V[sk['joints'][n]].mean(0); head = lambda b: J(sk['bones'][b]['head'])
 BONES = [('root', None), ('spine05', 'root'), ('spine04', 'spine05'), ('spine03', 'spine04'), ('spine02', 'spine03'), ('spine01', 'spine02'), ('neck01', 'spine01'), ('neck02', 'neck01'), ('head', 'neck02')]
 for s in 'LR': BONES += [(f'clavicle.{s}', 'spine01'), (f'upperarm01.{s}', f'clavicle.{s}'), (f'lowerarm01.{s}', f'upperarm01.{s}'), (f'upperleg01.{s}', 'root'), (f'lowerleg01.{s}', f'upperleg01.{s}'), (f'foot.{s}', f'lowerleg01.{s}')]
@@ -27,8 +27,8 @@ for b, l in wt.items():
     for i, w in l: W[i, k] += w
 W[W.sum(1) == 0, 0] = 1; W /= W.sum(1, keepdims=True)
 # How he sits. Degrees each piece of the spine leans forward, against standing.
-CLAV = [-2.5, -6.2, .3]  # shoulders: forward, up, and turned back against the spine
-LEAN = dict(root=1.4, spine05=14.7, spine04=26.5, spine03=23, spine02=23, spine01=29, neck01=49, neck02=80, head=38); HIP = np.array([0, -168., 912.]); WRIST = {'L': np.array([-172., 90, 642]), 'R': np.array([172., 90, 642])}
+CLAV = [-2.5, 0., .3]  # shoulders: forward, up, and turned back against the spine
+LEAN = dict(root=-12.2, spine05=7.0, spine04=15.3, spine03=27.8, spine02=36.6, spine01=34.5, neck01=39.3, neck02=50.3, head=38); HIP = np.array([0, -200., 1052.]); WRIST = {'L': np.array([-172., 90, 642]), 'R': np.array([172., 90, 642])}
 def joint(a, b, l1, l2, pole):
     d = b - a; L = min(np.linalg.norm(d), (l1 + l2) * .9995); d = unit(d); c = (l1 * l1 + L * L - l2 * l2) / (2 * l1 * L); p = unit(pole - d * (pole @ d)); return a + d * l1 * c + p * l1 * np.sqrt(max(0, 1 - c * c))
 def pose(t):
@@ -40,14 +40,14 @@ def pose(t):
         if b in lean: R[i] = lean[b]
         elif b.startswith('clavicle'): R[i] = rot([0, 1, 0], m * CLAV[0] * t) @ rot([0, 0, 1], m * CLAV[1] * t) @ rot([1, 0, 0], CLAV[2] * t) @ R[q]
         elif b.startswith('upperarm'):
-            l = name.index('lowerarm01.' + s); l1 = np.linalg.norm(A0[l] - A0[i]); l2 = np.linalg.norm(W0[s] - A0[l]); e = joint(P[i], WRIST[s], l1, l2, np.array([m * .38, -1, .1])); a = R[q] @ (A0[l] - A0[i]); R[i] = slerp(between(a, e - P[i]), t) @ R[q]; ends[s] = e
+            l = name.index('lowerarm01.' + s); l1 = np.linalg.norm(A0[l] - A0[i]); l2 = np.linalg.norm(W0[s] - A0[l]); e = joint(P[i], WRIST[s], l1, l2, np.array([m * .62, -1, .1])); a = R[q] @ (A0[l] - A0[i]); R[i] = slerp(between(a, e - P[i]), t) @ R[q]; ends[s] = e
         elif b.startswith('lowerarm'): a = R[q] @ (W0[s] - A0[i]); R[i] = slerp(between(a, WRIST[s] - ends[s]), t) @ R[q]
         elif b.startswith('upperleg'):
             k = name.index('lowerleg01.' + s); f = name.index('foot.' + s); l1 = np.linalg.norm(A0[k] - A0[i]); l2 = np.linalg.norm(A0[f] - A0[k]); e = joint(P[i], ANKLE[s], l1, l2, KNEE[s]); R[i] = slerp(between(A0[k] - A0[i], e - P[i]), t); knees[s] = e
         elif b.startswith('lowerleg'): f = name.index('foot.' + s); R[i] = slerp(between(A0[f] - A0[i], ANKLE[s] - knees[s]), t)
         elif b.startswith('foot'): R[i] = np.eye(3)
     return np.array(R), P
-ends, knees = {}, {}; ANKLE = {'R': np.array([62., -588, 440]), 'L': np.array([-96., -588, 410])}; KNEE = {'R': np.array([.10, 1, -.6]), 'L': np.array([-.14, 1, -.6])}
+ends, knees = {}, {}; ANKLE = {'R': np.array([62., -588, 440]), 'L': np.array([-96., -588, 500])}; KNEE = {'R': np.array([.10, 1, -.6]), 'L': np.array([-.14, 1, -.6])}
 def skin(t):
     R, P = pose(t); M = np.einsum('bij,vj->vbi', R, V) + (P - np.einsum('bij,bj->bi', R, A0)); return np.einsum('vb,vbi->vi', W, M)
 def neck_frame():
