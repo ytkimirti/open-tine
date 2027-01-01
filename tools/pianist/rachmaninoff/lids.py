@@ -47,7 +47,7 @@ def fit(V, T, L, eyes, fwd, upw, eyed, eyet, look, dark, wet):
         for _ in range(70): p = p + .8 * still_ * (W @ p - p); p[rim] = t0
         for _ in range(3):  # nothing of the skin lies in the ball, wherever the lids are
             for t in (0, .25, .5, .6):
-                x = p[near] + t * d1[near]; r = np.hypot(x[:, 1] - axis(x[:, 0]), x[:, 2] - DEEP); need = np.maximum(rho(np.clip(x[:, 0], -22, 23)) + .5 + .6 * np.clip(dist[near] / 2, 0, 1) - r, 0) * (x[:, 0] > -17) * (x[:, 0] < 22); need[num[near] >= 0] = 0; p[near, 1] += need * (x[:, 1] - axis(x[:, 0])) / r; p[near, 2] += need * (x[:, 2] - DEEP) / r
+                x = p[near] + t * d1[near]; r = np.hypot(x[:, 1] - axis(x[:, 0]), x[:, 2] - DEEP); need = np.maximum(rho(np.clip(x[:, 0], -22, 23)) + .5 + .6 * np.clip(dist[near] / 2, 0, 1) - r, 0) * soft(IN - .5, IN + 2, x[:, 0]) * soft(OUT + .5, OUT - 3, x[:, 0]); need[num[near] >= 0] = 0; p[near, 1] += need * (x[:, 1] - axis(x[:, 0])) / r; p[near, 2] += need * (x[:, 2] - DEEP) / r
         V[ok] = back(p[ok]); L = np.where(ok[:, None], d1 @ A, L)
         # the edge of the lids: a narrow band from the skin in to the ball, dark above, where the lashes stand, moist below
         for who, uv, tuck in ((up, dark, -.15), (lo, wet, .10)):
@@ -59,5 +59,5 @@ def fit(V, T, L, eyes, fwd, upw, eyed, eyet, look, dark, wet):
                 c = o + go * (g * ln)[:, None] + np.array([0, .36 if top else .12, 0]) * (g * g * ln)[:, None] - [0, 0, .12]; P += [c - side * wide * f_, c + side * wide * f_]
             P = np.stack(P, 1); F = np.concatenate([np.arange(m)[:, None] * 8 + np.array(t) for t in ((0, 1, 2), (1, 3, 2), (2, 3, 4), (3, 5, 4), (4, 5, 6), (5, 7, 6))]); add.append((back(P.reshape(-1, 3)), F, np.tile(unit([0, .3, 1.]) @ A, (m * 8, 1)), np.tile(dark, (m * 8, 1)), np.repeat(mv, 8, 0) @ A))
         # the ball itself; its middle is where the iris usually is
-        y = np.cross(look, [1., 0, 0]); D = eyed[0] @ np.stack([[1., 0, 0], y, look]); q = D @ A.T; a = q[:, 0] * R; a = np.where(np.abs(a) < 7.5, a, np.where(a > 0, 7.5 + (a - 7.5) * 2.1, -7.5 + (a + 7.5) * 1.5)); th = np.arctan2(q[:, 1], q[:, 2]); r = rho(np.clip(a, -22, 23)) + (eyed[1] - 1) * R * .3; X = back(np.stack([a, axis(a) + r * np.sin(th), DEEP + r * np.cos(th)], 1)); F = eyet; cr = np.cross(X[F[:, 1]] - X[F[:, 0]], X[F[:, 2]] - X[F[:, 0]]); balls.append((X, F if (cr * D[F[:, 0]]).sum() > 0 else F[:, ::-1], D))
+        y = np.cross(look, [1., 0, 0]); D = eyed[0] @ np.stack([[1., 0, 0], y, look]); q = D @ A.T; a = q[:, 0] * R; a = np.where(np.abs(a) < 7.5, a, np.where(a > 0, 7.5 + (a - 7.5) * 1.8, -7.5 + (a + 7.5) * 1.2)); th = np.arctan2(q[:, 1], q[:, 2]); r = rho(np.clip(a, -22, 23)) + (eyed[1] - 1) * R * .3 - .9 * (soft(OUT - 2, OUT, a) + soft(IN + 1, IN, a)); X = back(np.stack([a, axis(a) + r * np.sin(th), DEEP + r * np.cos(th)], 1)); F = eyet; cr = np.cross(X[F[:, 1]] - X[F[:, 0]], X[F[:, 2]] - X[F[:, 0]]); balls.append((X, F if (cr * D[F[:, 0]]).sum() > 0 else F[:, ::-1], D))
     return V, L, add, balls
