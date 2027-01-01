@@ -137,6 +137,13 @@ _, JP_ = bd.pose(1.)
 for s_ in 'LR':
     a_, e_ = JP_[name.index('upperarm01.' + s_)], JP_[name.index('lowerarm01.' + s_)]; u_ = e_ - a_; lg_ = np.linalg.norm(u_); u_ = u_ / lg_; q_ = j.v - a_; t_ = q_ @ u_ / lg_; rad_ = q_ - (q_ @ u_)[:, None] * u_; m_ = arm * (j.rest[:, 0] * (1 if s_ == 'R' else -1) > 0); k_ = .06 * soft(.30, .75, m_) * soft(1.15, .70, t_) * soft(.35, .02, j.w[:, name.index('lowerarm01.' + s_)]); j.v = j.v - rad_ * k_[:, None] 
 j.n = normals(j.v, j.f)
+# folds the cloth was too even for: short ones stacked in the bend of each elbow, long ones drawn round the upper arm, and the pull from the shoulder blades to the sleeves because both arms reach forward
+wrinkle = np.zeros(len(j.v)); wave = lambda q: np.sin(q) + .35 * np.sin(2 * q + .6)
+for s_ in 'LR':
+    sg = 1 if s_ == 'R' else -1; m_ = soft(.55, .9, arm) * (j.rest[:, 0] * sg > 0); uv_ = sleeve_uv(j.rest, s_); g_ = uv_[:, 0] / 62 * sg; tt = uv_[:, 1] - np.linalg.norm(ax[s_][1] - ax[s_][0]); inner = .5 - .5 * np.cos(g_); wob = .9 * np.sin(1.7 * g_ + (1.1 if s_ == 'R' else 2.3)) + .5 * np.sin(3.1 * g_)
+    wrinkle += m_ * (3.3 * np.exp(-((tt + 4) / 44) ** 2) * soft(.12, .7, inner) * wave(2 * np.pi * tt / 27 + wob) + 2.3 * soft(-215, -150, tt) * soft(-25, -70, tt) * (.35 + .65 * soft(.2, .8, .5 + .5 * np.sin(g_ + .7))) * wave(2 * np.pi * (tt + 46 * g_) / 74 + .8 * wob) + 1.8 * soft(25, 60, tt) * soft(175, 110, tt) * wave(2 * np.pi * (tt - 30 * g_) / 52 + wob))
+    bx, by = 188 - j.rest[:, 0] * sg, j.rest[:, 1] - 1292; an_ = np.arctan2(by, bx); rr_ = np.hypot(bx, by); wrinkle += soft(.5, .2, arm) * (j.rest[:, 2] > 15) * (j.rest[:, 0] * sg > 20) * 3.6 * soft(12, 45, rr_) * soft(165, 70, rr_) * soft(-.75, -.2, an_) * soft(1.45, .9, an_) * wave(an_ * 7.2 + .006 * rr_ + (.5 if s_ == 'R' else 1.4))
+wrinkle[j.edge] = 0; wrinkle = .5 * wrinkle + .5 * (j.L @ wrinkle); j.v = j.v + j.n * wrinkle[:, None]; j.n = normals(j.v, j.f)
 # a light pad on each shoulder: it runs out straight to where the sleeve is set in, and ends there in a corner
 xr_ = np.abs(j.rest[:, 0]); pad_ = 8 * soft(125, 178, xr_) * soft(226, 186, xr_) * soft(1400, 1450, j.rest[:, 1]) * soft(-.1, .6, j.n[:, 1]); pad_[j.edge] = 0
 for _ in range(3): pad_ = .5 * pad_ + .5 * (j.L @ pad_)
@@ -172,7 +179,7 @@ k_v, k_t, k_w, *k_m = parts['shirt'][0]; kL = around(k_t, len(k_v)); q_ = k_v - 
 fn_ = fn_ * np.sign((fn_ * dir_).sum(1))[:, None]; ft_ = cKDTree(v_)
 def eased(p):
     for _ in range(10): p = np.maximum(p, .9 * (kL @ p))
-    for _ in range(3): p = .5 * p + .5 * (kL @ p)
+    for _ in range(12): p = .5 * p + .5 * (kL @ p)
     return p
 for k in range(3):
     d_, i_ = ft_.query(k_v, k=4); n_ = unit(dir_[i_].mean(1)); up = np.where(d_[:, 0] < 40, np.clip(2.6 - ((k_v - v_[i_].mean(1)) * n_).sum(1), 0, 30), 0) * fall; k_v = k_v + n_ * eased(up)[:, None]
@@ -205,7 +212,7 @@ around_ = np.arctan2(j.rest[:, 0], -(j.rest[:, 2] + 30))
 def patch(mid, w_, h_, lift, slant=0., corner=8., k=(30, 12), at_=0., sides=(1, 2, 3), thick=1.8):
     """a piece `w_` wide and `h_` deep, its middle at an angle round the trunk (0 in front) and a height"""
     X = np.linspace(-1, 1, k[0]); Y = np.linspace(0, 1, k[1]); deep = h_ - corner * (1 - np.sqrt(np.clip(1 - np.clip((np.abs(X) * w_ / 2 - (w_ / 2 - corner)) / corner, 0, 1) ** 2, 0, 1))); yy = mid[1] - at_ - Y[:, None] * deep[None] + slant * X[None] * w_ / 2; ring = trunk & (np.abs(j.rest[:, 1] - mid[1]) < 45); rad = np.hypot(j.rest[ring, 0], j.rest[ring, 2] + 30)[np.argsort(np.abs(around_[ring] - mid[0]))[:40]].mean(); a = mid[0] + X[None] * w_ / 2 / rad; tree = cKDTree(np.c_[around_[trunk] * rad, j.rest[trunk, 1]]); _, i = tree.query(np.stack([a * rad + 0 * yy, yy], -1).reshape(-1, 2), k=4); P = j.rest[trunk][i].mean(1).reshape(k[1], k[0], 3); P = np.stack([gaussian_filter(P[..., q], (1.5, 2.5), mode='nearest') for q in range(3)], -1); P[..., 1] = yy; V, W, n = sheet(P, np.repeat((lift[0] + (lift[1] - lift[0]) * soft(0, .5, Y))[:, None], k[0], 1), where=body_ok); one_ = np.stack([X[None] * w_ / 2 + 900 + 0 * yy, -Y[:, None] * deep[None]], -1); piece('jacket', *skirt(V, W, n, one_, sides, thick)); rims.extend([V[-1], V[:, 0], V[:, -1]]); return V, W, n
-for m in (1, -1): patch((m * 1.02, 992), 142, 46, (1.2, 2.6), slant=-m * .05); patch((m * 1.02, 992), 146, 5, (1.9, 1.9), slant=-m * .05, corner=.5, k=(30, 4), at_=-4.4, sides=(0, 1, 2, 3), thick=1.6)
+for m in (1, -1): patch((m * 1.06, 1000), 124, 36, (.8, 1.9), slant=-m * .05, thick=1.4)
 patch((-.72, 1330), 92, 21, (1.8, 1.8), slant=-.10, corner=.8, k=(20, 6), sides=(0, 2, 3), thick=1.6)
 # what lies on the jacket throws a narrow shade on it: without that a lapel of black cloth cannot be told from the front below it
 rim_ = np.concatenate([np.stack([np.interp(np.linspace(0, len(q) - 1, len(q) * 4), np.arange(len(q)), q[:, k]) for k in range(3)], 1) for q in rims])
@@ -217,6 +224,15 @@ for s in 'RL':
 np.savez_compressed(WORK + 'jacket_marks.npz', opening=j.v[L])
 # ======== trousers: the crease is pressed in once they hang
 t = Cloth('trousers'); r = t.rest; a_ = np.abs(np.arctan2(r[:, 0] - np.sign(r[:, 0]) * 95, r[:, 2] + 15)) * 95; low = [l for l in loops(t.f) if r[l][:, 1].max() < 700]; press(t, np.max([np.exp(-(cKDTree(r[l]).query(r)[0] / 40) ** 2) for l in low], 0), 20)
+# his socks (src/scene/shoe.ts, points round the ankle) stay inside the legs
+so = json.load(open(os.path.dirname(os.path.abspath(__file__)) + '/socks.json')); room = np.zeros((len(t.v), 3))
+for s_ in 'LR':
+    S_ = np.array(so[s_]) / bd.GROW + at('foot.' + s_); top_y = S_[:, 1].max(); k_ = np.where((t.rest[:, 0] * (1 if s_ == 'R' else -1) > 0) & (t.v[:, 1] < top_y + 90))[0]
+    for i in k_:
+        y_ = np.clip(t.v[i, 1], S_[:, 1].min() + 2, top_y - 2); ring = S_[np.abs(S_[:, 1] - y_) < 12]; c_ = ring.mean(0); d = (t.v[i] - c_)[[0, 2]]; l_ = np.hypot(*d) + 1e-9; e = d / l_; far_ = ((ring - c_)[:, [0, 2]] @ e).max() + 7.5; room[i, [0, 2]] = e * max(0, far_ - l_) * soft(top_y + 90, top_y + 15, t.v[i, 1])
+print('trousers off the socks', np.linalg.norm(room, axis=1).max().round(1))
+for _ in range(6): q_ = t.L @ room; room = np.where((np.linalg.norm(q_, axis=1) > np.linalg.norm(room, axis=1))[:, None], q_, room)
+t.v = t.v + room; t.n = normals(t.v, t.f)
 crease = np.exp(-(np.abs(a_ - 298.5) / 7)) + .55 * np.exp(-(a_ / 7)); t.v = t.v + t.n * (crease * 4.2 * soft(690, 520, r[:, 1]))[:, None]; t.n = normals(t.v, t.f)
 legm = (r[:, 1] < 880); uvt = np.where((r[:, 1] < 840)[:, None], np.stack([np.arctan2(r[:, 0] - np.sign(r[:, 0]) * 95, r[:, 2] + 15) * 95 + np.sign(r[:, 0]) * 900, r[:, 1]], 1), np.stack([np.arctan2(r[:, 0], r[:, 2] + 20) * 170, r[:, 1]], 1)); T = t.f; hi = r[T][:, :, 1].mean(1) > 840; o = 0
 for sel in (hi, ~hi & (r[T][:, :, 0].mean(1) > 0), ~hi & (r[T][:, :, 0].mean(1) <= 0)):

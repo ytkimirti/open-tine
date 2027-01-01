@@ -1,9 +1,9 @@
 // Thelonious Monk as Danish television filmed him in April 1966, 48 years old: a big man in a dark suit who sits upright and lets his arms do the swinging, a black felt hat with a narrow curled brim, a long ragged goatee, rings on two fingers (tools/pianist/monk).
-import * as THREE from 'three'; import { add, chance, soft, type Gap, type Man, type Moment } from './man.ts'; import { LEG, LINEN, TRUNK } from '../paint.ts'; import { bench } from '../seats.ts'; import { beats, count, type Beat } from './monk-beat.ts';
+import * as THREE from 'three'; import { add, chance, soft, type Gap, type Man, type Moment } from './man.ts'; import { LEG, LINEN, TRUNK } from '../paint.ts'; import { bench } from '../seats.ts'; import { beats, carried, count, stretches, type Beat } from './monk-beat.ts';
 /** His beard goes along when he opens his mouth. How far each place of it moves was read off the modelled jaw (tools/pianist/monk/README.md): it turns about the joint before the ear, less and less above the corners of the mouth. */
 const JAW = (at: string) => `{ vec3 d_=position-vec3(0.,${at}); float h_=max(dot(d_,uUp),-66.), f_=dot(d_,uOut), w_=max(0.,f_+105.)/(1.+exp((h_+4.84+.098*abs(d_.x))/7.1))*uSing; transformed+=uUp*w_*(-.1222+.000222*f_+.00282*h_)+uOut*w_*(-.2045+.00051*h_); }`;
 export const man = (): Man => {
-  const sing = { value: 0 }, up = { value: new THREE.Vector3(0, 0.982, -0.191) }, out = { value: new THREE.Vector3(0, -0.191, -0.982) }; let beat: Beat = { at: [], firm: [] };
+  const sing = { value: 0 }, up = { value: new THREE.Vector3(0, 0.982, -0.191) }, out = { value: new THREE.Vector3(0, -0.191, -0.982) }; let beat: Beat = { at: [], firm: [] }, lively: number[] = [];
   /** A hand that has nothing to do for a while hangs in the air. */
   const loose = (g: Gap) => g.up(0.24, 0.2) * soft(0.2, 1, g.since + g.until);
   /** In some phrases he sings along, in others he only hums. */
@@ -11,7 +11,7 @@ export const man = (): Man => {
   return {
     pictures: { face: 'colour', relief: 'data', shine: 'data' }, sleeves: 'jacket',
     dress(p, { face, relief, shine }) {
-      const wool = (id: string, seams: string) => p.cloth(id, { color: [0.041, 0.0398, 0.0418], nap: 0x77767d, seams, dark: true });
+      const wool = (id: string, seams: string) => p.cloth(id, { color: [0.036, 0.035, 0.0368], nap: 0xa3a2ab, sky: 2, seams, dark: true });
       /* hair this dark and this curly has no long gleam, only sparks: fewer of them, or it looks wet */ const dull = (all: Record<string, THREE.Material>) => { for (const m of Object.values(all)) { const was = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('r*.050*gGlint', 'r*.016*gGlint'); }; (m as THREE.MeshPhysicalMaterial).envMapIntensity = 0.16; } return all; };
       const moves = (all: Record<string, THREE.Material>) => { for (const m of Object.values(all)) { const was = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { was.call(m, s, r); Object.assign(s.uniforms, { uSing: sing, uUp: up, uOut: out }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uSing; uniform vec3 uUp, uOut;').replace('#include <begin_vertex>', `#include <begin_vertex>\n${JAW('476.2,741.2')}`); }; } return all; };
       return {
@@ -33,35 +33,45 @@ export const man = (): Man => {
     wear: {
       tone: { back: [0.235, 0.17, 0.125], palm: [0.50, 0.385, 0.315], nail: [0.44, 0.35, 0.295], shine: 1.2, hair: [0.12, 0.1, 0.09] },
       on(h) {
-        const gold = h.fades(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0.72, 0.5, 0.22), metalness: 1, roughness: 0.24, envMapIntensity: 1.3 }), 'gold'), stone = h.fades(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0.012, 0.011, 0.016), roughness: 0.07, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.6 }), 'stone');
-        /** A band round a finger: `thick` out from it and `tall` along it at a place `a`, 0 under the finger and 1 on top of it. */
-        const band = (bone: string, along: number, thick: (a: number) => number, tall: (a: number) => number) => { const { at, wide, high } = h.finger(bone, along), N = 72, M = 14, p: number[] = [], ix: number[] = []; for (let i = 0; i <= N; i++) { const a = i / N * 2 * Math.PI, top = 0.5 + 0.5 * Math.sin(a), k = thick(top), y = tall(top) / 2; for (let j = 0; j <= M; j++) { const b = j / M * 2 * Math.PI, c = Math.cos(b), s = Math.sin(b), out = k * (0.5 + 0.5 * Math.sign(c) * Math.abs(c) ** 0.6) - 0.35; p.push(Math.cos(a) * (wide + 0.1 + out), y * Math.sign(s) * Math.abs(s) ** 0.5, Math.sin(a) * (high + 0.1 + out)); } } for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const q = i * (M + 1) + j; ix.push(q, q + 1, q + M + 1, q + 1, q + M + 2, q + M + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return { g: g.applyMatrix4(at), at, high }; };
-        // On his left ring finger a wide one, a little heavier on top.
-        const left = band('ring0', 0.56, a => 1.3 + 0.9 * a * a, a => 5 + 3 * a * a);
-        // On his right little finger one with a large square stone in a frame of gold.
-        const right = band('little0', 0.52, a => 1.1 + 0.9 * a * a, a => 3 + 3.5 * a * a), set = (w: number, d: number, tall: number, y: number, slope: number) => { const g = new THREE.BoxGeometry(w, d, tall, 6, 6, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0) { p.setX(i, p.getX(i) * slope); p.setY(i, p.getY(i) * slope); } g.computeVertexNormals(); return g.translate(0, 0, right.high + y).applyMatrix4(right.at); };
-        return [...h.cloths({ shirt: [0.80, 0.79, 0.75], coat: [0.041, 0.0398, 0.0418] }), { g: left.g, m: gold, bone: 'ring0', hand: 0 }, { g: right.g, m: gold, bone: 'little0', hand: 1 }, { g: set(12.6, 12.6, 3.4, 1.9, 0.94), m: gold, bone: 'little0', hand: 1 }, { g: set(10.4, 10.4, 2.2, 3.7, 0.86), m: stone, bone: 'little0', hand: 1 }];
+        const gold = h.fades(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0.80, 0.62, 0.36), metalness: 1, roughness: 0.2, envMapIntensity: 1.5 }), 'gold'), stone = h.fades(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0.80, 0.83, 0.86), metalness: 0.55, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 2.4 }), 'stone');
+        /** A band round a finger: `thick` out from it and `tall` along it at a place `a`, 0 under the finger and 1 on top of it; `lines` ridges run round it. */
+        const band = (bone: string, along: number, thick: (a: number) => number, tall: (a: number) => number, lines = 0) => { const { at, wide, high } = h.finger(bone, along), N = 72, M = lines ? 44 : 14, p: number[] = [], ix: number[] = []; for (let i = 0; i <= N; i++) { const a = i / N * 2 * Math.PI, top = 0.5 + 0.5 * Math.sin(a), k = thick(top), y = tall(top) / 2; for (let j = 0; j <= M; j++) { const b = j / M * 2 * Math.PI, c = Math.cos(b), s = Math.sin(b), v = Math.sign(s) * Math.abs(s) ** 0.5, out = k * (0.5 + 0.5 * Math.sign(c) * Math.abs(c) ** 0.6) * (lines && c > 0 ? 1 - 0.3 * (0.5 - 0.5 * Math.cos(Math.PI * lines * (v + 1))) : 1) - 0.35; p.push(Math.cos(a) * (wide + 0.1 + out), y * v, Math.sin(a) * (high + 0.1 + out)); } } for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const q = i * (M + 1) + j; ix.push(q, q + 1, q + M + 1, q + 1, q + M + 2, q + M + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return { g: g.applyMatrix4(at), at, high }; };
+        // On his left ring finger a wide one with ridges round it, heavier on top.
+        const left = band('ring0', 0.56, a => 1.4 + 1.3 * a * a, a => 6.5 + 3.5 * a * a, 4);
+        // On his right little finger a tall one: pale stones, a large one in a square of small ones, that stand well clear of the finger.
+        const right = band('little0', 0.52, a => 1.1 + 0.9 * a * a, a => 3 + 3.5 * a * a), on = (g: THREE.BufferGeometry, x: number, y: number, z: number) => { const f = g.index ? g.toNonIndexed() : g; f.computeVertexNormals(); return f.translate(x, y, right.high + z).applyMatrix4(right.at); };
+        /** A cut stone lying with its table up: `r` wide and `h` high. */
+        const cut = (r: number, h: number, n: number, x: number, y: number, z: number) => { const g = new THREE.CylinderGeometry(r * 0.55, r, h * 0.45, n, 1), b = new THREE.CylinderGeometry(r, r * 0.35, h * 0.55, n, 1); g.translate(0, h * 0.5, 0); b.translate(0, 0, 0); return [g, b].map(q => on(q.rotateX(Math.PI / 2).rotateZ(Math.PI / n), x, y, z)); };
+        const foot = on(new THREE.CylinderGeometry(6.6, 4.4, 4.2, 4, 1).rotateX(Math.PI / 2).rotateZ(Math.PI / 4).scale(1.18, 1.18, 1), 0, 0, 2.4), small = Array.from({ length: 8 }, (_, i) => { const a = i / 8 * 2 * Math.PI, k = i % 2 ? 6.3 : 5; return cut(1.75, 2.6, 6, Math.cos(a) * k, Math.sin(a) * k, 5.1); }).flat(), stones = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) stones.setAttribute(k, new THREE.Float32BufferAttribute([...cut(3.9, 5.2, 8, 0, 0, 6.6), ...small].flatMap(g => [...g.attributes[k].array]), 3));
+        return [...h.cloths({ shirt: [0.80, 0.79, 0.75], coat: [0.036, 0.035, 0.0368] }), { g: left.g, m: gold, bone: 'ring0', hand: 0 }, { g: right.g, m: gold, bone: 'little0', hand: 1 }, { g: foot, m: gold, bone: 'little0', hand: 1 }, { g: stones, m: stone, bone: 'little0', hand: 1 }];
       },
     },
-    elbows: { near: 180, low: 2.4 },
+    elbows: { near: 168, low: 2 },
     /** From his right, at the height of his shoulders and only a little before him, as the Danish camera saw him most of the time: over the cheek of the grand one sees his hands come up. */
     camera: kind => ({ eye: [5300, 470, 170], look: kind === 'grand' || kind === 'upright' ? [0, 120, 500] : [0, 60, 600], tall: [5400, 470, 300], fov: 13.6 }),
-    listen(song) { beat = beats(song); },
-    /** He sits still and heavy. What moves is a slow rocking over two beats, the head that goes with every beat, and a lean into the strong notes. */
+    listen(song) { beat = beats(song); lively = stretches(song, beat); },
+    /** He sits still and heavy, and leans into the strong notes. Where the music is lively he is carried along for a while: a slow rocking over two beats, and the head goes with every beat. */
     move(m: Moment, p) {
-      const { t, nod, loud, side, over, air, z } = m, b = count(beat, t), two = Math.PI * b, D = (x: number) => Math.sin(two + x), bob = Math.cos(2 * two), deep = 0.35 + 0.65 * soft(0.1, 0.9, loud), slow = Math.sin(t * 0.31 + 2) * 0.7 + Math.sin(t * 0.17) * 0.5, free = (loose(m.hands[0]) + loose(m.hands[1])) / 2;
-      const lean = -2.1 * loud - 1.9 * nod * deep - 0.014 * (625 - z) + 2.2 * free, rock = 1.25 * deep * D(0.3);
-      p.shift = [48 * over + 5 * rock, 0, 0]; p.hips = [0, 0, 0.5 * rock];
-      /* his back is straight and his head comes forward from it */ for (const [n, a] of [['spine05', 1], ['spine04', 1.5], ['spine03', 2.5], ['spine02', 4], ['spine01', 4.5], ['neck01', -8], ['neck02', -7], ['head', 2]] as const) add(p, n, a);
-      add(p, 'spine05', lean * 0.34 + 0.25 * bob * deep, side * -1, -over * 2.4 + rock * 0.55); add(p, 'spine04', lean * 0.3, side * -1.2, -over * 1.9 + rock * 0.45); add(p, 'spine03', lean * 0.22 + 0.2 * air.chest, side * -1.4, -over * 1.2 + rock * 0.2); add(p, 'spine02', lean * 0.16 + 0.4 * air.chest, side * -1.2, -over * 0.5 - rock * 0.2); add(p, 'spine01', lean * 0.1, side * -0.8, -rock * 0.3);
-      const hum = voice(t), turn = 5 * slow + 7 * (chance(Math.floor(t / 7.3) + 3) - 0.5) * soft(0, 0.16, (t / 7.3) % 1) * soft(1, 0.84, (t / 7.3) % 1);
-      add(p, 'neck01', -1.1 * nod - 1.3 * bob * deep + 1.5 * free, side * -3 + turn * 0.3, over * 1.5 - rock * 0.4); add(p, 'neck02', -1.2 * nod - 1.2 * bob * deep, side * -3.4 + turn * 0.4, over * 1.3 - rock * 0.5); add(p, 'head', -1.6 * nod - 1.5 * bob * deep + 2.2 * hum + 2 * free, side * -4 + turn * 0.6, over * 1 + 1.6 * slow - rock * 0.9);
+      const { t, loud, air, z } = m, b = count(beat, t), two = Math.PI * b, D = (x: number) => Math.sin(two + x), bob = Math.cos(2 * two), deep = 0.35 + 0.65 * soft(0.1, 0.9, loud), go = carried(lively, b), /* only what is really struck makes his head go */ nod = m.nod * soft(0.25, 0.8, m.nod) * (0.45 + 0.55 * soft(0.1, 0.7, loud)), /* he lets his arms do the reaching: his trunk follows only when they go far */ over = m.over * soft(0.1, 0.75, Math.abs(m.over)), side = m.side * soft(0.15, 0.7, Math.abs(m.side)),
+        /** Looks somewhere, stays there, looks elsewhere. */ rests = (every: number, n: number) => { const x = t / every + chance(n), k = Math.floor(x), f = soft(1 - 1.5 / every, 1, x - k); return (chance(k * 3 + n) * (1 - f) + chance(k * 3 + 3 + n) * f) * 2 - 1; }, slow = rests(6.4, 11), free = (loose(m.hands[0]) + loose(m.hands[1])) / 2;
+      const lean = -2.1 * loud - 1.9 * nod * deep - 0.014 * (625 - z) + 2.2 * free, rock = 1.5 * deep * D(0.3) * (0.08 + 0.92 * go), sway = bob * deep * (0.05 + 0.95 * go);
+      p.shift = [38 * over + 5 * rock, 0, 0]; p.hips = [0, 0, 0.5 * rock];
+      /* his back is straight and his head comes forward from it */ for (const [n, a] of [['spine05', 1], ['spine04', 1.5], ['spine03', 2.5], ['spine02', 4], ['spine01', 4.5], ['neck01', -3], ['neck02', -2], ['head', -3]] as const) add(p, n, a);
+      add(p, 'spine05', lean * 0.34 + 0.25 * sway, side * -1, -over * 1.9 + rock * 0.55); add(p, 'spine04', lean * 0.3, side * -1.2, -over * 1.5 + rock * 0.45); add(p, 'spine03', lean * 0.22 + 0.2 * air.chest, side * -1.4, -over * 0.9 + rock * 0.2); add(p, 'spine02', lean * 0.16 + 0.4 * air.chest, side * -1.2, -over * 0.5 - rock * 0.2); add(p, 'spine01', lean * 0.1, side * -0.8, -rock * 0.3);
+      const hum = voice(t), turn = 6 * slow;
+      add(p, 'neck01', -1.1 * nod - 1.4 * sway + 1.5 * free, side * -3 + turn * 0.3, over * 1.5 - rock * 0.4); add(p, 'neck02', -1.2 * nod - 1.3 * sway, side * -3.4 + turn * 0.4, over * 1.3 - rock * 0.5); add(p, 'head', -1.6 * nod - 1.6 * sway + 2.2 * hum + 2 * free, side * -4 + turn * 0.6, over * 1 + 1.2 * rests(9.1, 40) - rock * 0.9);
       // He does not hang over the keys but looks past them, at the others and into the air, with his eyes open; now and then down at his hands.
       { const k = Math.floor(t / 3.1), f = soft(0.9, 1, t / 3.1 - k), low = (n: number) => 0.3 + 0.36 * soft(0.45, 0.8, chance(n + 5)), y = low(k) * (1 - f) + low(k + 1) * f; p.gaze.set(p.gaze.x * 1.3, -y, -0.9).normalize(); p.lid = p.lid - 0.16 + 0.34 * (y - 0.3); }
       /* they hang, and come up a little with a hand that hangs in the air */ p.shoulder.L = [0, 0, 1.5 - 2.4 * loose(m.hands[0])]; p.shoulder.R = [0, 0, -1.5 + 2.4 * loose(m.hands[1])];
       p.mouth = Math.min(0.62, 0.05 + hum * (0.12 + 0.34 * nod) * (0.6 + 0.4 * Math.sin(two * 2 + 1)));
       // Where the song leaves the pedal alone his right foot goes beside it: it turns on the heel, out and back, and comes down flat with the beat.
-      const off = m.foot.up(0.45, 0.4) * soft(0.8, 1.7, m.foot.since + m.foot.until); if (off > 0) { const r = m.feet.R, f = b - Math.floor(b), lift = Math.max(0, soft(0.35, 0.78, f) - soft(0.86, 1, f)), pivot = Math.sin(two * 0.5 + 0.6); p.foot.R = { at: [r[0] + 58 + 10 * pivot, r[1] + 32 * lift * deep, r[2] + 18], turn: [17 * lift * deep, 16 + 15 * pivot, 0], bend: 0, much: off }; }
+      const off = m.foot.up(0.45, 0.4) * soft(0.8, 1.7, m.foot.since + m.foot.until); if (off > 0) {
+        const r = m.feet.R, k = Math.floor(b), f = b - k, lift = Math.max(0, soft(0.35, 0.78, f) - soft(0.86, 1, f)) * deep, way = (n: number) => 16 + (n % 2 ? 11 : -11) * (0.5 + 0.5 * chance(n + 70)), D = Math.PI / 180;
+        // The heel is where he turns: it stays on its spot, and the toes swing out and back only while they are up.
+        const up = 17 * lift, out = way(k) + (way(k + 1) - way(k)) * soft(0.45, 0.84, f), a = up * D, y = -100 * Math.cos(a) - 60 * Math.sin(a), z = -100 * Math.sin(a) + 60 * Math.cos(a);
+        // On its way from the pedal and back the whole foot is in the air.
+        const over = 22 * Math.sin(Math.PI * off) ** 0.6 / Math.max(off, 0.02); p.foot.R = { at: [r[0] + 42 + z * Math.sin(out * D), r[1] - 100 - y + over, r[2] + 76 - z * Math.cos(out * D)], turn: [up, out, 0], bend: 0, much: off };
+      }
     },
     after(_, p) { sing.value = p.mouth; },
     /** His hands come off the keys high, and hang there from the wrist with long flat fingers until they are wanted. */

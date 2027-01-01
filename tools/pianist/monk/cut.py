@@ -69,7 +69,7 @@ off = off * (1 - arm) + arm * (14.5 - 6.5 * wr); jv, jf = shell(S - off, EDGE)
 HEM = 826.; TOP = 1212.; LOW = 1162.; neckc = C7 + [0, 8, -52]
 def body_cut(p):
     """the hem; below the button the two fronts curve away from each other"""
-    a = p[:, 1] - HEM - np.maximum(40 * soft(-50, 60, p[:, 2]), 26 * soft(105, 165, np.abs(p[:, 0]))); far = np.clip((LOW - p[:, 1]) / (LOW - HEM), 0, 1.2); b = np.where((p[:, 2] < -20) & (p[:, 1] < LOW), np.abs(p[:, 0]) - 2.5 - 70 * far ** 1.5, 1e3); k = 46.; h = np.clip(k - np.abs(a - b), 0, None) / k; return np.minimum(a, b) - h * h * k / 4
+    a = p[:, 1] - HEM - np.maximum(40 * soft(-50, 60, p[:, 2]), 26 * soft(105, 165, np.abs(p[:, 0]))); far = np.clip((LOW - p[:, 1]) / (LOW - HEM), 0, 1.2); b = np.where((p[:, 2] < -20) & (p[:, 1] < LOW), np.abs(p[:, 0]) - 2.5 - 40 * far ** 2, 1e3); k = 46.; h = np.clip(k - np.abs(a - b), 0, None) / k; return np.minimum(a, b) - h * h * k / 4
 import body as bd; _NB, _NU, _NF = bd.neck_frame(); _R, _P = bd.pose(1.); _P = _P - np.einsum('bij,bj->bi', _R, d['A0']); _TR = cKDTree(V0)
 def sits(p):
     """where a place on the standing jacket is once he sits"""

@@ -63,7 +63,7 @@ for k, a in parts.items():
     js.append(j); print(k, m, T.size // 3)
 locks = dict(count=[int((K == k).sum()) for k in range(5)], points=L.shape[1], pos=put(np.round(L * G / STEP).astype('<i2')), lit=put(np.round(np.clip(lit, 0, 1) * 255).astype(np.uint8)))
 r3 = lambda a: [round(float(x), 3) for x in np.asarray(a).ravel()]; W1 = b['wrist']
-man = dict(step=STEP, seat=round(SEAT * G, 2), bench=976, bones=[dict(name=str(nm), parent=int(bd.par[i]), at=r3(J[i] * G)) for i, nm in enumerate(name)], wrist=dict(L=r3(W1[0] * G), R=r3(W1[1] * G)), knee=dict(L=[-.46, 1, -.6], R=[.42, 1, -.6]), mouth=r3(mouth * G), face=r3(fwd), skull=r3(p['skull'] * G), eyes=[r3(e * G) for e in E], locks=locks, parts=js)
+man = dict(step=STEP, seat=round(SEAT * G + 5, 2), bench=976, bones=[dict(name=str(nm), parent=int(bd.par[i]), at=r3(J[i] * G)) for i, nm in enumerate(name)], wrist=dict(L=r3(W1[0] * G), R=r3(W1[1] * G)), knee=dict(L=[-.46, 1, -.6], R=[.42, 1, -.6]), mouth=r3(mouth * G), face=r3(fwd), skull=r3(p['skull'] * G), eyes=[r3(e * G) for e in E], locks=locks, parts=js)
 os.makedirs(OUT, exist_ok=True); open(OUT + 'man.json', 'w').write(json.dumps(man, separators=(',', ':'))); open(OUT + 'man.bin', 'wb').write(blob); print('man.bin', len(blob))
 q = [cv2.IMWRITE_WEBP_QUALITY]; fa = cv2.imread(WORK + 'face.png'); cv2.imwrite(OUT + 'face.webp', fa, q + [82]); cv2.imwrite(OUT + 'relief.webp', cv2.imread(WORK + 'face_n.png'), q + [86]); cv2.imwrite(OUT + 'shine.webp', cv2.imread(WORK + 'face_r.png'), q + [80])
 for f in ('suit.webp', 'shoes.webp'):
