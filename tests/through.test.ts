@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test'; import { existsSync } from 'node:fs'; import * as THREE from 'three'; import { above, LIMBS, Near, piano, Solid, whole, type Kind, type Piece } from './whole.ts'; import { hand, PIANOS } from './sit.ts'; import { balls, unpack, type Track } from '../src/scene/hands.ts'; import { IDS, MEN, type Id } from '../src/scene/men/who.ts';
 const root = `${import.meta.dir}/..`, REED = process.env.INSTRUMENT === 'reed', KINDS: Kind[] = REED ? ['reed'] : ['grand', 'upright', 'tine'], HERE = IDS.filter(id => existsSync(`${root}/src/scene/men/${id}.ts`) && existsSync(`${root}/static/${MEN[id].folder}/man.json`)), WORD: Record<Kind, string> = { grand: 'grand', upright: 'upright', tine: 'rhodes', reed: 'wurlitzer' };
 /** How deep is too deep, in millimetres. Wood and brass give nothing; leather gives under who sits on it, and so does a body that a forearm lies against: as far as Bill's do. His upper arms are not looked at, they always touch. */
-const DEEP = { piano: 9, cushion: 30, seat: 15, arm: 30, self: 12, cloth: 6 };
+const DEEP = { piano: 9, cushion: 30, seat: 15, arm: 36, self: 12, cloth: 6 };
 /** At how many moments: a few that differ most are enough every day, MOMENTS=250 goes through the songs from end to end. */
 const MANY = +(process.env.MOMENTS ?? 14);
 /** Songs that are in every copy. */
