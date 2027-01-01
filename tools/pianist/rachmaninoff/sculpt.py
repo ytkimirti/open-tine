@@ -24,6 +24,8 @@ brush((1.75, 3.75, 9.0), (1.0, 1.1, 1.6), (-.02, 0, -.26)); brush((.75, 2.6, 11.
 brush((0, -4.15, 11.6), (2.25, .85, 1.5), (0, -.07, .44)); brush((.65, -2.95, 11.8), (1.3, .5, 1.1), (0, 0, .14))
 brush((4.5, 3.3, 7.9), (1.2, 1.0, 1.7), (0, 0, -.24))
 brush((0, -3.6, 11.5), (3.0, 1.9, 2.6), (0, 0, -.30)); brush((0, -.95, 12.2), (1.3, .8, 1.5), (0, .10, 0))
+# a firm chin: from the side it stands hardly a centimetre behind the lower lip, in the profile plate and at the piano alike
+brush((0, -6.75, 10.8), (3.1, 1.8, 3.2), (0, -.02, .70)); brush((0, -3.6, 11.4), (2.6, 1.0, 2.2), (0, 0, -.10))
 # a tall crown
 V = V + np.array([0, .32, 0]) * soft(7., 13., m0[:, 1])[:, None]
 # the line between the lips lies as level as in the plate
