@@ -31,3 +31,7 @@ test('hand and forearm are in one line, as far as a real wrist bends', async () 
   const bend: number[] = [], { hand } = await import('./sit.ts'), [mx, , mz] = hand.bones.find((b: { name: string }) => b.name === 'middle0').at, straight = Math.atan2(mx, -mz); void straight;
   for (const id of [LOUD, QUIET]) { const tr = await hear(id), s = sit('jarrett', man(), file, tr); for (let t = 1; t < tr.frames / tr.fps - 1; t += 1.3) { s.at(t); for (const S of ['L', 'R'] as const) { const w = s.wrist(S), e = s.bone('lowerarm01.' + S), d = w.clone().sub(e).normalize(); bend.push(Math.abs(Math.asin(d.y)) * 180 / Math.PI); } } } bend.sort((a, b) => a - b); expect(bend[bend.length >> 1]).toBeLessThan(28);
 });
+test('no two songs rock at one pace: he dives after one second or after eight, and sits through whole phrases of quiet music', async () => {
+  const gaps = async (id: string) => { const k = plan(await hear(id)).keys.filter(k => k.x > 0.1).map(k => k.t), g = k.slice(1).map((t, i) => t - k[i]), m = g.reduce((a, b) => a + b, 0) / g.length; return { m, wide: Math.sqrt(g.reduce((a, b) => a + (b - m) ** 2, 0) / g.length) / m }; }, loud = await gaps(LOUD), quiet = await gaps(QUIET);
+  expect([loud.wide > 0.4, quiet.wide > 0.4, quiet.m > 5, loud.m < 5.5]).toEqual([true, true, true, true]);
+});

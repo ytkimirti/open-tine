@@ -14,13 +14,20 @@ export function plan(tr: Track): Plan {
   const n = Math.ceil(tr.frames / tr.fps * FPS) + 90, all = new Float32Array(n), L = new Float32Array(n), R = new Float32Array(n), put = (a: Float32Array, t: number, w: number) => { a[Math.min(n - 1, Math.max(0, Math.round(t * FPS)))] += w * FPS; };
   for (const k of tr.touches) { const w = 0.2 + 0.8 * sat((0.075 - (k.b - k.s)) / 0.06); put(all, k.b, w); put(k.hand ? R : L, k.b, w); }
   const slow = blur(all, 0.9), long = blur(all, 2.6), quick = blur(all, 0.09), lq = blur(L, 0.32), rq = blur(R, 0.32), mel = blur(R, 0.16), phrase = blur(R, 0.6), force = slow.map((x, i) => sat((0.6 * x + 0.4 * long[i] - 0.7) / 7.4) ** 1.45), lead = lq.map((l, i) => (rq[i] - l) / (rq[i] + l + 1.5)), voice = mel.map((m, i) => sat(m / (phrase[i] + 1.2) * 0.8 - 0.18) * soft(0.10, 0.45, force[i])), end = n / FPS - 3;
-  // From one strong note to the next: down on it, and back in between. The stronger the music, the sooner and the further.
-  const keys: Key[] = [{ t: -1, x: 0 }]; let t = 0.4, q = 0;
-  while (t < end) { const f = at(force, t), least = 2.3 - 1.25 * f + 0.5 * chance(q + 3), most = least + 1.5 - 0.6 * f; let best = t + least, top = -1; for (let s = t + least; s < Math.min(end, t + most); s += 1 / FPS) { const v = at(quick, s); if (v > top) { top = v; best = s; } } const g = at(force, best), wild = 0.55 + 0.45 * chance(q * 3 + 1), gap = best - t, back = best - Math.min(0.62, gap * 0.5); keys.push({ t: back, x: -(0.10 + 1.25 * g) * (0.5 + 0.55 * chance(q * 5 + 2)) * wild }, { t: best, x: (0.12 + 1.1 * g) * wild, k: 1.3 }); t = best; q++; }
-  keys.push({ t: end + 1, x: 0 }, { t: end + 9, x: 0 });
   // He gets up where the music is strongest for a while, never twice within a few seconds, and not at all in a quiet song.
   const rises: Rise[] = [], order = Array.from({ length: Math.floor(n / 6) }, (_, i) => i * 6).filter(i => force[i] > 0.60 && i > 5 * FPS && i < n - 8 * FPS && force[i] >= force[i - 6] && force[i] >= (force[i + 6] ?? 0)).sort((a, b) => force[b] - force[a]), most = Math.ceil(end / 14);
   for (const i of order) { if (rises.length >= most) break; const c = i / FPS, r = { from: c - 1.1 - 0.5 * chance(i), to: c + 0.9 + 1.1 * chance(i + 1), high: force[i] > 0.80 && chance(i + 2) > 0.45 ? 2 : 1 }; if (rises.every(o => r.from > o.to + 5 || r.to < o.from - 5)) rises.push(r); }
+  // From one strong note to another, and never at one pace. In loud music he is flung back and dives again within a second or two, or stays where the last note threw him: down at the keys for a phrase, or back with long arms (Molde, 1972). Through quiet music he sits still, whole phrases long, and bows a little to their strongest note.
+  const keys: Key[] = [{ t: -1, x: 0 }], strong = (from: number, to: number) => { let best = from, top = -1; for (let s = from; s < Math.min(end, to); s += 1 / FPS) { const v = at(quick, s); if (v > top) { top = v; best = s; } } return best; }; let t = 0.4, q = 0, x = 0, held = false as boolean;
+  while (t < end) {
+    const c = (i: number) => chance(q * 11 + i), f = at(force, t + 0.8), loud = soft(0.06, 0.42, f), dice = c(0), wild = 0.55 + 0.45 * c(1), go = 0.10 + 0.52 * loud, down = held || x < 0.3 || rises.some(r => r.from < t + 6 && r.to > t - 1) ? 0 : 0.20 * loud, back = held ? 0 : 0.13 + 0.07 * loud, d: number = held ? dice * go : dice;
+    const kind = d < go ? 'throw' : d < go + down ? 'down' : d < go + down + back ? 'back' : 'rest', [from, wide] = kind === 'throw' ? [1.7 - 0.7 * f + 0.5 * c(2), 0.5 + 2.6 * c(3) ** 2] : kind === 'down' ? [2.2 + 2 * c(2), 2.2] : kind === 'back' ? [3.6 + 2.2 * c(2), 2.6] : [3.4 + 3 * c(2), 4], best = strong(t + from, t + from + wide), g = at(force, best), gap = best - t, low = (0.12 + 1.1 * g) * wild, high = (0.10 + 1.25 * g) * (0.5 + 0.55 * c(4));
+    if (kind === 'throw') keys.push({ t: best - Math.min(0.62, gap * 0.5), x: -high * wild });
+    else if (kind === 'down') keys.push({ t: best - 0.1, x: x = x * (0.7 + 0.3 * c(5)) });
+    else { const far = kind === 'back' ? -(0.22 + 0.95 * g) * (0.75 + 0.35 * c(4)) : 0.05 * c(4); keys.push({ t: t + 0.9 + (kind === 'back' ? 0.5 : 1.2) * c(5) + 0.5 * (1 - loud), x: far }, { t: best - 0.72 - 0.55 * (1 - loud), x: far * (0.8 + 0.3 * c(6)) }); }
+    held = kind === 'down'; if (!held) keys.push({ t: best, x: x = low, k: 1.3 }); t = best; q++;
+  }
+  keys.push({ t: end + 1, x: 0 }, { t: end + 9, x: 0 });
   const m = Math.ceil(tr.frames / tr.fps * OFTEN) + 2, wrists = new Float32Array(m * 6), o = new Float32Array(64); for (let i = 0; i < m; i++) for (const h of [0, 1] as const) { hold(tr, h, Math.min(i / OFTEN, tr.frames / tr.fps), o); wrists.set([h ? -o[0] : o[0], o[1], o[2]], i * 6 + h * 3); }
   return { force, keys, rises: rises.sort((a, b) => a.from - b.from), lead, voice, wrists };
 }
@@ -68,7 +75,7 @@ export function moves() {
     p.shoulder.L[2] += -Math.max(0, -lead) * 7 * f; p.shoulder.R[2] += Math.max(0, lead) * 7 * f;
   };
   /** How far he wants to lean to the keys or back: in quiet music he sits back with long arms, and bows now and then. */
-  const throws = (t: number, s: ReturnType<typeof state>) => { const easy = 0.34 + 0.2 * Math.sin(t * 0.19 + 2) + 0.14 * Math.sin(t * 0.071), over = (x: number) => (x + Math.hypot(x, 0.2)) / 2, dive = over(s.x); return { dive, back: Math.min(1.1, over(-s.x) + Math.max(0, easy) * (1 - s.f) ** 2 * (1 - 0.8 * sat(dive * 3)) * (1 - s.chest)) }; };
+  const throws = (t: number, s: ReturnType<typeof state>) => { const i = Math.floor(t / 9), easy = 0.2 + 0.3 * (chance(i + 7) + (chance(i + 8) - chance(i + 7)) * ease(t / 9 - i)), over = (x: number) => (x + Math.hypot(x, 0.2)) / 2, dive = over(s.x); return { dive, back: Math.min(1.1, over(-s.x) + Math.max(0, easy) * (1 - s.f) ** 2 * (1 - 0.8 * sat(dive * 3)) * (1 - s.chest)) }; };
   /** The smaller of two, without a corner where they meet. */ const least = (a: number, b: number, k = 0.3) => { const h = Math.max(0, k - Math.abs(a - b)) / k; return Math.min(a, b) - h * h * k / 4; };
   /** He goes along with his hands, so many millimetres aside and forwards, and bends after them. */ const follow = (p: Pose, x: number, z: number, bend: number) => { p.shift[0] += x; p.shift[2] += z; add(p, 'spine04', -bend); add(p, 'spine02', -bend); };
   /** His arms have to reach. What that takes is worked out twelve times a second: how far back he may lean then, and if that is not enough, how far he goes along with his hands. What is drawn is the strictest of it within a third of a second, and that evened out over as long again: so he is there before his hand is, and nothing jerks. */
