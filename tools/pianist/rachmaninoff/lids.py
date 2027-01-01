@@ -53,7 +53,7 @@ def fit(V, T, L, eyes, fwd, upw, eyed, eyet, look, dark, wet):
         for who, uv, tuck in ((up, dark, -.15), (lo, wet, .10)):
             o = t0[who]; n = len(who); c = np.stack([o[:, 0], axis(o[:, 0]), np.full(n, DEEP)], 1); r = unit((o - c) * [0, 1, 1]); inner = o - r * (thick[who] + .5)[:, None] + [0, tuck, 0]; P = np.r_[o, inner]; N = np.tile(unit([0, -1. if uv is dark else 1., .7]), (2 * n, 1)); m = np.arange(n - 1); F = np.r_[np.c_[m, m + 1, m + n], np.c_[m + 1, m + n + 1, m + n]]; x = P[F]; turn = (np.cross(x[:, 1] - x[:, 0], x[:, 2] - x[:, 0]) @ N[0]).sum() < 0; F = F[:, ::-1] if turn != flip else F; add.append((back(P), F, N @ A, np.tile(uv, (2 * n, 1)), np.r_[D1[who], D1[who]] @ A))
         # lashes: short and thin below, longer towards the temple above
-        for who, m, long, wide in ((up, 96, 6.6, .17), (lo, 26, 2.2, .06)):
+        for who, m, long, wide in ((up, 84, 5.4, .14), (lo, 24, 2.0, .05)):
             u = np.clip(np.linspace(.10 if long > 4 else .25, .985, m) + rng.normal(0, .004, m), 0, .99) * (len(who) - 1); i = u.astype(int); w = (u - i)[:, None]; at = lambda X: X[who[i]] * (1 - w) + X[who[i + 1]] * w; o = at(t0); mv = at(D1); top = long > 4; fan = (u / len(who) - .42) * 1.5; go = unit(np.c_[fan, np.full(m, -.42 if top else -.75), np.full(m, .9)] + rng.normal(0, .09, (m, 3))); ln = long * rng.uniform(.65, 1.05, m) * (.62 + .5 * np.sin(np.clip(u / len(who) * 1.15, 0, 1) * np.pi * .75)); side = unit(np.cross(go, [0, .5, .9])); P = []
             for g, f_ in ((0, 1.), (.4, .8), (.75, .5), (1., .12)):
                 c = o + go * (g * ln)[:, None] + np.array([0, .36 if top else .12, 0]) * (g * g * ln)[:, None] - [0, 0, .12]; P += [c - side * wide * f_, c + side * wide * f_]
