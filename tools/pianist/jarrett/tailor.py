@@ -11,7 +11,7 @@ def loops(T):
     return out
 class Cloth:
     def __init__(s, k):
-        d = np.load(WORK + k + '.npz'); s.q = [q for q in POSES[k] if q in d.files]; s.f = d['f']; s.w = d['w'].astype(float); s.rest = d['rest'] - OFF; s.uv = cut[k + '_uv']; s.L = around(s.f, len(s.rest)); edge = np.unique(np.concatenate(loops(s.f))); m = np.ones(len(s.rest)); m[edge] = 0; m = m[:, None]; s.v, s.n, s.sm, s.sn = {}, {}, {}, {}
+        d = np.load(WORK + k + '-folds.npz'); s.q = [q for q in POSES[k] if q in d.files]; s.f = d['f']; s.w = d['w'].astype(float); s.rest = d['rest'] - OFF; s.uv = cut[k + '_uv']; s.L = around(s.f, len(s.rest)); edge = np.unique(np.concatenate(loops(s.f))); m = np.ones(len(s.rest)); m[edge] = 0; m = m[:, None]; s.v, s.n, s.sm, s.sn = {}, {}, {}, {}
         for q in s.q:
             v = d[q].astype(float)
             for r in range(3): v += m * (.5 if r % 2 == 0 else -.52) * (s.L @ v - v)  # takes the jitter of the points out, not the folds
@@ -81,7 +81,7 @@ if np.median(pts[pts[:, 2] > 60][:, 1]) < -60: pass
 back_sign = np.sign(loc(ax0 + np.array([0, 0, 100.]))[1]); ang = np.arctan2(pts[:, 0], -pts[:, 1] * back_sign)  # 0 in front, pi at the nape
 near = (pts[:, 2] > -60) & (pts[:, 2] < 90) & (rr_ < 125); ta = cKDTree(np.c_[np.cos(ang[near]) * 60, np.sin(ang[near]) * 60, pts[near, 2]])
 def neck_r(a, z): d, i = ta.query(np.c_[np.cos(a) * 60, np.sin(a) * 60, z], k=8); w = np.exp(-(d / 7) ** 2) + 1e-9; w /= w.sum(1, keepdims=True); return (rr_[near][i] * w).sum(1), np.einsum('vk,vkb->vb', w, pw[near][i])
-M_ = 97; a1 = np.radians(33); A_ = np.linspace(a1, 2 * np.pi - a1, M_); fr = np.minimum(A_ - a1, 2 * np.pi - a1 - A_) / (np.pi - a1); nape = soft(.1, .95, fr); sewn = -14 - 20 * (1 - nape) ** 1.5 + 2 * nape; STAND = 31 + 15 * nape; FALL = 44 + 9 * nape + 30 * np.exp(-(fr / .11) ** 1.3)
+M_ = 97; a1 = np.radians(20); A_ = np.linspace(a1, 2 * np.pi - a1, M_); fr = np.minimum(A_ - a1, 2 * np.pi - a1 - A_) / (np.pi - a1); nape = soft(.1, .95, fr); sewn = -14 - 20 * (1 - nape) ** 1.5 + 2 * nape; STAND = 13 + 18 * soft(0, .24, fr) + 15 * nape; FALL = 44 + 9 * nape + 30 * np.exp(-(fr / .11) ** 1.3)
 shirt_tree = cKDTree(r); sn_rest = normals(r, c.f); rows = []; lens = []; R0 = []; nst, nf = 7, 12
 for k in range(nst + 3 + nf):
     if k < nst: f = k / (nst - 1); z = sewn + STAND * f; rad, _ = neck_r(A_, z); rad = rad + 5.5 - 1.5 * nape + 2.5 * (1 - f); l = STAND * f
@@ -90,8 +90,8 @@ for k in range(nst + 3 + nf):
     rad = gaussian_filter1d(rad, 2.2, mode='nearest'); spread = np.where(k >= nst + 2, (k - nst - 2) / nf, 0); a_ = A_ - np.sign(np.pi - A_) * np.radians(5.) * np.clip(spread, 0, 1) * np.exp(-(fr / .10) ** 2); p = ax0 + E1 * (np.sin(a_) * rad)[:, None] + E2 * (back_sign * np.cos(a_) * rad)[:, None] + AX * z[:, None]; rows.append(p); lens.append(np.broadcast_to(l, M_).copy())
 CP = np.stack(rows, 1); CL = np.stack(lens, 1)
 for _ in range(3):  # the fall lies on the shirt, the stand outside of the neck
-    P = CP.reshape(-1, 3); d, i = shirt_tree.query(P, k=6); h = ((P - r[i].mean(1)) * unit(sn_rest[i].mean(1))).sum(1); o = (np.arange(len(P)) % CP.shape[1]) >= nst + 2; fall_ = np.clip(((np.arange(len(P)) % CP.shape[1]) - nst - 2) / nf, 0, 1); push = np.where(o & (d[:, 0] < 60), np.clip(3.4 - h, 0, 30) - np.clip(h - 4.5, 0, 30) * .75 * soft(.35, 1., fall_), 0).reshape(CP.shape[:2]); push = gaussian_filter1d(gaussian_filter1d(push, 1.5, axis=0, mode='nearest'), 1., axis=1, mode='nearest'); CP = CP + unit(sn_rest[i].mean(1)).reshape(CP.shape) * push[..., None]
-P = CP.reshape(-1, 3); _, wn = neck_r(*[np.broadcast_to(x, CP.shape[:2]).ravel() for x in (A_[:, None], np.clip((CP - ax0) @ AX, -50, 80))]) if False else neck_r(np.repeat(A_, CP.shape[1]), ((CP - ax0) @ AX).ravel()); d, i = shirt_tree.query(P, k=10); ws = c.w[i].mean(1); kk = np.clip((((CP - ax0) @ AX) - sewn[:, None]) / 45, 0, 1).ravel()[:, None] * .6; CW = ws * (1 - kk) + wn * kk
+    P = CP.reshape(-1, 3); d, i = shirt_tree.query(P, k=6); h = ((P - r[i].mean(1)) * unit(sn_rest[i].mean(1))).sum(1); o = (np.arange(len(P)) % CP.shape[1]) >= nst + 2; fall_ = np.clip(((np.arange(len(P)) % CP.shape[1]) - nst - 2) / nf, 0, 1); push = np.where(o & (d[:, 0] < 60), np.clip(2.8 - h, 0, 30) - np.clip(h - 3.4, 0, 30) * .9 * soft(.35, 1., fall_), 0).reshape(CP.shape[:2]); push = gaussian_filter1d(gaussian_filter1d(push, 1.5, axis=0, mode='nearest'), 1., axis=1, mode='nearest'); CP = CP + unit(sn_rest[i].mean(1)).reshape(CP.shape) * push[..., None]
+P = CP.reshape(-1, 3); _, wn = neck_r(*[np.broadcast_to(x, CP.shape[:2]).ravel() for x in (A_[:, None], np.clip((CP - ax0) @ AX, -50, 80))]) if False else neck_r(np.repeat(A_, CP.shape[1]), ((CP - ax0) @ AX).ravel()); d, i = shirt_tree.query(P, k=10); ws = c.w[i].mean(1); kk = np.clip((((CP - ax0) @ AX) - sewn[:, None]) / 45, 0, 1).ravel()[:, None] * .82; CW = ws * (1 - kk) + wn * kk
 CW = CW.reshape(CP.shape[:2] + (NB_,)); CW = gaussian_filter1d(gaussian_filter1d(CW, 3, axis=0, mode='nearest'), 2, axis=1, mode='nearest').reshape(-1, NB_); CT = grid(*CP.shape[:2]); n_ = normals(P, CT); mid = CP[:, 2] - ax0; n_ = -n_ if (n_.reshape(CP.shape)[:, 2] * mid).sum() > 0 else n_; outward = np.where((np.arange(len(P)) % CP.shape[1] >= nst + 1)[:, None], 1, -1) * unit(P - ax0 - AX * ((P - ax0) @ AX)[:, None]); CUV = np.stack([4600 + (A_[:, None] - np.pi) * 62 + 0 * CL, CL + 0], -1).reshape(-1, 2)
 add('collar', {q: bd.carry(RT[q], P, CW) for q in c.q}, CT, CW, np.c_[5000 + fr[:, None].repeat(CP.shape[1], 1).ravel() * 190, CUV[:, 1]], np.c_[(FALL + STAND + 6 - CL.T).T.ravel() / 255, np.tile(.5 * (np.arange(CP.shape[1]) < nst), M_)], outward)
 # ======== the jeans

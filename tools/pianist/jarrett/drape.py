@@ -14,7 +14,7 @@ if KNIT:
     im[(y0 < BELT - 2) & (np.abs(X0[:, 0]) < 215)] = 0; wristy = np.zeros(n, bool)
     for s, W_0 in zip('LR', b['wrist0']): wristy |= ((X0 - OFF - W_0) @ unit(W_0 - A0[name.index('lowerarm01.' + s)]) > -34) & (X0[:, 0] * (1 if s == 'R' else -1) > 250)
     im[wristy] = 0; im[((X0 - OFF - c['NB']) @ c['NU'] > -26) & (np.abs(X0[:, 0]) < 110)] = 0; g = soft(BELT + 70, BELT - 4, y0) * (np.abs(X0[:, 0]) < 215)
-    STIFF, PRESS, BEND, THICK, WIDE = .96, .5, .10, 4., .12
+    STIFF, PRESS, BEND, THICK, WIDE = .97, .5, .10, 4., .12
 else: im[y0 > BELT - 46] = 0; g = soft(BELT - 105, BELT - 46, y0); STIFF, PRESS, BEND, THICK, WIDE = .98, .7, .38, 5., .5
 w = w * (1 - g[:, None]) + np.eye(len(name))[ROOT] * g[:, None]; free = im > 0
 # springs: every edge, and across every edge for its stiffness. The knit is cut a little too long, so that it gathers over the belt and in the bend of the arm
@@ -22,7 +22,7 @@ E = np.sort(np.r_[f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]], 1); opp = np.r_[f[:
 rng = np.random.default_rng(1); Ed = Ed[rng.permutation(len(Ed))]; Bd = Bd[rng.permutation(len(Bd))]; slack = lambda P: np.ones(len(P))
 if KNIT:
     uv = c['shirt_uv']; slv = c['sleeve']
-    def slack(P): d = np.abs(uv[P[:, 0], 1] - uv[P[:, 1], 1]) / np.maximum(np.linalg.norm(X0[P[:, 0]] - X0[P[:, 1]], axis=1), 1e-6); d = np.clip(d, 0, 1) ** 2; y = uv[P, 1].mean(1); arm_ = slv[P[:, 0]] != 0; return 1 + d * np.where(arm_, .04 + .085 * np.exp(-((y - 262) / 95) ** 2) + .04 * soft(360, 480, y), .065 * soft(BELT + 330, BELT + 120, y))
+    def slack(P): d = np.abs(uv[P[:, 0], 1] - uv[P[:, 1], 1]) / np.maximum(np.linalg.norm(X0[P[:, 0]] - X0[P[:, 1]], axis=1), 1e-6); d = np.clip(d, 0, 1) ** 2; y = uv[P, 1].mean(1); arm_ = slv[P[:, 0]] != 0; return 1 + d * np.where(arm_, .03 + .05 * np.exp(-((y - 262) / 95) ** 2), .05 * soft(BELT + 330, BELT + 120, y))
 else:
     # room to sit: the back is cut longer over the seat and behind the thigh and the knee
     def slack(P): m = X0[P].mean(1); d = np.abs(X0[P[:, 0], 1] - X0[P[:, 1], 1]) / np.maximum(np.linalg.norm(X0[P[:, 0]] - X0[P[:, 1]], axis=1), 1e-6); back = soft(-15, 60, m[:, 2] - OFF[2] - float(np.median(X0[:, 2]) - OFF[2])); return 1 + back * soft(430, 560, m[:, 1]) * soft(BELT, BELT - 90, m[:, 1]) * (.17 * np.clip(d, 0, 1) ** 2 + .05)
@@ -77,7 +77,7 @@ def go(x, a, b_, move, rest, first=False, log=''):
             if k % 2 == 0 or k == 1: BP = bd.carry(RT, PV, PW); BN = carryn(RT[0], PN, PW); trees = [cKDTree(BP[q]) for _, q in groups]
         else: step = 0
         old = x + step; x = old.copy(); x[free] += v[free] * dt * .985 + down; x[~free] = now[~free]; pull(x, im, Bd, B0, BEND, BEND); apart(x, im, far_, fl, WIDE)
-        for _ in range(6): pull(x, im, Ed, L0, STIFF, PRESS); pull(x, im, Er, Lr, STIFF, PRESS)
+        for _ in range(8 if KNIT else 6): pull(x, im, Ed, L0, STIFF, PRESS); pull(x, im, Er, Lr, STIFF, PRESS)
         if k % 5 == 1: pairs = cKDTree(x).query_pairs(r * 1.3, output_type='ndarray'); pairs = pairs[np.linalg.norm(X0[pairs[:, 0]] - X0[pairs[:, 1]], axis=1) > r * 1.7].astype(np.int64); pl = np.full(len(pairs), r)
         apart(x, im, pairs, pl, .5)
         if k % 2 == 0:
@@ -93,7 +93,7 @@ def go(x, a, b_, move, rest, first=False, log=''):
     print(what, log or b_, round(time.time() - T0), 's stretch', np.percentile(np.linalg.norm(x[Ed[:, 0]] - x[Ed[:, 1]], axis=1) / L0, [2, 50, 98]).round(2), 'speed', np.percentile(sp, 95).round(), flush=True); return x
 def other(q): return q, go(SIT, 'sit', q, 34, 44)
 if __name__ == '__main__':
-    import multiprocessing as mp; quick = os.environ.get('QUICK'); start = bd.carry(bd.turns('sit', 0.), X0 - OFF, w); print('off at the start', np.abs(start - X0).max().round(2)); SIT = go(X0, 'sit', 'sit', 60, 30 if quick else 60, True, 'sits down'); out = {'sit': SIT}
+    import multiprocessing as mp; quick = os.environ.get('QUICK'); start = bd.carry(bd.turns('sit', 0.), X0 - OFF, w); print('off at the start', np.abs(start - X0).max().round(2)); ONLY = os.environ.get('ONLY'); out = dict(np.load(WORK + what + '.npz')) if ONLY else {}; SIT = out['sit'] if ONLY else go(X0, 'sit', 'sit', 60, 30 if quick else 60, True, 'sits down'); out = {**{k: out[k] for k in out if k in bd.POSES}, 'sit': SIT}  # ONLY=dive,back: these again, from the seat he has
     if not quick:
-        with mp.get_context('fork').Pool(2) as p: out.update(p.map(other, ['dive', 'back'] if KNIT else ['rise', 'stand']))
+        with mp.get_context('fork').Pool(2) as p: out.update(p.map(other, ONLY.split(',') if ONLY else ['dive', 'back'] if KNIT else ['rise', 'stand']))
     np.savez_compressed(WORK + what + '.npz', f=f, rest=X0, w=w, seat=SEAT, **out)

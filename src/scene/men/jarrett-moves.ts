@@ -1,5 +1,5 @@
 // How Keith Jarrett plays, after films of 1972 to 1974 (tools/pianist/jarrett/README.md). Loud and dense music throws him about: the head dives to the keys on a strong note and is flung back after it, the shoulders twist with the hands, and at the strongest moments his hips leave the bench, forwards, sometimes until he stands. In quiet music he only listens. All of it is worked out from the notes before the song begins.
-import * as THREE from 'three'; import { add, chance, soft, type Moment, type Pose, type Side } from './man.ts'; import { pose as hold, type Track } from '../hands.ts'; import { AT, POSES, SPINE, WRIST } from './jarrett-body.ts'; import type { Sway } from './jarrett-hair.ts';
+import * as THREE from 'three'; import { add, chance, soft, type Moment, type Pose, type Side } from './man.ts'; import { pose as hold, type Track } from '../hands.ts'; import { AT, POSES, SKULL, SPINE, WRIST } from './jarrett-body.ts'; import type { Sway } from './jarrett-hair.ts';
 type V3 = [number, number, number]; /** Where a bone lies in his file. */ const bone0 = (n: string) => new THREE.Vector3(...AT[n] as V3), hand0 = (s: Side) => new THREE.Vector3(...WRIST[s] as V3);
 const sat = (x: number) => Math.min(1, Math.max(0, x)), ease = (x: number) => x * x * (3 - 2 * x), D = Math.PI / 180, FPS = 30, V = THREE.Vector3, Q = THREE.Quaternion;
 /** Smoothed three times over, so many seconds wide. */
@@ -35,6 +35,12 @@ function shoulder(p: Pose, s: Side, out: THREE.Vector3, r = new Q(), q = new Q()
   for (const b of SPINE.slice(1, 6)) { out.add(v.copy(bone0(b)).sub(bone0(was)).applyQuaternion(r)); const a = p.turn[b]; if (a) r.premultiply(set(a)); was = b; }
   out.add(v.copy(bone0('clavicle.' + s)).sub(bone0(was)).applyQuaternion(r)); r.premultiply(set(p.shoulder[s])); return out.add(v.copy(bone0('upperarm01.' + s)).sub(bone0('clavicle.' + s)).applyQuaternion(r));
 }
+/** What his head must not go into: his hands on the keys, fallboards, the strings behind them and the upper panel of the upright, all pianos in one. Each line is a corner: everything further back than the first number and lower than the second is piano. */
+const SOLID = [[640, 128], [324, 264], [244, 304], [164, 386], [124, 560]], HEAD = 152;
+/** How deep his head is in the piano, in millimetres, hair and all. */
+export function into(h: THREE.Vector3) { let deep = 0; for (const [z, y] of SOLID) { const a = h.z - z, b = h.y - y; deep = Math.max(deep, HEAD - (a > 0 && b > 0 ? Math.hypot(a, b) : Math.max(a, b))); } return deep; }
+/** Where the middle of his skull is when he sits like this. */
+function skull(p: Pose, out: THREE.Vector3, r = new Q(), q = new Q(), e = new THREE.Euler(), v = new V()) { const set = (a: readonly number[]) => q.setFromEuler(e.set(a[0] * D, a[1] * D, a[2] * D, 'YXZ')); out.copy(bone0('root')).add(v.set(...p.shift)); r.copy(set(p.hips)); SPINE.forEach((b, i) => { if (!i) return; out.add(v.copy(bone0(b)).sub(bone0(SPINE[i - 1])).applyQuaternion(r)); const a = p.turn[b]; if (a) r.premultiply(set(a)); }); return out.add(v.set(...SKULL).sub(bone0('head')).applyQuaternion(r)); }
 export function moves() {
   let now: Plan = { force: new Float32Array(2), keys: [{ t: 0, x: 0 }, { t: 1, x: 0 }], rises: [], lead: new Float32Array(2), voice: new Float32Array(2), wrists: new Float32Array(0) }; const s0 = new V(), w0 = new V();
   const state = (m: Moment) => { const f = at(now.force, m.t), x = along(now.keys, m.t), u = up(now.rises, m.t); return { f, x, ...u, lead: at(now.lead, m.t), voice: at(now.voice, m.t) }; };
@@ -49,12 +55,14 @@ export function moves() {
     p.shoulder.L[2] += -Math.max(0, -lead) * 7 * f; p.shoulder.R[2] += Math.max(0, lead) * 7 * f;
   };
   const move = (m: Moment, p: Pose) => {
-    const s = state(m); let back = Math.max(0, -s.x), dive = Math.max(0, s.x); pose(m, p, back, dive, s);
+    const s = state(m); /* in quiet music he sits back with long arms, and bows now and then */ const easy = 0.34 + 0.2 * Math.sin(m.t * 0.19 + 2) + 0.14 * Math.sin(m.t * 0.071); let dive = Math.max(0, s.x), back = Math.max(0, -s.x) + Math.max(0, easy) * (1 - s.f) ** 2 * (1 - 0.8 * sat(dive * 3)) * (1 - Math.min(1, s.u)); back = Math.min(1.1, back); pose(m, p, back, dive, s);
     // his arms have to reach, also where his hands are a moment before and after: as far as they do not, he leans back less, and then goes with them
     const W = now.wrists, last = W.length / 6 - 1; if (last > 0) for (let k = 0; k < 6; k++) { let far = 0, dx = 0, dz = 0; for (const S of ['L', 'R'] as const) { const o = S === 'L' ? 0 : 1, a = shoulder(p, S, s0); for (let j = -3; j <= 3; j++) { const x = Math.min(last - 1e-3, Math.max(0, (m.t + j * 0.09) * OFTEN)), i = Math.floor(x), f = x - i, n = (c: number) => W[i * 6 + o * 3 + c] * (1 - f) + W[i * 6 + 6 + o * 3 + c] * f, d = w0.set(n(0), n(1), n(2)).sub(a), l = d.length() / REACH[o] - 0.95 - 0.006 * Math.abs(j); if (l > far) { far = l; dx = d.x / d.length(); dz = d.z / d.length(); } } } if (far <= 0.001) break; if (back > 0.05) { back = Math.max(0, back - far * 3.2 - 0.04); pose(m, p, back, dive, s); } else { const g = far * REACH[0] * 1.15; p.shift[0] += dx * g; p.shift[2] += dz * g * 0.6; add(p, 'spine04', -g * 0.05); add(p, 'spine02', -g * 0.05); } }
+    // and his head stays out of the piano: he bends less, most of it in the upper back and the neck
+    for (let k = 0; k < 9; k++) { const deep = into(skull(p, s0)); if (deep < 0.5) break; const g = Math.min(12, deep * 0.07); add(p, 'spine04', g * 0.3); add(p, 'spine02', g * 0.35); add(p, 'spine01', g * 0.35); add(p, 'neck01', g * 0.4); add(p, 'neck02', g * 0.3); add(p, 'head', -g * 0.35); }
     const L = m.feet.L, to = s.high > 1 ? POSES.stand : POSES.rise; if (s.foot || s.lift) p.foot.L = { at: [L[0] + (to.foot[0] + 112) * s.foot, L[1] + 46 * s.lift, L[2] + (to.foot[2] - POSES.sit.foot[2]) * s.foot], turn: [-6 * s.lift, 10, 0], much: 1 };
     /* his head is held higher than it looks down: the keys are a little below straight ahead */ const g = p.gaze; g.set(g.x, -0.46 + 0.5 * (g.y + 0.9), -0.86).normalize();
-    const shut = sat(0.15 + 1.5 * s.f + 0.5 * soft(0.4, 0.9, Math.sin(m.t * 0.23 + 1) * 0.5 + 0.5)); p.lid = Math.max(p.lid, 0.12 + 0.88 * ease(sat(shut * 1.25 - 0.12)));
+    const shut = sat(0.15 + 1.5 * s.f + 0.5 * soft(0.4, 0.9, Math.sin(m.t * 0.23 + 1) * 0.5 + 0.5)); p.lid = Math.max(p.lid, 0.24 + 0.76 * ease(sat(shut * 1.25 - 0.12)));
   };
   /** What his face does: eyes shut, brows together, and singing. */
   const face = (m: Moment) => { const s = state(m), sing = sat(s.voice * (0.55 + 0.6 * s.f) + 0.25 * s.f * Math.max(0, -s.x)), pain = sat(s.f * 1.3 - 0.35) * (0.35 + 0.65 * Math.max(0, s.x)) * (1 - 0.6 * sing); return { frown: sat(0.12 + 0.95 * s.f), sing: sing * 0.95, wince: pain * 0.8 }; };

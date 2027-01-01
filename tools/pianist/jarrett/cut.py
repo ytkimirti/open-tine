@@ -1,6 +1,6 @@
 """Cuts the knit shirt and the jeans round the standing body: what lies so and so far off it, opened where a tailor opens it, in even triangles, and where on its pattern every point is. -> cut.npz"""
 import sys; from sheet import *; import body as bd; from scipy.spatial import cKDTree
-d = np.load(WORK + 'body.npz'); V0 = d['V0'].astype(float); F = d['F']; T = np.r_[F[:, [0, 1, 2]], F[:, [0, 2, 3]]]; T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])]; name = list(d['name']); W = d['W']; A0 = d['A0']; at = lambda b: A0[name.index(b)]; EDGE = float(sys.argv[1]) if len(sys.argv) > 1 else 7.5
+d = np.load(WORK + 'body.npz'); V0 = d['V0'].astype(float); F = d['F']; T = np.r_[F[:, [0, 1, 2]], F[:, [0, 2, 3]]]; T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])]; name = list(d['name']); W = d['W']; A0 = d['A0']; at = lambda b: A0[name.index(b)]; EDGE, FINE = 7.5, 5.4  # of the jeans, and of the shirt: knit lies in smaller folds
 o = V0.min(0) - 80 + np.array([.123, .217, .331]); n = np.ceil((V0.max(0) + 80 - o) / H).astype(int); G = nd.binary_closing(fill(V0, T.astype(np.int64), o, H, n).astype(bool), iterations=2); 
 for t_ in d['scan']: a_, c_ = t_.shape[:2]; i_ = np.arange(a_ * c_).reshape(a_, c_)[:-1].ravel(); j_ = i_ + np.where(i_ % c_ == c_ - 1, 1 - c_, 1); TT_ = np.r_[np.c_[i_, j_, i_ + c_], np.c_[j_, j_ + c_, i_ + c_], [(0, q, q + 1) for q in range(1, c_ - 1)], [((a_ - 1) * c_, (a_ - 1) * c_ + q + 1, (a_ - 1) * c_ + q) for q in range(1, c_ - 1)]]; G |= fill(t_.reshape(-1, 3), TT_.astype(np.int64), o, H, n).astype(bool)
 X, Y, Z = np.meshgrid(*[o[k] + H * np.arange(n[k]) for k in range(3)], indexing='ij')
@@ -10,7 +10,7 @@ arm = np.zeros(X.shape); wr = np.zeros(X.shape); el = np.zeros(X.shape); along =
 for s, m in (('L', -1), ('R', 1)):
     a = sh[s]; e = at('lowerarm01.' + s); w = d['wrist0'][0 if s == 'L' else 1]; q = ((X - a[0]) * (e - a)[0] + (Y - a[1]) * (e - a)[1] + (Z - a[2]) * (e - a)[2]) / ((e - a) @ (e - a)); k_ = np.clip(q, 0, 2.2); far = np.sqrt(sum((C_ - a[k] - k_ * (e - a)[k]) ** 2 for k, C_ in enumerate((X, Y, Z)))); arm = np.maximum(arm, soft(.05, .5, q) * (X * m > 0) * soft(125, 90, far)); along[s] = (a, e, w); u = unit(w - e); t = (X - e[0]) * u[0] + (Y - e[1]) * u[1] + (Z - e[2]) * u[2]; wr = np.maximum(wr, soft(60, 230, t) * (X * m > 0) * (arm > .5)); el = np.maximum(el, np.exp(-(t / 75) ** 2) * (X * m > 0) * (arm > .5))
 g = G & (Y > HIP[1] - 30) & (Y < C7[1] + 60); trunk = g & (arm < .1) & (np.abs(X) < 230) & (Y < C7[1] - 35); g |= bridged(trunk, 45) & (Y < C7[1] - 40); S = nd.gaussian_filter(sdf(g), 1.6)
-low = soft(HIP[1] + 330, HIP[1] + 150, Y); off = (6. + 4.5 * low * soft(BELT - 10, BELT + 45, Y)) * (1 - arm) + arm * (6.5 + 3 * el - 3. * wr); off = off - 2 * soft(BELT + 30, BELT, Y); sv, sf = shell(S - off, EDGE, o)
+low = soft(HIP[1] + 330, HIP[1] + 150, Y); off = (6. + 4.5 * low * soft(BELT - 10, BELT + 45, Y)) * (1 - arm) + arm * (6.5 + 3 * el - 3. * wr); off = off - 2 * soft(BELT + 30, BELT, Y); sv, sf = shell(S - off, FINE, o)
 NB, NU = C7 + [0, -8, -18], unit(np.array([0, 1, -.40]))  # the collar is sewn on round here: high behind, low in front
 def body_hem(p): return np.where(np.abs(p[:, 0]) < 215, p[:, 1] - (BELT - 34), 1.)
 def neck(p): q = p - NB; h = q @ NU; r = np.hypot(q[:, 0], q @ np.cross(NU, [1, 0, 0])); return np.where(r < 130, -h, 1.)
@@ -19,9 +19,9 @@ def cuffs(p):
     for s, m in (('L', -1), ('R', 1)): a, e, w = along[s]; u = unit(w - e); c = np.where(p[:, 0] * m > 250, -10 - (p - w) @ u, c)
     return c
 OPEN = C7[1] - 205.  # the front is open down to here
-def vee(p): w_ = 40 * np.clip((p[:, 1] - OPEN) / (C7[1] - 75 - OPEN), 0, 1.3) ** .85; return np.where((p[:, 2] < C7[2] - 30) & (p[:, 1] > OPEN - 1), np.abs(p[:, 0]) - w_, 1.)
+def vee(p): w_ = 27 * np.clip((p[:, 1] - OPEN) / (C7[1] - 75 - OPEN), 0, 1.3) ** .85; return np.where((p[:, 2] < C7[2] - 30) & (p[:, 1] > OPEN - 1), np.abs(p[:, 0]) - w_, 1.)
 for g_ in (body_hem, cuffs, neck, vee): sv, sf = snip(sv, sf, g_)
-sv, sf = tidy(sv, sf, EDGE)
+sv, sf = tidy(sv, sf, FINE)
 # ---- jeans: close at hips and thighs, falling straight from the middle of the thigh and wide at the hem
 g = G & (Y < BELT + 70) & (np.abs(X) < 300)
 for m in (1, -1): g |= bridged(g & (X * m > 0) & (Y < crotch - 10), 60) & (X * m > 0)
