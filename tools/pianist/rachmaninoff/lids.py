@@ -22,7 +22,7 @@ def loops(T):
         while (n := [q for q in adj[l[-1]] if q not in seen]): l.append(n[0]); seen.add(n[0])
         o.append(np.array(l))
     return o
-def fit(V, T, L, eyes, fwd, upw, eyed, eyet, look, dark, wet):
+def fit(V, T, L, eyes, fwd, upw, eyed, eyet, look, dark, wet, hair):
     """V, T: his head, L: how its points move when the lids close. -> both changed, what is added to the skin (points, triangles, normals, place on the picture, movement), and the eyeballs (points, triangles, normals)"""
     V, L = V.copy(), L.copy(); rims = loops(T); W = around(T, len(V)); add, balls = [], []; rng = np.random.default_rng(5)
     G = W.tocoo(); far = np.linalg.norm(V[G.row] - V[G.col], axis=1); G = sp.coo_matrix((far, (G.row, G.col)), W.shape).tocsr()
@@ -57,7 +57,7 @@ def fit(V, T, L, eyes, fwd, upw, eyed, eyet, look, dark, wet):
             u = np.clip(np.linspace(.10 if long > 4 else .25, .985, m) + rng.normal(0, .004, m), 0, .99) * (len(who) - 1); i = u.astype(int); w = (u - i)[:, None]; at = lambda X: X[who[i]] * (1 - w) + X[who[i + 1]] * w; o = at(t0); mv = at(D1); top = long > 4; fan = (u / len(who) - .42) * 1.05; go = unit(np.c_[fan, np.full(m, -.42 if top else -.75), np.full(m, .9)] + rng.normal(0, .09, (m, 3))); ln = long * rng.uniform(.65, 1.05, m) * (.62 + .5 * np.sin(np.clip(u / len(who) * 1.15, 0, 1) * np.pi * .75)); side = unit(np.cross(go, [0, .5, .9])); P = []
             for g, f_ in ((0, 1.), (.4, .8), (.75, .5), (1., .12)):
                 c = o + go * (g * ln)[:, None] + np.array([0, .36 if top else .12, 0]) * (g * g * ln)[:, None] - [0, 0, .12]; P += [c - side * wide * f_, c + side * wide * f_]
-            P = np.stack(P, 1); F = np.concatenate([np.arange(m)[:, None] * 8 + np.array(t) for t in ((0, 1, 2), (1, 3, 2), (2, 3, 4), (3, 5, 4), (4, 5, 6), (5, 7, 6))]); add.append((back(P.reshape(-1, 3)), F, np.tile(unit([0, .3, 1.]) @ A, (m * 8, 1)), np.tile(dark, (m * 8, 1)), np.repeat(mv, 8, 0) @ A))
+            P = np.stack(P, 1); F = np.concatenate([np.arange(m)[:, None] * 8 + np.array(t) for t in ((0, 1, 2), (1, 3, 2), (2, 3, 4), (3, 5, 4), (4, 5, 6), (5, 7, 6))]); add.append((back(P.reshape(-1, 3)), F, np.tile(unit([0, .3, 1.]) @ A, (m * 8, 1)), np.tile(np.stack([hair[0] + np.repeat([0, .4, .75, 1.], 2) * .1, np.full(8, hair[1])], 1), (m, 1)), np.repeat(mv, 8, 0) @ A))  # how far along a lash: the page draws them shorter from further away
         # the ball itself; its middle is where the iris usually is
         y = np.cross(look, [1., 0, 0]); D = eyed[0] @ np.stack([[1., 0, 0], y, look]); q = D @ A.T; a = q[:, 0] * R; a = np.where(np.abs(a) < 7.5, a, np.where(a > 0, 7.5 + (a - 7.5) * 1.8, -7.5 + (a + 7.5) * 1.2)); th = np.arctan2(q[:, 1], q[:, 2]); r = rho(np.clip(a, -22, 23)) + (eyed[1] - 1) * R * .3 - .9 * (soft(OUT - 2, OUT, a) + soft(IN + 1, IN, a)); X = back(np.stack([a, axis(a) + r * np.sin(th), DEEP + r * np.cos(th)], 1)); F = eyet; cr = np.cross(X[F[:, 1]] - X[F[:, 0]], X[F[:, 2]] - X[F[:, 0]]); balls.append((X, F if (cr * D[F[:, 0]]).sum() > 0 else F[:, ::-1], D))
     return V, L, add, balls
