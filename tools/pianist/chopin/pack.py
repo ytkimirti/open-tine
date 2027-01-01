@@ -30,7 +30,7 @@ def boot(s): f = J[name.index('foot.' + s)]; v, _ = box(-42, 42, -75, 48, -60, 1
 _, BOOT = box(0, 1, 0, 1, 0, 1)
 big = [(parts[k]['v'], parts[k]['t']) for k in ('skin', 'hair', 'jacket', 'trousers', 'shirt', 'tie', 'velvet')] + [box(-205, 205, SEAT - 60, SEAT - 3, 722, 1114)] + [(boot(m), BOOT) for m in 'LR']
 ND = int(os.environ.get('RAYS', 220))
-for k in KINDS: parts[k]['ao'] = sky(parts[k]['v'], parts[k]['n'], big, 4., 4.5, ND, 1.5) * (.76 if k in ('jacket', 'trousers', 'velvet') else 1) + (.24 if k in ('jacket', 'trousers', 'velvet') else 0)
+for k in KINDS: parts[k]['ao'] = sky(parts[k]['v'], parts[k]['n'], big, 4., 4.5, ND, 1.5) * (.70 if k in ('jacket', 'trousers', 'velvet', 'tie') else 1) + (.30 if k in ('jacket', 'trousers', 'velvet', 'tie') else 0)
 near = [(parts[k]['v'], parts[k]['t']) for k in ('skin', 'hair', 'shirt', 'tie')] + [(parts['jacket']['v'], parts['jacket']['t'])]; top = parts['jacket']['v'][:, 1].max()
 jt = parts['jacket']['t']; jk = jt[(parts['jacket']['v'][jt][:, :, 2].min(1) < 900) & (parts['jacket']['v'][jt][:, :, 1].max(1) > 120)]; near[-1] = (parts['jacket']['v'], jk)
 for k in ('skin', 'hair', 'eyes'): parts[k]['ao'] = sky(parts[k]['v'], parts[k]['n'], near, 1.6, 2.2, ND, .8)
