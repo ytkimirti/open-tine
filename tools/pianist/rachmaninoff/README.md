@@ -53,7 +53,7 @@ Measures: millimetres, x to his right, y up, z towards his back. The clothes are
 | --- | --- |
 | `rachmaninoff.ts` | Materials, camera, and how the movement is laid on his bones. |
 | `rachmaninoff-moves.ts` | When he moves, worked out from the notes before the song begins. |
-| `rachmaninoff-hair.ts` | Sets the cropped hairs on his scalp. |
+| `rachmaninoff-hair.ts` | Sets the cropped hairs on his scalp, thinner, shorter and lighter towards the hairline, and a thick shell round them that only the lens sees: without it his hair would be as blurred at its edge as the wall behind him. |
 | `rachmaninoff-chair.ts`, `rachmaninoff-cuffs.ts` | The chair, and double cuffs with links. |
 
 **Cloth.** Charcoal wool with fine pale flecks. The flecks fade before they are smaller than a dot of the screen, so that they do not glitter from afar. By day he sits against the light, and the room gives the cloth a little more back, or lapels and folds would be lost.
@@ -63,3 +63,5 @@ Measures: millimetres, x to his right, y up, z towards his back. The clothes are
 ## Not in the repository
 
 The photographs, the cuts of the heads that `fit/marks.py` counts its points on (`f/` in `WORK`), everything else in `WORK`, ICT-FaceKit and MakeHuman. Without the cuts the fit still runs from the marks.
+
+**Skin and eyes.** The colour is that of his hands, with blood in cheeks, nose, ears and lips, and no grey in the shade. The lit keys lie right before his eyes: they make the small bright spot under his lids.
