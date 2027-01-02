@@ -22,14 +22,17 @@ V, T, W, uv, N, lid, jaw = H[vi], inv.reshape(-1, 3), p['headw'][vi].astype(floa
 # ---- his throat and chest in the open collar (neck.py): one skin with his neck, under the shirt a little way in
 cv, bt, cw = p['throat'].astype(float), p['throatt'], p['throatw'].astype(float); cn = normals(p['throat0'].astype(float), bt); tr = cKDTree(V); S_ = np.r_[c['shirt_v'], c['vest_v']].astype(float); Sn = np.r_[normals(c['shirt_v'].astype(float), c['shirt_t']), normals(c['vest_v'].astype(float), c['vest_t'])]; A_ = around(bt, len(cv))
 import neck; h_ = np.load(WORK + 'head.npz')['v']; q = neck.deep(neck.stand(h_))[vi]; d, i = cKDTree(p['throat0'].astype(float)).query(V, k=6); w = 1 / (d + 1.) ** 2; w /= w.sum(1, keepdims=True); k_ = (soft(.6, .95, q) * soft(25, 12, d[:, 0]))[:, None]; N = unit(N * (1 - k_) + k_ * (cn[i] * w[..., None]).sum(1))  # lit as one skin
+P_ = np.r_[V, p['throat0'].astype(float)]; N_ = np.r_[N, cn]; q_ = np.r_[q, neck.deep(np.load(WORK + 'head.npz')['throat0'])]; k_ = (soft(-.55, .1, q_) * soft(2.2, 1.5, q_) * (P_ @ NF > (NB @ NF) - 20))[:, None]; i = cKDTree(P_).query(P_, k=72)[1]
+for _ in range(3): N_ = unit(N_ * (1 - k_) + k_ * N_[i].mean(1))  # and without the small creases of skin that was drawn out long, both skins together
+N, cn = N_[:len(V)], N_[len(V):]
 even_ = np.where((neck.deep(neck.stand(h_))[vi] > .95) & (uv[:, 0] < .79) & (np.abs(h_[vi][:, 0]) < 4) & (h_[vi][:, 2] > 2))[0]; mid = uv[even_[np.argmin(np.abs(uv[even_] - np.median(uv[even_], 0)).sum(1))]]; cu = mid + np.clip((cv[:, :2] - cv[:, :2].mean(0)) * 6e-5, -.006, .006)  # one even colour: no seam to be seen
 def pressed(P, D):
     """how far these points have to go in to lie under the shirt, evened out"""
-    ds, is_ = cKDTree(S_).query(P, k=4); h = np.where((Sn[is_] * D[:, None]).sum(2) > .25, ((P[:, None] - S_[is_]) * Sn[is_]).sum(2), -99.).max(1); return np.clip(h + 8.5, 0, 20) * soft(34, 20, ds[:, 0])
+    ds, is_ = cKDTree(S_).query(P, k=4); h = np.where((Sn[is_] * D[:, None]).sum(2) > .25, ((P[:, None] - S_[is_]) * Sn[is_]).sum(2), -99.).max(1); return np.clip(h + 5., 0, 16) * soft(34, 20, ds[:, 0])
 for it in range(2):
     push = pressed(cv, cn); m_ = push.copy()
     for k in range(14): m_ = np.maximum(.97 * push, A_ @ m_)
-    for k in range(4): m_ = A_ @ m_
+    for k in range(16): m_ = A_ @ m_
     cv = cv - cn * m_[:, None]
 d, i = cKDTree(p['throat'].astype(float)).query(V, k=5); w = 1 / (d + 1.) ** 2; w /= w.sum(1, keepdims=True); V = V + ((cv - p['throat'])[i] * w[..., None]).sum(1) * soft(48, 2, d[:, 0])[:, None]; print('throat', len(cv), 'pressed in', round(float(np.linalg.norm(cv - p['throat'], axis=1).max()), 1))
 bald = p['hold'][vi]; T = T[(bald[T].max(1) < 1.5) | (bald[T].min(1) < 1.1)]; mv_, mt_ = p['mouth'].astype(float), p['moutht']; k0 = len(V) + len(cv)  # no scalp under the hair; the inside of his mouth goes with the skin, with its own place in its picture
@@ -67,7 +70,7 @@ def lash():
         n += 80
     return np.concatenate(vs), np.concatenate(ts), np.concatenate(ls), unit(np.concatenate(ns)), np.where(np.arange(n)[:, None] < dark, [.90, .53], np.where(np.arange(n)[:, None] < fold, [.906, .80], [.90, .73]))
 lv_, lt_, ll_, ln_, lu_ = lash(); k1 = k0 + len(mv_)
-part('skin', np.r_[V, cv, mv_, lv_], np.r_[T, bt + len(V), mt_ + k0, lt_ + k1], np.r_[W, cw, one(len(mv_) + len(lv_))], np.r_[uv, cu, p['mouthuv'], lu_], None, np.r_[N, cn, normals(mv_, mt_), ln_], 'unit', dict(lid=np.r_[lid, 0 * cv, 0 * mv_, ll_], jaw=np.r_[jaw, 0 * cv, p['mouthjaw'] * 1., 0 * lv_])); q = np.r_[neck.stand(h_)[vi], np.load(WORK + 'head.npz')['throat0']]; parts['skin']['tag'][:k0, 0] = soft(1524, 1484, q[:, 1]) * soft(1.9, 1.3, np.abs(neck.polar(q)[0])); INSIDE = slice(k0, k1)
+part('skin', np.r_[V, cv, mv_, lv_], np.r_[T, bt + len(V), mt_ + k0, lt_ + k1], np.r_[W, cw, one(len(mv_) + len(lv_))], np.r_[uv, cu, p['mouthuv'], lu_], None, np.r_[N, cn, normals(mv_, mt_), ln_], 'unit', dict(lid=np.r_[lid, 0 * cv, 0 * mv_, ll_], jaw=np.r_[jaw, 0 * cv, p['mouthjaw'] * 1., 0 * lv_])); q = np.r_[neck.stand(h_)[vi], np.load(WORK + 'head.npz')['throat0']]; parts['skin']['tag'][:k0, 0] = soft(1524, 1484, q[:, 1]) * soft(2.6, 2.0, np.abs(neck.polar(q)[0])); parts['skin']['tag'][:k0, 1] = soft(-.5, .15, neck.deep(q)) * (q[:, 2] > neck.stand(np.array([0, 0, 9.5]))[2]); parts['skin']['tag'][k0:k1, 0] = .9; INSIDE = slice(k0, k1)
 # ---- eyeballs: as large as the lids let them be
 print('bulge', (p['eyer'] / p['eyer'][-1]).min().round(3), (p['eyer'] / p['eyer'][-1]).max().round(3)); E = p['eyec']; ev, et, en, eu = [], [], [], []
 for k, e in enumerate(E):
@@ -97,7 +100,7 @@ def head_(k):
 near_ = [of('skin'), of('hair'), head_('shirt'), head_('vest')]
 for k in ('skin', 'hair', 'eyes', 'mouth'):
     if k in parts: parts[k]['ao'] = sky(parts[k]['v'], parts[k]['n'], near_, 1.6, 2.2, ND, .8)
-parts['skin']['ao'][k1:][lu_[:, 0] > .903] = .5; lids_ = np.linalg.norm(parts['skin']['extra']['lid'][:len(vi)], axis=1); parts['skin']['ao'][:len(vi)] = np.maximum(parts['skin']['ao'][:len(vi)], .66 * soft(.4, 2., lids_)); parts['skin']['ao'][INSIDE] = .95 - .35 * p['mouthkind']; parts['skin']['ao'][:k0] = np.maximum(parts['skin']['ao'][:k0], .36)  # never black, in the collar or in his mouth
+parts['skin']['ao'][k1:][lu_[:, 0] > .903] = .5; lids_ = np.linalg.norm(parts['skin']['extra']['lid'][:len(vi)], axis=1); parts['skin']['ao'][:len(vi)] = np.maximum(parts['skin']['ao'][:len(vi)], .66 * soft(.4, 2., lids_)); parts['skin']['ao'][INSIDE] = .95 - .35 * p['mouthkind']; parts['skin']['ao'][:k0] = np.maximum(parts['skin']['ao'][:k0], .36); k_ = parts['skin']['tag'][:k0, 0]; parts['skin']['ao'][:k0] = parts['skin']['ao'][:k0] * (1 - k_) + .78 * k_  # never black, in the collar or in his mouth
 L = p['locks']; K = p['kind']; sel = np.argsort(K, kind='stable'); L, K = L[sel], K[sel]; o = unit(L - p['skull']); la = sky(L.reshape(-1, 3), o.reshape(-1, 3), [near_[0], near_[1], near_[2]], 2., 7., max(40, ND // 3), 1.).reshape(L.shape[:2]); hd = np.linalg.norm(L - p['skull'], axis=2); ct = cKDTree(unit(p['cap'] - p['skull'])); far_, near_c = ct.query(o.reshape(-1, 3)); base = np.linalg.norm(p['cap'] - p['skull'], axis=1)[near_c].reshape(L.shape[:2]); deep = np.maximum(np.clip((hd - base + 1.5) / 7.5, 0, 1), np.clip((far_.reshape(L.shape[:2]) - .05) / .12, 0, 1)); lit = np.where(K[:, None] < 1, .30 + .70 * la * (.55 + .45 * deep), np.where(K[:, None] == 1, .8, .9)); lit = np.maximum(lit, .66 * np.load(WORK + 'hair.npz')['edge'][sel])
 # over the whole head the same light: what is darker than all that lies within 3 cm is a gap between locks and stays dark, and no whole side does
 hs_ = K == 0; q_ = L[hs_].reshape(-1, 3); v_ = lit[hs_].reshape(-1); few = np.arange(0, len(q_), 23); mean_ = v_[few][cKDTree(q_[few]).query(q_, k=260)[1]].mean(1); ahead_ = np.clip((o[hs_].reshape(-1, 3)[:, 2] + .6) / 1.3, 0, 1); lit[hs_] = np.clip(.72 * (v_ / mean_) ** (.22 + .68 * ahead_) * (.86 + .34 * ahead_), .2, 1).reshape(-1, L.shape[1])

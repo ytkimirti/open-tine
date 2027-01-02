@@ -4,7 +4,7 @@ How his figure is made. Nothing here runs in the page; what it writes is `static
 
 | What | From | Licence |
 | --- | --- | --- |
-| Head before it was shaped after him, teeth, gums, tongue | [ICT-FaceKit](https://github.com/ICT-VGL/ICT-FaceKit) | MIT, © USC Institute for Creative Technologies |
+| Head before it was shaped after him | [ICT-FaceKit](https://github.com/ICT-VGL/ICT-FaceKit) | MIT, © USC Institute for Creative Technologies |
 | Body under the clothes and its bones | [MakeHuman](https://static.makehumancommunity.org) base mesh | CC0 |
 | Hair, brows, lashes, eyes, skin, shirt, vest, trousers, buttons, chair | these scripts and `src/scene/men/gould-*.ts` | as the repository |
 | Shoes, laces, socks | `src/scene/shoe.ts`, built in the page | as the repository |
@@ -14,9 +14,9 @@ Set `WORK` to a folder for the steps in between, `ICT` to ICT-FaceKit's `FaceXMo
 | Step | What it does |
 | --- | --- |
 | `fit/load.py`, `fit/fit.py`, `fit/free.py` | Finds the camera of each photograph and the shape of his face from points marked on them (`corr.json`, `marks.py`). |
-| `head.py`, `sculpt.py` | The head from the fit, modelled further by hand, how it opens the mouth to sing, and the mouth inside. |
-| `hair.py` | Locks, single hairs, brows and lashes. |
 | `body.py` | The body in his size, sat down as in the photograph of March 1956: the seat 40 cm high, the back round, the chin over the keys. |
+| `head.py`, `sculpt.py`, `neck.py` | The head from the fit, modelled further by hand, and the neck it goes over into: one skin from behind his ears down into the open shirt, as thick as the body's and with its muscles. How his jaw goes down a little to sing, and the inside of his lips. He never opens them so far that one sees more than that. |
+| `hair.py` | Locks, single hairs, brows and lashes. |
 | `person.py`, `skin.py` | Head and hair on the body; colour, relief and shine of the skin. |
 | `shoes.ts $WORK/shoes.json` | The shoes of the page as points, so that the trousers hang over them (`bun`). |
 | `cut.py 9` | Trousers, vest and shirt as even triangles round the standing body. |

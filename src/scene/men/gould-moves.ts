@@ -58,7 +58,8 @@ export class Moves {
     // An arm that is folded goes with a shoulder that is drawn up.
     const hunch = 12 * soft(660, 615, z) * (1 - soft(0, 0.45, far)), up = hypot(7 * tight, hunch); p.shoulder.L = [0, 0, -up]; p.shoulder.R = [0, 0, up];
     // Most of the time his eyes are shut. In between they are half open and see nothing, and now and then he looks at what his hands do.
-    const turn = 5.3, n = floor(t / turn), at = (i: number) => { const c = chance(i + 11); return c > 0.8 ? 0.12 : c > 0.45 ? 0.45 : SHUT; }, e = soft(0, 0.7, t - n * turn); p.lid = max(p.lid, (at(n - 1) * (1 - e) + at(n) * e) * k + SHUT * far);
+    { const g = p.gaze, { y, z } = g; g.y = y * cos(0.36) - z * sin(0.36); g.z = y * sin(0.36) + z * cos(0.36); } /* from under lids that are half down, and not with the white of his eyes */
+    const turn = 5.3, n = floor(t / turn), at = (i: number) => { const c = chance(i + 11); return c > 0.8 ? 0.13 : c > 0.45 ? 0.45 : SHUT; }, e = soft(0, 0.7, t - n * turn); p.lid = max(p.lid, (at(n - 1) * (1 - e) + at(n) * e) * k + SHUT * far);
     // And he sings, never quite what he plays: the mouth opens on the stronger notes and is never still.
     p.mouth = min(1, max(0, 0.14 + 0.36 * hit + 0.16 * sin(t * 4.3 + 2 * sin(t * 0.9)) * (0.4 + loud) + 0.12 * sin(t * 2.1 + 1) + 0.15 * far));
   }

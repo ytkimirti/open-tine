@@ -102,7 +102,7 @@ m_ = np.abs(fr_[:, 0]) > .55; f2 = fr_[m_]; ef = inside(f2); p2 = C + f2 * 9; m_
 G.append(short(f2, .45 + .55 * np.clip(ef, 0, 2) + rng.uniform(0, .45, len(f2)), (.04 + .14 * rng.random(len(f2))) * (1 + .5 * np.clip(ef, 0, 2)))); KD.append(np.ones(len(f2), int))
 # brows and lashes grow on the face itself
 ix = json.load(open(os.path.dirname(os.path.abspath(__file__)) + '/fit/corr.json'))['idx']; MV = pickle.load(open(WORK + 'ict.pkl', 'rb'))['v'].astype('f8'); at = lambda *i: MV[[ix[k] for k in i]] * [np.sign(MV[ix[i[0]], 0]), 1, 1]; import person_look; LK = person_look.LOOK; Vl = V + LK['lid'] * h['lid'] + LK['down'] * h['down']; Nl = normals(Vl, T)
-low_b, high_b = (at(55, 65, 52, 53, 46) + at(285, 295, 282, 283, 276)) / 2, (at(107, 66, 105, 63, 70) + at(336, 296, 334, 293, 300)) / 2; fr = np.where((mean[:, 2] > 5) & (Nl[:, 2] > -.2))[0]; mt = cKDTree(mean[fr])
+low_b, high_b = (at(55, 65, 52, 53, 46) + at(285, 295, 282, 283, 276)) / 2, (at(107, 66, 105, 63, 70) + at(336, 296, 334, 293, 300)) / 2; rise_ = np.array([.30, .22, .11, .03, -.06]); low_b[:, 1] += rise_; high_b[:, 1] += rise_; fr = np.where((mean[:, 2] > 5) & (Nl[:, 2] > -.2))[0]; mt = cKDTree(mean[fr])
 def on_face(P): dd, i = mt.query(P, k=4); w = 1 / (dd + .02) ** 2; w /= w.sum(1, keepdims=True); i = fr[i]; return (Vl[i] * w[..., None]).sum(1), unit((Nl[i] * w[..., None]).sum(1))
 B_ = []; mid = lambda c, u: np.stack([np.interp(u, np.linspace(0, 1, len(c)), c[:, k]) for k in range(3)], 1); nb_ = 1350
 for s in (1, -1):  # straight and low, thick from the nose on, thin at the end

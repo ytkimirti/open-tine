@@ -6,9 +6,9 @@ d_ = V - ident; ax_ = np.abs(MEAN[:, 0]); earz = (np.hypot((MEAN[:, 1] - .9) / 3
 up_ = (MEAN[:, 1] > 5.6) | ((MEAN[:, 2] < 3.5) & (MEAN[:, 1] > -3) & ~earz) | ((ax_ > 5.2) & (MEAN[:, 1] > 1.5) & (MEAN[:, 2] < 8) & ~earz); src_ = np.where(up_)[0]; src_ = src_[::max(1, len(src_) // 420)]
 smooth_ = RBFInterpolator(MEAN[src_], d_[src_], smoothing=60., neighbors=None); k_ = np.maximum(soft(5.4, 6.8, MEAN[:, 1]), soft(4.6, 5.6, ax_) * soft(1.2, 2.6, MEAN[:, 1]) * soft(8.5, 7., MEAN[:, 2])); k_ = np.maximum(k_, soft(3.5, 1.5, MEAN[:, 2]) * soft(-4, -2, MEAN[:, 1])); k_ = np.where(earz, k_ * soft(1., 1.15, np.hypot((MEAN[:, 1] - .9) / 3.9, (MEAN[:, 2] - .4) / 3.3)), k_)
 d_ = d_ * (1 - k_[:, None]) + smooth_(MEAN) * k_[:, None]; d_ = iron(d_, 160, (0, -3.8, 10.5), (4.2, 3.0, 5), W); V = ident + d_; V = (V + V[MIR] * [-1, 1, 1]) / 2
-V = V + ex(browDown=.02, browInnerUp=.10, eyeSquint=.12)
+V = V + ex(browInnerUp=.34, browOuterUp=.10, eyeSquint=.10, mouthFrown=.10)
 # brow: a low straight ridge close over deep eyes
-brush((2.4, 4.9, 10.0), (2.8, .8, 1.6), (0, -.05, .10)); brush((0, 4.5, 11.), (1.2, 1., 1.4), (0, 0, .05))
+brush((2.4, 4.9, 10.0), (2.8, .8, 1.6), (0, .05, .03)); brush((0, 4.5, 11.), (1.2, 1., 1.4), (0, 0, .05))
 # nose: long, straight, its tip a little heavy and rounded; wings small and close
 brush((1.6, -.35, 11.0), (1.0, .9, 1.2), (-.12, -.06, .02)); brush((0, -.3, 13.1), (1.0, .8, .9), (0, .02, .04)); brush((.62, -.15, 12.5), (.9, .85, 1.0), (.17, -.03, .06)); brush((0, 2.2, 11.9), (.9, 1.9, 1.5), (0, 0, .11)); brush((0, -.1, 13.1), (1.3, 1.5, 1.6), (0, .14, .15)); brush((1.0, -.55, 11.9), (.7, .5, .9), (0, -.04, .02)); brush((.55, .9, 12.3), (.7, 1.6, 1.0), (.05, 0, .02)); brush((0, -1.0, 12.3), (1.6, .8, 1.5), (0, .16, .04)); brush((0, -.5, 12.9), (1.4, 1.3, 1.6), (0, .15, -.02))
 brush((0, 1.25, 12.5), (.85, 1.2, 1.3), (0, 0, .12)); brush((0, -1.05, 12.7), (1.1, .65, 1.2), (0, -.17, .20)); brush((.55, -.75, 12.6), (.6, .7, .9), (.08, -.04, .03)); brush((0, -.1, 13.4), (1.0, .7, .7), (0, 0, -.07)); brush((0, -2.3, 12.1), (1.6, .7, 1.4), (0, 0, .09))  # from the profile of 1956: a little convex, the tip round and heavy below

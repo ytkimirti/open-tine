@@ -150,9 +150,9 @@ def order():
     m = ~below & (d_ < 26) & (h < 4) & (h > -26) & (de < 60) & (arm > .3) & (de > 16); s_.v += n_ * (np.clip(4 - h, 0, 8) * m)[:, None]
     h, n_, d_, _ = over(s_.v, t); m = (d_ < 45) & (h > -40) & (arm < .3) & (s_.rest[:, 1] < WAIST + 15) & ((n_ * s_.n).sum(1) > 0); s_.v += n_ * (np.clip(3.4 - h, 0, 10) * m)[:, None]
 TOP_ = np.zeros(len(s_.v))
-for q_ in SHOULDERS: TOP_ = np.maximum(TOP_, np.exp(-(np.linalg.norm(s_.v - q_, axis=1) / 62) ** 2) * soft(.12, .4, arm))
+for q_ in SHOULDERS: TOP_ = np.maximum(TOP_, np.exp(-(np.linalg.norm(s_.v - q_, axis=1) / 80) ** 2) * soft(.12, .4, arm))
 for k in range(5): order(); s_.v += .35 * (s_.L @ s_.v - s_.v) * ((1 - np.isin(np.arange(len(s_.v)), s_.edge)) * (1 - soft(.3, .6, arm)) * soft(VHEM - 40, VHEM + 30, s_.rest[:, 1]))[:, None]; s_.n = normals(s_.v, s_.f)
-for k in range(40): s_.v += .5 * (s_.L @ s_.v - s_.v) * TOP_[:, None]  # one soft slope where the sleeve comes out of the vest
+for k in range(90): s_.v += .5 * (s_.L @ s_.v - s_.v) * TOP_[:, None]  # one soft slope where the sleeve comes out of the vest
 order(); s_.n = normals(s_.v, s_.f); press(s_, .9 * soft(75, 35, hole) * soft(.75, .5, arm) * soft(C7[1] - 90, C7[1] - 150, s_.rest[:, 1]), 16); order(); s_.n = normals(s_.v, s_.f); below, _ = under()
 def tuck(c, o, far, gap):
     """what of `c` lies under `o` stays there"""
@@ -224,7 +224,7 @@ top_ *= soft(45, 12, da_)
 v.v -= rt * (np.sign((v.v - base) @ rt) * 15 * top_ * soft(70, 0, da_))[:, None]  # and ends a little short of his arm
 for k in range(6):
     if k < 2: v.v += .5 * (v.L @ v.v - v.v) * top_[:, None]
-    d, i = cKDTree(s_.v).query(v.v, k=6); ww = 1 / (d + 2.); ww /= ww.sum(1, keepdims=True); nn = unit((s_.n[i] * ww[..., None]).sum(1)); up_ = ((v.v - (s_.v[i] * ww[..., None]).sum(1)) * nn).sum(1); D_ = -nn * ((up_ - 2.5 - .05 * da_) * top_)[:, None]
+    d, i = cKDTree(s_.v).query(v.v, k=6); ww = 1 / (d + 2.); ww /= ww.sum(1, keepdims=True); nn = unit((s_.n[i] * ww[..., None]).sum(1)); up_ = ((v.v - (s_.v[i] * ww[..., None]).sum(1)) * nn).sum(1); D_ = -nn * ((up_ - 1.4 - .05 * da_) * top_)[:, None]
     if k in (0, 5): print('vest over the shoulders', np.percentile(up_[top_ > .5], [5, 50, 95]).round(1), end=' ')
     for _ in range(3): D_ = .5 * D_ + .5 * (v.L @ D_)
     v.v += D_
