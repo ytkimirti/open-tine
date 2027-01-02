@@ -199,7 +199,7 @@ for k in range(110): V[6:] = V[6:] + .5 * even_ * (np.concatenate([V[6:, :1], (V
 q_ = V - base; hq = q_ @ ax_; rv = q_ - hq[..., None] * ax_; rq = np.linalg.norm(rv, axis=-1); push = np.zeros_like(rq)
 for i in range(nn): o_ = np.argsort(hq[:6, i]); push[6:, i] = np.maximum(0, np.interp(hq[6:, i], hq[:6, i][o_], rq[:6, i][o_]) + 5. * soft(0, 9, hf[i] - hq[6:, i]) - rq[6:, i]) * soft(.15, .6, B[i, 0])
 print('collar off its band by', push.max().round(1)); push = np.maximum(push, gaussian_filter(push, (1.5, 3))); V = V + rv / np.maximum(rq, 1e-6)[..., None] * push[..., None]
-rims = [V[-1, S1 > 14]]; uv = np.stack([np.repeat((S1 + 4200)[None], len(rows), 0), np.r_[np.linspace(-34, -2, 6)[:, None] * np.ones(nn), Q[:, None] * WIDE[None]]], -1); piece('jacket', *skirt(V, W, n, uv, (1,), 2.6))
+rims = [V[-1, S1 > 14]]; uv = np.stack([np.repeat((S1 + 4200)[None], len(rows), 0), np.r_[np.linspace(-34, -2, 6)[:, None] * np.ones(nn), Q[:, None] * WIDE[None]]], -1); V, W, n, uv = skirt(V, W, n, uv, (1,), 2.6); v, t_ = grid(V); t_ = facing(v, t_, n.reshape(-1, 3)); tip_ = soft(14, 6, WIDE)[None, :, None]; add('jacket', v, t_, W.reshape(len(v), -1), uv.reshape(-1, 2), np.tile(np.array([1., 0]), (len(v), 1)), unit(normals(v, t_).reshape(V.shape) * (1 - tip_) + n * tip_).reshape(-1, 3))  # where a lapel begins it is a thread: there it faces as the coat does
 # ---- the waistcoat lies over the trousers and under the coat, the shirt under the waistcoat: how far each has to give way is worked out on its whole sheets and smoothed, and what is sewn to a sheet goes with it
 def give(v, T_v, n_all, ids, gap, far, sign=1):
     """how far the places v have to go along the cloth's normal to lie `gap` under it (or over it, sign -1)"""
