@@ -70,7 +70,7 @@ export function moves() {
     p.knee = { L: knee[0] as [number, number, number], R: knee[1] as [number, number, number] };
     // he leans and turns to where his hands are, and his shoulders go one after the other with the hand that leads
     const tw = lead * (1.2 + 6.5 * f), calm = 1 - f, breath = m.air.chest; add(p, 'spine05', -0.5 * calm + 0.2 * breath, side * -1.4, -over * 4.4 + sway * 0.5 * (0.5 + f)); add(p, 'spine04', -0.5 * calm, side * -1.4 + tw * 0.25, -over * 3.6 + sway * 0.4); add(p, 'spine03', 0.2 * breath, side * -1.2 + tw * 0.4, -over * 2.2 + sway * 0.3); add(p, 'spine02', 0.4 * breath, side * -1 + tw * 0.4, -over + tw * 0.25); add(p, 'spine01', 0, tw * 0.25, tw * 0.2);
-    add(p, 'neck01', -1.2 * m.nod * (0.4 + f) - 2.2 * calm, side * -2.5 - tw * 0.3, over * 2.4 + sway * 0.9); add(p, 'neck02', -1.0 * m.nod * (0.4 + f) - 2 * calm, side * -2.5 - tw * 0.3, over * 2 + sway * 0.8); add(p, 'head', -1.0 * m.nod * (0.4 + f) - 2.5 * calm, side * -3 + sway * 1.2, over * 1.6 + sway * 0.8 + 3.5 * f * Math.sin(t * 1.9 + 3 * lead));
+    /* his head sits over his shoulders and does not hang from a long neck before them */ add(p, 'neck01', 8 - 1.2 * m.nod * (0.4 + f) - 2.2 * calm, side * -2.5 - tw * 0.3, over * 2.4 + sway * 0.9); add(p, 'neck02', -1.0 * m.nod * (0.4 + f) - 2 * calm, side * -2.5 - tw * 0.3, over * 2 + sway * 0.8); add(p, 'head', -6 - 1.0 * m.nod * (0.4 + f) - 2.5 * calm, side * -3 + sway * 1.2, over * 1.6 + sway * 0.8 + 3.5 * f * Math.sin(t * 1.9 + 3 * lead));
     /* thrown back, his face goes to the ceiling, however far his arms let him lean */ const toss = (Math.hypot(s.x, 0.2) - s.x) / 2; add(p, 'neck01', 4 * toss); add(p, 'neck02', 6 * toss); add(p, 'head', 11 * toss);
     p.shoulder.L[2] += -Math.max(0, -lead) * 7 * f; p.shoulder.R[2] += Math.max(0, lead) * 7 * f;
   };
@@ -97,11 +97,11 @@ export function moves() {
     const L = m.feet.L, to = s.high > 1 ? POSES.stand : POSES.rise; if (s.foot || s.lift) p.foot.L = { at: [L[0] + (to.foot[0] + 112) * s.foot, L[1] + 46 * s.lift, L[2] + (to.foot[2] - POSES.sit.foot[2]) * s.foot], turn: [-6 * s.lift, 10, 0], much: 1 };
     // no higher than his legs are long
     for (let k = 0; k < 2; k++) for (const S of ['L', 'R'] as const) { const foot = p.foot[S]?.at ?? m.feet[S], hip = w0.copy(bone0('upperleg01.' + S)).sub(bone0('root')).applyEuler(E0.set(p.hips[0] * D, p.hips[1] * D, p.hips[2] * D, 'YXZ')).add(s0.copy(bone0('root'))).add(s0.set(...p.shift)), dx = hip.x - foot[0], dz = hip.z - foot[2], dy = hip.y - foot[1] - m.floor, l = LEGS[S] * 0.988, over = Math.hypot(dx, dy, dz) - l; if (over > 0) { p.shift[1] -= over * 1.1; } }
-    /* his head is held higher than it looks down: the keys are a little below straight ahead */ const g = p.gaze; g.set(g.x, -0.46 + 0.5 * (g.y + 0.9), -0.86).normalize();
-    const shut = sat(0.15 + 1.5 * s.f + 0.5 * soft(0.4, 0.9, Math.sin(m.t * 0.23 + 1) * 0.5 + 0.5)); p.lid = Math.max(p.lid, 0.24 + 0.76 * ease(sat(shut * 1.25 - 0.12)));
+    /* his head is held higher than it looks down: the keys are a little below straight ahead */ const g = p.gaze; g.set(g.x, -0.34 + 0.5 * (g.y + 0.9), -0.86).normalize();
+    const shut = sat(0.15 + 1.5 * s.f + 0.5 * soft(0.4, 0.9, Math.sin(m.t * 0.23 + 1) * 0.5 + 0.5)); p.lid = Math.max(p.lid, 0.08 + 0.92 * ease(sat(shut * 1.25 - 0.16)));
   };
   /** What his face does: eyes shut, brows together, and singing. */
-  const face = (m: Moment) => { const s = state(m), sing = sat(s.voice * (0.55 + 0.6 * s.f) + 0.25 * s.f * Math.max(0, -s.x)), pain = sat(s.f * 1.3 - 0.35) * (0.35 + 0.65 * Math.max(0, s.x)) * (1 - 0.6 * sing); return { frown: sat(0.12 + 0.95 * s.f), sing: sing * 0.78, wince: pain * 0.8 }; };
+  const face = (m: Moment) => { const s = state(m), sing = sat(s.voice * (0.55 + 0.6 * s.f) + 0.25 * s.f * Math.max(0, -s.x)), pain = sat(s.f * 1.3 - 0.35) * (0.35 + 0.65 * Math.max(0, s.x)) * (1 - 0.6 * sing); return { frown: sat(0.95 * s.f - 0.02), sing: sing * 0.78, wince: pain * 0.8 }; };
   const M = new THREE.Matrix4(), e = new THREE.Euler(), a = new V(), b = new V(), c = new V();
   /** How far his clothes are from how they hang when he sits, from how his back and arms are bent. */
   const shapes = (bone: (n: string) => THREE.Matrix4, m: Moment): Record<string, number> => {
