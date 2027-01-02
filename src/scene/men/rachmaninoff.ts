@@ -34,7 +34,7 @@ export const man = (): Man => { let calm: Still | null = null; return {
   },
   sit: chair,
   wear: { /** A little fairer than Bill's, as his face is. */ tone: { back: [1.06, 1.12, 1.16], palm: [1.04, 1.08, 1.1], nail: [1.02, 1.06, 1.08] }, on: h => { const gold = h.fades(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0.78, 0.56, 0.27), metalness: 1, roughness: 0.27, envMapIntensity: 1.2 }), 'gold'), { at, wide, high } = h.finger('ring0', 0.5), ring = new THREE.TorusGeometry(1, 0.12, 12, 64); ring.rotateX(Math.PI / 2); ring.scale(wide + 0.45, 19, high + 0.45); return [...cuffs(h, h.cloths({ shirt: LINEN_, coat: COAT, buttons: false })), { g: ring.applyMatrix4(at), m: gold, bone: 'ring0', hand: 1 }]; } },
-  shoes: { size: 1.09, sole: 1, boot: true }, elbows: { near: 132, low: 2.2 },
+  shoes: { size: 1.09, sole: 1, boot: true }, elbows: { near: 140, low: 1.3 }, lap: { along: 0.5, over: 148 },
   /** From his right, as the one photograph of him playing in these years shows him, and a little from above, so that the side of the piano does not hide his hands. The camera cannot go further away than 12.9 m at the big pianos and 7.5 m at the electric ones: from there an upright phone still has to hold him and his chair, and that says how wide it sees. */
   camera: kind => { const big = kind === 'grand' || kind === 'upright', k = big ? 1 : 0.584, z = kind === 'grand' ? 0.02 : -0.041, from = (d: number): V3 => [d * k, 0.081 * d * k, 620 + z * d * k]; return { eye: from(6040), look: [0, 0, 620], tall: from(3725), fov: big ? 17.2 : 29 }; },
   listen(song) { calm = still(song); },

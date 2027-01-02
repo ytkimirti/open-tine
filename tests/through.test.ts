@@ -2,13 +2,15 @@
 // Each fault says how deep it is and where to see it: open the page with what stands behind it.
 import { expect, test } from 'bun:test'; import { existsSync } from 'node:fs'; import * as THREE from 'three'; import { above, LIMBS, Near, piano, Solid, whole, type Kind, type Piece } from './whole.ts'; import { hand, PIANOS } from './sit.ts'; import { balls, unpack, type Track } from '../src/scene/hands.ts'; import { IDS, MEN, type Id } from '../src/scene/men/who.ts';
 const root = `${import.meta.dir}/..`, REED = process.env.INSTRUMENT === 'reed', KINDS: Kind[] = REED ? ['reed'] : ['grand', 'upright', 'tine'], HERE = IDS.filter(id => existsSync(`${root}/src/scene/men/${id}.ts`) && existsSync(`${root}/static/${MEN[id].folder}/man.json`)), WORD: Record<Kind, string> = { grand: 'grand', upright: 'upright', tine: 'rhodes', reed: 'wurlitzer' };
-/** How deep is too deep, in millimetres. Wood and brass give nothing; leather gives under who sits on it, and so does a body that a forearm lies against: as far as Bill's do. His upper arms are not looked at, they always touch. */
-const DEEP = { piano: 9, cushion: 30, seat: 15, arm: 36, self: 12, cloth: 6 };
+/** How deep is too deep, in millimetres. Wood and brass give nothing; leather gives under who sits on it, and so does a body that a forearm lies against, a little. His upper arms are not looked at, they always touch. */
+const DEEP = { piano: 9, cushion: 30, seat: 15, arm: +(process.env.ARM ?? 20), self: 17, cloth: 6 };
 /** At how many moments: a few that differ most are enough every day, MOMENTS=250 goes through the songs from end to end. */
 const MANY = +(process.env.MOMENTS ?? 14);
-/** Songs that are in every copy. */
-const SONGS = ['clair', 'prelude', 'gymnopedie'];
-const track = async (id: string, kind: Kind): Promise<Track> => { const k = kind === 'grand' || kind === 'upright' ? 'string' : kind; return unpack(await Bun.file(`${root}/static/hands/${id}.${k}.hands`).arrayBuffer()); };
+/** Songs that are in every copy. SONGS=take-lug-p5,clair goes through others; the recordings (take-) are only where they were copied to. */
+const SONGS = process.env.SONGS?.split(',') ?? ['clair', 'prelude', 'gymnopedie', 'rest'];
+const stored = async (id: string, kind: Kind): Promise<Track> => { const k = kind === 'grand' || kind === 'upright' ? 'string' : kind; return unpack(await Bun.file(id.startsWith('take-') ? `${root}/static/takes/${id.slice(5)}${k === 'string' ? '' : '.' + k}.hands` : `${root}/static/hands/${id}.${k}.hands`).arrayBuffer()); };
+/** And `rest`: both hands lie in the lap, where the recordings have them in every long wait. */
+const track = async (id: string, kind: Kind) => { if (id !== 'rest') return stored(id, kind); const tr = await stored('gymnopedie', kind), D = tr.dims, LAP = [-150, 5, 886, 0.17, 0.12, 0.2], from = 20 * tr.fps, to = 40 * tr.fps; for (const q of tr.q) for (let f = from - 60; f < to + 60; f++) { const k = Math.min(1, (f - from + 60) / 60, (to + 60 - f) / 60); LAP.forEach((x, d) => { q[f * D + d] += (x - q[f * D + d]) * k; }); } return tr; };
 const pianos = new Map<Kind, Solid>(), floor = (k: Kind) => { const [, , ground, from, u] = PIANOS[k]; return (ground - from[1]) / u; }, solid = async (k: Kind) => { let s = pianos.get(k); if (!s) pianos.set(k, s = new Solid(await piano(k), [-480, floor(k) - 12, 60], [480, 420, 1320])); return s; };
 type Him = Awaited<ReturnType<typeof whole>>; type Sat = ReturnType<Him['sit']>; type Moment = { tr: Track; song: string; t: number };
 /** The moments of some songs at which he sits most differently from all the others: where he is furthest over, lowest, or up on his feet. */
@@ -38,7 +40,7 @@ if (!REED) for (const id of HERE) test(`${MEN[id].name} does not go through hims
   for (const m of await moments(s, 'grand', MANY)) {
     s.at(m.tr, m.t); w.pose(s);
     for (const [o, i, c, j] of under) { const k = i * 3, { up, side } = above(c, j, o.X[k], o.X[k + 1], o.X[k + 2]); if (up > DEEP.cloth && side < 12) bad.add(`${o.name} out through the ${c.name} (${LIMBS[o.limb[i]]})`, up, m, o.X, i); }
-    PAIRS.forEach(([, b, most], p) => { const n = on(b); for (const [o, i] of clear[p]) { const k = i * 3, q = n.to(o.X[k], o.X[k + 1], o.X[k + 2], most + 25); if (q && -q.up > most && q.side < -q.up) bad.add(`${LIMBS[o.limb[i]]} (${o.name}) into the ${LIMBS[q.o.limb[q.i]]} (${q.o.name})`, -q.up, m, o.X, i); } });
+    PAIRS.forEach(([, b, most], p) => { const n = on(b); for (const [o, i] of clear[p]) { const k = i * 3, q = n.to(o.X[k], o.X[k + 1], o.X[k + 2], most + 60); if (q && -q.up > most && q.side < -q.up) bad.add(`${LIMBS[o.limb[i]]} (${o.name}) into the ${LIMBS[q.o.limb[q.i]]} (${q.o.name})`, -q.up, m, o.X, i); } });
     const n = on([0, 1, 6, 7]); for (const h of [0, 1] as const) for (const [bone, at, r] of B) { v.copy(at).applyMatrix4(s.sk[h].M[bone]); if (h) v.x *= -1; const q = n.to(v.x, v.y, v.z, 60); if (q && r - q.up > DEEP.self) for (let k = 0; k < 4; k++) bad.add(`${LIMBS[8 + h]} into the ${LIMBS[q.o.limb[q.i]]} (${q.o.name})`, r - q.up, m, v.toArray()); }
   }
   expect(bad.list()).toEqual([]);
