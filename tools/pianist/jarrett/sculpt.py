@@ -8,9 +8,9 @@ for s_ in (1, -1):
     q_ = (MEAN - np.array([s_ * 3.03, 3.45, 9.2])) * [s_, 1, 1]; near_ = np.clip(1 - ((q_ / [2.5, 1.5, 2.4]) ** 2).sum(1), 0, 1) ** .8 * (q_[:, 2] > -2.4); lat_ = np.clip(q_[:, 0], -1.3, 1.6) / 1.3; rim_w = np.clip(1 - ((q_ / [2.2, 1.35, 2.2]) ** 2).sum(1), 0, 1) ** .7; shut_ = np.where(q_[:, 1] > 0, .0, .08) * np.clip(q_[:, 1], -.6, .6) / .6
     V = V + near_[:, None] * np.stack([s_ * np.where(lat_ > 0, .22, .05) * lat_, -.11 * np.clip(lat_, 0, 1.2) ** 2, -.10 * np.clip(lat_, 0, 1.2) ** 2], 1) + rim_w[:, None] * np.stack([0 * lat_, -shut_, .28 * np.abs(shut_)], 1)
 brush((3.7, 4.55, 9.2), (1.7, .65, 1.6), (.02, -.20, .07)); brush((2.5, 4.5, 9.5), (1.0, .5, 1.4), (0, -.08, .03))
-V = V + .13 * ex(eyeSquint=1.) + .10 * ex(mouthSmile=1.) + .05 * ex(mouthDimple=1.)
-# the corners of his mouth lie level with its middle or above it; the lower lip is the fuller one
-brush((2.55, -3.35, 9.4), (1.3, .95, 1.8), (.02, .05, 0)); brush((0, -4.15, 11.2), (1.7, .62, 1.6), (0, -.05, .14)); brush((3.9, -6.6, 7.9), (1.9, 1.7, 2.4), (-.14, .02, 0))
+V = V + .13 * ex(eyeSquint=1.)
+# the corners of his mouth lie level with its middle: he neither smiles nor sulks; the lower lip is the fuller one
+brush((2.55, -3.35, 9.4), (1.3, .95, 1.8), (.02, -.08, 0)); brush((0, -4.15, 11.2), (1.7, .62, 1.6), (0, -.05, .14)); brush((3.9, -6.6, 7.9), (1.9, 1.7, 2.4), (-.14, .02, 0))
 # high cheekbones over hollow cheeks, and a fold from the wing of the nose past the corner of the mouth
 brush((4.9, -1.2, 8.1), (1.7, 2.1, 2.4), (-.29, 0, -.08)); brush((4.7, 1.55, 8.5), (1.5, .9, 1.8), (.09, .05, .05))
 def crease_(pts, deep, wide, lip):
