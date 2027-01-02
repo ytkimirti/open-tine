@@ -24,9 +24,15 @@ exec(open(os.path.dirname(os.path.abspath(__file__)) + '/sculpt.py').read()); V 
 # What his face does. Each is a way every point goes: eyes shut; brows pulled together; singing with the mouth open; teeth bared, half in pain
 DO = dict(lid=dict(eyeBlink=.88), frown=dict(browDown=1.25, browInnerUp=.12, noseSneer=.45, eyeSquint=.25, cheekSquint=.25), sing=dict(jawOpen=.25, mouthFunnel=.12, mouthStretch=.06, mouthSmile=.10, mouthUpperUp=.06, noseSneer=.26, cheekSquint=.50, mouthRollLower=.12), wince=dict(mouthUpperUp=.75, mouthLowerDown=.45, mouthStretch=.55, mouthSmile=.45, cheekSquint=.9, noseSneer=.55, jawOpen=.16, eyeSquint=.5))
 DID = {k: ex(**w) for k, w in DO.items()}; DID['lid'] = onball(V + DID['lid'], V) - V
+def lowlid(X, much=12.):
+    """and his lower lids when he looks down: they slide down on the balls of his eyes, most in the middle"""
+    Y = X.copy(); step = lambda a: np.clip(a, 0, 1) ** 2 * (3 - 2 * np.clip(a, 0, 1))
+    for s in (1, -1): q = X - [s * 3.05, 3.42, 8.06]; r = np.linalg.norm(q, axis=1); a = np.radians(much) * step(1.25 - (q[:, 0] / 1.45) ** 2) * step((.06 - q[:, 1]) / .30) * step((q[:, 1] + 1.9) / 1.3) * step((2.9 - r) / 1.3) * (q[:, 2] > 0); Y = Y + np.stack([0 * a, q[:, 1] * (np.cos(a) - 1) - q[:, 2] * np.sin(a), q[:, 2] * (np.cos(a) - 1) + q[:, 1] * np.sin(a)], 1)
+    return Y - X
+DID['look'] = lowlid(V)
 # the inside of his mouth goes with it, moved to where his own mouth is: the plain head's lips tell how far
 lips_ = cKDTree(MEAN); IN = [(a, m) for a, m in zip(M['f'], M['m']) if m in ('M_Teeth', 'M_GumsTongue')]; bag = [(a, 'bag') for a, m in zip(M['f'], M['m']) if m == 'M_BackHead' and min(a) >= n0 and ALL[a][:, 1].mean() < .5 and np.abs(ALL[a][:, 0]).mean() < 4.5]
-near = (MEAN[:, 2] > 9.5) & (MEAN[:, 1] < -2.4) & (MEAN[:, 1] > -5) & (np.abs(MEAN[:, 0]) < 2.4); SHIFT = (V - MEAN)[near].mean(0) * [0, 1, 1]; print('mouth moved', SHIFT.round(2), 'bag', len(bag))
+near = (MEAN[:, 2] > 9.5) & (MEAN[:, 1] < -2.4) & (MEAN[:, 1] > -5) & (np.abs(MEAN[:, 0]) < 2.4); SHIFT = (V - MEAN)[near].mean(0) * [0, 1, 1] + [0, -.06, -.22]; print('mouth moved', SHIFT.round(2), 'bag', len(bag))
 def inner(fs, keep=lambda c: np.ones(len(c), bool)):
     t = np.array([(a[0], a[i], a[i + 1]) for a, _ in fs for i in range(1, len(a) - 1)]); t = t[keep(ALL[t].mean(1))]; u, i = np.unique(t, return_inverse=True); return u, i.reshape(-1, 3)
 TEETH = inner([f for f in IN if f[1] == 'M_Teeth'], lambda c: (c[:, 2] > 7.)); GUM = inner([f for f in IN if f[1] == 'M_GumsTongue'], lambda c: c[:, 2] > 5); BAG = inner(bag) if bag else (np.zeros(0, int), np.zeros((0, 3), int))
@@ -34,7 +40,7 @@ MO = [(k, u, t, ALL[u] + SHIFT, {q: ex(EA, **w)[u] for q, w in DO.items() if q i
 # the two halves of the model are sewn together, and the face made finer
 pr = cKDTree(MEAN).query_pairs(1e-4, output_type='ndarray'); to = np.arange(n0)
 for a, b in np.sort(pr, 1): to[max(to[a], to[b])] = min(to[a], to[b])
-T = to[to[T]]; used, inv = np.unique(T, return_inverse=True); T = inv.reshape(-1, 3); V = V[used]; more = [DID[k][used] for k in DO] + [ex(eyeLookDown=1.)[used], MEAN[used]]
+T = to[to[T]]; used, inv = np.unique(T, return_inverse=True); T = inv.reshape(-1, 3); V = V[used]; more = [DID[k][used] for k in DO] + [DID['look'][used], ex(eyeLookDown=1.)[used], MEAN[used]]
 good = (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2]); T, TU, FACE = T[good], TU[good], FACE[good]
 c = more[-1][T].mean(1); keep = FACE & (c[:, 1] > -8.6) & ((c[:, 2] > 4.5) | (np.abs(c[:, 0]) > 7) | ((np.abs(c[:, 0]) > 3) & (c[:, 1] < -1) & (c[:, 2] > .5))) & (c[:, 1] < 7.5)
 V, T, TU, UV, FACE, more = split(V, T, TU, M['vt'].astype('f8'), FACE, keep, more); print('head points', len(V), 'triangles', len(T))
@@ -51,4 +57,4 @@ over = (np.clip((Y - 4.05) / .30, 0, 1) * np.clip((5.3 - Y) / .75, 0, 1) * np.cl
 under = hump(3.1, 2.1, 1.9, .75)[:, None] * go(0, .24, .12); feet_ = sum(groove(p, .07, .10, .03) for p in ([(4.6, 3.3), (5.2, 3.65), (5.8, 4.05)], [(4.6, 3.15), (5.3, 3.15), (6.0, 3.2)], [(4.55, 2.95), (5.1, 2.6), (5.6, 2.15)]))
 deep_ = groove([(1.80, .25), (2.28, -.7), (2.8, -1.6), (3.2, -2.5), (3.42, -3.3), (3.3, -4.1)], .16, .26, .12) + hump(3.9, -.35, 1.9, 1.7)[:, None] * go(.10, .22, .14) + hump(1.45, .05, .75, .75)[:, None] * go(.13, .03, .03)
 Fr[:] = Fr + .75 * knit + .55 * over + .5 * under + .5 * feet_; Si[:] = Si + .35 * knit + .45 * over + .55 * under + .6 * feet_ + deep_; Wi[:] = Wi + .4 * under + .6 * feet_ + .8 * deep_
-np.savez_compressed(WORK + 'head.npz', v=V, t=T, tu=TU, uv=UV, face=FACE, jaw=np.stack([JP, JO, JN]), down=more[-2], mean=more[-1], eye=EYE * [0, 0, 0] + np.array([[3.05, 3.42, 8.06], [-3.05, 3.42, 8.06]]), eyer=EYER, **dict(zip(DO, more)), **mouth)
+np.savez_compressed(WORK + 'head.npz', v=V, t=T, tu=TU, uv=UV, face=FACE, jaw=np.stack([JP, JO, JN]), look=more[-3], down=more[-2], mean=more[-1], eye=EYE * [0, 0, 0] + np.array([[3.05, 3.42, 8.06], [-3.05, 3.42, 8.06]]), eyer=EYER, **dict(zip(DO, more)), **mouth)

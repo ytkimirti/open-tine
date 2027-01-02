@@ -92,13 +92,24 @@ export function moves() {
   const reach = (t: number, out: Float32Array) => { out.fill(0); if (!need.length) out[0] = out[4] = 1.1; if (!need.length) return out; const x = t * OFTEN, W = NEAR; let all = 0; for (let j = Math.ceil(x - W); j <= x + W; j++) { const w = 0.5 + 0.5 * Math.cos(Math.PI * (j - x) / W); let back = 9, low = 9, top = -1, at = 0; for (let k = -NEAR; k <= NEAR; k++) { const o = needs(j + k); back = Math.min(back, need[o]); low = Math.min(low, need[o + 4]); if (need[o + 3] > top) { top = need[o + 3]; at = o; } } out[0] += back * w; out[4] += low * w; for (const c of [1, 2, 3]) out[c] += need[at + c] * w; all += w; } for (let c = 0; c < MANY; c++) out[c] /= all; return out; };
   const move = (m: Moment, p: Pose) => {
     if (sim.treadle?.[1] !== m.treadle[1]) { sim.treadle = [...m.treadle]; need.fill(-2); } const s = state(m), { dive, back } = throws(m.t, s), far = reach(m.t, held0); pose(m, p, least(back, far[0]), least(dive, far[4], 0.6), s); follow(p, far[1], far[2], far[3]);
+    // he bends over what he watches: the keys lie steeply under his eyes
+    const bow = watch(m.t).head * (1 - sat(1.3 * s.f)) * (1 - sat(-1.6 * s.x)) * (1 - sat(1.2 * s.x)); add(p, 'neck01', -4 * bow); add(p, 'neck02', -7 * bow); add(p, 'head', -11 * bow);
     // and his head stays out of the piano: he bends less, most of it in the upper back and the neck
     for (let k = 0; k < 9; k++) { const deep = into(skull(p, s0)); if (deep < 0.5) break; const g = Math.min(12, deep * 0.07); add(p, 'spine04', g * 0.3); add(p, 'spine02', g * 0.35); add(p, 'spine01', g * 0.35); add(p, 'neck01', g * 0.4); add(p, 'neck02', g * 0.3); add(p, 'head', -g * 0.35); }
     const L = m.feet.L, to = s.high > 1 ? POSES.stand : POSES.rise; if (s.foot || s.lift) p.foot.L = { at: [L[0] + (to.foot[0] + 112) * s.foot, L[1] + 46 * s.lift, L[2] + (to.foot[2] - POSES.sit.foot[2]) * s.foot], turn: [-6 * s.lift, 10, 0], much: 1 };
     // no higher than his legs are long
     for (let k = 0; k < 2; k++) for (const S of ['L', 'R'] as const) { const foot = p.foot[S]?.at ?? m.feet[S], hip = w0.copy(bone0('upperleg01.' + S)).sub(bone0('root')).applyEuler(E0.set(p.hips[0] * D, p.hips[1] * D, p.hips[2] * D, 'YXZ')).add(s0.copy(bone0('root'))).add(s0.set(...p.shift)), dx = hip.x - foot[0], dz = hip.z - foot[2], dy = hip.y - foot[1] - m.floor, l = LEGS[S] * 0.988, over = Math.hypot(dx, dy, dz) - l; if (over > 0) { p.shift[1] -= over * 1.1; } }
-    /* his head is held higher than it looks down: the keys are a little below straight ahead */ const g = p.gaze; g.set(g.x, -0.34 + 0.5 * (g.y + 0.9), -0.86).normalize();
-    const shut = sat(0.15 + 1.5 * s.f + 0.5 * soft(0.4, 0.9, Math.sin(m.t * 0.23 + 1) * 0.5 + 0.5)); p.lid = Math.max(p.lid, 0.08 + 0.92 * ease(sat(shut * 1.25 - 0.16)));
+    const shut = sat(0.15 + 1.5 * s.f + 0.5 * soft(0.4, 0.9, Math.sin(m.t * 0.23 + 1) * 0.5 + 0.5)); p.lid = Math.max(p.lid, 0.05 + 0.95 * ease(sat(shut * 1.25 - 0.16)));
+  };
+  /** Whether he watches his hands, 0 to 1, for his head and for his eyes, which are quicker: nearly always. In one of seven spells he looks up, or at nothing. */
+  const watch = (t: number) => { const u = t / 6.3, i = Math.floor(u), d = (u - i) * 6.3, on = (k: number) => k < 1 || chance(k + 911) > 0.15 ? 1 : 0, a = on(i - 1), b = on(i); return { head: a + (b - a) * soft(0, 1.1, d), eye: a + (b - a) * soft(0.05, 0.16, d), to: [(chance(i + 931) - 0.5) * 24, chance(i + 941) * 15 - 5] as const }; };
+  const eye = new V(), goal = new V(), turned = new THREE.Quaternion();
+  /** Where his eyes go, once his head is where it will be: to one hand, then to the other, as far down as eyes turn; `low` is how far down that is, 0 to 1. His upper lids go down with them. */
+  const look = (bone: (n: string) => THREE.Matrix4, m: Moment, p: Pose, between: THREE.Vector3) => {
+    const w = watch(m.t), M = bone('head'), x = m.t / 1.9, k = Math.floor(x), first = (k: number) => chance(k + 871) < 0.5 ? 0 : 1, f = soft(0.3, 0.35, x - k), much = first(k - 1) * (1 - f) + first(k) * f; let side = 0, down = 25;
+    if (now.wrists.length) { eye.copy(between).applyMatrix4(M); for (const c of [0, 1, 2] as const) goal.setComponent(c, wrist(0, m.t, c) * (1 - much) + wrist(1, m.t, c) * much); goal.x *= 0.85; goal.y -= 20; goal.z -= 95; goal.sub(eye).applyQuaternion(turned.setFromRotationMatrix(M).invert()); side = Math.atan2(goal.x, -goal.z) / D; down = Math.atan2(-goal.y, Math.hypot(goal.x, goal.z)) / D; }
+    /* what lies too far under him, with his head thrown back, he does not try to see */ down = Math.min(down, 33) * (1 - 0.7 * soft(52, 78, down)); side = 20 * Math.tanh(side / 20) * (1 - 0.6 * soft(50, 78, Math.abs(side))); down += (w.to[1] - down) * (1 - w.eye); side += (w.to[0] - side) * (1 - w.eye); side += p.gaze.x * 9;
+    p.gaze.set(Math.sin(side * D) * Math.cos(down * D), -Math.sin(down * D), -Math.cos(side * D) * Math.cos(down * D)); const low = sat(down / 34); p.lid = Math.max(p.lid, 0.05 + 0.57 * low); return low * (1 - soft(0.68, 0.95, p.lid));
   };
   /** What his face does: eyes shut, brows together, and singing. */
   const face = (m: Moment) => { const s = state(m), sing = sat(s.voice * (0.55 + 0.6 * s.f) + 0.25 * s.f * Math.max(0, -s.x)), pain = sat(s.f * 1.3 - 0.35) * (0.35 + 0.65 * Math.max(0, s.x)) * (1 - 0.6 * sing); return { frown: sat(0.95 * s.f - 0.02), sing: sing * 0.78, wince: pain * 0.8 }; };
@@ -114,5 +125,5 @@ export function moves() {
     const v = (along(now.keys, m.t + 0.02) - along(now.keys, m.t - 0.06)) / 0.08 * (at(now.force, m.t) + 0.2); w.uLag.value.set(0, -0.25 * Math.abs(v), 1).multiplyScalar(Math.max(-9, Math.min(9, v * 2.2))); w.uLag.value.y = -Math.abs(w.uLag.value.y) * 0.2;
     M.copy(bone('head')).invert().multiply(bone('spine01')); const at0 = a.set(0, AT.neck01[1] + 25, AT.neck01[2] + 42).applyMatrix4(M), n = b.set(0, 0.93, 0.36).normalize().transformDirection(M); w.uWall.value.set(n.x, n.y, n.z, n.dot(at0));
   };
-  return { listen(tr: Track) { now = plan(tr); need = new Float32Array(now.wrists.length / 6 * MANY).fill(-2); }, move, face, shapes, hair, get plan() { return now; } };
+  return { listen(tr: Track) { now = plan(tr); need = new Float32Array(now.wrists.length / 6 * MANY).fill(-2); }, move, look, face, shapes, hair, get plan() { return now; } };
 }

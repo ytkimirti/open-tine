@@ -53,12 +53,13 @@ export class Moves {
       p.foot.L = { at: [L[0] + (135 - L[0]) * across, L[1] + (126 - L[1]) * across + 34 * up, L[2] + (700 - L[2]) * back], turn: [-7 * across, 10 + 22 * across, 13 * across], bend: 26 * across }; p.foot.R = { at: [28, R[1] + 14 * up, 442], turn: [0, 3, 0], much: r }; p.knee.L = [-KNEES + (KNEES - 0.9) * across, 1, -0.6]; p.knee.R = [-KNEES + (KNEES + 0.4) * r, 1, -0.6]; }
     for (const [bone, n, s, b_] of [['spine05', 1.7, 2.2, 12], ['spine04', 1.8, 2.0, 12.5], ['spine03', 1.6, 1.6, 14], ['spine02', 1.2, 1.0, 9], ['spine01', 0.8, 0.5, 3]] as const) add(p, bone, -n * fore * big * (1 - 0.35 * tight) + b_ * far + lean - (0.5 * loud + 0.7 * hit) * k, side * -1.3, s * aside * big - over * (s * 1.5) - 0.4 * to * k);
     const behind = (7.1 * big * (1 - 0.35 * tight) * (fore - fore2) - 38 * (far - far2)) / 3, aslant = 7.3 * big * (aside2 - aside) / 3, roll = far2 * sin(b), low = -lean * 1.2;
-    add(p, 'neck01', behind + low - 3.2 * cos(b) * big - 1.9 * late * k2 + 13 * far2, side * -2.5 + 4 * sin(b) * big + 6 * roll, aslant + 4.2 * sin(b) * big + over * 2 + 5 * roll); add(p, 'neck02', behind + low - 1 * k2 - 2.6 * cos(b + 0.3) * big - 1.6 * late * k2 + 16 * far2, 3.5 * sin(b + 0.3) * big + 6 * roll, aslant + 3.8 * sin(b + 0.3) * big + over * 1.6 + 5 * roll);
-    add(p, 'head', behind + low - 2 * k2 - 2.2 * cos(b + 0.6) * big - 2 * late * k2 + 11 * far2, side * -2.5 + 3 * sin(b + 0.5) * big, aslant + 2.6 * sin(b + 0.6) * big + over);
+    add(p, 'neck01', behind + low - 3.2 * cos(b) * big - 1.9 * late * k2 + 9 * far2, side * -2.5 + 4 * sin(b) * big + 6 * roll, aslant + 4.2 * sin(b) * big + over * 2 + 5 * roll); add(p, 'neck02', behind + low - 1 * k2 - 2.6 * cos(b + 0.3) * big - 1.6 * late * k2 + 11 * far2, 3.5 * sin(b + 0.3) * big + 6 * roll, aslant + 3.8 * sin(b + 0.3) * big + over * 1.6 + 5 * roll);
+    add(p, 'head', behind + low - 2 * k2 - 2.2 * cos(b + 0.6) * big - 2 * late * k2 + 8 * far2, side * -2.5 + 3 * sin(b + 0.5) * big, aslant + 2.6 * sin(b + 0.6) * big + over);
     // An arm that is folded goes with a shoulder that is drawn up.
     const hunch = 12 * soft(660, 615, z) * (1 - soft(0, 0.45, far)), up = hypot(7 * tight, hunch); p.shoulder.L = [0, 0, -up]; p.shoulder.R = [0, 0, up];
     // Most of the time his eyes are shut. In between they are half open and see nothing, and now and then he looks at what his hands do.
-    const turn = 5.3, n = floor(t / turn), at = (i: number) => { const c = chance(i + 11); return c > 0.8 ? 0.12 : c > 0.45 ? 0.45 : SHUT; }, e = soft(0, 0.7, t - n * turn); p.lid = max(p.lid, (at(n - 1) * (1 - e) + at(n) * e) * k + SHUT * far);
+    { const g = p.gaze, { y, z } = g; g.y = y * cos(0.36) - z * sin(0.36); g.z = y * sin(0.36) + z * cos(0.36); } /* from under lids that are half down, and not with the white of his eyes */
+    const turn = 5.3, n = floor(t / turn), at = (i: number) => { const c = chance(i + 11); return c > 0.8 ? 0.13 : c > 0.45 ? 0.45 : SHUT; }, e = soft(0, 0.7, t - n * turn); p.lid = max(p.lid, (at(n - 1) * (1 - e) + at(n) * e) * k + SHUT * far);
     // And he sings, never quite what he plays: the mouth opens on the stronger notes and is never still.
     p.mouth = min(1, max(0, 0.14 + 0.36 * hit + 0.16 * sin(t * 4.3 + 2 * sin(t * 0.9)) * (0.4 + loud) + 0.12 * sin(t * 2.1 + 1) + 0.15 * far));
   }
