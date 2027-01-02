@@ -27,7 +27,7 @@ for n_, c_ in enumerate(e):
         best = min(best, (cost, *ctr))
     ctr, R_ = np.array(best[1:]), EYE_R; l = lids[0]; dn = np.linalg.norm(l - ctr, axis=1); fr = unit(l - ctr)[:, 2] > .35; print('eye', n_, 'moved', (ctr - c_).round(2), 'lids inside by', (R_ - dn[fr]).max().round(3), 'rim off', (dn[rim] - R_).mean().round(3)); EV.append(ctr + d * (R_ * r / r[-1])[:, None]); EN.append(d); ET.append(ft + n_ * len(d)); EU.append(np.c_[np.arccos(np.clip(d[:, 2], -1, 1)) * 100, np.full(len(d), n_)])
 H_ = q['hairs']; J_ = P1[HB]
-np.savez_compressed(WORK + 'person.npz', head=seat(s, W), headw=W, headt=t, headtu=tu, headuv=h['uv'], face=face, mean=h['mean'], ict=v, **{k: (h[k] * TO) @ RH.T for k in ('lid', 'frown', 'sing', 'wince')}, chest=seat(CV, CW), chestw=CW, chestt=CT, chestuv=CUV, chest0=CV,
+np.savez_compressed(WORK + 'person.npz', head=seat(s, W), headw=W, headt=t, headtu=tu, headuv=h['uv'], face=face, mean=h['mean'], ict=v, **{k: (h[k] * TO) @ RH.T for k in ('lid', 'frown', 'sing', 'wince', 'look')}, chest=seat(CV, CW), chestw=CW, chestt=CT, chestuv=CUV, chest0=CV,
     head0=s, eyes=onhead(np.concatenate(EV)), eyesn=way(np.concatenate(EN)), eyest=np.concatenate(ET), eyesuv=np.concatenate(EU), eyec=onhead(e), mouth=onhead(h['mv']), moutht=h['mt'], mouthk=h['mk'], msing=(h['msing'] * TO) @ RH.T, mwince=(h['mwince'] * TO) @ RH.T,
     core=onhead(q['core']), coret=q['coret'], coren=way(q['coren']), skull=onhead(q['centre'][None])[0], leaf=onhead(q['leaf']), up=way(q['up']), side=way(q['side']), size=q['size'] * 10, tile=q['tile'], bent=q['bent'], edge=q['edge'] * 10, hairs=onhead(H_.reshape(-1, 3)).reshape(H_.shape), kind=q['kind'], turn=RH)
 print('head', len(s), len(t), 'chest', len(CV), len(CT))

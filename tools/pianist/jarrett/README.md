@@ -31,7 +31,8 @@ After films of 1972 (Molde) and 1974 (Oslo, Perugia, Hannover), timed frame by f
 
 - On a strong note the head dives to the keys and is flung back after it, after one second or after eight: sometimes he stays down for a phrase, or back with long arms. In quiet music whole phrases pass with no more than a small bow.
 - Where the music stays strong his hips slide forward off the bench, for one to three seconds. At the strongest he stands, bent over the keys, the left foot a step back, and then sits down again.
-- His eyes are shut most of the time; he sings along with the right hand, brows together.
+- His eyes are shut in strong music; he sings along with the right hand, brows together. In quiet music he bends over the keys and watches one hand, then the other, and about one time in seven he looks up (`watch` and `look` in `jarrett-moves.ts`). How often he does that is made up.
+- When he looks down his upper lids come down with his eyes, and the lower ones give way (the shape `look`).
 - In quiet music he sits back with long arms.
 
 `plan()` works all of this out from the notes before the song begins: how strong the music is by itself (not against the rest of the song), where the strong notes are, and where he gets up. Then the arms have to reach, the head stays out of the piano, and the legs are no longer than they are.
@@ -40,4 +41,4 @@ His clothes know four shapes besides the seated one. Trunk and sleeves are blend
 
 ## Skin
 
-Measured on two colour photographs of 1975 in daylight, against a white wall: of the red that comes back, green is about .72 and blue .62, and his forehead is nearly as light as the wall. Two things then made him far too dark under jaw and hair, and are in the shader (`lively` in `jarrett.ts`): light skin lights itself in its hollows, and shirt and keys throw light up at his chin and throat. His hands are tinted to match (`wear.tone`).
+Two colour photographs of 1975 in daylight, against a white wall, gave the first tone: of the red that comes back, green about .72 and blue .62. Drawn by the page's lights that was chalk. He is tanned now, green .62 and blue .42 of the red, and no spot of it may turn green: the noise goes between red and brown only. A little light in the hollows under jaw and hair (`lively` in `jarrett.ts`) is left: shirt and keys throw it up at him. His hands are tinted to match (`wear.tone`).
