@@ -145,6 +145,13 @@ m_ = (low_ * np.exp(-((j.v[:, 1] - seat_y + 30) / 42) ** 2) * .7)[:, None]
 for k in range(30): j.v = j.v + m_ * (.5 if k % 2 else -.0) * (j.L @ j.v - j.v)
 back_ = np.zeros(len(r_)); aa_ = np.abs(np.arctan2(r_[:, 0], r_[:, 2] - 40)); back_[low_] = soft(1.15, .75, aa_[low_]); m_ = (back_ * np.exp(-((j.v[:, 1] - seat_y + 62) / 58) ** 2))[:, None]  # and behind, where it leaves the seat, it opens instead of turning in under itself
 for k in range(90): j.v = j.v + m_ * .8 * (j.L @ j.v - j.v)
+tu_ = cKDTree(under.v)  # between waist and seat it lies on him, and does not stand off like a balloon
+for k in range(3):
+    q_, i_ = tu_.query(j.v, k=6); n_ = unit(under.n[i_].mean(1)); off_ = ((j.v[:, None] - under.v[i_]) * under.n[i_]).sum(2).mean(1); p_ = np.clip(off_ - 9, 0, 45) * low_ * soft(WAISTC - 20, WAISTC - 70, r_[:, 1]) * soft(1.9, 1.3, aa_) * soft(seat_y - 30, seat_y + 25, j.v[:, 1]) * soft(95, 60, q_[:, 0])
+    for _ in range(14): p_ = .4 * p_ + .6 * (j.L @ p_)
+    j.v = j.v - n_ * [1, .2, 1] * (p_ * .7)[:, None]; print('behind it lies closer by', p_.max().round(1))
+m_ = (soft(1.9, 1.3, aa_) * low_ * np.exp(-((j.v[:, 1] - seat_y - 10) / 60) ** 2))[:, None] * .6
+for k in range(24): j.v = j.v + m_ * (j.L @ j.v - j.v)
 j.n = normals(j.v, j.f)
 hem_ = np.where(body_ & (r_[:, 1] < HEM + 4))[0]; ang_ = lambda q: np.arctan2(q[:, 0], q[:, 2] - 40); o_ = np.argsort(ang_(r_[hem_])); hem_ = hem_[o_]; ha = ang_(r_[hem_]); hy = j.v[hem_, 1]
 for s in (1, -1):  # each tail for itself: the line its lowest points make, without the single drops
