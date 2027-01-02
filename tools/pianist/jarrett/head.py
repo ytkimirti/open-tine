@@ -18,7 +18,7 @@ def onball(X, out=None):
     """his lids lie on the balls of his eyes: whatever of them, seen from outside, would be inside of a ball is laid on it, and what is their inner side goes into it, so that the edge is one clean line"""
     N = normals(X if out is None else out, T); X0 = X if out is None else out; X = X.copy()
     for s in (1, -1):
-        c = np.array([s * 3.05, 3.42, 8.06]); q = X - c; r = np.linalg.norm(q, axis=1); d = q / r[:, None]; outer = (N * unit(X0 - c)).sum(1) > 0; near = (np.linalg.norm(MEAN - [s * 3.03, 3.45, 9.0], axis=1) < 2.2) * np.clip((d[:, 2] - .15) / .25, 0, 1); X = X + d * (near * np.where(outer, np.clip(np.where(d[:, 1] < 0, 1.25, 1.29) - r, 0, .6), np.where(r < 1.45, np.minimum(0, .7 - r), 0)))[:, None]
+        c = np.array([s * 3.05, 3.42, 8.06]); q = X - c; r = np.linalg.norm(q, axis=1); d = q / r[:, None]; outer = (N * unit(X0 - c)).sum(1) > 0; near = (np.linalg.norm(MEAN - [s * 3.03, 3.45, 9.0], axis=1) < 2.2) * np.clip((d[:, 2] - .15) / .25, 0, 1); X = X + d * (near * np.where(outer, np.clip(np.where(d[:, 1] < 0, 1.285, 1.31) - r, 0, .6), np.where(r < 1.45, np.minimum(0, .7 - r), 0)))[:, None]
     return X
 exec(open(os.path.dirname(os.path.abspath(__file__)) + '/sculpt.py').read()); V = onball(V); np.save(WORK + 'sculpted.npy', V)
 # What his face does. Each is a way every point goes: eyes shut; brows pulled together; singing with the mouth open; teeth bared, half in pain
