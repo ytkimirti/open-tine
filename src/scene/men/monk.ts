@@ -82,6 +82,7 @@ export const man = (): Man => {
     },
     after(m, p) { sing.value = p.mouth; elbows.near = 182 - 46 * soft(35, -25, room(m).inner); },
     /** His hands come off the keys high, and hang there from the wrist with long flat fingers until they are wanted. */
+    lap: { along: 0.5, over: 150 },
     hand(g, q) { const k = loose(g), long = soft(0.5, 2, g.since + g.until), w = k * (0.55 + 0.45 * long); if (w <= 0) return; const s = Math.sin(g.t * 1.9 + g.hand * 2); q[1] += w * (104 + 9 * s); q[2] += w * 34; q[4] += w * -0.34; q[5] += w * 0.1; for (const [f, a] of [[7, 0.5], [8, 0.35], [11, 0.5], [12, 0.35], [15, 0.5], [16, 0.35], [19, 0.5], [20, 0.35]] as const) q[6 + f] *= 1 - a * k; },
   };
 };

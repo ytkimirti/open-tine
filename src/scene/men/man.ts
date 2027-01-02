@@ -43,6 +43,8 @@ export type Man = {
   smokes?: true;
   /** His feet: how long against the 300 mm of Bill's shoes, how many millimetres thicker the soles, and whether his file has the shoes (a part called `shoes`, held by foot.L, toe.L and so on) or he wears Bill's. */ shoes?: { size?: number; sole?: number; own?: true; /** Laced boots up round the ankle instead of low shoes. */ boot?: true };
   /** How far his elbows stay from the middle of his body, millimetres, and how much they want to hang down. Bill: 168 and 2.2. */ elbows?: { near?: number; low?: number };
+  /** Where his hand lies when it rests in his lap: how far along his leg from hip to knee, 0 to 1, and how high his wrist is over the bone, millimetres. Bill: 0.35 and 141. Further along for a man who sits bent or close. */
+  lap?: { along: number; over: number };
   /** For each piano, where he is best seen from. `grand` and `upright` have a case that hides some of him. */ camera: (kind: 'grand' | 'upright' | 'tine' | 'reed') => View;
   /** Called once for every song, before the first moment of it. Whatever he plans ahead (when he gets up, which hand conducts) is worked out here. */ listen?: (song: Track) => void;
   /** Says how he sits at a moment. It may be asked about any moment in any order, also one that is not shown, so it changes nothing but `p`. */ move: (m: Moment, p: Pose) => void;

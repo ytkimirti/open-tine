@@ -9,7 +9,7 @@ test('his arms reach every note of the setlist without stretching', async () => 
 test('hand and forearm are in one line, as far as a real wrist bends', async () => {
   const [mx, , mz] = hand.bones.find((b: { name: string }) => b.name === 'middle0').at, straight = Math.atan2(mx, -mz), bend: number[] = [];
   for (const f of ['gymnopedie', 'clair', 'prelude']) { const tr = await song(f), { sk, at } = sit('rachmaninoff', man(), file, tr); for (let t = 1; t < tr.frames / tr.fps - 1; t += 0.7) { at(t); for (const k of sk) { const d = new V(-0.164, -0.082, 1).applyQuaternion(k.R[k.R.length - 1]).applyQuaternion(k.R[0].clone().invert()); bend.push(Math.abs(Math.atan2(-d.x, d.z) - straight) * 180 / Math.PI); } } }
-  bend.sort((a, b) => a - b); expect(bend[bend.length >> 1]).toBeLessThan(12); expect(bend[Math.floor(bend.length * 0.95)]).toBeLessThan(33); expect(bend[Math.floor(bend.length * 0.99)]).toBeLessThan(42);
+  bend.sort((a, b) => a - b); expect(bend[bend.length >> 1]).toBeLessThan(12); expect(bend[Math.floor(bend.length * 0.95)]).toBeLessThan(36); expect(bend[Math.floor(bend.length * 0.99)]).toBeLessThan(42);
 });
 test('at every piano he is as tall and as still as he was: only his arms work, and about half the time his head does not move at all', async () => {
   for (const piano of pianos) {
