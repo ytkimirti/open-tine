@@ -10,6 +10,7 @@ def inside(d): p = shapely.points(flat(d)); return np.where(shapely.contains(PL,
 d_ = unit(V - C); hold = inside(d_); ear = np.zeros(len(V))
 for s_ in (1, -1):  # an ear is what stands off the side of his head, and the side is as bent as it is round the ear
     X = V * [s_, 1, 1]; r_ = np.hypot(X[:, 1] - 1.2, X[:, 2]); ring_ = (X[:, 0] > 4.5) & (r_ > 4.3) & (r_ < 6.5); A = np.stack([np.ones(len(X)), X[:, 1], X[:, 2], X[:, 1] ** 2, X[:, 2] ** 2, X[:, 1] * X[:, 2]], 1); off = X[:, 0] - A @ np.linalg.lstsq(A[ring_], X[ring_, 0], rcond=None)[0]; ear = np.maximum(ear, soft(.5, .75, off) * (r_ < 4.6) * (X[:, 0] > 5) * soft(3.75, 3.5, X[:, 1]))
+hold = hold + .45 * soft(7.5, 9.5, V[:, 1]) * soft(2., 5., V[:, 2])  # towards the forehead his hairs stand so far apart that the line seems further back than it is
 # a hairline wanders a little
 hold = hold + .20 * sum(np.sin(V @ rng.normal(0, f_, 3) + rng.uniform(0, 6)) for f_ in (1.1, 1.7, 2.4, 3.1)) * soft(2.5, .6, np.abs(hold)) * .5
 hold = np.minimum(hold, np.where(ear > 0, .25 - .75 * ear, 99))
