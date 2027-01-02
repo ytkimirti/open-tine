@@ -80,7 +80,7 @@ def neck(p):
     return g
 def half(y):
     """how far the edge of each front lies from the middle"""
-    return np.interp(y, [HEM, WAISTC - 90, WAISTC, 1120, 1250, C7[1] - 75, C7[1] + 20], [62, 44, 41, 46, 62, 84, 112])
+    return np.interp(y, [HEM, WAISTC - 90, WAISTC, 1120, 1250, C7[1] - 75, C7[1] + 20], [118, 96, 90, 90, 92, 92, 112])
 def vee(p): return np.where((p[:, 2] < neckc[2] + 32) & (p[:, 1] < C7[1] + 10), np.abs(p[:, 0]) - half(p[:, 1]), 1.)
 def cuffs(p):
     o_ = np.full(len(p), 1e3)

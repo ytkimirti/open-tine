@@ -132,6 +132,20 @@ top_ = soft(1300, 1355, j.rest[:, 1]); j.v = j.v + j.n * (top_ * (3.4 * np.exp(-
 # ---- the skirt: its hem is one even line, and where it goes over the edge of the seat it bends in one curve
 r_ = j.rest; body_ = arm < .3; seat_y = float(np.load(WORK + 'jacket.npz')['seat']); m_ = (body_ * np.exp(-((j.v[:, 1] - seat_y + 8) / 34) ** 2) * soft(165, 185, np.abs(j.v[:, 0])))[:, None] * .8
 for k in range(26): j.v = j.v + m_ * (j.L @ j.v - j.v)
+# beside the chair the cloth had fallen into loops with black slots between them: there each tail is hung anew, from front to back in a few soft folds that open towards the hem
+from scipy.sparse.csgraph import connected_components
+low_ = body_ & (r_[:, 1] < WAISTC - 24); fl_ = ft[low_[ft].all(1)]; lab_ = connected_components(sp.coo_matrix((np.ones(len(fl_) * 2), (fl_[:, :2].T.ravel(), fl_[:, 1:].T.ravel())), (len(r_),) * 2), directed=False)[1]; mid_x = np.bincount(lab_, r_[:, 0]) / np.bincount(lab_); which_ = np.sign(mid_x[lab_])  # which tail a point belongs to: at the slit its place does not say so
+for s in (1, -1):
+    tl_ = np.where(low_ & (which_ == s))[0]; p_, v0_ = r_[tl_], j.v[tl_].copy(); a_ = np.arctan2(np.abs(p_[:, 0]), p_[:, 2] - 40); Y_ = np.linspace(HEM, WAISTC - 24, 30); band = lambda f: gaussian_filter1d(np.array([f(np.abs(p_[:, 1] - y) < 14) for y in Y_]), 2., mode='nearest'); by = lambda c: np.interp(p_[:, 1], Y_, c)
+    U_ = np.clip((by(band(lambda m: np.percentile(a_[m], 99.5))) - a_) / by(band(lambda m: np.ptp(np.percentile(a_[m], [.5, 99.5])))), 0, 1)  # 0 at the front edge, 1 at the slit behind
+    zf, zb = by(band(lambda m: np.percentile(v0_[m, 2], 1))), by(band(lambda m: np.percentile(v0_[m, 2], 99))); xo = by(band(lambda m: np.percentile(np.abs(v0_[m, 0]), 72))); dn = np.clip((seat_y - v0_[:, 1]) / (seat_y + 590), 0, 1); ze, xe = [by(band(lambda m, k=k: np.median(np.abs(v0_[m & (U_ > .94), k])))) for k in (2, 0)]; go_ = soft(.02, .80, dn); zb = ze + (zb - ze) * go_; tuck = (xo + 6 - 34 - xe) * (1 - go_)  # behind, the edge begins where the cloth leaves the seat, and swings out from there
+    yq = np.c_[np.ones(len(p_)), p_[:, 1] - HEM]; lo_ = v0_[:, 1] < seat_y; y_t = yq @ np.linalg.lstsq(yq[lo_], v0_[lo_, 1], rcond=None)[0]
+    w_ = U_ + .018 * np.sin(6.283 * U_ * 2.3 + s); fd = .62 * np.sin(6.283 * (4.1 * w_ + .12 * s)) + .38 * np.sin(6.283 * (6.7 * w_ + .31 + .2 * s)); x_t = xo + 6 + (5 + 15 * dn) * fd - (34 + tuck) * soft(.80, 1., U_) ** 2 - 10 * soft(.12, 0, U_); z_t = zf + (zb - zf) * (U_ + .012 * np.cos(6.283 * 4.1 * w_)); mk_ = soft(seat_y + 30, seat_y - 105, v0_[:, 1])[:, None]; j.v[tl_] = v0_ * (1 - mk_) + mk_ * np.stack([s * x_t, v0_[:, 1] * .3 + y_t * .7, z_t], 1); print('tail', 'from', zf.min().round(), 'to', zb.max().round(), 'out', xo.min().round(), xo.max().round())
+m_ = (low_ * np.exp(-((j.v[:, 1] - seat_y + 30) / 42) ** 2) * .7)[:, None]
+for k in range(30): j.v = j.v + m_ * (.5 if k % 2 else -.0) * (j.L @ j.v - j.v)
+back_ = np.zeros(len(r_)); aa_ = np.abs(np.arctan2(r_[:, 0], r_[:, 2] - 40)); back_[low_] = soft(1.15, .75, aa_[low_]); m_ = (back_ * np.exp(-((j.v[:, 1] - seat_y + 62) / 58) ** 2))[:, None]  # and behind, where it leaves the seat, it opens instead of turning in under itself
+for k in range(90): j.v = j.v + m_ * .8 * (j.L @ j.v - j.v)
+j.n = normals(j.v, j.f)
 hem_ = np.where(body_ & (r_[:, 1] < HEM + 4))[0]; ang_ = lambda q: np.arctan2(q[:, 0], q[:, 2] - 40); o_ = np.argsort(ang_(r_[hem_])); hem_ = hem_[o_]; ha = ang_(r_[hem_]); hy = j.v[hem_, 1]
 for s in (1, -1):  # each tail for itself: the line its lowest points make, without the single drops
     k_ = np.where(r_[hem_, 0] * s > 0)[0]; A_ = np.linspace(ha[k_].min(), ha[k_].max(), 240); y_ = np.array([np.average(hy[k_], weights=np.exp(-((ha[k_] - a) / .03) ** 2) + 1e-9) for a in A_]); fit_ = np.polyval(np.polyfit(A_, y_, 2), A_); goal = gaussian_filter1d(y_, 34, mode='nearest') * .35 + fit_ * .65; side_ = body_ & (r_[:, 0] * s > 0); down_ = np.clip((WAISTC - 90 - r_[side_, 1]) / (WAISTC - 90 - HEM), 0, 1.02) ** 1.4; a_ = ang_(r_[side_]); move_ = np.interp(a_, A_, goal - y_); own_ = np.interp(a_, A_, y_) ; j.v[side_, 1] += move_ * down_; print('hem evened by', np.abs(goal - y_).max().round(), 'mm, from', goal.min().round(), 'to', goal.max().round())
@@ -140,6 +154,15 @@ Wa = j.w
 for s in 'LR':
     E_, u1, u2 = at('lowerarm01.' + s), unit(at('upperarm01.' + s) - at('lowerarm01.' + s)), None; w_ = np.array([WR for WR in [bd.WRIST[s]]][0]); u2 = unit(w_ - E_); b_ = unit(u1 + u2); ax2 = unit(u2 - u1); la_ = np.cross(ax2, b_); q = j.v - E_; on_ = (arm > .6) & (j.rest[:, 0] * (1 if s == 'R' else -1) > 0); al_, cr_, lt_ = q @ ax2, q @ b_, q @ la_
     f_ = np.exp(-(al_ / 62) ** 2) * soft(-22, 22, cr_) * (3.6 * np.cos(al_ / 27. * 6.283 + .55 * np.sin(lt_ / 17. + 1) + .012 * lt_) + 1.2 * np.cos(al_ / 15.5 * 6.283 + lt_ / 21.)); g_ = np.exp(-((al_ + 120) / 60) ** 2) * soft(-10, 25, cr_) * 2.8 * np.cos((al_ * .55 + lt_ * .9) / 31. * 6.283); j.v = j.v + j.n * ((f_ + g_) * on_)[:, None]
+# ---- what the cloth does when he reaches forward and bows: it is pulled from under each arm across the shoulder blades and down to the waist, gives in to short folds above the hips, and winds round the upper arm
+ridge = lambda p, q=1.5: np.exp(q * (np.cos(p) - 1)) - .38; r_ = j.rest; hum = lambda a, b_, k: np.sin(a * k + 1.7 * np.sin(b_ * k * .7 + 1.3)); wob = .55 * hum(r_[:, 0], r_[:, 1], .021) + .4 * hum(r_[:, 1], r_[:, 0], .043); fold_ = np.zeros(len(r_)); behind = soft(-30, 40, r_[:, 2])
+for s in (1, -1):
+    c_ = np.array([s * 158., sh_y := A0[name.index('upperarm01.R')][1] - 92.]); dx_, dy_ = (c_[0] - r_[:, 0]) * s, r_[:, 1] - c_[1]; rho, phi = np.hypot(dx_, dy_), np.arctan2(dy_, dx_); g_ = soft(8, 45, rho) * np.exp(-(rho / (105 + 22 * s)) ** 2 * .8) * soft(1.25, .7, phi) * soft(-1.75, -1.2, phi); fold_ += (arm < .5) * behind * g_ * 25. * ridge(phi * (11.5 + s) + 1.3 * wob + .6 * s)
+side_ = soft(38, 105, np.abs(r_[:, 0])); up_y = r_[:, 1] - WAISTC; fold_ += (arm < .3) * side_ * soft(8, 34, up_y) * soft(150, 62, up_y + 16 * wob) * 10. * ridge((up_y - .42 * np.abs(r_[:, 0]) + 9 * wob) / 41. * 6.283)
+for s in 'LR':
+    a_, e0 = at('upperarm01.' + s), at('lowerarm01.' + s); u_ = unit(e0 - a_); q = j.v - a_; al_ = q @ u_; rd_ = q - al_[:, None] * u_; bk_ = unit(np.array([0, 0, 1.]) - u_ * u_[2]); tu_ = np.arctan2(rd_ @ np.cross(u_, bk_), rd_ @ bk_) * (1 if s == 'R' else -1); on_ = soft(.55, .85, arm) * (r_[:, 0] * (1 if s == 'R' else -1) > 0); fold_ += on_ * soft(55, 95, al_) * soft(262, 205, al_) * (.45 + .55 * soft(-.5, .7, np.cos(tu_ - .6))) * 12. * ridge((al_ + 21 * tu_ + 8 * wob) / 46. * 6.283)
+for k in range(2): fold_ = .5 * fold_ + .5 * (j.L @ fold_)
+fold_[j.edge] *= .3; j.v = j.v + j.n * fold_[:, None]; j.n = normals(j.v, j.f); print('folds', np.percentile(fold_, [1, 50, 99]).round(1))
 # the sleeves of these years lie close to the upper arm: what stands off to the side is drawn in
 for s in 'LR':
     a_, e0 = at('upperarm01.' + s), at('lowerarm01.' + s); u_ = unit(e0 - a_); sd = np.array([1. if s == 'R' else -1., 0, 0]); sd = unit(sd - u_ * (sd @ u_)); on_ = soft(.25, .7, arm) * (j.rest[:, 0] * (1 if s == 'R' else -1) > 0); q = j.v - a_; al_ = q @ u_; o_ = q @ sd; lim = np.interp(al_, [-40, 0, 60, 110, 200, 260], [26, 27, 26.5, 26, 26, 26.5]); ex_ = np.maximum(o_ - lim, 0) * .74 * on_ * soft(275, 215, al_)
@@ -217,7 +240,7 @@ for L in LP: V, T, W, N, dk = roll(j, L); T = T[~hid_[np.r_[L, L[:1]]][T // 7].a
 fr = np.where(front_ok)[0]; cz = cKDTree(j.rest[ft[fr]].mean(1)[:, :2]); depth = lambda p: j.rest[ft[fr]].mean(1)[cz.query(p[..., :2])[1], 2]
 from scipy.interpolate import interp1d
 def button_at(p, lift, r=9., ok=None): p = np.array([p], float); tr, ba = j.tri(j.rest, p, front_ok if ok is None else ok); V, W = j.lay(tr, ba, np.array([lift])); n = unit((j.sn[tr] * ba[..., None]).sum(1)); button(V[0], n[0], np.array([0, 1, 0.]), W[0], r)
-e2 = lambda y_: np.interp(y_, [WAISTC, 1120, 1250], [41, 46, 62])
+e2 = lambda y_: np.interp(y_, [WAISTC, 1120, 1250], [90, 90, 92])
 for y_ in (TOP - 8, TOP - 46): 
     for s in (1,): x_ = s * (e2(y_) + 17); button_at((x_, y_, depth(np.array([[x_, y_, 0.]]))[0]), .9, 9.5)
 bk = body_ok & (j.rest[ft][:, :, 2].mean(1) > 30); cb = cKDTree(j.rest[ft[bk]].mean(1)[:, :2]); deptb = lambda p: j.rest[ft[bk]].mean(1)[cb.query(p[..., :2])[1], 2]
