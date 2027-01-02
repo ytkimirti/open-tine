@@ -28,7 +28,7 @@ for b, l in wt.items():
 W[W.sum(1) == 0, 0] = 1; W /= W.sum(1, keepdims=True)
 # How he sits. Degrees each piece of the spine leans forward, against standing.
 CLAV = [-2.5, 0., .3]  # shoulders: forward, up, and turned back against the spine
-LEAN = dict(root=-12.3, spine05=-6.4, spine04=12.6, spine03=32.8, spine02=39., spine01=30.6, neck01=28.2, neck02=64.7, head=38); HIP = np.array([0, -200., 1052.]); WRIST = {'L': np.array([-172., 90, 642]), 'R': np.array([172., 90, 642])}
+LEAN = dict(root=-12.3, spine05=-6.4, spine04=12.6, spine03=32.8, spine02=39., spine01=30.6, neck01=31, neck02=47, head=31); HIP = np.array([0, -200., 1052.]); WRIST = {'L': np.array([-172., 90, 642]), 'R': np.array([172., 90, 642])}
 def joint(a, b, l1, l2, pole):
     d = b - a; L = min(np.linalg.norm(d), (l1 + l2) * .9995); d = unit(d); c = (l1 * l1 + L * L - l2 * l2) / (2 * l1 * L); p = unit(pole - d * (pole @ d)); return a + d * l1 * c + p * l1 * np.sqrt(max(0, 1 - c * c))
 def pose(t):
